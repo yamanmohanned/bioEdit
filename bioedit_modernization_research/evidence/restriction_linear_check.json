@@ -1,0 +1,20 @@
+{
+ "circular": false,
+ "length": 800,
+ "reported": 30,
+ "agree": 30,
+ "disagree": [],
+ "missing_ge6bp_enzymes": [],
+ "listed_although_fewer_than_6_specified_bases": [
+  "AlwI",
+  "BsmAI",
+  "BsrI",
+  "Hpy188III",
+  "Hpy8I",
+  "MlyI",
+  "NlaIV",
+  "PleI",
+  "TspDTI",
+  "TspRI"
+ ]
+}

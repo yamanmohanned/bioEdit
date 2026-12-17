@@ -1,0 +1,62 @@
+
+
+
+ CLUSTAL W (1.81) Multiple Sequence Alignments
+
+
+
+Sequence format is Pearson
+Sequence 1: seq00           202 aa
+Sequence 2: seq01           204 aa
+Sequence 3: seq02           200 aa
+Sequence 4: seq03           207 aa
+Sequence 5: seq04           204 aa
+Sequence 6: seq05           197 aa
+Sequence 7: seq06           204 aa
+Sequence 8: seq07           199 aa
+Start of Pairwise alignments
+Aligning...
+Sequences (1:2) Aligned. Score:  21
+Sequences (1:3) Aligned. Score:  26
+Sequences (1:4) Aligned. Score:  15
+Sequences (1:5) Aligned. Score:  20
+Sequences (1:6) Aligned. Score:  18
+Sequences (1:7) Aligned. Score:  22
+Sequences (1:8) Aligned. Score:  28
+Sequences (2:3) Aligned. Score:  34
+Sequences (2:4) Aligned. Score:  15
+Sequences (2:5) Aligned. Score:  40
+Sequences (2:6) Aligned. Score:  33
+Sequences (2:7) Aligned. Score:  34
+Sequences (2:8) Aligned. Score:  39
+Sequences (3:4) Aligned. Score:  21
+Sequences (3:5) Aligned. Score:  38
+Sequences (3:6) Aligned. Score:  30
+Sequences (3:7) Aligned. Score:  30
+Sequences (3:8) Aligned. Score:  31
+Sequences (4:5) Aligned. Score:  27
+Sequences (4:6) Aligned. Score:  27
+Sequences (4:7) Aligned. Score:  25
+Sequences (4:8) Aligned. Score:  12
+Sequences (5:6) Aligned. Score:  21
+Sequences (5:7) Aligned. Score:  37
+Sequences (5:8) Aligned. Score:  32
+Sequences (6:7) Aligned. Score:  30
+Sequences (6:8) Aligned. Score:  14
+Sequences (7:8) Aligned. Score:  37
+Guide tree        file created:   [msa_prot_mid.dnd]
+Start of Multiple Alignment
+There are 7 groups
+Aligning...
+Group 1:                     Delayed
+Group 2: Sequences:   2      Score:1918
+Group 3: Sequences:   2      Score:2740
+Group 4: Sequences:   4      Score:1814
+Group 5: Sequences:   5      Score:1734
+Group 6:                     Delayed
+Group 7:                     Delayed
+Sequence:6     Score:1656
+Sequence:1     Score:1410
+Sequence:4     Score:1369
+Alignment Score 3510
+CLUSTAL-Alignment file created  [msa_prot_mid.aln]

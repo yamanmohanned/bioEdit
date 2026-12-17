@@ -1,0 +1,7 @@
+original length: 200  edited length: 199
+edited LOCUS line states: 200 bp
+edit is deletion of original position 5: True
+gene 10..120: first 12 nt before=gtaatgggccgc after=taatgggccgct correct_new_coords=9..119
+CDS exon 1 10..39: first 12 nt before=gtaatgggccgc after=taatgggccgct correct_new_coords=9..38
+CDS exon 2 61..120: first 12 nt before=tgaaagggtgcc after=gaaagggtgccc correct_new_coords=60..119
+highest coordinate referenced after edit: 200 ; exceeds sequence length: True

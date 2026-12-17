@@ -1,0 +1,57 @@
+Manual-editing tests, sandbox copy of BioEdit 7.2.5, 2026-12-05
+Input: testdata/editing_small.fasta (three 20-column aligned DNA rows, gap character '-').
+Method: GUI operation, then Ctrl+S and reading the saved file. Screen-only observations are marked [screen].
+
+E1 Sequence Identity Matrix (all three selected)
+   Output (gui_outputs/out_t13_identity_matrix.txt): beta/alpha 0.850, beta/gamma 0.736, alpha/gamma 0.700.
+   Independent calculation: 17/20 = 0.850000, 14/19 = 0.736842, 14/20 = 0.700000.
+   => matches / columns in which not both rows have a gap; third decimal truncated, not rounded.
+
+E2 Create Consensus Sequence (default settings) [screen]
+   Result row "Consensus": ACGWTTACGTACGWAAGGCT (matches hand calculation for an IUPAC consensus
+   with a low inclusion threshold). A column with one T and two gaps is reported as T.
+   The row is added to the open document. Ctrl+Z removed it (3 total sequences again).
+
+E3 Slide edit (drag selected residues 2 columns right), save
+   gui_outputs/out_t14_after_slide.fas: third row becomes ~~ACGAT-ACGTACGAAAGG--
+   => leading padding is written into the FASTA file as '~'.
+
+E4 Degap with gaps in their imported state ('-')
+   Saved file: '~' characters removed, every '-' retained. Matches help text: '-' = LOCKED gap,
+   '~' and '.' = unlocked gap; Degap removes only unlocked gaps.
+
+E5 Sequence > Gaps > Unlock Gaps, save (gui_outputs/out_t15_after_unlock.fas)
+   Every '-' in the file was rewritten as '~' => lock state is stored in the sequence characters.
+
+E6 Degap after unlocking, save
+   ACGTACGTACGTAAGGCT / ACGTTTACGACGTAAGGCT / ACGATACGTACGAAAGG (all gaps removed, residues intact).
+   Edit menu immediately afterwards: Undo greyed AND Redo greyed. [screen]
+
+E7 Slide edit in a freshly started session: Undo enabled; Undo restored the original file content.
+   A second slide after that Undo was also recorded; Ctrl+S did not clear the Undo entry. [screen]
+
+E8 Sort > By Title after a slide edit (gui_outputs/out_t16_slide_then_sort.fas)
+   Order becomes s_alpha, s_beta, s_gamma (correct). Undo greyed AND Redo greyed afterwards:
+   the sort cannot be undone and the earlier, undoable slide edit can no longer be undone. [screen]
+
+E9 Seen once, not reproduced: in a session where consensus creation had just been undone, a following
+   slide edit did not respond to Ctrl+Z and Edit > Undo stayed greyed.
+
+Not tested: lock-toggle toolbar button, anchors, insert/delete gap by right click, Grab & Drag,
+overwrite/insert typing in multi-row selections, groups, masks.
+
+RETEST of the Undo findings, 2026-12-05 (same sandbox copy; inputs testdata/degap_unlocked.fasta and
+testdata/undo_save_check.fasta; every observation is [screen] unless a file is named)
+CORRECTION: the 'Undo greyed' observations in E6 and E8, the history-emptied conclusion in E8, and the
+sentence in E7 that Ctrl+S did not clear the Undo entry are superseded. Those menu checks involved saving.
+
+E10 Sequence > Gaps > Lock Gaps: '~' became '-'. Degap then removed nothing.
+E11 Degap on '~' gaps without saving: all gaps removed, Undo enabled, Undo restored them. Repeated after
+    Unlock Gaps: same, and Redo became available after the Undo.
+E12 Without saving: Complement then Undo restored the rows. Reverse complement (Shift+Ctrl+R) then
+    DNA->RNA, then two Undos, restored the rows.
+E13 Ctrl+S empties the history. Complement > Ctrl+S: Undo and Redo greyed. Same after reverse
+    complement > Ctrl+S, and after a drag slide > Ctrl+S; there Ctrl+Z also changed nothing
+    (saved file: gui_outputs/out_t17_undo_after_save.fas).
+E14 Sort > By Title then Undo restored the order. Complement > Sort > Lock Gaps > three Undos restored the
+    loaded state, so a sort does not discard earlier entries.

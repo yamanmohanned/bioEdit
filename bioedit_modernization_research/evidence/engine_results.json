@@ -1,0 +1,229 @@
+{
+ "clustalw": {
+  "msa_prot_close": {
+   "rc": 0,
+   "seconds": 0.1,
+   "SP": 0.9756,
+   "TC": 0.88,
+   "residues_preserved": true,
+   "deterministic_rerun": true,
+   "output_order": [
+    "seq00",
+    "seq06",
+    "seq01",
+    "seq03",
+    "seq05",
+    "seq04",
+    "seq02",
+    "seq07"
+   ]
+  },
+  "msa_prot_mid": {
+   "rc": 0,
+   "seconds": 0.098,
+   "SP": 0.5744,
+   "TC": 0.16,
+   "residues_preserved": true,
+   "deterministic_rerun": true,
+   "output_order": [
+    "seq07",
+    "seq02",
+    "seq01",
+    "seq04",
+    "seq06",
+    "seq05",
+    "seq00",
+    "seq03"
+   ]
+  },
+  "msa_prot_far": {
+   "rc": 0,
+   "seconds": 0.087,
+   "SP": 0.2912,
+   "TC": 0.025,
+   "residues_preserved": true,
+   "deterministic_rerun": true,
+   "output_order": [
+    "seq00",
+    "seq01",
+    "seq03",
+    "seq02",
+    "seq04",
+    "seq05",
+    "seq06",
+    "seq07"
+   ]
+  },
+  "msa_dna_close": {
+   "rc": 0,
+   "seconds": 0.359,
+   "SP": 0.9053,
+   "TC": 0.685,
+   "residues_preserved": true,
+   "deterministic_rerun": true,
+   "output_order": [
+    "seq00",
+    "seq01",
+    "seq03",
+    "seq02",
+    "seq07",
+    "seq04",
+    "seq05",
+    "seq06"
+   ]
+  },
+  "msa_dna_far": {
+   "rc": 0,
+   "seconds": 0.284,
+   "SP": 0.4248,
+   "TC": 0.03,
+   "residues_preserved": true,
+   "deterministic_rerun": true,
+   "output_order": [
+    "seq01",
+    "seq02",
+    "seq07",
+    "seq03",
+    "seq00",
+    "seq05",
+    "seq06",
+    "seq04"
+   ]
+  }
+ },
+ "blast": {
+  "formatdb_blast_db.fasta": {
+   "rc": 0,
+   "stderr": "",
+   "seconds": 0.043
+  },
+  "formatdb_blast_prot_db.fasta": {
+   "rc": 0,
+   "stderr": "",
+   "seconds": 0.033
+  },
+  "blastn": {
+   "rc": 0,
+   "tabular": [
+    "q_exact_subj03_201_400\tsubj03\t100.00\t200\t0\t0\t1\t200\t201\t400\t1e-113\t 396",
+    "q_exact_subj03_201_400\tsubj16\t100.00\t11\t0\t0\t31\t41\t130\t140\t0.72\t22.3",
+    "q_exact_subj03_201_400\tsubj00\t100.00\t11\t0\t0\t108\t118\t747\t737\t0.72\t22.3",
+    "q_4mm_subj07_101_300\tsubj07\t98.00\t200\t4\t0\t1\t200\t101\t300\t4e-104\t 365",
+    "q_4mm_subj07_101_300\tsubj09\t100.00\t11\t0\t0\t99\t109\t673\t663\t0.72\t22.3",
+    "q_rc_subj11_501_650\tsubj11\t100.00\t150\t0\t0\t1\t150\t650\t501\t6e-084\t 297"
+   ],
+   "stderr": "",
+   "seconds": 0.029,
+   "deterministic_rerun": true
+  },
+  "blastp_without_matrix_path": {
+   "rc": 0,
+   "tabular": [],
+   "stderr": "[NULL_Caption] WARNING: pq_p05_51_150: Unable to open BLOSUM62\r\n[NULL_Caption] WARNING: pq_p05_51_150: BlastScoreBlkMatFill returned non-zero status\r\n[NULL_Caption] WARNING: pq_p05_51_150: SetUpBlastSearch failed.\r\n",
+   "seconds": 0.022
+  },
+  "blastp_with_local_matrix": {
+   "rc": 0,
+   "tabular": [
+    "pq_p05_51_150\tp05\t100.00\t100\t0\t0\t1\t100\t51\t150\t2e-067\t 238",
+    "pq_p05_51_150\tp05\t40.00\t10\t6\t0\t39\t48\t203\t212\t5.4\t15.0",
+    "pq_p05_51_150\tp04\t29.27\t41\t28\t1\t50\t90\t186\t225\t0.012\t23.9",
+    "pq_p05_51_150\tp04\t26.53\t49\t29\t2\t45\t93\t12\t53\t0.29\t19.2",
+    "pq_p05_51_150\tp04\t33.33\t21\t14\t0\t1\t21\t32\t52\t0.84\t17.7",
+    "pq_p05_51_150\tp04\t23.53\t17\t13\t0\t47\t63\t48\t64\t4.2\t15.4",
+    "pq_p05_51_150\tp09\t26.67\t75\t41\t4\t28\t88\t136\t210\t0.17\t20.0",
+    "pq_p05_51_150\tp09\t29.17\t24\t17\t0\t26\t49\t64\t87\t1.9\t16.5",
+    "pq_p05_51_150\tp09\t45.45\t11\t6\t0\t8\t18\t185\t195\t5.4\t15.0",
+    "pq_p05_51_150\tp06\t23.53\t68\t38\t5\t18\t72\t30\t96\t0.49\t18.5",
+    "pq_p05_51_150\tp06\t46.15\t13\t7\t0\t7\t19\t260\t272\t7.1\t14.6",
+    "pq_p05_51_150\tp00\t38.46\t13\t8\t0\t25\t37\t270\t282\t1.1\t17.3",
+    "pq_p05_51_150\tp00\t30.00\t20\t14\t0\t18\t37\t242\t261\t1.9\t16.5",
+    "pq_p05_51_150\tp00\t27.78\t18\t13\t0\t82\t99\t56\t73\t2.4\t16.2",
+    "pq_p05_51_150\tp07\t33.33\t15\t10\t0\t65\t79\t127\t141\t1.4\t16.9",
+    "pq_p05_51_150\tp07\t31.82\t22\t8\t2\t12\t30\t22\t39\t1.4\t16.9",
+    "pq_p05_51_150\tp07\t28.57\t28\t20\t0\t18\t45\t245\t272\t4.2\t15.4",
+    "pq_p05_51_150\tp07\t50.00\t8\t4\t0\t85\t92\t37\t44\t7.1\t14.6",
+    "pq_p05_51_150\tp01\t50.00\t8\t4\t0\t18\t25\t111\t118\t1.9\t16.5",
+    "pq_p05_51_150\tp01\t21.74\t46\t19\t3\t11\t40\t78\t122\t1.9\t16.5",
+    "pq_p05_51_150\tp01\t53.85\t13\t2\t1\t39\t51\t15\t23\t3.2\t15.8",
+    "pq_p05_51_150\tp01\t31.58\t19\t13\t0\t73\t91\t241\t259\t7.1\t14.6"
+   ],
+   "stderr": "",
+   "seconds": 0.025
+  },
+  "blastn_e1e-100": {
+   "hits": [
+    "q_exact_subj03_201_400\tsubj03\t100.00\t200\t0\t0\t1\t200\t201\t400\t1e-113\t 396",
+    "q_4mm_subj07_101_300\tsubj07\t98.00\t200\t4\t0\t1\t200\t101\t300\t4e-104\t 365"
+   ]
+  }
+ },
+ "cap": {
+  "rc": 10,
+  "seconds": 0.03,
+  "records": [
+   [
+    "cap_read0+",
+    300
+   ],
+   [
+    "cap_read1+",
+    480
+   ],
+   [
+    "cap_read2+",
+    660
+   ],
+   [
+    "cap_read3+",
+    840
+   ],
+   [
+    "cap_read4+",
+    1020
+   ],
+   [
+    "cap_read5+",
+    1200
+   ],
+   [
+    "cap_read_last+",
+    1200
+   ],
+   [
+    "Contig-0",
+    1200
+   ]
+  ],
+  "a_contig_equals_source_genome": true
+ },
+ "dnadist_jukes_cantor": {
+  "outfile": "    3\nref         0.0000  0.1073  0.2326\nts10        0.1073  0.0000  0.2326\ntv20        0.2326  0.2326  0.0000\n",
+  "observed_p": {
+   "ref-ts10": 0.1,
+   "ref-tv20": 0.2,
+   "ts10-tv20": 0.2
+  },
+  "independent_JC69": {
+   "ref-ts10": 0.1073,
+   "ref-tv20": 0.2326,
+   "ts10-tv20": 0.2326
+  }
+ },
+ "dnadist": {
+  "rc": 0,
+  "seconds": 0.016,
+  "outfile": "    3\nref         0.0000  0.1058  0.2646\nts10        0.1058  0.0000  0.2646\ntv20        0.2646  0.2646  0.0000\n",
+  "menu": "\r\n\r\n\r\nNucleic acid sequence Distance Matrix program, version 3.6a2.1\r\n\r\nSettings for this run:\r\n  D  Distance (F84, Kimura, Jukes-Cantor, LogDet)?  F84\r\n  G          Gamma distributed rates across sites?  No\r\n  T                 Transition/transversion ratio?  2.0\r\n  C            One category of substitution rates?  Yes\r\n  W                         Use weights for sites?  No\r\n  F                Use empirical base frequencies?  Yes\r\n  L                       Form of distance matrix?  Square\r\n  M                    Analyze multiple data sets?  No\r\n  I                   Input sequences interleaved?  Yes\r\n  0            Terminal type (IBM PC, ANSI, none)?  (none)\r\n  1             Print out the data at start of run  No\r\n  2           Print indications of progress of run  Yes\r\n\r\n  Y to accept these or type the letter for one to change\r\nDistances calculated for species\r\n    ref          ..\r\n    ts10         .\r\n    tv20      \r\n\r\nDistances written to file \"outfile\"\r\n\r\nDone.\r\n\r\n",
+  "independent_classic_K2P": {
+   "ref-ts10": 0.11157,
+   "ref-tv20": 0.23928
+  }
+ },
+ "neighbor": {
+  "rc": 0,
+  "tree": "(ts10:0.05290,tv20:0.21170,ref:0.05290);\n"
+ },
+ "readseq.exe": "CANNOT LAUNCH: [WinError 216] This version of %1 is not compatible with the version of Windows you're running. Check your computer's system information and then contact the software publisher",
+ "DOS4GW.EXE": "CANNOT LAUNCH: [WinError 216] This version of %1 is not compatible with the version of Windows you're running. Check your computer's system information and then contact the software publisher"
+}

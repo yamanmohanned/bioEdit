@@ -1,0 +1,9 @@
+cap application.
+Press Return To Exit: 
+INIT
+MAKE
+PAIR
+ASSEM
+REPAIR
+FORM_TREE
+SHOW

@@ -1,0 +1,13 @@
+PASS reverse complement dna_iupac
+PASS complement dna_iupac
+PASS DNA->RNA after complement dna_iupac
+PASS RNA->DNA after that dna_iupac
+PASS reverse complement dna_gapped
+PASS complement dna_gapped
+PASS DNA->RNA after complement dna_gapped
+PASS RNA->DNA after that dna_gapped
+PASS reverse complement rna_plain
+PASS complement rna_plain
+PASS DNA->RNA after complement rna_plain
+PASS RNA->DNA after that rna_plain
+12 of 12 checks passed

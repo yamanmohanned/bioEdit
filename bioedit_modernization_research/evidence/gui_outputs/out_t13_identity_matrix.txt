@@ -1,0 +1,7 @@
+Sequence Identity Matrix
+Input Alignment File: E:\BioEditAnalysis\sandbox\work\gui\editing_small.fasta
+
+Seq->	s_beta	s_alpha	s_gamma
+s_beta	ID	0.850	0.736
+s_alpha	0.850	ID	0.700
+s_gamma	0.736	0.700	ID

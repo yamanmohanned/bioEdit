@@ -1,0 +1,119 @@
+[
+ {
+  "pair": "help",
+  "mode": "global",
+  "kind": "prot",
+  "bioedit_reported": 5,
+  "bioedit_alignment": [
+   "TETSEFLY",
+   "TESTSE-Q"
+  ],
+  "score_of_shown_alignment": 0,
+  "independent_optimum": 5,
+  "result": "FAIL"
+ },
+ {
+  "pair": "help",
+  "mode": "slide",
+  "kind": "prot",
+  "bioedit_reported": 13,
+  "bioedit_alignment": [
+   "TE-TSEFLY",
+   "TESTSEQ--"
+  ],
+  "score_of_shown_alignment": 13,
+  "independent_optimum": 13,
+  "result": "PASS"
+ },
+ {
+  "pair": "prot",
+  "mode": "global",
+  "kind": "prot",
+  "bioedit_reported": 169,
+  "bioedit_alignment": [
+   "MKVLAAGIVGLLWSTPHERNQDKYCFMA--GTSILVWK",
+   "MKVL-AGIVGLLWSTPHKRNQDKYCFMAGGGTSILVWK"
+  ],
+  "score_of_shown_alignment": 169,
+  "independent_optimum": 169,
+  "result": "PASS"
+ },
+ {
+  "pair": "nuc",
+  "mode": "global",
+  "kind": "nuc",
+  "bioedit_reported": 53,
+  "bioedit_alignment": [
+   "ACGTTGCAATGCCGTAGGCTT-AACGGATCCGTA",
+   "ACGTTGC-ATGCCGTAGGCTTAAACGGAT-CGTA"
+  ],
+  "score_of_shown_alignment": 53,
+  "independent_optimum": 53,
+  "result": "PASS"
+ },
+ {
+  "pair": "slide",
+  "mode": "global",
+  "kind": "nuc",
+  "bioedit_reported": 1,
+  "bioedit_alignment": [
+   "TTTTTTTTACGTACGGATCC--------",
+   "-A-------CGTACGGATCCGGGGGGGG"
+  ],
+  "score_of_shown_alignment": -1,
+  "independent_optimum": 4,
+  "result": "FAIL"
+ },
+ {
+  "pair": "slide",
+  "mode": "slide",
+  "kind": "nuc",
+  "bioedit_reported": 24,
+  "bioedit_alignment": [
+   "TTTTTTTTACGTACGGATCC--------",
+   "--------ACGTACGGATCCGGGGGGGG"
+  ],
+  "score_of_shown_alignment": 24,
+  "independent_optimum": 24,
+  "result": "PASS"
+ },
+ {
+  "pair": "lead",
+  "mode": "global",
+  "kind": "nuc",
+  "bioedit_reported": 43,
+  "bioedit_alignment": [
+   "GGGGACGTTGCAATGCCGTAGGCTTAACGG",
+   "-A---CGTTGCAATGCCGTAGGCTTAACGG"
+  ],
+  "score_of_shown_alignment": 41,
+  "independent_optimum": 46,
+  "result": "FAIL"
+ },
+ {
+  "pair": "trail",
+  "mode": "global",
+  "kind": "nuc",
+  "bioedit_reported": 46,
+  "bioedit_alignment": [
+   "ACGTTGCAATGCCGTAGGCTTAACGGTTTT",
+   "ACGTTGCAATGCCGTAGGCTTAACGG----"
+  ],
+  "score_of_shown_alignment": 46,
+  "independent_optimum": 46,
+  "result": "PASS"
+ },
+ {
+  "pair": "intern",
+  "mode": "global",
+  "kind": "nuc",
+  "bioedit_reported": 41,
+  "bioedit_alignment": [
+   "ACGTTGCAATGCCGTAGGCTTAACGG",
+   "ACGTTGCAAT---GTAGGCTTAACGG"
+  ],
+  "score_of_shown_alignment": 41,
+  "independent_optimum": 41,
+  "result": "PASS"
+ }
+]

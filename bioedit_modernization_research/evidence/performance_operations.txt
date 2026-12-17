@@ -1,0 +1,16 @@
+Interactive operation measurements, sandbox BioEdit 7.2.5, 2026-12-05
+Host: Windows 10 Enterprise 10.0.19045 x64, Intel i7-4800MQ (4C/8T, 2.7 GHz), 15.65 GB RAM, files on drive E:
+Method: process CPU time / memory read before and after each operation. Single run each (indicative only).
+
+1. Reverse complement of ALL sequences, perf_10000x1500.fasta (10,000 x 1,500 nt)
+   CPU time consumed by the operation : 6578 - 2219 ms = 4.36 s
+   Private memory                     : 23.0 MB -> 38.8 MB
+   Peak working set                   : 52.9 MB
+   Responding afterwards              : True
+
+2. Restriction map, perf_single_4600kb.fasta (4,600,000 nt), default dialog options
+   Progress dialog with Cancel button shown; 17 % after about 15 s; report displayed within about 105 s.
+   Report header states 4600000 base pairs (the 65,536 nt limit described in the help was not applied).
+   Total process CPU time             : 113.6 s
+   Private memory                     : 396.8 MB (peak working set 411.2 MB)
+   Responding at time of measurement  : False (process was then stopped; output not verified)

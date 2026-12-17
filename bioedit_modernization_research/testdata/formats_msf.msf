@@ -1,0 +1,11 @@
+PileUp
+
+   MSF: 20  Type: N  Check: 0   ..
+
+ Name: s1  Len: 20  Check: 0  Weight: 1.00
+ Name: s2  Len: 20  Check: 0  Weight: 1.00
+
+//
+
+s1  ACGTACGTAC GTACGTACGT
+s2  ACGTAC..AC GTACGTACGT

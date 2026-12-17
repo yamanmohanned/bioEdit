@@ -1,0 +1,4 @@
+sha256 before: 4e0f7bb15966084412c9d553d07dcbded6ab6015c549139892e02f359b9f782d
+sha256 after : 6eeba3aeda97a2e620ef2b05cae794d365b3f5f030ba53cd1f154c71d46232e3
+PBAS1 offset 11654: before=ACGTGGCC after=GCGTGGCC
+PBAS2 offset 11712: before=ACGTGGCC after=ACGTGGCC

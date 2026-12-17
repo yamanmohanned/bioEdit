@@ -1,0 +1,5 @@
+/infile=E:\BioEditAnalysis\sandbox\BioEdit\Temp\~fasta_120526_201800.tmp
+/outfile=E:\BioEditAnalysis\sandbox\BioEdit\Temp\~align_120526_201800.tmp
+/output=PIR
+/align
+/bootstrap=1000
