@@ -1,0 +1,9 @@
+ID   TEST00002; SV 1; linear; genomic DNA; STD; SYN; 60 BP.
+AC   TEST00002;
+DE   Synthetic EMBL record.
+FT   source          1..60
+FT   gene            5..40
+FT                   /gene="e1"
+SQ   Sequence 60 BP;
+     atggccattgtaatgggccgctgaaagggt gcccgatagatggccattgtaatgggccgc        60
+//

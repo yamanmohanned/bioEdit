@@ -1,0 +1,27 @@
+
+   3 Populations
+
+Neighbor-Joining/UPGMA method version 3.6a2.1
+
+
+ Neighbor-joining method
+
+ Negative branch lengths allowed
+
+
+  +--ts10      
+  ! 
+  1------------tv20      
+  ! 
+  +--ref       
+
+
+remember: this is an unrooted tree!
+
+Between        And            Length
+-------        ---            ------
+   1          ts10            0.05290
+   1          tv20            0.21170
+   1          ref             0.05290
+
+

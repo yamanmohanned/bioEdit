@@ -1,0 +1,405 @@
+BioEdit version 7.2.5 (12/11/2013) Restriction Mapping Utility
+(c)1998,  Tom Hall
+
+restr_linear Restriction Map
+12/5/2026 8:05:08 PM
+800 base pairs
+Translations:  none
+
+Restriction Enzyme Map:
+
+1       ACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCAT   80
+1       TGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTA   80
+                MlyI       MlyI       MlyI       MlyI       MlyI       MlyI       MlyI       MlyI   
+                 PleI       PleI       PleI       PleI       PleI       PleI       PleI       PleI   
+                                                                                         
+
+
+81      ACTGACTCATACTGACTCATGAATTCACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTG   160
+81      TGACTGAGTATGACTGAGTACTTAAGTGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGAC   160
+                MlyI      BspHI   MlyI     TspRI        MlyI       MlyI       MlyI       MlyI   
+                 PleI       Hpy188III        TspDTI     PleI       PleI       PleI       PleI   
+                              ApoI          MlyI                                           
+                              EcoRI         PleI                                           
+                                 PleI                                                     
+                                                                                         
+
+
+161     ACTCATACTGACTCATACTGACTCATACTGACTCATACTGGGATCCACTGACTCATACTGACTCATACTGACTCATACTG   240
+161     TGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACCCTAGGTGACTGAGTATGACTGAGTATGACTGAGTATGAC   240
+            MlyI       MlyI       MlyI         AlwI   BsrI    AlwI            MlyI       MlyI   
+             PleI       PleI       PleI              BamHI       TspRI        PleI       PleI   
+                                                  BstYI         MlyI                       
+                                                    NlaIV       PleI                       
+                                                     MlyI                                 
+                                                     PleI                                 
+                                                        BmrI                              
+                                                                                         
+
+
+241     ACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGAAGCTTACTGACTCATACTG   320
+241     TGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTTCGAATGACTGAGTATGAC   320
+            MlyI       MlyI       MlyI       MlyI       MlyI              HindIII       MlyI   
+             PleI       PleI       PleI       PleI       PleI                 MlyI       PleI   
+                                                                         PleI            Eco57I   
+                                                                                        Eco57MI   
+                                                                                         
+
+
+321     ACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTG   400
+321     TGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGAC   400
+            MlyI       MlyI       MlyI       MlyI       MlyI       MlyI       MlyI             
+             PleI       PleI       PleI       PleI       PleI       PleI       PleI             
+                                                                                         
+
+
+401     GCGGCCGCACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATAC   480
+401     CGCCGGCGTGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATG   480
+          BsrI         TspRI        MlyI       MlyI       MlyI       MlyI       MlyI       MlyI   
+           NotI           MlyI       PleI       PleI       PleI       PleI       PleI       PleI   
+           EaeI           PleI                                                             
+           EagI                                                                           
+              BsiEI                                                                       
+               MlyI                                                                       
+               PleI                                                                       
+                                                                                         
+
+
+481     TGACTCATACTGACTCATACGGTCTCACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTG   560
+481     ACTGAGTATGACTGAGTATGCCAGAGTGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGAC   560
+              MlyI               MlyI     TspRI        MlyI       MlyI       MlyI       MlyI   
+               PleI               PleI       MlyI       PleI       PleI       PleI       PleI   
+                                    BsaI    PleI                                           
+                                    BsmAI                                                 
+                                                                                         
+
+
+561     ACTCATACTGACTCATACTGACTCATACTGACTCATACTGGAGACCACTGACTCATACTGACTCATACTGACTCATACTG   640
+561     TGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACCTCTGGTGACTGAGTATGACTGAGTATGACTGAGTATGAC   640
+            MlyI       MlyI       MlyI        BsaI    BsrI       TspRI   BpmI            MlyI   
+             PleI       PleI       PleI        BsmAI     MlyI       MlyI       MlyI       PleI   
+                                                     PleI       PleI       PleI             
+                                                                    Eco57MI               
+                                                                                         
+
+
+641     ACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGGTCGACACTGACTCATACTG   720
+641     TGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACCAGCTGTGACTGAGTATGAC   720
+            MlyI       MlyI       MlyI       MlyI       MlyI        Hin4I   BsrI       TspRI    
+             PleI       PleI       PleI       PleI       PleI              SalI          MlyI   
+                                                                       AccI         PleI   
+                                                                        HincII            
+                                                                        Hpy8I             
+                                                                         MlyI             
+                                                                         PleI             
+                                                                                         
+
+
+721     ACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTG   800
+721     TGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGAC   800
+            MlyI      MlyI      MlyI      MlyI      MlyI      MlyI      MlyI            
+             PleI      PleI      PleI      PleI      PleI      PleI      PleI            
+                Hin4I                                                                    
+                                                                                         
+
+
+801        800
+801        800
+        
+
+Restriction table:
+
+Enzyme    Recognition                   frequency  Positions
+__________________________________________________________________________
+AccI      GT'mk_AC                      1          703
+AlwI      GGATCnnnn'n_                  2          197, 210
+ApoI      r'AATT_y                      1          102
+BamHI     G'GATC_C                      1          202
+BmrI      ACTGGGnnnn_n'                 1          208
+BpmI      CTGGAGnnnnnnnnnnnnnn_nn'      1          620
+BsaI      GGTCTCn'nnnn_                 2          508, 596
+BsiEI     CG_ry'CG                      1          406
+BsmAI     GTCTCn'nnnn_                  2          508, 596
+BspHI     T'CATG_A                      1          98
+BsrI      ACTG_Gn'                      4          203, 403, 603, 703
+BstYI     r'GATC_y                      1          202
+EaeI      y'GGCC_r                      1          403
+EagI      C'GGCC_G                      1          403
+Eco57I    CTGAAGnnnnnnnnnnnnnn_nn'      1          320
+Eco57MI   CTGrAGnnnnnnnnnnnnnn_nn'      2          320, 620
+EcoRI     G'AATT_C                      1          102
+Hin4I     GAynnnnnvTCnnnnnnnn_nnnnn'    1          728
+Hin4I     GAbnnnnnrTCnnnnnnnn_nnnnn'    1          696
+HincII    GTy'rAC                       1          704
+HindIII   A'AGCT_T                      1          302
+Hpy8I     GTn'nAC                       1          704
+Hpy188III TC'nn_GA                      1          99
+MlyI      GAGTCnnnnn'                   72         9, 19, 29, 39, 49, 59, 69, 79
+                                                   89, 105, 115, 125, 135, 145, 155
+                                                   165, 175, 185, 205, 215, 225
+                                                   235, 245, 255, 265, 275, 285
+                                                   305, 315, 325, 335, 345, 355
+                                                   365, 375, 385, 407, 417, 427
+                                                   437, 447, 457, 467, 477, 487
+                                                   505, 515, 525, 535, 545, 555
+                                                   565, 575, 585, 605, 615, 625
+                                                   635, 645, 655, 665, 675, 685
+                                                   705, 715, 725, 735, 745, 755
+                                                   765, 775, 785
+NlaIV     GGn'nCC                       1          204
+NotI      GC'GGCC_GC                    1          403
+PleI      GAGTCnnnn'n_                  72         9, 19, 29, 39, 49, 59, 69, 79
+                                                   89, 105, 115, 125, 135, 145, 155
+                                                   165, 175, 185, 205, 215, 225
+                                                   235, 245, 255, 265, 275, 285
+                                                   305, 315, 325, 335, 345, 355
+                                                   365, 375, 385, 407, 417, 427
+                                                   437, 447, 457, 467, 477, 487
+                                                   505, 515, 525, 535, 545, 555
+                                                   565, 575, 585, 605, 615, 625
+                                                   635, 645, 655, 665, 675, 685
+                                                   705, 715, 725, 735, 745, 755
+                                                   765, 775, 785
+SalI      G'TCGA_C                      1          702
+TspDTI    ATGAAnnnnnnnnn_nn'            1          115
+TspRI     _nnCAsTGnn'                   6          113, 213, 415, 513, 613, 713
+
+
+Enzymes that cut five or fewer times
+
+Enzyme    Recognition                   frequency  Positions
+__________________________________________________________________________
+AccI      GT'mk_AC                      1          703
+AlwI      GGATCnnnn'n_                  2          197, 210
+ApoI      r'AATT_y                      1          102
+BamHI     G'GATC_C                      1          202
+BmrI      ACTGGGnnnn_n'                 1          208
+BpmI      CTGGAGnnnnnnnnnnnnnn_nn'      1          620
+BsaI      GGTCTCn'nnnn_                 2          508, 596
+BsiEI     CG_ry'CG                      1          406
+BsmAI     GTCTCn'nnnn_                  2          508, 596
+BspHI     T'CATG_A                      1          98
+BsrI      ACTG_Gn'                      4          203, 403, 603, 703
+BstYI     r'GATC_y                      1          202
+EaeI      y'GGCC_r                      1          403
+EagI      C'GGCC_G                      1          403
+Eco57I    CTGAAGnnnnnnnnnnnnnn_nn'      1          320
+Eco57MI   CTGrAGnnnnnnnnnnnnnn_nn'      2          320, 620
+EcoRI     G'AATT_C                      1          102
+Hin4I     GAynnnnnvTCnnnnnnnn_nnnnn'    1          728
+Hin4I     GAbnnnnnrTCnnnnnnnn_nnnnn'    1          696
+HincII    GTy'rAC                       1          704
+HindIII   A'AGCT_T                      1          302
+Hpy8I     GTn'nAC                       1          704
+Hpy188III TC'nn_GA                      1          99
+NlaIV     GGn'nCC                       1          204
+NotI      GC'GGCC_GC                    1          403
+SalI      G'TCGA_C                      1          702
+TspDTI    ATGAAnnnnnnnnn_nn'            1          115
+
+
+Position    Enzyme(s)
+__________________________________________________________________________
+9           MlyI	GAGTCnnnnn'
+9           PleI	GAGTCnnnn'n_
+19          MlyI	GAGTCnnnnn'
+19          PleI	GAGTCnnnn'n_
+29          MlyI	GAGTCnnnnn'
+29          PleI	GAGTCnnnn'n_
+39          MlyI	GAGTCnnnnn'
+39          PleI	GAGTCnnnn'n_
+49          MlyI	GAGTCnnnnn'
+49          PleI	GAGTCnnnn'n_
+59          MlyI	GAGTCnnnnn'
+59          PleI	GAGTCnnnn'n_
+69          MlyI	GAGTCnnnnn'
+69          PleI	GAGTCnnnn'n_
+79          MlyI	GAGTCnnnnn'
+79          PleI	GAGTCnnnn'n_
+89          MlyI	GAGTCnnnnn'
+89          PleI	GAGTCnnnn'n_
+98          BspHI	T'CATG_A
+99          Hpy188III	TC'nn_GA
+102         ApoI	r'AATT_y
+102         EcoRI	G'AATT_C
+105         MlyI	GAGTCnnnnn'
+105         PleI	GAGTCnnnn'n_
+113         TspRI	_nnCAsTGnn'
+115         TspDTI	ATGAAnnnnnnnnn_nn'
+115         MlyI	GAGTCnnnnn'
+115         PleI	GAGTCnnnn'n_
+125         MlyI	GAGTCnnnnn'
+125         PleI	GAGTCnnnn'n_
+135         MlyI	GAGTCnnnnn'
+135         PleI	GAGTCnnnn'n_
+145         MlyI	GAGTCnnnnn'
+145         PleI	GAGTCnnnn'n_
+155         MlyI	GAGTCnnnnn'
+155         PleI	GAGTCnnnn'n_
+165         MlyI	GAGTCnnnnn'
+165         PleI	GAGTCnnnn'n_
+175         MlyI	GAGTCnnnnn'
+175         PleI	GAGTCnnnn'n_
+185         MlyI	GAGTCnnnnn'
+185         PleI	GAGTCnnnn'n_
+197         AlwI	GGATCnnnn'n_
+202         BamHI	G'GATC_C
+202         BstYI	r'GATC_y
+203         BsrI	ACTG_Gn'
+204         NlaIV	GGn'nCC
+205         MlyI	GAGTCnnnnn'
+205         PleI	GAGTCnnnn'n_
+208         BmrI	ACTGGGnnnn_n'
+210         AlwI	GGATCnnnn'n_
+213         TspRI	_nnCAsTGnn'
+215         MlyI	GAGTCnnnnn'
+215         PleI	GAGTCnnnn'n_
+225         MlyI	GAGTCnnnnn'
+225         PleI	GAGTCnnnn'n_
+235         MlyI	GAGTCnnnnn'
+235         PleI	GAGTCnnnn'n_
+245         MlyI	GAGTCnnnnn'
+245         PleI	GAGTCnnnn'n_
+255         MlyI	GAGTCnnnnn'
+255         PleI	GAGTCnnnn'n_
+265         MlyI	GAGTCnnnnn'
+265         PleI	GAGTCnnnn'n_
+275         MlyI	GAGTCnnnnn'
+275         PleI	GAGTCnnnn'n_
+285         MlyI	GAGTCnnnnn'
+285         PleI	GAGTCnnnn'n_
+302         HindIII	A'AGCT_T
+305         MlyI	GAGTCnnnnn'
+305         PleI	GAGTCnnnn'n_
+315         MlyI	GAGTCnnnnn'
+315         PleI	GAGTCnnnn'n_
+320         Eco57I	CTGAAGnnnnnnnnnnnnnn_nn'
+320         Eco57MI	CTGrAGnnnnnnnnnnnnnn_nn'
+325         MlyI	GAGTCnnnnn'
+325         PleI	GAGTCnnnn'n_
+335         MlyI	GAGTCnnnnn'
+335         PleI	GAGTCnnnn'n_
+345         MlyI	GAGTCnnnnn'
+345         PleI	GAGTCnnnn'n_
+355         MlyI	GAGTCnnnnn'
+355         PleI	GAGTCnnnn'n_
+365         MlyI	GAGTCnnnnn'
+365         PleI	GAGTCnnnn'n_
+375         MlyI	GAGTCnnnnn'
+375         PleI	GAGTCnnnn'n_
+385         MlyI	GAGTCnnnnn'
+385         PleI	GAGTCnnnn'n_
+403         BsrI	ACTG_Gn'
+403         NotI	GC'GGCC_GC
+403         EaeI	y'GGCC_r
+403         EagI	C'GGCC_G
+406         BsiEI	CG_ry'CG
+407         MlyI	GAGTCnnnnn'
+407         PleI	GAGTCnnnn'n_
+415         TspRI	_nnCAsTGnn'
+417         MlyI	GAGTCnnnnn'
+417         PleI	GAGTCnnnn'n_
+427         MlyI	GAGTCnnnnn'
+427         PleI	GAGTCnnnn'n_
+437         MlyI	GAGTCnnnnn'
+437         PleI	GAGTCnnnn'n_
+447         MlyI	GAGTCnnnnn'
+447         PleI	GAGTCnnnn'n_
+457         MlyI	GAGTCnnnnn'
+457         PleI	GAGTCnnnn'n_
+467         MlyI	GAGTCnnnnn'
+467         PleI	GAGTCnnnn'n_
+477         MlyI	GAGTCnnnnn'
+477         PleI	GAGTCnnnn'n_
+487         MlyI	GAGTCnnnnn'
+487         PleI	GAGTCnnnn'n_
+505         MlyI	GAGTCnnnnn'
+505         PleI	GAGTCnnnn'n_
+508         BsaI	GGTCTCn'nnnn_
+508         BsmAI	GTCTCn'nnnn_
+513         TspRI	_nnCAsTGnn'
+515         MlyI	GAGTCnnnnn'
+515         PleI	GAGTCnnnn'n_
+525         MlyI	GAGTCnnnnn'
+525         PleI	GAGTCnnnn'n_
+535         MlyI	GAGTCnnnnn'
+535         PleI	GAGTCnnnn'n_
+545         MlyI	GAGTCnnnnn'
+545         PleI	GAGTCnnnn'n_
+555         MlyI	GAGTCnnnnn'
+555         PleI	GAGTCnnnn'n_
+565         MlyI	GAGTCnnnnn'
+565         PleI	GAGTCnnnn'n_
+575         MlyI	GAGTCnnnnn'
+575         PleI	GAGTCnnnn'n_
+585         MlyI	GAGTCnnnnn'
+585         PleI	GAGTCnnnn'n_
+596         BsaI	GGTCTCn'nnnn_
+596         BsmAI	GTCTCn'nnnn_
+603         BsrI	ACTG_Gn'
+605         MlyI	GAGTCnnnnn'
+605         PleI	GAGTCnnnn'n_
+613         TspRI	_nnCAsTGnn'
+615         MlyI	GAGTCnnnnn'
+615         PleI	GAGTCnnnn'n_
+620         BpmI	CTGGAGnnnnnnnnnnnnnn_nn'
+620         Eco57MI	CTGrAGnnnnnnnnnnnnnn_nn'
+625         MlyI	GAGTCnnnnn'
+625         PleI	GAGTCnnnn'n_
+635         MlyI	GAGTCnnnnn'
+635         PleI	GAGTCnnnn'n_
+645         MlyI	GAGTCnnnnn'
+645         PleI	GAGTCnnnn'n_
+655         MlyI	GAGTCnnnnn'
+655         PleI	GAGTCnnnn'n_
+665         MlyI	GAGTCnnnnn'
+665         PleI	GAGTCnnnn'n_
+675         MlyI	GAGTCnnnnn'
+675         PleI	GAGTCnnnn'n_
+685         MlyI	GAGTCnnnnn'
+685         PleI	GAGTCnnnn'n_
+696         Hin4I	GAbnnnnnrTCnnnnnnnn_nnnnn'
+702         SalI	G'TCGA_C
+703         BsrI	ACTG_Gn'
+703         AccI	GT'mk_AC
+704         HincII	GTy'rAC
+704         Hpy8I	GTn'nAC
+705         MlyI	GAGTCnnnnn'
+705         PleI	GAGTCnnnn'n_
+713         TspRI	_nnCAsTGnn'
+715         MlyI	GAGTCnnnnn'
+715         PleI	GAGTCnnnn'n_
+725         MlyI	GAGTCnnnnn'
+725         PleI	GAGTCnnnn'n_
+728         Hin4I	GAynnnnnvTCnnnnnnnn_nnnnn'
+735         MlyI	GAGTCnnnnn'
+735         PleI	GAGTCnnnn'n_
+745         MlyI	GAGTCnnnnn'
+745         PleI	GAGTCnnnn'n_
+755         MlyI	GAGTCnnnnn'
+755         PleI	GAGTCnnnn'n_
+765         MlyI	GAGTCnnnnn'
+765         PleI	GAGTCnnnn'n_
+775         MlyI	GAGTCnnnnn'
+775         PleI	GAGTCnnnn'n_
+785         MlyI	GAGTCnnnnn'
+785         PleI	GAGTCnnnn'n_
+
+
+Enzymes that do not cut:
+_________________________________________________________
+AarI, AatII, Acc65I, AclI, AfeI, AflII, AflIII, AgeI, AhdI, AleI, AloI, AloI
+AlwNI, ApaI, ApaLI, AscI, AseI, AsiSI, AvaI, AvrII, BaeI, BaeI, BanI, BanII, BbeI
+BbsI, BbvI, BbvCI, BceAI, BcgI, BcgI, BciVI, BclI, BfrBI, BglI, BglII, BlpI
+Bme1580I, BmgBI, BmtI, BplI, Bpu10I, BpuEI, BsaAI, BsaBI, BsaHI, BsaJI, BsaWI
+BsaXI, BsaXI, BseMII, BseRI, BseYI, BsgI, BsiHKAI, BsiWI, BslI, BsmI, BsmBI, BsmFI
+Bsp1286I, BspCNI, BspEI, BspMI, BsrBI, BsrDI, BsrFI, BsrGI, BssHII, BssSI, BstAPI
+BstBI, BstEII, BstF5I, BstXI, BstZ17I, Bsu36I, BtgI, BtsI, Cac8I, ClaI, DraI
+DraIII, DrdI, EarI, EciI, EcoICRI, EcoNI, EcoO109I, EcoRV, FalI, FauI, FokI, FseI
+FspI, FspAI, HaeII, HgaI, HpaI, HphI, HpyF10VI, KasI, KpnI, MboII, MfeI, MluI
+MmeI, MnlI, MscI, MslI, MspA1I, MwoI, NaeI, NarI, NcoI, NdeI, NgoMIV, NheI, NruI
+NsiI, NspI, PacI, PciI, PflMI, PmeI, PmlI, PpiI, PpiI, PpuMI, PshAI, PsiI, PspOMI
+PsrI, PsrI, PstI, PvuI, PvuII, RsrII, SacI, SacII, SanDI, SapI, SbfI, ScaI, SexAI
+SfaNI, SfcI, SfiI, SfoI, SgrAI, SmaI, SmlI, SnaBI, SpeI, SphI, SrfI, SspI, StuI
+StyI, SwaI, TaqII, TaqII, TatI, TspGWI, Tth111I, XbaI, XcmI, XhoI, XmaI, XmnI
+ZraI

@@ -1,0 +1,155 @@
+BioEdit version 7.2.5 (12/11/2013) Restriction Mapping Utility
+(c)1998,  Tom Hall
+
+restr_circ Restriction Map
+12/5/2026 8:09:31 PM
+300 base pairs
+Circular DNA (the ends are joined)
+Translations:  none
+
+Restriction Enzyme Map:
+
+1       TTCACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACT   80
+1       AAGTGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGA   80
+         MlyI     TspRI        MlyI       MlyI       MlyI       MlyI       MlyI       MlyI      
+          PleI       MlyI       PleI       PleI       PleI       PleI       PleI       PleI      
+                    PleI                                                                  
+                                                                                         
+
+
+81      CATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACT   160
+81      GTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGA   160
+         MlyI       MlyI       MlyI       MlyI       MlyI       MlyI       MlyI       MlyI      
+          PleI       PleI       PleI       PleI       PleI       PleI       PleI       PleI      
+                                                                                         
+
+
+161     CATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACT   240
+161     GTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGA   240
+         MlyI       MlyI       MlyI       MlyI       MlyI       MlyI       MlyI       MlyI      
+          PleI       PleI       PleI       PleI       PleI       PleI       PleI       PleI      
+                                                                                         
+
+
+241     CATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGACTCATACTGGAA   300
+241     GTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACTGAGTATGACCTT   300
+         MlyI      MlyI      MlyI      MlyI      MlyI             ApoI   
+          PleI      PleI      PleI      PleI      PleI             EcoRI   
+                                                                    BsrI   
+                                                                     
+
+
+Restriction table:
+
+Enzyme    Recognition                   frequency  Positions
+__________________________________________________________________________
+ApoI      r'AATT_y                      1          299
+BsrI      ACTG_Gn'                      1          300
+EcoRI     G'AATT_C                      1          299
+MlyI      GAGTCnnnnn'                   29         2, 12, 22, 32, 42, 52, 62, 72
+                                                   82, 92, 102, 112, 122, 132, 142
+                                                   152, 162, 172, 182, 192, 202
+                                                   212, 222, 232, 242, 252, 262
+                                                   272, 282
+PleI      GAGTCnnnn'n_                  29         2, 12, 22, 32, 42, 52, 62, 72
+                                                   82, 92, 102, 112, 122, 132, 142
+                                                   152, 162, 172, 182, 192, 202
+                                                   212, 222, 232, 242, 252, 262
+                                                   272, 282
+TspRI     _nnCAsTGnn'                   1          10
+
+
+Enzymes that cut five or fewer times
+
+Enzyme    Recognition                   frequency  Positions
+__________________________________________________________________________
+ApoI      r'AATT_y                      1          299
+BsrI      ACTG_Gn'                      1          300
+EcoRI     G'AATT_C                      1          299
+TspRI     _nnCAsTGnn'                   1          10
+
+
+Position    Enzyme(s)
+__________________________________________________________________________
+2           MlyI	GAGTCnnnnn'
+2           PleI	GAGTCnnnn'n_
+10          TspRI	_nnCAsTGnn'
+12          MlyI	GAGTCnnnnn'
+12          PleI	GAGTCnnnn'n_
+22          MlyI	GAGTCnnnnn'
+22          PleI	GAGTCnnnn'n_
+32          MlyI	GAGTCnnnnn'
+32          PleI	GAGTCnnnn'n_
+42          MlyI	GAGTCnnnnn'
+42          PleI	GAGTCnnnn'n_
+52          MlyI	GAGTCnnnnn'
+52          PleI	GAGTCnnnn'n_
+62          MlyI	GAGTCnnnnn'
+62          PleI	GAGTCnnnn'n_
+72          MlyI	GAGTCnnnnn'
+72          PleI	GAGTCnnnn'n_
+82          MlyI	GAGTCnnnnn'
+82          PleI	GAGTCnnnn'n_
+92          MlyI	GAGTCnnnnn'
+92          PleI	GAGTCnnnn'n_
+102         MlyI	GAGTCnnnnn'
+102         PleI	GAGTCnnnn'n_
+112         MlyI	GAGTCnnnnn'
+112         PleI	GAGTCnnnn'n_
+122         MlyI	GAGTCnnnnn'
+122         PleI	GAGTCnnnn'n_
+132         MlyI	GAGTCnnnnn'
+132         PleI	GAGTCnnnn'n_
+142         MlyI	GAGTCnnnnn'
+142         PleI	GAGTCnnnn'n_
+152         MlyI	GAGTCnnnnn'
+152         PleI	GAGTCnnnn'n_
+162         MlyI	GAGTCnnnnn'
+162         PleI	GAGTCnnnn'n_
+172         MlyI	GAGTCnnnnn'
+172         PleI	GAGTCnnnn'n_
+182         MlyI	GAGTCnnnnn'
+182         PleI	GAGTCnnnn'n_
+192         MlyI	GAGTCnnnnn'
+192         PleI	GAGTCnnnn'n_
+202         MlyI	GAGTCnnnnn'
+202         PleI	GAGTCnnnn'n_
+212         MlyI	GAGTCnnnnn'
+212         PleI	GAGTCnnnn'n_
+222         MlyI	GAGTCnnnnn'
+222         PleI	GAGTCnnnn'n_
+232         MlyI	GAGTCnnnnn'
+232         PleI	GAGTCnnnn'n_
+242         MlyI	GAGTCnnnnn'
+242         PleI	GAGTCnnnn'n_
+252         MlyI	GAGTCnnnnn'
+252         PleI	GAGTCnnnn'n_
+262         MlyI	GAGTCnnnnn'
+262         PleI	GAGTCnnnn'n_
+272         MlyI	GAGTCnnnnn'
+272         PleI	GAGTCnnnn'n_
+282         MlyI	GAGTCnnnnn'
+282         PleI	GAGTCnnnn'n_
+299         ApoI	r'AATT_y
+299         EcoRI	G'AATT_C
+300         BsrI	ACTG_Gn'
+
+
+Enzymes that do not cut:
+_________________________________________________________
+AarI, AatII, AccI, Acc65I, AclI, AfeI, AflII, AflIII, AgeI, AhdI, AleI, AloI, AloI
+AlwI, AlwNI, ApaI, ApaLI, AscI, AseI, AsiSI, AvaI, AvrII, BaeI, BaeI, BamHI, BanI
+BanII, BbeI, BbsI, BbvI, BbvCI, BceAI, BcgI, BcgI, BciVI, BclI, BfrBI, BglI, BglII
+BlpI, Bme1580I, BmgBI, BmrI, BmtI, BplI, BpmI, Bpu10I, BpuEI, BsaI, BsaAI, BsaBI
+BsaHI, BsaJI, BsaWI, BsaXI, BsaXI, BseMII, BseRI, BseYI, BsgI, BsiEI, BsiHKAI
+BsiWI, BslI, BsmI, BsmAI, BsmBI, BsmFI, Bsp1286I, BspCNI, BspEI, BspHI, BspMI
+BsrBI, BsrDI, BsrFI, BsrGI, BssHII, BssSI, BstAPI, BstBI, BstEII, BstF5I, BstXI
+BstYI, BstZ17I, Bsu36I, BtgI, BtsI, Cac8I, ClaI, DraI, DraIII, DrdI, EaeI, EagI
+EarI, EciI, Eco57I, EcoICRI, Eco57MI, EcoNI, EcoO109I, EcoRV, FalI, FauI, FokI
+FseI, FspI, FspAI, HaeII, HgaI, Hin4I, Hin4I, HincII, HindIII, HpaI, HphI, Hpy8I
+Hpy188III, HpyF10VI, KasI, KpnI, MboII, MfeI, MluI, MmeI, MnlI, MscI, MslI, MspA1I
+MwoI, NaeI, NarI, NcoI, NdeI, NgoMIV, NheI, NlaIV, NotI, NruI, NsiI, NspI, PacI
+PciI, PflMI, PmeI, PmlI, PpiI, PpiI, PpuMI, PshAI, PsiI, PspOMI, PsrI, PsrI, PstI
+PvuI, PvuII, RsrII, SacI, SacII, SalI, SanDI, SapI, SbfI, ScaI, SexAI, SfaNI, SfcI
+SfiI, SfoI, SgrAI, SmaI, SmlI, SnaBI, SpeI, SphI, SrfI, SspI, StuI, StyI, SwaI
+TaqII, TaqII, TatI, TspDTI, TspGWI, Tth111I, XbaI, XcmI, XhoI, XmaI, XmnI, ZraI

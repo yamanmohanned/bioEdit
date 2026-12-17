@@ -1,0 +1,55 @@
+BioEdit clustalw run log.
+Run date: Dec 05, 2026
+Run start time: 08:18:00 pm
+
+Number of selected sequences: 8
+Longest input sequence:  211 residues
+Output file: E:\BioEditAnalysis\sandbox\BioEdit\Temp\~fasta_120526_201800.tmp
+
+seq 1: array pos: 1: amino acids: renamed to 0000000000 from seq00
+seq 2: array pos: 2: amino acids: renamed to 0000000001 from seq01
+seq 3: array pos: 3: amino acids: renamed to 0000000002 from seq02
+seq 4: array pos: 4: amino acids: renamed to 0000000003 from seq03
+seq 5: array pos: 5: amino acids: renamed to 0000000004 from seq04
+seq 6: array pos: 6: amino acids: renamed to 0000000005 from seq05
+seq 7: array pos: 7: amino acids: renamed to 0000000006 from seq06
+seq 8: array pos: 8: amino acids: renamed to 0000000007 from seq07
+
+Output file E:\BioEditAnalysis\sandbox\BioEdit\Temp\~fasta_120526_201800.tmp written: 1724 bytes.
+Creating output file: E:\BioEditAnalysis\sandbox\BioEdit\Temp\~align_120526_201800.tmp.
+Output file: E:\BioEditAnalysis\sandbox\BioEdit\Temp\~align_120526_201800.tmp created.
+This file is created to allow retrieval of short file name: E:\BioEditAnalysis\sandbox\BioEdit\Temp\~align_120526_201800.tmp for DOS command line call.
+Constructing command line for launch of clustalw in DOS.
+Ready to run clustalw.
+Launching method runClustal(1, E:\BioEditAnalysis\sandbox\BioEdit\Temp\~fasta_120526_201800.tmp, E:\BioEditAnalysis\sandbox\BioEdit\Temp\~align_120526_201800.tmp, /infile=E:\BioEditAnalysis\sandbox\BioEdit\Temp\~fasta_120526_201800.tmp
+/outfile=E:\BioEditAnalysis\sandbox\BioEdit\Temp\~align_120526_201800.tmp
+/output=PIR
+/align
+/bootstrap=1000, 1701520);
+
+Entered method "runClustal" successfully.
+Launching clustalw now: Dec 05, 2026, 08:18:09 pm
+Command: spawnl(spawnl(P_WAIT, (startDir+AnsiString("\apps\clustalw.exe")).c_str(), ("@"+clusParmFile).c_str(), NULL);
+startDir = E:\BioEditAnalysis\sandbox\BioEdit
+clustalw application file at E:\BioEditAnalysis\sandbox\BioEdit\apps\clustalw.exe
+command line parameters in file E:\BioEditAnalysis\sandbox\BioEdit\Temp\clusParm_120526_201800.txt
+
+IF THIS LOG FILE STOPS HERE CLUSTALW DID NOT RETURN EXECUTION TO BIOEDIT!
+
+Clustalw terminated.  Execution of BioEdit resumed: Dec 05, 2026: 08:18:09 pm
+Calling method getClustalOutput(1, tempOutFile, doClustalFormat, &logFos);
+tempOutFile = E:\BioEditAnalysis\sandbox\BioEdit\Temp\~align_120526_201800.tmp
+doClustalFormat = 0
+&logFos = 1701520
+
+Loading output file: E:\BioEditAnalysis\sandbox\BioEdit\Temp\~align_120526_201800.tmp
+Output file appears to be 2088 bytes long.
+Creating new alignment document
+Document number returned to control form upon request for new document: 5.
+Sorting output to match input sequence order.
+Output sorted.
+Updating sequence information for new alignment document.
+Sequence information updated.
+getClustalOutput method returned.
+
+ClustalW routing finished at Dec 05, 2026: 08:18:10 pm

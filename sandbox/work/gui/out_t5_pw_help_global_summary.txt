@@ -1,0 +1,10 @@
+ 
+Pairwise Alignment
+Sequence 1: help_a
+Sequence 2: help_b
+Optimal Global aligment
+Alignment score: 5
+ 
+Identities:   0.2500000
+Similarities: 0.5000000
+Similarity Matrix: BLOSUM62

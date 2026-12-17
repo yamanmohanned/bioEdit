@@ -1,0 +1,40 @@
+LOCUS       TESTPLASMID              200 bp    DNA     circular SYN 05-DEC-2026
+DEFINITION  Synthetic circular test construct with split features.
+TITLE       Synthetic circular test construct with split features.
+ACCESSION   TEST00001
+VERSION     TEST00001.2  GI:999999
+KEYWORDS    synthetic; audit.
+SOURCE      synthetic DNA construct
+  ORGANISM  synthetic DNA construct
+            other sequences; artificial sequences.
+REFERENCE   1  (bases 1 to 200)
+  AUTHORS   Test,A.
+  TITLE     Synthetic record
+  JOURNAL   Unpublished
+COMMENT     Line one of comment.
+            Line two of comment.
+FEATURES             Location/Qualifiers
+     source          1..200
+                     /organism="synthetic DNA construct"
+                     /mol_type="other DNA"
+     gene            10..120
+                     /gene="tstA"
+     CDS             join(10..39,61..120)
+                     /gene="tstA"
+                     /codon_start=1
+                     /transl_table=11
+                     /product="test protein A"
+                     /translation="MXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+     misc_feature    complement(130..160)
+                     /note="reverse strand element"
+     misc_feature    join(190..200,1..8)
+                     /note="spans the origin"
+     misc_feature    <165..>180
+                     /note="partial ends"
+ORIGIN
+
+        1 atggttgtaa tgggccgctg aaagggtgcc cgatagatgg ccattgtaat gggccgctga
+       61 aagggtgccc gatagatggc cattgtaatg ggccgctgaa agggtgcccg atagatggcc
+      121 attgtaatgg gccgctgaaa gggtgcccga tagatggcca ttgtaatggg ccgctgaaag
+      181 ggtgcccgat agatggc
+//
