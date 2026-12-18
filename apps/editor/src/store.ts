@@ -638,18 +638,21 @@ function requestId(): string {
   return `ui-${Date.now().toString(36)}-${(++requestCounter).toString(36)}`;
 }
 
-export async function confirmPreview(caseId: string): Promise<void> {
+/** True when the change was written. On failure the draft, the preview and the focus stay where they are. */
+export async function confirmPreview(caseId: string): Promise<boolean> {
   const s = store.state.sessions[caseId];
-  if (!s?.preview) return;
+  if (!s?.preview) return false;
   store.patchSession(caseId, { status: 'Saving…' });
   try {
     const r = await api<CommitResult>('edit.commit', { caseId, requestId: requestId(), previewId: s.preview.previewId, baseRevision: s.summary.revision });
     await applyResult(caseId, r, true);
     store.patchSession(caseId, { draft: null, preview: null, error: null });
+    return true;
   } catch (e) {
     const err = errorOf(e);
     // The draft stays visible so nothing typed is lost; the status says plainly that nothing was saved.
     store.patchSession(caseId, { error: err, status: err.code === 'STORAGE_FAILED' ? 'Save failed' : 'Not saved' });
+    return false;
   }
 }
 

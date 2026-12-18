@@ -40,7 +40,7 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      if (s.preview) void confirmPreview(s.caseId).then(() => focusGrid());
+      if (s.preview) void confirmPreview(s.caseId).then((ok) => { if (ok) focusGrid(); });
       else void requestPreview(s.caseId);
     } else if (e.key === 'Escape') {
       e.preventDefault();
@@ -104,7 +104,7 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
         {!s.preview ? (
           <button type="button" className="primary" onClick={() => void requestPreview(s.caseId)} data-testid="preview">Review change <kbd>Enter</kbd></button>
         ) : (
-          <button type="button" className="primary" onClick={() => void confirmPreview(s.caseId).then(() => focusGrid())} data-testid="confirm">Confirm change <kbd>Enter</kbd></button>
+          <button type="button" className="primary" onClick={() => void confirmPreview(s.caseId).then((ok) => { if (ok) focusGrid(); })} data-testid="confirm">Confirm change <kbd>Enter</kbd></button>
         )}
         <button type="button" onClick={() => { cancelDraft(s.caseId); focusGrid(); }} data-testid="cancel">Cancel <kbd>Esc</kbd></button>
       </div>

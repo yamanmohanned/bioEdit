@@ -121,7 +121,8 @@ table.t th, table.t td { text-align: left; padding: .2rem .4rem; border-bottom: 
 .hist li { border-bottom: 1px solid var(--grid); padding: .4rem 0; }
 .hist li.head { border-left: 4px solid var(--teal); padding-left: .5rem; }
 .hist li.off { opacity: .8; }
-.toasts { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); display: flex; flex-direction: column; gap: .4rem; z-index: 40; max-width: 94vw; }
+/* Top, under the strip: the inspector at the bottom is where the person reads a preview and decides, so nothing floats over it. */
+.toasts { position: fixed; left: 50%; top: calc(44px + .4rem); transform: translateX(-50%); display: flex; flex-direction: column; gap: .4rem; z-index: 40; max-width: min(40rem, 94vw); pointer-events: none; }
 .toast { background: var(--ink); color: var(--paper); padding: .5rem .8rem; border-radius: 6px; box-shadow: var(--shadow); }
 .toast.error { border-left: 6px solid var(--danger); }
 .pill { display: inline-block; font-size: .72rem; border: 1px solid currentColor; border-radius: 10px; padding: 0 .45em; color: var(--faint); }

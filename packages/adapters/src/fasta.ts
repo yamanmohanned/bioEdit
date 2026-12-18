@@ -53,6 +53,7 @@ class IssueList {
  * and the safe next step. Bytes, not text, are read so that a bad byte is located exactly.
  */
 function sniffOtherFormat(buf: Buffer, pos: number): { name: string; note: string } | null {
+  if (buf.subarray(pos, pos + 4).toString('latin1') === '.scf') return { name: 'an SCF trace file', note: 'Trace files are not supported in this release, so no trace is shown and no called bases are read from it.' };
   if (buf.subarray(pos, pos + 4).toString('latin1') === 'ABIF') return { name: 'an ABI trace file (ABIF)', note: 'Trace files are not supported in this release, so no trace is shown and no called bases are read from it.' };
   let i = pos;
   while (i < buf.length && (buf[i] === 0x0a || buf[i] === 0x0d || buf[i] === 0x20 || buf[i] === 0x09)) i++;
@@ -61,6 +62,12 @@ function sniffOtherFormat(buf: Buffer, pos: number): { name: string; note: strin
   if (head.startsWith('LOCUS')) return { name: 'a GenBank record', note: 'GenBank is not supported in this release; annotations would be lost.' };
   if (head.toUpperCase().startsWith('#NEXUS')) return { name: 'a NEXUS file', note: 'NEXUS is not supported in this release.' };
   if (head.toUpperCase().startsWith('CLUSTAL')) return { name: 'a Clustal alignment', note: 'Clustal is not supported in this release.' };
+  if (head.startsWith('ID   ')) return { name: 'an EMBL record', note: 'EMBL is not supported in this release; annotations would be lost.' };
+  if (head.startsWith('PileUp') || head.startsWith('!!NA_MULTI') || head.startsWith('!!AA_MULTI')) return { name: 'an MSF alignment', note: 'MSF is not supported in this release.' };
+  if (head.startsWith('# STOCKHOLM')) return { name: 'a Stockholm alignment', note: 'Stockholm is not supported in this release.' };
+  if (head.startsWith('##gff')) return { name: 'a GFF file', note: 'GFF holds features, not sequence records, and is not supported in this release.' };
+  if (/^>(P1|F1|DL|DC|RL|RC|N3|N1|XX);/.test(head)) return { name: 'an NBRF/PIR file', note: 'NBRF/PIR is not supported in this release; its description lines would be lost.' };
+  if (/^\d+[ \t]+\d+[ \t]*(\r|\n|$)/.test(buf.toString('latin1', i, i + 40))) return { name: 'a PHYLIP file (the first line holds two counts)', note: 'PHYLIP is not supported in this release; its names are limited to ten characters.' };
   return null;
 }
 

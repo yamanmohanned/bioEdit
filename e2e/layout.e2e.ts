@@ -84,3 +84,27 @@ describe('review strip at 1366 x 768', () => {
     });
   }
 });
+
+describe('notices', () => {
+  for (const scale of [1, 2]) {
+    it(`a notice never floats over the inspector, where a preview is read and decided (text ${scale * 100}%)`, async () => {
+      const s = await open(scale);
+      // the product's own notice container, with a long error-style message of the kind it shows
+      const r = await s.page.evaluate(() => {
+        const host = document.querySelector('[data-testid=toasts]')!;
+        const el = document.createElement('div');
+        el.className = 'toast error';
+        el.textContent = 'Save failed. The change was not applied and the case is unchanged. Your entry is still on screen. Free disk space or try again.';
+        host.appendChild(el);
+        const t = el.getBoundingClientRect();
+        const i = document.querySelector('.inspector')!.getBoundingClientRect();
+        return { toastBottom: t.bottom, toastTop: t.top, toastLeft: t.left, toastRight: t.right, inspectorTop: i.top, w: window.innerWidth };
+      });
+      expect(r.toastBottom).toBeLessThanOrEqual(r.inspectorTop);
+      expect(r.toastTop).toBeGreaterThanOrEqual(44);
+      expect(r.toastLeft).toBeGreaterThanOrEqual(0);
+      expect(r.toastRight).toBeLessThanOrEqual(r.w);
+      await s.close();
+    });
+  }
+});
