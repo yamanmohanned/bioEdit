@@ -1,7 +1,7 @@
 :root {
   --paper: #F7F8F6; --bg2: #ECEFEA; --ink: #172625; --faint: #4F5F5C; --grid: #D3D9D4; --teal: #00685F; --amber: #895100;
   --gap: #5E6B68; --sym-a: #1A6B3A; --sym-c: #1F4E9C; --sym-g: #6B3FA0; --sym-t: #A32B1B; --sel-fill: rgba(0,104,95,.16);
-  --band: rgba(23,38,37,.045); --dim: #8E9895; --danger: #A32B1B; --ok: #1A6B3A; --panel: #FFFFFF; --line: #C6CEC9;
+  --band: rgba(23,38,37,.045); --dim: #858F8C; --danger: #A32B1B; --ok: #1A6B3A; --panel: #FFFFFF; --line: #C6CEC9;
   --focus: #00685F; --on-teal: #FFFFFF; --shadow: 0 8px 28px rgba(23,38,37,.18);
   --rem: 14px;
   color-scheme: light;
@@ -71,7 +71,7 @@ bdi { unicode-bidi: isolate; }
 .srcrow { display: flex; flex: none; border-bottom: 1px solid var(--line); background: var(--bg2); }
 .srcrow .srcpin { flex: 1; min-width: 0; overflow: hidden; background: var(--paper); border-left: 0; }
 .srcrow .srcpin canvas { display: block; }
-.inspector { flex: none; height: min(11.5rem, 38vh); border-top: 1px solid var(--line); background: var(--panel); overflow: auto; display: flex; flex-direction: row; min-height: 0; }
+.inspector { flex: none; height: min(max(11.5rem, 24vh), 38vh, 18rem); border-top: 1px solid var(--line); background: var(--panel); overflow: auto; display: flex; flex-direction: row; min-height: 0; }
 .insp-sec { padding: .6rem .75rem; flex: 1 1 0; border-right: 1px solid var(--grid); overflow: auto; min-width: 0; }
 .sec-selection { flex: .8 1 0; }
 .sec-edit { flex: 2.2 1 0; }
@@ -131,3 +131,10 @@ table.t th, table.t td { text-align: left; padding: .2rem .4rem; border-bottom: 
 .cmdlist { list-style: none; margin: .4rem 0 0; padding: 0; max-height: 50vh; overflow: auto; }
 .cmdlist button { width: 100%; text-align: left; display: flex; justify-content: space-between; border-color: transparent; }
 .cmdlist button[aria-selected=true] { background: var(--sel-fill); border-color: var(--teal); }
+
+/* Reduced motion: nothing moves, scrolls smoothly or fades when the system asks for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+/* Sequence cells, rulers and sequence text always run left to right, whatever the language of the labels. */
+.scroller, .ruler, .overview, .srcrow, .mono { direction: ltr; unicode-bidi: isolate; }

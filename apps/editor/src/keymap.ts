@@ -1,0 +1,103 @@
+/**
+ * Shortcuts for commands. The binding of a command can be changed by the person; keys that act inside the grid
+ * (arrows, Enter, Escape, typing a symbol) are fixed and listed separately in the keyboard panel, because letting
+ * them move would make typing symbols or leaving a draft unreliable.
+ */
+export interface Bindable { id: string; label: string; key: string }
+
+export const BINDABLE: Bindable[] = [
+  { id: 'open', label: 'Open a file', key: 'Ctrl+O' },
+  { id: 'goto', label: 'Go to a position', key: 'Ctrl+G' },
+  { id: 'search', label: 'Search', key: 'Ctrl+F' },
+  { id: 'history', label: 'Show history', key: 'Ctrl+H' },
+  { id: 'bookmarks', label: 'Bookmarks', key: 'Ctrl+B' },
+  { id: 'next-review', label: 'Next place to review', key: 'F8' },
+  { id: 'prev-review', label: 'Previous place to review', key: 'Shift+F8' },
+  { id: 'undo', label: 'Undo', key: 'Ctrl+Z' },
+  { id: 'redo', label: 'Redo', key: 'Ctrl+Y' },
+  { id: 'export', label: 'Export aligned FASTA…', key: 'Ctrl+E' },
+  { id: 'back', label: 'Back to the previous location', key: 'Alt+Left' },
+  { id: 'commands', label: 'Command search', key: 'Ctrl+K' },
+  { id: 'close-tab', label: 'Close the tab', key: 'Ctrl+W' },
+  { id: 'zoom-in', label: 'Zoom in', key: 'Ctrl+=' },
+  { id: 'zoom-out', label: 'Zoom out', key: 'Ctrl+-' },
+  { id: 'zoom-reset', label: 'Zoom to 100%', key: 'Ctrl+0' },
+];
+
+export type Overrides = Record<string, string>;
+
+const NAMES: Record<string, string> = { ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', ' ': 'Space', '+': '=' };
+const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'AltGraph', 'CapsLock']);
+
+/** The binding a key event stands for, e.g. "Ctrl+Shift+F8", or null while only a modifier is held. */
+export function eventBinding(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }): string | null {
+  if (MODIFIER_KEYS.has(e.key)) return null;
+  let key = NAMES[e.key] ?? e.key;
+  if (key.length === 1) key = key.toUpperCase();
+  const parts: string[] = [];
+  if (e.ctrlKey || e.metaKey) parts.push('Ctrl');
+  if (e.altKey) parts.push('Alt');
+  // Shift only counts for named keys: Shift+= is "+", which is the same key as Ctrl+= for zooming.
+  if (e.shiftKey && (key.length > 1)) parts.push('Shift');
+  parts.push(key);
+  return parts.join('+');
+}
+
+export function effectiveBindings(overrides: Overrides): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const b of BINDABLE) out[b.id] = overrides[b.id] ?? b.key;
+  return out;
+}
+
+/** binding → command id. */
+export function lookup(overrides: Overrides): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const [id, key] of Object.entries(effectiveBindings(overrides))) m.set(key, id);
+  return m;
+}
+
+/** Why a binding cannot be used, or null when it can. */
+export function refusal(binding: string, forId: string, overrides: Overrides): string | null {
+  const parts = binding.split('+');
+  const key = parts[parts.length - 1] as string;
+  const hasMod = parts.includes('Ctrl') || parts.includes('Alt');
+  const isFunction = /^F([1-9]|1[0-2])$/.test(key);
+  if (['Escape', 'Tab', 'Enter'].includes(key)) return `${key} keeps its fixed job (cancel a draft, move between controls, start editing).`;
+  if (!hasMod && !isFunction) return 'Use Ctrl or Alt with the key, or a function key, so typing symbols is never taken over.';
+  if (hasMod && key === 'Tab') return 'Ctrl+Tab switches tabs.';
+  if (parts.length === 2 && parts[0] === 'Ctrl' && ['C', 'V', 'X', 'A'].includes(key)) return `Ctrl+${key} is used for text in fields.`;
+  const owner = [...lookup(overrides).entries()].find(([k, id]) => k === binding && id !== forId);
+  if (owner) {
+    const label = BINDABLE.find((b) => b.id === owner[1])?.label ?? owner[1];
+    return `${binding} already runs "${label}". Change that shortcut first; nothing was reassigned.`;
+  }
+  return null;
+}
+
+/** The overrides after assigning `binding` to `id`; a binding equal to the default removes the override. */
+export function assign(overrides: Overrides, id: string, binding: string): Overrides {
+  const next = { ...overrides };
+  const def = BINDABLE.find((b) => b.id === id)?.key;
+  if (def === binding) delete next[id];
+  else next[id] = binding;
+  return next;
+}
+
+/** Only known commands and well-formed bindings survive loading from storage. */
+export function sanitize(raw: unknown): Overrides {
+  const out: Overrides = {};
+  if (!raw || typeof raw !== 'object') return out;
+  const known = new Set(BINDABLE.map((b) => b.id));
+  for (const [id, key] of Object.entries(raw as Record<string, unknown>)) {
+    if (known.has(id) && typeof key === 'string' && /^((Ctrl|Alt|Shift)\+)*[A-Za-z0-9=\-\[\];',./`\\ ]+$|^((Ctrl|Alt|Shift)\+)*(F([1-9]|1[0-2])|Left|Right|Up|Down|Home|End|PageUp|PageDown|Insert|Delete|Space)$/.test(key) && key.length < 24) out[id] = key;
+  }
+  // an override that collides with another command's binding is dropped rather than letting two commands share a key
+  const seen = new Set<string>();
+  const eff = effectiveBindings(out);
+  for (const id of Object.keys(out)) {
+    const key = eff[id] as string;
+    if (seen.has(key) || Object.entries(eff).some(([other, k]) => other !== id && k === key && !(other in out))) delete out[id];
+    seen.add(key);
+  }
+  return out;
+}

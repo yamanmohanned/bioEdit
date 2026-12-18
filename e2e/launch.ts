@@ -109,3 +109,36 @@ export function networkAttempts(netlogPath: string): string[] {
   }
   return [...out];
 }
+
+/** Open a FASTA file through the real dialogs as a DNA alignment. */
+export async function openAligned(s: Session, path: string): Promise<void> {
+  await queueOpen(s, [path]);
+  if (await s.page.getByTestId('empty-open').count()) await s.page.getByTestId('empty-open').click();
+  else await s.page.getByTestId('open-file').click();
+  await s.page.getByTestId('alpha-dna').check();
+  await s.page.getByTestId('import-confirm').click();
+  await s.page.getByTestId('sequence-grid').waitFor();
+  await s.page.waitForTimeout(250);
+}
+
+/** A reader for the expected values of the tests. It does not share code with the product's parser. */
+export function parseFastaForTest(text: string): { names: string[]; rows: string[] } {
+  const names: string[] = [];
+  const rows: string[] = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (line.startsWith('>')) { names.push(line.slice(1)); rows.push(''); }
+    else if (line.length > 0) rows[rows.length - 1] += line.trim();
+  }
+  return { names, rows };
+}
+
+/** Page-relative centre of the cell at (row, col) given the grid element's current scroll. */
+export async function clickCell(page: Page, row: number, col: number): Promise<void> {
+  const p = await cellPoint(page, row, col);
+  await page.mouse.click(p.x, p.y);
+}
+
+/** Wait until the grid has drawn the current scroll position (two animation frames). */
+export async function settled(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
+}

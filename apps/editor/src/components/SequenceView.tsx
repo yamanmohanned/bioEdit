@@ -235,6 +235,19 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const sel = s.sel;
   const marks = marksOf(s);
   const readText = s.readout?.text ?? '';
+  // What assistive technology hears for the active cell: record, column, ungapped position, value, selection, review state.
+  const activeCellText = (() => {
+    if (!sel || selRow < 0) return '';
+    const rec = s.summary.records[selRow];
+    const parts = [`Record ${selRow + 1} of ${rows}, ${rec?.header ?? ''}`, readText];
+    if (sel.colEnd > sel.col) parts.push(`Selection covers alignment columns ${sel.col + 1} to ${sel.colEnd + 1}`);
+    if (s.readout?.ambiguous) parts.push('Ambiguous symbol, kept as it is');
+    for (const it of s.review) {
+      if (it.recordId !== sel.recordId || !it.alignment) continue;
+      if (sel.col >= it.alignment.start && sel.col < Math.max(it.alignment.end, it.alignment.start + 1)) parts.push(`Review: ${it.title}, ${it.status}`);
+    }
+    return parts.join('. ');
+  })();
 
   const markCount = marks.length;
   return (
@@ -281,6 +294,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
             aria-label={`Sequence grid, ${rows} records, ${cols} alignment columns`}
             aria-rowcount={rows}
             aria-colcount={cols}
+            aria-activedescendant={sel && selRow >= 0 ? 'active-cell' : undefined}
             data-testid="sequence-grid"
             data-cell-w={m.cellW}
             data-cell-h={m.cellH}
@@ -302,7 +316,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
             {/* The focused cell, exposed to assistive technology without mirroring the whole grid. */}
             {sel && selRow >= 0 ? (
               <div role="row" aria-rowindex={selRow + 1} className="sr">
-                <div role="gridcell" aria-colindex={sel.col + 1} aria-selected="true">{readText}</div>
+                <div role="gridcell" id="active-cell" aria-colindex={sel.col + 1} aria-selected="true" data-testid="active-cell">{activeCellText}</div>
               </div>
             ) : null}
           </div>

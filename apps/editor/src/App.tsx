@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   activeSession, beginDraft, cancelDraft, closeTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, pushNav,
   openCase, requestScroll, select, setPanel, setZoom, store, switchTab, useStore, loadProviders, runReview, pickAndPreview,
@@ -9,6 +9,7 @@ import { Inspector, focusGrid } from './components/Inspector';
 import { BatchDialog, ExportDialog, GotoDialog, ImportDialog } from './components/Dialogs';
 import { BookmarksPanel, ChecksDialog, CommandPalette, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
 import type { Command } from './components/Panels';
+import { effectiveBindings, eventBinding, lookup } from './keymap';
 import { EmptyState, FatalScreen, Toasts, TopStrip } from './components/Shell';
 
 function isTyping(t: EventTarget | null): boolean {
@@ -30,6 +31,10 @@ export function App() {
   const importing = useStore((x) => x.importing);
   const batch = useStore((x) => x.batch);
   const exporting = useStore((x) => x.exporting);
+  const keymap = useStore((x) => x.settings.keymap);
+  const bindings = useMemo(() => effectiveBindings(keymap), [keymap]);
+  const lookupRef = useRef(lookup(keymap));
+  lookupRef.current = lookup(keymap);
   const [columns, setColumns] = useState(0);
   const ready = useCallback((c: number) => setColumns(c), []);
 
@@ -80,25 +85,29 @@ export function App() {
   }, []);
 
   const commands: Command[] = useMemo(() => [
-    { id: 'open', label: 'Open a file', keys: 'Ctrl+O', run: () => runCommand('open') },
-    { id: 'goto', label: 'Go to a position', keys: 'Ctrl+G', run: () => runCommand('goto'), enabled: !!s },
-    { id: 'search', label: 'Search', keys: 'Ctrl+F', run: () => runCommand('search'), enabled: !!s },
-    { id: 'history', label: 'Show history', keys: 'Ctrl+H', run: () => runCommand('history'), enabled: !!s },
-    { id: 'next-review', label: 'Next place to review', keys: 'F8', run: () => runCommand('next-review'), enabled: !!s },
-    { id: 'prev-review', label: 'Previous place to review', keys: 'Shift+F8', run: () => runCommand('prev-review'), enabled: !!s },
+    { id: 'open', label: 'Open a file', run: () => runCommand('open') },
+    { id: 'goto', label: 'Go to a position', run: () => runCommand('goto'), enabled: !!s },
+    { id: 'search', label: 'Search', run: () => runCommand('search'), enabled: !!s },
+    { id: 'history', label: 'Show history', run: () => runCommand('history'), enabled: !!s },
+    { id: 'next-review', label: 'Next place to review', run: () => runCommand('next-review'), enabled: !!s },
+    { id: 'prev-review', label: 'Previous place to review', run: () => runCommand('prev-review'), enabled: !!s },
     { id: 'run-checks', label: 'Review places in this case…', run: () => runCommand('run-checks'), enabled: !!s },
-    { id: 'undo', label: 'Undo', keys: 'Ctrl+Z', run: () => runCommand('undo'), enabled: !!s },
-    { id: 'redo', label: 'Redo', keys: 'Ctrl+Y', run: () => runCommand('redo'), enabled: !!s },
-    { id: 'export', label: 'Export aligned FASTA…', keys: 'Ctrl+E', run: () => runCommand('export'), enabled: !!s },
+    { id: 'undo', label: 'Undo', run: () => runCommand('undo'), enabled: !!s },
+    { id: 'redo', label: 'Redo', run: () => runCommand('redo'), enabled: !!s },
+    { id: 'export', label: 'Export aligned FASTA…', run: () => runCommand('export'), enabled: !!s },
     { id: 'export-original', label: 'Export a copy of the original…', run: () => runCommand('export-original'), enabled: !!s },
     { id: 'export-report', label: 'Export a change report…', run: () => runCommand('export-report'), enabled: !!s },
-    { id: 'bookmarks', label: 'Bookmarks', keys: 'Ctrl+B', run: () => runCommand('bookmarks'), enabled: !!s },
+    { id: 'bookmarks', label: 'Bookmarks', run: () => runCommand('bookmarks'), enabled: !!s },
     { id: 'changes', label: 'List changes against the original', run: () => runCommand('changes'), enabled: !!s },
     { id: 'text', label: 'Plain text view', run: () => runCommand('text'), enabled: !!s },
-    { id: 'back', label: 'Back to the previous location', keys: 'Alt+Left', run: () => runCommand('back'), enabled: !!s },
+    { id: 'back', label: 'Back to the previous location', run: () => runCommand('back'), enabled: !!s },
     { id: 'switcher', label: 'Switch case', run: () => runCommand('switcher') },
+    { id: 'close-tab', label: 'Close the tab', run: () => runCommand('close-tab'), enabled: !!s },
+    { id: 'zoom-in', label: 'Zoom in', run: () => runCommand('zoom-in'), enabled: !!s },
+    { id: 'zoom-out', label: 'Zoom out', run: () => runCommand('zoom-out'), enabled: !!s },
+    { id: 'zoom-reset', label: 'Zoom to 100%', run: () => runCommand('zoom-reset'), enabled: !!s },
     { id: 'help', label: 'Keyboard shortcuts', run: () => runCommand('help') },
-  ], [s, runCommand]);
+  ].map((c) => ({ ...c, keys: bindings[c.id] })), [s, runCommand, bindings]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -106,34 +115,27 @@ export function App() {
       const mod = e.ctrlKey || e.metaKey;
       const typing = isTyping(e.target);
       const key = e.key;
-      if (mod && !e.altKey) {
-        const k = key.toLowerCase();
-        const map: Record<string, string> = { o: 'open', e: 'export', k: 'commands', g: 'goto', f: 'search', h: 'history', b: 'bookmarks', w: 'close-tab' };
-        if (map[k] && !(typing && (k === 'f' || k === 'g' || k === 'b' || k === 'h') && false)) {
-          if (!cur && !['open', 'commands'].includes(map[k] as string)) return;
-          e.preventDefault();
-          runCommand(map[k] as string);
-          return;
-        }
-        if ((k === 'z' || k === 'y') && !typing) {
-          e.preventDefault();
-          runCommand(k === 'y' || e.shiftKey ? 'redo' : 'undo');
-          return;
-        }
-        if (key === '=' || key === '+') { e.preventDefault(); runCommand('zoom-in'); return; }
-        if (key === '-') { e.preventDefault(); runCommand('zoom-out'); return; }
-        if (key === '0') { e.preventDefault(); runCommand('zoom-reset'); return; }
-        if (key === 'Tab' && cur) {
-          e.preventDefault();
-          const tabs = store.state.tabs;
-          const i = tabs.indexOf(cur.caseId);
-          const n = tabs[(i + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length];
-          if (n) switchTab(n);
-          return;
-        }
+      const binding = eventBinding(e);
+      const found = binding ? lookupRef.current.get(binding) : undefined;
+      if (found) {
+        // Ctrl+Shift+Z has always meant redo when Ctrl+Z is undo.
+        const cmd = found === 'undo' && e.shiftKey && binding === 'Ctrl+Z' ? 'redo' : found;
+        // In a text field Ctrl+Z belongs to the field: it takes back the draft text first. Only when focus is back in
+        // the editor does it reach the committed history, and only once (the window has no menu to handle it as well).
+        if ((cmd === 'undo' || cmd === 'redo') && typing) return;
+        if (!cur && !['open', 'commands', 'help', 'switcher'].includes(cmd)) return;
+        e.preventDefault();
+        runCommand(cmd);
+        return;
       }
-      if (key === 'F8' && cur) { e.preventDefault(); runCommand(e.shiftKey ? 'prev-review' : 'next-review'); return; }
-      if (e.altKey && key === 'ArrowLeft' && cur) { e.preventDefault(); runCommand('back'); return; }
+      if (mod && !e.altKey && key === 'Tab' && cur) {
+        e.preventDefault();
+        const tabs = store.state.tabs;
+        const i = tabs.indexOf(cur.caseId);
+        const n = tabs[(i + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length];
+        if (n) switchTab(n);
+        return;
+      }
       if (!cur || typing || !inGrid(e.target) || store.state.panel === 'goto') return;
       const id = cur.caseId;
       const rows = cur.summary.records.length;

@@ -6,6 +6,8 @@ import type {
 } from '@seqstudio/contracts';
 import { ApiError, api, bridge } from './api';
 import { TILE_COLS, TileCache } from './tiles';
+import { sanitize } from './keymap';
+import type { Overrides } from './keymap';
 
 export interface Settings {
   theme: 'light' | 'dark';
@@ -15,9 +17,11 @@ export interface Settings {
   privacy: boolean;
   autoAdvance: boolean;
   textScale: number;
+  /** Shortcuts the person changed, by command id. */
+  keymap: Overrides;
 }
 
-const DEFAULT_SETTINGS: Settings = { theme: 'light', zoom: 1, density: 'comfortable', contrast: 'normal', privacy: false, autoAdvance: false, textScale: 1 };
+const DEFAULT_SETTINGS: Settings = { theme: 'light', zoom: 1, density: 'comfortable', contrast: 'normal', privacy: false, autoAdvance: false, textScale: 1, keymap: {} };
 
 export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename';
 export interface Draft {
@@ -110,7 +114,10 @@ export interface State {
 function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem('sstudio.settings');
-    if (raw) return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) };
+    if (raw) {
+      const loaded = JSON.parse(raw) as Partial<Settings>;
+      return { ...DEFAULT_SETTINGS, ...loaded, keymap: sanitize(loaded.keymap) };
+    }
   } catch {
     /* defaults */
   }

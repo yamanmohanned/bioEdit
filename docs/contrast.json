@@ -1,0 +1,350 @@
+{
+  "light": [
+    {
+      "pair": "ink on paper",
+      "ratio": 14.71,
+      "need": 4.5
+    },
+    {
+      "pair": "ink on panel",
+      "ratio": 15.67,
+      "need": 4.5
+    },
+    {
+      "pair": "faint on paper",
+      "ratio": 6.31,
+      "need": 4.5
+    },
+    {
+      "pair": "faint on panel",
+      "ratio": 6.72,
+      "need": 4.5
+    },
+    {
+      "pair": "faint on bg2",
+      "ratio": 5.79,
+      "need": 4.5
+    },
+    {
+      "pair": "teal text on paper",
+      "ratio": 6.27,
+      "need": 4.5
+    },
+    {
+      "pair": "on-teal on teal (buttons)",
+      "ratio": 6.68,
+      "need": 4.5
+    },
+    {
+      "pair": "amber on paper",
+      "ratio": 6.08,
+      "need": 4.5
+    },
+    {
+      "pair": "danger on paper",
+      "ratio": 6.75,
+      "need": 4.5
+    },
+    {
+      "pair": "ok on paper",
+      "ratio": 6.14,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol A on paper",
+      "ratio": 6.14,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol C on paper",
+      "ratio": 7.5,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol G on paper",
+      "ratio": 6.93,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol T on paper",
+      "ratio": 6.75,
+      "need": 4.5
+    },
+    {
+      "pair": "gap on paper",
+      "ratio": 5.22,
+      "need": 4.5
+    },
+    {
+      "pair": "focus ring on paper (graphic)",
+      "ratio": 6.27,
+      "need": 3
+    },
+    {
+      "pair": "dimmed symbol on paper",
+      "ratio": 3.13,
+      "need": 3
+    }
+  ],
+  "dark": [
+    {
+      "pair": "ink on paper",
+      "ratio": 15,
+      "need": 4.5
+    },
+    {
+      "pair": "ink on panel",
+      "ratio": 13.87,
+      "need": 4.5
+    },
+    {
+      "pair": "faint on paper",
+      "ratio": 8.43,
+      "need": 4.5
+    },
+    {
+      "pair": "faint on panel",
+      "ratio": 7.8,
+      "need": 4.5
+    },
+    {
+      "pair": "faint on bg2",
+      "ratio": 7.61,
+      "need": 4.5
+    },
+    {
+      "pair": "teal text on paper",
+      "ratio": 9.59,
+      "need": 4.5
+    },
+    {
+      "pair": "on-teal on teal (buttons)",
+      "ratio": 9.11,
+      "need": 4.5
+    },
+    {
+      "pair": "amber on paper",
+      "ratio": 8.73,
+      "need": 4.5
+    },
+    {
+      "pair": "danger on paper",
+      "ratio": 8.11,
+      "need": 4.5
+    },
+    {
+      "pair": "ok on paper",
+      "ratio": 9.46,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol A on paper",
+      "ratio": 9.46,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol C on paper",
+      "ratio": 8.17,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol G on paper",
+      "ratio": 8.49,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol T on paper",
+      "ratio": 8.11,
+      "need": 4.5
+    },
+    {
+      "pair": "gap on paper",
+      "ratio": 6.56,
+      "need": 4.5
+    },
+    {
+      "pair": "focus ring on paper (graphic)",
+      "ratio": 9.59,
+      "need": 3
+    },
+    {
+      "pair": "dimmed symbol on paper",
+      "ratio": 3.32,
+      "need": 3
+    }
+  ],
+  "light-high": [
+    {
+      "pair": "ink on paper",
+      "ratio": 14.71,
+      "need": 4.5
+    },
+    {
+      "pair": "ink on panel",
+      "ratio": 15.67,
+      "need": 4.5
+    },
+    {
+      "pair": "faint on paper",
+      "ratio": 6.31,
+      "need": 4.5
+    },
+    {
+      "pair": "faint on panel",
+      "ratio": 6.72,
+      "need": 4.5
+    },
+    {
+      "pair": "faint on bg2",
+      "ratio": 5.79,
+      "need": 4.5
+    },
+    {
+      "pair": "teal text on paper",
+      "ratio": 6.27,
+      "need": 4.5
+    },
+    {
+      "pair": "on-teal on teal (buttons)",
+      "ratio": 6.68,
+      "need": 4.5
+    },
+    {
+      "pair": "amber on paper",
+      "ratio": 6.08,
+      "need": 4.5
+    },
+    {
+      "pair": "danger on paper",
+      "ratio": 6.75,
+      "need": 4.5
+    },
+    {
+      "pair": "ok on paper",
+      "ratio": 6.14,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol A on paper",
+      "ratio": 6.14,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol C on paper",
+      "ratio": 7.5,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol G on paper",
+      "ratio": 6.93,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol T on paper",
+      "ratio": 6.75,
+      "need": 4.5
+    },
+    {
+      "pair": "gap on paper",
+      "ratio": 5.22,
+      "need": 4.5
+    },
+    {
+      "pair": "focus ring on paper (graphic)",
+      "ratio": 6.27,
+      "need": 3
+    },
+    {
+      "pair": "dimmed symbol on paper",
+      "ratio": 6.31,
+      "need": 3
+    }
+  ],
+  "dark-high": [
+    {
+      "pair": "ink on paper",
+      "ratio": 15,
+      "need": 4.5
+    },
+    {
+      "pair": "ink on panel",
+      "ratio": 13.87,
+      "need": 4.5
+    },
+    {
+      "pair": "faint on paper",
+      "ratio": 8.43,
+      "need": 4.5
+    },
+    {
+      "pair": "faint on panel",
+      "ratio": 7.8,
+      "need": 4.5
+    },
+    {
+      "pair": "faint on bg2",
+      "ratio": 7.61,
+      "need": 4.5
+    },
+    {
+      "pair": "teal text on paper",
+      "ratio": 9.59,
+      "need": 4.5
+    },
+    {
+      "pair": "on-teal on teal (buttons)",
+      "ratio": 9.11,
+      "need": 4.5
+    },
+    {
+      "pair": "amber on paper",
+      "ratio": 8.73,
+      "need": 4.5
+    },
+    {
+      "pair": "danger on paper",
+      "ratio": 8.11,
+      "need": 4.5
+    },
+    {
+      "pair": "ok on paper",
+      "ratio": 9.46,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol A on paper",
+      "ratio": 9.46,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol C on paper",
+      "ratio": 8.17,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol G on paper",
+      "ratio": 8.49,
+      "need": 4.5
+    },
+    {
+      "pair": "symbol T on paper",
+      "ratio": 8.11,
+      "need": 4.5
+    },
+    {
+      "pair": "gap on paper",
+      "ratio": 6.56,
+      "need": 4.5
+    },
+    {
+      "pair": "focus ring on paper (graphic)",
+      "ratio": 9.59,
+      "need": 3
+    },
+    {
+      "pair": "dimmed symbol on paper",
+      "ratio": 8.43,
+      "need": 3
+    }
+  ]
+}

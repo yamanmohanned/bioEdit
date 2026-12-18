@@ -64,7 +64,7 @@ describe('review strip at 1366 x 768', () => {
         await s.page.keyboard.type(here === 'T' ? 'G' : 'T');
         await s.page.keyboard.press('Enter');
         await expect(s.page.getByTestId('preview-card')).toBeVisible();
-        const strip = await s.page.getByTestId('inspector').evaluate((el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.top + el.clientHeight, left: r.left, right: r.left + el.clientWidth }; });
+        const strip = await s.page.getByTestId('inspector').evaluate((el) => { const r = el.getBoundingClientRect(); return { top: r.top + el.clientTop, bottom: r.top + el.clientTop + el.clientHeight, left: r.left + el.clientLeft, right: r.left + el.clientLeft + el.clientWidth }; });
         if (scale === 1) expect(within(await s.page.getByTestId('preview-card').boundingBox(), strip)).toBe(true);
         await s.page.screenshot({ path: join(shots, `strip-preview-${scale * 100}.png`) });
         await s.page.keyboard.press('Enter');

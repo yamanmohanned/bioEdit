@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import {
-  addBookmark, gotoMark, loadHistory, loadProviders, OVERVIEW_KEYS, restoreRevision, runReview, runSearch, setPanel, store, useStore, refreshSide,
+  addBookmark, gotoMark, loadHistory, loadProviders, OVERVIEW_KEYS, restoreRevision, runReview, runSearch, setPanel, store, updateSettings, useStore, refreshSide,
 } from '../store';
 import type { OverviewKey, Session } from '../store';
 import { Modal, GotoDialog } from './Dialogs';
+import { BINDABLE, assign, effectiveBindings, eventBinding, refusal } from '../keymap';
 import { CaseRow } from './Shell';
 import { EffectLine, focusGrid } from './Inspector';
 
@@ -222,8 +223,10 @@ export function ChecksDialog({ s, onClose }: { s: Session; onClose: () => void }
 
 export function TextView({ s }: { s: Session }) {
   const [text, setText] = useState('Loading…');
+  const [picked, setPicked] = useState('');
+  const sel = s.sel;
+  const SELECTION_LIMIT = 500;
   useEffect(() => {
-    const sel = s.sel;
     const row = sel ? s.summary.records.findIndex((r) => r.id === sel.recordId) : 0;
     const col = sel?.col ?? 0;
     const c0 = Math.max(0, col - 30);
@@ -233,17 +236,50 @@ export function TextView({ s }: { s: Session }) {
         const base = Math.max(0, row - 3);
         setText(w.rows.map((r, i) => `${(s.summary.records[base + i]?.header ?? '').slice(0, 24).padEnd(24)} ${r}`).join('\n'));
       });
-  }, [s.caseId, s.summary.revision, s.sel]);
+    if (sel && row >= 0) {
+      void api<{ rows: string[] }>('case.window', { caseId: s.caseId, revision: s.summary.revision, rowStart: row, rowEnd: row + 1, colStart: sel.col, colEnd: Math.min(sel.colEnd + 1, sel.col + SELECTION_LIMIT, s.summary.width) })
+        .then((w) => setPicked(w.rows[0] ?? ''));
+    } else setPicked('');
+  }, [s.caseId, s.summary.revision, sel]);
+  const span = sel ? sel.colEnd - sel.col + 1 : 0;
   return (
     <Side title="Plain text around the selection" onClose={() => setPanel(null)} testid="text-panel">
       <p className="sub">The same symbols as plain text, for reading with a screen reader or copying.</p>
-      <pre className="mono" tabIndex={0} aria-label="Sequence text" style={{ overflow: 'auto', whiteSpace: 'pre' }}>{text}</pre>
+      <h3 className="sub" style={{ margin: '.2rem 0' }}>
+        {sel ? `Selection: ${s.summary.records.find((r) => r.id === sel.recordId)?.header ?? ''}, alignment columns ${sel.col + 1} to ${sel.colEnd + 1} (${span} ${span === 1 ? 'column' : 'columns'})${span > SELECTION_LIMIT ? `, first ${SELECTION_LIMIT} shown` : ''}` : 'Nothing is selected.'}
+      </h3>
+      <pre className="mono" tabIndex={0} aria-label="Selected symbols" data-testid="selection-text" style={{ overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{picked}</pre>
+      <h3 className="sub" style={{ margin: '.6rem 0 .2rem' }}>Around the selection</h3>
+      <pre className="mono" tabIndex={0} aria-label="Sequence text around the selection" data-testid="context-text" style={{ overflow: 'auto', whiteSpace: 'pre' }}>{text}</pre>
     </Side>
   );
 }
 
 export function HelpPanel() {
-  const rows: [string, string][] = [
+  const keymap = useStore((x) => x.settings.keymap);
+  const [capturing, setCapturing] = useState<string | null>(null);
+  const [msg, setMsg] = useState('');
+  const eff = effectiveBindings(keymap);
+  useEffect(() => {
+    if (!capturing) return undefined;
+    const h = (e: KeyboardEvent) => {
+      // Tab is never captured: it leaves the capture and moves focus on, so the panel cannot trap the keyboard.
+      if (e.key === 'Tab' && !e.ctrlKey && !e.altKey) { setCapturing(null); setMsg('No change.'); return; }
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === 'Escape') { setCapturing(null); setMsg('No change.'); return; }
+      const b = eventBinding(e);
+      if (!b) return;
+      const why = refusal(b, capturing, keymap);
+      if (why) { setMsg(why); return; }
+      updateSettings({ keymap: assign(keymap, capturing, b) });
+      setMsg(`${BINDABLE.find((x) => x.id === capturing)?.label ?? capturing} is now ${b}.`);
+      setCapturing(null);
+    };
+    window.addEventListener('keydown', h, true);
+    return () => window.removeEventListener('keydown', h, true);
+  }, [capturing, keymap]);
+  const fixed: [string, string][] = [
     ['Arrow keys', 'Move the selected cell'],
     ['Shift + Arrow', 'Extend the selection along the row'],
     ['Home / End', 'Start / end of the row'],
@@ -251,23 +287,37 @@ export function HelpPanel() {
     ['Enter, F2 or a letter', 'Start replacing the selected symbol'],
     ['Enter (in the editor)', 'Review the change, then confirm it'],
     ['Esc', 'Cancel the draft and return to the grid'],
-    ['Ctrl + Z / Ctrl + Y', 'Undo / redo'],
-    ['F8 / Shift + F8', 'Next / previous place to review'],
-    ['Ctrl + G', 'Go to a position (alignment or sequence)'],
-    ['Alt + Left', 'Back to the previous location'],
-    ['Ctrl + F', 'Search'],
-    ['Ctrl + B', 'Bookmarks'],
-    ['Ctrl + H', 'History'],
-    ['Ctrl + O', 'Open a file'],
-    ['Ctrl + E', 'Export a checked copy'],
-    ['Ctrl + K', 'Command search'],
-    ['Ctrl + + / Ctrl + −', 'Zoom the sequence'],
+    ['Tab / Shift + Tab', 'Move between controls; the keyboard is never trapped'],
     ['Ctrl + Tab', 'Next tab'],
   ];
   return (
     <Side title="Keyboard" onClose={() => setPanel(null)} testid="help-panel">
+      <p className="sub" style={{ marginTop: 0 }}>Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (or whatever it is set to below) to search every command by name.</p>
+      <h3 className="sub" style={{ margin: '.2rem 0' }}>Shortcuts you can change</h3>
+      <table className="t" data-testid="keymap">
+        <tbody>
+          {BINDABLE.map((b) => (
+            <tr key={b.id}>
+              <td>{b.label}</td>
+              <td><kbd data-testid={`key-${b.id}`}>{eff[b.id]}</kbd>{keymap[b.id] ? <span className="sub"> (changed)</span> : null}</td>
+              <td>
+                <button type="button" className="quiet" aria-label={`Change the shortcut for ${b.label}`} onClick={() => { setMsg(''); setCapturing(b.id); }} data-testid={`change-${b.id}`}>
+                  {capturing === b.id ? 'Press new keys…' : 'Change'}
+                </button>
+                {keymap[b.id] && <button type="button" className="quiet" aria-label={`Restore the default shortcut for ${b.label}`} onClick={() => { updateSettings({ keymap: assign(keymap, b.id, b.key) }); setMsg(`${b.label} is back to ${b.key}.`); }}>Reset</button>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="row" style={{ marginTop: '.4rem' }}>
+        <button type="button" disabled={Object.keys(keymap).length === 0} onClick={() => { updateSettings({ keymap: {} }); setMsg('All shortcuts are back to their defaults.'); }} data-testid="reset-keymap">Reset all</button>
+        {capturing && <span className="sub">Esc stops without changing anything.</span>}
+      </div>
+      <div role="status" aria-live="polite" className="sub" style={{ minHeight: '1.4em' }} data-testid="keymap-message">{msg}</div>
+      <h3 className="sub" style={{ margin: '.6rem 0 .2rem' }}>Fixed keys</h3>
       <table className="t">
-        <tbody>{rows.map(([k, v]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{v}</td></tr>)}</tbody>
+        <tbody>{fixed.map(([k, v]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{v}</td></tr>)}</tbody>
       </table>
     </Side>
   );
