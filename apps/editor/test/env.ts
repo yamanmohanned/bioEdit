@@ -131,7 +131,7 @@ export class Env {
 }
 
 export function resetStore(): void {
-  store.set({ tabs: [], sessions: {}, active: null, panel: null, toasts: [], importing: null, batch: null, exporting: null });
+  store.set({ tabs: [], sessions: {}, active: null, panel: null, toasts: [], importing: null, batch: null, exporting: null, pinnedTabs: [], closing: null, batchRunning: false });
 }
 
 /** Poll until a condition holds; the message names what was awaited if it never does. */

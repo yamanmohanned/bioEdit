@@ -89,7 +89,7 @@ describe('W02 search in the window', () => {
     expect(truth.names[14]).toBe(dupName);
     await s.page.keyboard.press('Control+f');
     await s.page.getByTestId('search-input').fill(dupName.split(' | ')[0]!);
-    await s.page.getByText('Names', { exact: true }).click();
+    await s.page.getByLabel('Record names').check();
     await s.page.getByTestId('search-input').press('Enter');
     const hits = s.page.getByTestId('search-hit');
     await expect(hits).toHaveCount(2);
@@ -106,7 +106,7 @@ describe('W02 search in the window', () => {
     const needle = truth.rows[1]!.slice(from, from + 8);
     const expectCols = truth.rows[1]!.indexOf(needle);
     await s.page.getByTestId('search-input').fill(needle);
-    await s.page.getByText('Sequence', { exact: true }).click();
+    await s.page.getByLabel('Sequence, exact columns').check();
     await s.page.getByTestId('search-input').press('Enter');
     const symbolHits = s.page.getByTestId('search-hit');
     await expect(symbolHits.first()).toBeVisible();

@@ -56,7 +56,7 @@ bdi { unicode-bidi: isolate; }
 /* Five rows, none of which floats over another: tabs, toolbar, notices, work area, status bar. */
 .app { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; height: 100%; min-width: 0; min-height: 0; }
 .work { position: relative; display: flex; min-height: 0; min-width: 0; }
-.doc { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.doc { flex: 1 1 0; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
 
 /* ------------------------------------------------------------------------------------------------ tabs */
 .tabstrip { display: flex; align-items: flex-end; gap: var(--sp-3); background: var(--bg2); border-bottom: 1px solid var(--line); padding: var(--sp-1) var(--sp-2) 0; min-width: 0; min-height: 2.5rem; }
@@ -131,7 +131,7 @@ bdi { unicode-bidi: isolate; }
 .st-save.bad .icon { color: var(--danger); }
 
 /* ------------------------------------------------------------------------------------------------ canvas */
-.editor { flex: 1 1 0; min-width: 0; min-height: 8rem; display: flex; flex-direction: column; position: relative; }
+.editor { flex: 1 1 0; min-width: 0; min-height: 6rem; display: flex; flex-direction: column; position: relative; }
 .editor-main { flex: 1; min-height: 0; display: flex; min-width: 0; }
 .gutter { flex: none; background: var(--paper); border-right: 1px solid var(--line); position: relative; overflow: hidden; display: flex; flex-direction: column; }
 .gutter .gh { height: var(--ruler-h, 26px); display: flex; align-items: center; justify-content: space-between; gap: var(--sp-1); padding: 0 var(--sp-2); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; color: var(--faint); background: var(--bg2); border-bottom: 1px solid var(--grid); flex: none; }
@@ -165,7 +165,7 @@ bdi { unicode-bidi: isolate; }
 .pane-title { flex: 1; font-size: var(--fs-sm); font-weight: 500; color: var(--faint); }
 .pane-resize { position: absolute; left: 0; right: 0; top: -3px; height: 6px; cursor: row-resize; z-index: 4; }
 .pane-resize:hover, .pane-resize:focus-visible { background: var(--teal); opacity: .5; }
-.inspector { flex: none; height: clamp(9rem, 26vh, 17rem); max-height: 70vh; border-top: 1px solid var(--line); background: var(--panel); display: flex; min-height: 0; overflow: hidden; }
+.inspector { flex: 0 1 auto; height: clamp(4rem, 26vh, 17rem); min-height: 4rem; max-height: 70vh; border-top: 1px solid var(--line); background: var(--panel); display: flex; min-height: 0; overflow: hidden; }
 /* One scrolling area. Sections sit side by side when there is room and stack when there is not. */
 .insp-body { flex: 1; min-width: 0; min-height: 0; overflow: auto; display: flex; flex-wrap: wrap; align-content: flex-start; }
 .insp-sec { flex: 1 1 14rem; min-width: min(14rem, 100%); padding: var(--sp-3) var(--sp-3); border-right: 1px solid var(--grid); border-bottom: 1px solid var(--grid); }
@@ -201,13 +201,11 @@ bdi { unicode-bidi: isolate; }
 
 /* ------------------------------------------------------------------------------------------------ docked panel */
 /* The panel sits beside the document, so opening it makes the sequence narrower instead of covering it. */
-.sidepanel { position: relative; flex: none; width: 26rem; max-width: 60%; min-width: 17.5rem; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.sidepanel { position: relative; flex: 0 0 auto; width: 26rem; max-width: 60%; min-width: 17.5rem; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .sidepanel > header { display: flex; justify-content: space-between; align-items: center; padding: var(--sp-1) var(--sp-3); border-bottom: 1px solid var(--grid); font-weight: 600; font-size: var(--fs-title); }
 .sidepanel .content { overflow: auto; padding: var(--sp-2) var(--sp-3); flex: 1; min-height: 0; }
 .dock-resize { position: absolute; left: -3px; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 3; }
 .dock-resize:hover, .dock-resize:focus-visible { background: var(--teal); opacity: .5; }
-/* In a narrow window the panel becomes a drawer over the document rather than squeezing it to nothing. */
-.work[data-narrow=true] > .sidepanel { position: absolute; right: 0; top: 0; bottom: 0; width: min(26rem, 100%); max-width: 100%; z-index: 8; box-shadow: var(--shadow); }
 .hist { list-style: none; margin: 0; padding: 0; }
 .hist li { border-bottom: 1px solid var(--grid); padding: var(--sp-2) 0; }
 .hist li.head { border-left: 4px solid var(--teal); padding-left: var(--sp-2); }

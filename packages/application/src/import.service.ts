@@ -189,7 +189,11 @@ export class ImportService {
           continue;
         }
         if (v.existingCaseId || seen.has(v.digest)) {
-          out.push({ grantId: g, fileName, status: 'duplicate', message: 'Identical to a case that is already stored.', ...(v.existingCaseId ? { caseId: v.existingCaseId } : {}) });
+          out.push({
+            grantId: g, fileName, status: 'duplicate',
+            message: v.existingCaseId ? 'Identical to a case that is already stored.' : 'Identical to an earlier file in this batch, so only one case is made.',
+            ...(v.existingCaseId ? { caseId: v.existingCaseId } : {}),
+          });
           continue;
         }
         // An unclear sequence kind is the person's decision. One choice made for the whole batch counts, but only for

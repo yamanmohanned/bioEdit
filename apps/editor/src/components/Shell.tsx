@@ -18,8 +18,8 @@ import { useRemWidth } from '../hooks';
  * A button that opens a menu below it. The menu is placed from the button's position and kept inside the window, closes on
  * Escape or a click elsewhere, and hands focus back to the button.
  */
-function MenuButton({ icon, label, ariaLabel, testid, panelTestid, className, children, chevron = true, pressed }: {
-  icon?: IconName; label?: string; ariaLabel?: string; testid: string; panelTestid?: string; className?: string; chevron?: boolean; pressed?: boolean;
+function MenuButton({ icon, label, labelClass, ariaLabel, testid, panelTestid, className, children, chevron = true, pressed }: {
+  icon?: IconName; label?: string; labelClass?: string; ariaLabel?: string; testid: string; panelTestid?: string; className?: string; chevron?: boolean; pressed?: boolean;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -50,7 +50,7 @@ function MenuButton({ icon, label, ariaLabel, testid, panelTestid, className, ch
         {...(pressed !== undefined ? { 'aria-pressed': pressed } : {})} onClick={() => { setPos(null); setOpen(!open); }} data-testid={testid} title={ariaLabel ?? label}
       >
         {icon && <Icon name={icon} />}
-        {label && <span className="lbl">{label}</span>}
+        {label && <span className={`lbl${labelClass ? ` ${labelClass}` : ''}`}>{label}</span>}
         {chevron && <Icon name="chevronDown" size={12} />}
       </button>
       {open && (
@@ -242,12 +242,12 @@ export function Toolbar({ s, onCommand }: { s: Session | null; onCommand: (id: s
       <span className="spacer" />
       <Group label="Zoom">
         <button type="button" className="tb quiet" disabled={!s} onClick={() => s && setZoom(s.caseId, s.zoom / 1.1)} data-testid="zoom-out" title={need(s, 'Zoom out (Ctrl+-)')} aria-label="Zoom out"><Icon name="zoomOut" /></button>
-        <button type="button" className="tb quiet zoom-value" disabled={!s} onClick={() => s && setZoom(s.caseId, 1)} data-testid="zoom-reset" title={need(s, 'Zoom to 100% (Ctrl+0)')} aria-label={`Zoom ${Math.round((s?.zoom ?? 1) * 100)} percent. Activate to reset.`}>{Math.round((s?.zoom ?? 1) * 100)}%</button>
+        <button type="button" className="tb quiet zoom-value hide-3" disabled={!s} onClick={() => s && setZoom(s.caseId, 1)} data-testid="zoom-reset" title={need(s, 'Zoom to 100% (Ctrl+0)')} aria-label={`Zoom ${Math.round((s?.zoom ?? 1) * 100)} percent. Activate to reset.`}>{Math.round((s?.zoom ?? 1) * 100)}%</button>
         <button type="button" className="tb quiet" disabled={!s} onClick={() => s && setZoom(s.caseId, s.zoom * 1.1)} data-testid="zoom-in" title={need(s, 'Zoom in (Ctrl+=)')} aria-label="Zoom in"><Icon name="zoomIn" /></button>
       </Group>
       <Group label="View and settings">
         {s && (
-          <MenuButton icon="view" label="View" testid="view-menu" panelTestid="view-panel">
+          <MenuButton icon="view" label="View" labelClass="hide-3" testid="view-menu" panelTestid="view-panel">
             {(close) => <ViewMenuBody s={s} onCommand={(id) => { close(); onCommand(id); }} />}
           </MenuButton>
         )}
@@ -355,12 +355,17 @@ export function StatusBar({ s, columns }: { s: Session | null; columns: number }
   const matches = search && current ? (search.exact ? search.exact.effectiveTotal : search.ungapped ? search.ungapped.hits.length : null) : null;
   const moreMatches = !!(search && current && search.ungapped?.truncated);
   const marksTotal = s?.marks?.total ?? null;
+  const bar = useRef<HTMLElement>(null);
+  const width = useRemWidth(bar);
+  // The case name is on its tab and the columns in view are a convenience, so they give way first when the bar is narrow.
+  const showCase = width >= 70;
+  const showView = width >= 58;
   return (
-    <footer className="statusbar" data-testid="status-bar">
+    <footer className="statusbar" ref={bar} data-testid="status-bar">
       <span className="st-msg" role="status" aria-live="polite" data-testid="status-message">{info ? info.message : ''}</span>
       {s ? (
         <>
-          <span className="st-item" data-testid="st-case" title="Case"><Name text={s.summary.alias} /></span>
+          {showCase && <span className="st-item" data-testid="st-case" title="Case"><Name text={s.summary.alias} /></span>}
           <span className="st-item" data-testid="st-row">{rowIndex >= 0 ? `Row ${(rowIndex + 1).toLocaleString('en-US')} of ${rows.toLocaleString('en-US')}` : `${rows.toLocaleString('en-US')} rows`}</span>
           <span className="st-item" data-testid="st-col">
             {s.sel
@@ -371,7 +376,7 @@ export function StatusBar({ s, columns }: { s: Session | null; columns: number }
           {matches !== null && <span className="st-item" data-testid="st-matches">{matches.toLocaleString('en-US')}{moreMatches ? '+' : ''} {matches === 1 && !moreMatches ? 'match' : 'matches'}</span>}
           {marksTotal ? <span className="st-item" data-testid="st-marks">{marksTotal.toLocaleString('en-US')} deletion {marksTotal === 1 ? 'mark' : 'marks'}</span> : null}
           <span className="st-item" data-testid="st-zoom">{Math.round(s.zoom * 100)}%</span>
-          <span className="st-item" data-testid="st-view" data-columns={columns}>{columns > 0 ? `${columns} columns in view` : ''}</span>
+          {showView && <span className="st-item" data-testid="st-view" data-columns={columns}>{columns > 0 ? `${columns} columns in view` : ''}</span>}
           <span className={`st-item st-save${saveBad ? ' bad' : ''}`} role="status" data-testid="save-status" title={s.summary.source.verified ? 'The original snapshot matches its fingerprint.' : 'The original snapshot could not be verified.'}>
             <Icon name={saveBad ? 'warn' : 'check'} size={14} />{s.status}{s.summary.source.verified ? '' : ' · original not verified'}
           </span>

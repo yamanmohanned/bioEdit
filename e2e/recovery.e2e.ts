@@ -55,7 +55,7 @@ describe('backup and restore', () => {
 
     await queueSave(s1, backupPath);
     await runCommand(s1, 'Save a backup');
-    await expect(s1.page.getByTestId('toasts')).toContainText('Backup saved and checked');
+    await expect(s1.page.getByTestId('status-message')).toContainText('Backup saved and checked');
     expect(statSync(backupPath).size).toBeGreaterThan(1000);
     await s1.close();
 
@@ -65,7 +65,7 @@ describe('backup and restore', () => {
     await queueOpen(s2, [backupPath]);
     await s2.page.getByTestId('empty-restore').click();
     await expect(s2.page.getByTestId('sequence-grid')).toBeVisible();
-    await expect(s2.page.getByTestId('toasts')).toContainText('Restored from backup with 2 revisions');
+    await expect(s2.page.getByTestId('status-message')).toContainText('Restored from backup with 2 revisions');
     const [restored] = await invoke<CaseListItem[]>(s2, 'cases.list');
     const restoredId = (restored as CaseListItem).caseId;
     expect(await rowsOf(s2, restoredId)).toEqual(expected);
@@ -90,7 +90,7 @@ describe('backup and restore', () => {
     await openAligned(s, writeText(join(work, 'in', 'a.fasta'), A01));
     await queueOpen(s, [bad]);
     await runCommand(s, 'Restore a case from a backup');
-    await expect(s.page.getByTestId('toasts')).toContainText('Nothing was restored');
+    await expect(s.page.getByTestId('notices')).toContainText('Nothing was restored');
     expect(await invoke<CaseListItem[]>(s, 'cases.list')).toHaveLength(1);
     expect(existsSync(bad)).toBe(true);
     expect(readFileSync(bad, 'utf8')).toBe('this is not a database');
@@ -106,7 +106,7 @@ describe('files named when the program starts', () => {
     const s = await start(work, 'p');
     await s.app.evaluate((_e, p) => { (globalThis as unknown as { __e2e: { shell: { openPaths(p: string[]): void } } }).__e2e.shell.openPaths([p]); }, path);
     await expect(s.page.getByTestId('import-confirm')).toBeVisible();
-    await expect(s.page.getByTestId('toasts')).not.toContainText('error');
+    await expect(s.page.getByTestId('notices')).not.toContainText('error');
     await s.page.getByTestId('alpha-dna').check();
     await s.page.getByTestId('import-confirm').click();
     await expect(s.page.getByTestId('sequence-grid')).toBeVisible();
@@ -169,7 +169,7 @@ describe('the stored snapshot of an original goes missing', () => {
     // a file with the same name but other content is refused and nothing is reconnected
     await queueOpen(s2, [impostor]);
     await s2.page.getByTestId('locate-original').click();
-    await expect(s2.page.getByTestId('toasts')).toContainText('digest does not match');
+    await expect(s2.page.getByTestId('notices')).toContainText('digest does not match');
     await expect(s2.page.getByTestId('locate-original')).toBeVisible();
     // the real original is accepted
     await queueOpen(s2, [original]);

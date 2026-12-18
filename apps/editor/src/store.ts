@@ -395,6 +395,19 @@ export async function openBatch(): Promise<void> {
   try {
     for (let i = 0; i < list.length; i++) {
       const cur = list[i] as BatchItem;
+      if (cur.status === 'duplicate' && cur.caseId) {
+        // A file identical to a stored case brings that case to a tab: the one already open is reused, never opened twice.
+        if (batchStop) { put(i, { ...cur, status: 'skipped', message: 'Not processed: you stopped the batch.' }); continue; }
+        const wasOpen = !!store.state.sessions[cur.caseId];
+        await openCase(cur.caseId, false);
+        if (store.state.sessions[cur.caseId]) {
+          if (!openedIds.includes(cur.caseId)) openedIds.push(cur.caseId);
+          put(i, { ...cur, message: wasOpen ? 'Identical to a case that is already open; that tab was reused.' : 'Identical to a stored case; that case was opened in a tab.' });
+        } else {
+          put(i, { ...cur, status: 'failed', message: 'The matching case could not be opened. Find it in the recent list.' });
+        }
+        continue;
+      }
       if (cur.status !== 'ready') continue;
       if (batchStop) { put(i, { ...cur, status: 'skipped', message: 'Not processed: you stopped the batch.' }); continue; }
       try {

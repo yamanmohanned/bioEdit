@@ -44,8 +44,6 @@ export function App() {
   const lookupRef = useRef(lookup(keymap));
   lookupRef.current = lookup(keymap);
   const [columns, setColumns] = useState(0);
-  const workRef = useRef<HTMLDivElement>(null);
-  const workWidth = useRemWidth(workRef);
   const ready = useCallback((c: number) => setColumns(c), []);
 
   useEffect(() => {
@@ -239,7 +237,7 @@ export function App() {
       <TabStrip />
       <Toolbar s={s} onCommand={runCommand} />
       <NoticeBanner />
-      <div className="work" ref={workRef} data-narrow={workWidth < 56}>
+      <div className="work">
         <DocArea>
           {s ? (
             <>
