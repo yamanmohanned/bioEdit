@@ -1,0 +1,240 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
+import { sha256 } from '@seqstudio/adapters';
+import { isAmbiguousSymbol, describeColumn, readoutText, referenceDifferences, searchState, sequenceToColumn } from '@seqstudio/domain';
+import type {
+  BookmarkView, CaseListItem, CaseSummary, OverviewData, Readout, SearchResult, SourceCheck, ViewStateInput, WindowData,
+} from '@seqstudio/contracts';
+import { CaseManager } from './case-manager.service.js';
+import { AppFailure } from './errors.js';
+import { GrantService } from './grants.service.js';
+import { CLOCK, IDS, type Clock, type IdSource } from './tokens.js';
+
+const MAX_WINDOW_ROWS = 600;
+const MAX_WINDOW_COLS = 8000;
+void createReadStream;
+
+@Injectable()
+export class ViewService {
+  constructor(
+    @Inject(CaseManager) private readonly cases: CaseManager,
+    @Inject(GrantService) private readonly grants: GrantService,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(IDS) private readonly ids: IdSource,
+  ) {}
+
+  list(): CaseListItem[] {
+    return this.cases.index.list().map((r) => {
+      let s: { recordLengths?: number[]; reviewMarks?: number; stateText?: string; lastPosition?: CaseListItem['lastPosition']; sourceDigest?: string } = {};
+      try {
+        s = JSON.parse(r.summaryJson) as typeof s;
+      } catch {
+        /* damaged summary is shown as damaged below */
+      }
+      const dirOk = this.cases.dirExists(r.caseId);
+      const srcOk = s.sourceDigest ? existsSync(`${this.cases.paths.caseDir(r.caseId)}/sources/${s.sourceDigest}.src`) : true;
+      const status: CaseListItem['status'] = !dirOk ? 'damaged' : !srcOk ? 'source-missing' : 'ok';
+      return {
+        caseId: r.caseId, alias: r.alias, pinned: r.pinned, recordLengths: s.recordLengths ?? [], reviewMarks: s.reviewMarks ?? 0,
+        stateText: status === 'damaged' ? 'Case data not found' : status === 'source-missing' ? 'Original snapshot missing' : (s.stateText ?? 'Saved locally'),
+        lastPosition: s.lastPosition ?? null, updatedAt: r.updatedAt, status,
+      };
+    });
+  }
+
+  open(caseId: string): CaseSummary {
+    const oc = this.cases.load(caseId);
+    this.cases.touchIndex(oc);
+    return this.cases.summary(oc);
+  }
+
+  rename(caseId: string, alias: string): void {
+    const oc = this.cases.load(caseId);
+    oc.store.setAlias(alias.trim());
+    this.cases.index.setAlias(caseId, alias.trim());
+  }
+  pin(caseId: string, pinned: boolean): void {
+    this.cases.index.setPinned(caseId, pinned);
+  }
+
+  window(caseId: string, revision: string, rowStart: number, rowEnd: number, colStart: number, colEnd: number): WindowData {
+    const oc = this.cases.load(caseId);
+    if (rowEnd < rowStart || colEnd < colStart || rowEnd - rowStart > MAX_WINDOW_ROWS || colEnd - colStart > MAX_WINDOW_COLS) {
+      throw new AppFailure('OUT_OF_RANGE', 'That view window is too large.');
+    }
+    if (revision === 'head') revision = oc.history.head;
+    const state = this.cases.stateOf(oc, revision);
+    const rows = state.records.slice(rowStart, rowEnd).map((r) => r.row.slice(colStart, colEnd));
+    return { caseId, revision, rowStart, colStart, rows };
+  }
+
+  readout(caseId: string, revision: string, recordId: string, column: number): Readout {
+    const oc = this.cases.load(caseId);
+    const state = this.cases.stateOf(oc, revision === 'head' ? oc.history.head : revision);
+    const rec = state.records.find((r) => r.id === recordId);
+    if (!rec) throw new AppFailure('UNKNOWN_RECORD', 'That record does not exist.');
+    const info = describeColumn(rec.row, this.cases.rowIndex(oc, rec.id, rec.row), column);
+    return {
+      text: readoutText(info), column, kind: info.kind, sequence: info.kind === 'symbol' ? info.seq + 1 : null,
+      symbol: info.kind === 'symbol' ? info.symbol : null, recordId, header: rec.header,
+      ambiguous: info.kind === 'symbol' && isAmbiguousSymbol(state.alphabet, info.symbol),
+    };
+  }
+
+  overview(caseId: string, revision: string, bins: number): OverviewData {
+    const oc = this.cases.load(caseId);
+    const rev = revision === 'head' ? oc.history.head : revision;
+    const state = this.cases.stateOf(oc, rev);
+    const width = Math.max(1, state.width);
+    const n = Math.min(bins, width);
+    const out = Array.from({ length: n }, (_, i) => ({
+      start: Math.floor((i * width) / n), end: Math.floor(((i + 1) * width) / n), changes: 0, pending: 0, deferred: 0, bookmarks: 0,
+    }));
+    const binOf = (col: number) => Math.min(n - 1, Math.floor((col * n) / width));
+    if (rev === oc.history.head) {
+      for (const c of this.cases.compare(oc)) {
+        for (const e of c.sequenceEdits) {
+          const a = binOf(Math.min(e.workingColumns.start, width - 1));
+          const b = binOf(Math.min(Math.max(e.workingColumns.end - 1, e.workingColumns.start), width - 1));
+          for (let i = a; i <= b; i++) (out[i] as { changes: number }).changes++;
+        }
+      }
+      const items = oc.store.db.all<{ status: string; aln_start: number | null; base_revision: string }>(
+        "SELECT status,aln_start,base_revision FROM review_item WHERE status IN ('pending','deferred')",
+      );
+      for (const it of items) {
+        if (it.aln_start === null || it.base_revision !== rev) continue;
+        const b = out[binOf(Math.min(it.aln_start, width - 1))] as { pending: number; deferred: number };
+        if (it.status === 'pending') b.pending++;
+        else b.deferred++;
+      }
+      for (const bm of this.bookmarks(caseId)) {
+        if (bm.column !== null) (out[binOf(Math.min(bm.column, width - 1))] as { bookmarks: number }).bookmarks++;
+      }
+    }
+    return { revision: rev, width: state.width, bins: out };
+  }
+
+  search(caseId: string, revision: string, query: string, scope: 'headers' | 'symbols', caseSensitive: boolean): SearchResult {
+    const oc = this.cases.load(caseId);
+    const state = this.cases.stateOf(oc, revision === 'head' ? oc.history.head : revision);
+    const { hits, truncated } = searchState(state, query, { caseSensitive, scope });
+    return {
+      truncated,
+      hits: hits.map((h) => ({
+        recordId: h.recordId, header: state.records.find((r) => r.id === h.recordId)?.header ?? '', range: { ...h.range },
+        columns: h.columns ? { ...h.columns } : null, spansGap: h.spansGap,
+        sequencePosition: h.scope === 'headers' ? 'in header' : `Sequence ${h.range.start + 1}–${h.range.end} · Alignment ${(h.columns?.start ?? 0) + 1}–${h.columns?.end ?? 0}`,
+      })),
+    };
+  }
+
+  referenceDifferences(caseId: string, revision: string, referenceId: string): { columns: number[]; truncated: boolean } {
+    const oc = this.cases.load(caseId);
+    const state = this.cases.stateOf(oc, revision === 'head' ? oc.history.head : revision);
+    if (!state.records.some((r) => r.id === referenceId)) throw new AppFailure('UNKNOWN_RECORD', 'That reference row does not exist.');
+    return referenceDifferences(state, referenceId);
+  }
+
+  saveView(caseId: string, view: ViewStateInput): void {
+    const oc = this.cases.load(caseId);
+    oc.store.saveViewState(view);
+    this.cases.touchIndex(oc);
+  }
+
+  // ---- bookmarks (anchors in sequence space) ----
+  bookmarks(caseId: string): BookmarkView[] {
+    const oc = this.cases.load(caseId);
+    const state = oc.history.state;
+    return oc.store.db
+      .all<{ id: string; record_id: string; seq_pos: number; last_column: number | null; status: string; note: string; resolved: number; created_revision: string }>(
+        'SELECT * FROM bookmark ORDER BY created_at',
+      )
+      .map((b) => {
+        const rec = state.records.find((r) => r.id === b.record_id);
+        const col = b.status === 'unresolved' ? b.last_column : rec ? this.cases.columnOfSeq(oc, state, b.record_id, b.seq_pos) : null;
+        return {
+          bookmarkId: b.id, recordId: b.record_id, header: rec?.header ?? b.record_id, column: col,
+          sequence: b.status === 'unresolved' ? null : b.seq_pos + 1, note: b.note, status: b.status as BookmarkView['status'],
+          resolved: b.resolved === 1, createdRevision: b.created_revision,
+        };
+      });
+  }
+
+  addBookmark(caseId: string, revision: string, recordId: string, column: number, note: string): BookmarkView {
+    const oc = this.cases.load(caseId);
+    if (revision !== oc.history.head) throw new AppFailure('STALE_REVISION', 'The case changed; the position may have moved.', 'Select the position again.');
+    const state = oc.history.state;
+    const rec = state.records.find((r) => r.id === recordId);
+    if (!rec) throw new AppFailure('UNKNOWN_RECORD', 'That record does not exist.');
+    const info = describeColumn(rec.row, this.cases.rowIndex(oc, rec.id, rec.row), column);
+    if (info.kind !== 'symbol') throw new AppFailure('GAP_TARGET', 'Bookmarks attach to a sequence symbol, and this column is a gap.', 'Select a symbol next to it.');
+    const id = `b-${this.ids.next()}`;
+    oc.store.db.run(
+      'INSERT INTO bookmark(id,record_id,seq_pos,last_column,status,note,resolved,created_revision,created_at) VALUES(?,?,?,?,?,?,0,?,?)',
+      id, recordId, info.seq, column, 'ok', note, revision, this.clock.now(),
+    );
+    this.cases.touchIndex(oc);
+    return this.bookmarks(caseId).find((b) => b.bookmarkId === id) as BookmarkView;
+  }
+  updateBookmark(caseId: string, bookmarkId: string, note: string, resolved?: boolean): void {
+    const oc = this.cases.load(caseId);
+    oc.store.db.run('UPDATE bookmark SET note=?, resolved=COALESCE(?, resolved) WHERE id=?', note, resolved === undefined ? null : resolved ? 1 : 0, bookmarkId);
+  }
+  relocateBookmark(caseId: string, revision: string, bookmarkId: string, recordId: string, column: number): BookmarkView {
+    const oc = this.cases.load(caseId);
+    if (revision !== oc.history.head) throw new AppFailure('STALE_REVISION', 'The case changed.', 'Select the position again.');
+    const rec = oc.history.state.records.find((r) => r.id === recordId);
+    if (!rec) throw new AppFailure('UNKNOWN_RECORD', 'That record does not exist.');
+    const info = describeColumn(rec.row, this.cases.rowIndex(oc, rec.id, rec.row), column);
+    if (info.kind !== 'symbol') throw new AppFailure('GAP_TARGET', 'Choose a symbol, not a gap.');
+    oc.store.db.run("UPDATE bookmark SET record_id=?, seq_pos=?, last_column=?, status='ok' WHERE id=?", recordId, info.seq, column, bookmarkId);
+    return this.bookmarks(caseId).find((b) => b.bookmarkId === bookmarkId) as BookmarkView;
+  }
+  deleteBookmark(caseId: string, bookmarkId: string): void {
+    this.cases.load(caseId).store.db.run('DELETE FROM bookmark WHERE id=?', bookmarkId);
+  }
+
+  // ---- source integrity ----
+  verifySource(caseId: string): SourceCheck {
+    const oc = this.cases.load(caseId);
+    const src = oc.store.source();
+    let snapshot: SourceCheck['storedSnapshot'] = 'verified';
+    try {
+      oc.sources.read(src.digest);
+    } catch (e) {
+      snapshot = e instanceof Error && e.message.includes('missing') ? 'missing' : 'mismatch';
+    }
+    let original: SourceCheck['originalFile'] = 'unknown';
+    if (src.originPath) {
+      try {
+        original = sha256(readFileSync(src.originPath)) === src.digest ? 'unchanged' : 'changed';
+      } catch {
+        original = 'missing';
+      }
+    }
+    const ok = snapshot === 'verified';
+    return {
+      ok, expectedDigest: src.digest, storedSnapshot: snapshot, originalFile: original,
+      message: ok
+        ? original === 'changed'
+          ? 'The stored snapshot is intact. The original file on disk has changed since import; the snapshot is unaffected.'
+          : 'The stored snapshot of the original is intact.'
+        : snapshot === 'missing' ? 'The stored snapshot of the original file is missing.' : 'The stored snapshot no longer matches its digest.',
+      ...(ok ? {} : { action: 'Locate the original file. It is accepted only if its digest matches.' }),
+    };
+  }
+
+  locateSource(caseId: string, grantId: string): SourceCheck {
+    const oc = this.cases.load(caseId);
+    const src = oc.store.source();
+    const path = this.grants.resolve(grantId, 'open');
+    const bytes = readFileSync(path);
+    if (sha256(bytes) !== src.digest) {
+      throw new AppFailure('SOURCE_MISMATCH', 'That file is not the original: its digest does not match. Nothing was reconnected.', 'Choose the original file, or restore from a backup.');
+    }
+    oc.sources.put(bytes, src.digest);
+    return this.verifySource(caseId);
+  }
+}
+void sequenceToColumn;

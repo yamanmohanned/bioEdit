@@ -1,0 +1,311 @@
+import type { OperationInput, ViewStateInput } from './schema.js';
+
+export type ErrorCode =
+  | 'UNKNOWN_RECORD' | 'OUT_OF_RANGE' | 'INVALID_SYMBOL' | 'GAP_TARGET' | 'SYMBOL_TARGET' | 'NOOP'
+  | 'NO_GAP_SPACE' | 'STRATEGY_REQUIRED' | 'COLUMN_NOT_EMPTY' | 'STALE_CONTENT' | 'INVARIANT'
+  | 'UNSUPPORTED' | 'TOO_LARGE' | 'HISTORY'
+  | 'BAD_REQUEST' | 'UNKNOWN_CHANNEL' | 'NOT_FOUND' | 'STALE_REVISION' | 'PREVIEW_MISMATCH'
+  | 'REQUEST_REUSED' | 'GRANT_INVALID' | 'IO_ERROR' | 'PARSE_ERROR' | 'SOURCE_MISSING'
+  | 'SOURCE_MISMATCH' | 'DESTINATION_EXISTS' | 'DESTINATION_CHANGED' | 'CANCELLED' | 'STORAGE_FAILED'
+  | 'BACKUP_INVALID' | 'PROVIDER_FAILED' | 'INTERNAL';
+
+export interface AppError {
+  code: ErrorCode;
+  message: string;
+  /** What the person can do next. Always present for failures a person can act on. */
+  action?: string;
+  detail?: Record<string, unknown>;
+}
+
+export type Result<T> = { ok: true; data: T } | { ok: false; error: AppError };
+
+export interface Range { start: number; end: number }
+
+export interface FileGrant {
+  grantId: string;
+  /** File name only. The renderer never receives a directory or full path. */
+  name: string;
+  size: number;
+}
+export type PickOpenResult = { cancelled: true } | { cancelled: false; grants: FileGrant[] };
+export type PickSaveResult = { cancelled: true } | { cancelled: false; grant: FileGrant };
+
+export interface AppInfo {
+  name: string;
+  version: string;
+  contract: string;
+  runtime: { node: string; electron?: string; chrome?: string };
+  offline: true;
+  assistance: 'off';
+  buildKind: 'production' | 'test';
+}
+
+export interface ImportIssue {
+  severity: 'error' | 'warning' | 'info';
+  code: string;
+  message: string;
+  /** One-based line in the file, when known. */
+  line?: number;
+  recordIndex?: number;
+  action?: string;
+}
+
+export interface ImportPreview {
+  previewId: string;
+  fileName: string;
+  size: number;
+  digest: string;
+  format: 'fasta';
+  lineEnding: 'LF' | 'CRLF' | 'mixed' | 'none';
+  recordCount: number;
+  width: number | null;
+  /** Every row has the same length, so it can be opened as an alignment. */
+  rectangular: boolean;
+  hasGaps: boolean;
+  detection: { candidates: string[]; unambiguous: boolean; nucleotideShare: number };
+  suggested: { aligned: boolean; alphabet: 'dna' | 'rna' | 'protein' | 'unknown' };
+  records: { header: string; length: number; symbols: number }[];
+  issues: ImportIssue[];
+  /** False when an error blocks opening. */
+  canOpen: boolean;
+  /** Set when a case with identical source bytes is already stored. */
+  existingCaseId?: string;
+}
+
+export interface BatchItem {
+  grantId: string;
+  fileName: string;
+  status: 'ready' | 'duplicate' | 'failed' | 'opened' | 'skipped';
+  message?: string;
+  caseId?: string;
+}
+
+export interface RecordMeta {
+  id: string;
+  header: string;
+  symbols: number;
+}
+
+export interface CaseSummary {
+  caseId: string;
+  alias: string;
+  aligned: boolean;
+  alphabet: 'dna' | 'rna' | 'protein' | 'unknown';
+  width: number;
+  records: RecordMeta[];
+  revision: string;
+  revisionNumber: number;
+  sourceRevision: string;
+  canUndo: boolean;
+  canRedo: boolean;
+  saveStatus: 'saved-locally' | 'saving' | 'save-failed';
+  source: { digest: string; size: number; fileName: string; verified: boolean };
+  view: ViewStateInput | null;
+  pendingReviewCount: number;
+  changeCount: number;
+}
+
+export interface CaseListItem {
+  caseId: string;
+  alias: string;
+  pinned: boolean;
+  recordLengths: number[];
+  reviewMarks: number;
+  stateText: string;
+  lastPosition: { recordAlias: string; column: number } | null;
+  updatedAt: string;
+  status: 'ok' | 'source-missing' | 'damaged';
+}
+
+export interface WindowData {
+  caseId: string;
+  revision: string;
+  rowStart: number;
+  colStart: number;
+  rows: string[];
+}
+
+export interface Readout {
+  text: string;
+  column: number;
+  kind: 'symbol' | 'gap';
+  sequence: number | null;
+  symbol: string | null;
+  recordId: string;
+  header: string;
+  ambiguous: boolean;
+}
+
+export interface OverviewBin {
+  start: number;
+  end: number;
+  changes: number;
+  pending: number;
+  deferred: number;
+  bookmarks: number;
+}
+export interface OverviewData { revision: string; width: number; bins: OverviewBin[] }
+
+export interface EffectView {
+  recordId: string;
+  header: string;
+  alignment: Range;
+  sequenceBefore: Range;
+  sequenceAfter: Range;
+  before: string;
+  after: string;
+  label: string;
+}
+
+export interface PreviewResult {
+  previewId: string;
+  baseRevision: string;
+  summary: string;
+  kind: string;
+  effects: EffectView[];
+  warnings: string[];
+  widthDelta: number;
+  anchors: { total: number; unresolved: number; contentChanged: number };
+  exportNote: string;
+  operation: OperationInput;
+}
+
+export interface CommitResult {
+  revision: string;
+  revisionNumber: number;
+  summary: string;
+  effects: EffectView[];
+  canUndo: boolean;
+  canRedo: boolean;
+  width: number;
+  /** True if an identical earlier request was replayed. */
+  replayed: boolean;
+  /** Records whose header or symbol count changed. */
+  changedRecords: RecordMeta[];
+  /** Present when the row order changed. */
+  order?: string[];
+  saveStatus: 'saved-locally' | 'save-failed';
+}
+
+export interface HistoryEntry {
+  revision: string;
+  number: number;
+  parent: string | null;
+  kind: string;
+  summary: string;
+  author: 'human' | 'review' | 'system';
+  createdAt: string;
+  label: string | null;
+  reason: string | null;
+  isHead: boolean;
+  onHeadPath: boolean;
+  effects: EffectView[];
+  digest: string;
+  decision: { id: string; reviewId: string; decision: string; differsFromProposal: boolean } | null;
+}
+
+export interface ComparisonView {
+  revision: string;
+  against: string;
+  records: {
+    recordId: string;
+    header: string;
+    headerChanged: boolean;
+    gapsChanged: boolean;
+    edits: {
+      type: 'substitution' | 'insertion' | 'deletion';
+      source: Range;
+      working: Range;
+      sourceColumns: Range;
+      workingColumns: Range;
+      before: string;
+      after: string;
+    }[];
+  }[];
+  truncated: boolean;
+}
+
+export interface SearchResult {
+  hits: { recordId: string; header: string; range: Range; columns: Range | null; spansGap: boolean; sequencePosition: string }[];
+  truncated: boolean;
+}
+
+export interface BookmarkView {
+  bookmarkId: string;
+  recordId: string;
+  header: string;
+  column: number | null;
+  sequence: number | null;
+  note: string;
+  status: 'ok' | 'content-changed' | 'unresolved';
+  resolved: boolean;
+  createdRevision: string;
+}
+
+export interface ExportCheck {
+  name: string;
+  passed: boolean;
+  detail: string;
+}
+export interface ExportResult {
+  fileName: string;
+  bytes: number;
+  digest: string;
+  revision: string;
+  verified: boolean;
+  sourceUnchanged: boolean;
+  checks: ExportCheck[];
+}
+
+export interface BackupResult { fileName: string; bytes: number; digest: string; verified: boolean }
+
+export interface ProviderInfo {
+  id: 'deterministic' | 'test-fixture';
+  label: string;
+  kind: 'deterministic-check' | 'test-fixture';
+  available: boolean;
+  note: string;
+}
+
+export interface ReviewItemView {
+  reviewId: string;
+  runId: string;
+  provider: string;
+  providerKind: string;
+  providerVersion: string;
+  recordId: string;
+  header: string;
+  alignment: Range | null;
+  sequence: Range | null;
+  baseRevision: string;
+  stale: boolean;
+  status: 'pending' | 'deferred' | 'accepted' | 'modified' | 'rejected' | 'resolved' | 'reversed';
+  title: string;
+  explanation: string;
+  observation: string;
+  limitations: string;
+  action: 'flag' | 'abstain' | 'propose';
+  proposal: OperationInput | null;
+  conflictWith: string[];
+  decision: { decision: string; reason: string | null; resultingRevision: string | null; differsFromProposal: boolean } | null;
+}
+
+export interface ReviewDecisionResult {
+  item: ReviewItemView;
+  commit: CommitResult | null;
+}
+
+export interface BackupInfo { caseId: string; alias: string; revisions: number }
+
+export type ProgressEvent = { channel: 'job.progress'; jobId: string; label: string; done: number; total: number };
+export type ChangedEvent = { channel: 'case.changed'; caseId: string; revision: string };
+export type PushEvent = ProgressEvent | ChangedEvent;
+
+export interface SourceCheck {
+  ok: boolean;
+  expectedDigest: string;
+  storedSnapshot: 'verified' | 'missing' | 'mismatch';
+  originalFile: 'unchanged' | 'changed' | 'missing' | 'unknown';
+  message: string;
+  action?: string;
+}

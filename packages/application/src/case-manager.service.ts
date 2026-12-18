@@ -1,0 +1,285 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { existsSync, rmSync, readdirSync } from 'node:fs';
+import {
+  CaseStore, IndexStore, ProfilePaths, SourceStore, SourceMissingError, sha256,
+} from '@seqstudio/adapters';
+import {
+  History, buildRowIndex, canonicalize, compareStates, mapAnchors, sequenceToColumn, ungap,
+  type CaseState, type RowIndex, type RecordComparison, type SeqEdit,
+} from '@seqstudio/domain';
+import type { CaseSummary, EffectView, RecordMeta } from '@seqstudio/contracts';
+import { AppFailure } from './errors.js';
+import { CLOCK, FAULTS, PROFILE, type Clock, type Faults } from './tokens.js';
+
+export interface OpenCase {
+  caseId: string;
+  dir: string;
+  store: CaseStore;
+  sources: SourceStore;
+  history: History;
+  rootState: CaseState;
+  originals: Map<string, string>;
+  indexCache: Map<string, { row: string; idx: RowIndex }>;
+  stateCache: Map<string, CaseState>;
+  compareCache: { revision: string; value: RecordComparison[] } | null;
+  seenHead: string;
+  seenCount: number;
+}
+
+export function contentDigest(state: CaseState): string {
+  return sha256(canonicalize(state));
+}
+
+@Injectable()
+export class CaseManager {
+  private readonly open = new Map<string, OpenCase>();
+  private indexStore: IndexStore | null = null;
+
+  constructor(
+    @Inject(PROFILE) readonly paths: ProfilePaths,
+    @Inject(CLOCK) readonly clock: Clock,
+    @Inject(FAULTS) readonly faults: Faults | null,
+  ) {
+    paths.ensure();
+  }
+
+  get index(): IndexStore {
+    this.indexStore ??= IndexStore.open(this.paths.indexDb, this.paths.backupsDir);
+    return this.indexStore;
+  }
+
+  /** Release every open database. Called when the application context shuts down. */
+  closeAll(): void {
+    for (const oc of this.open.values()) oc.store.close();
+    this.open.clear();
+    this.indexStore?.close();
+    this.indexStore = null;
+  }
+
+  dirExists(caseId: string): boolean {
+    return existsSync(this.paths.caseDir(caseId));
+  }
+
+  /** Load a case from disk, verifying the rebuilt head against its recorded digest. */
+  load(caseId: string): OpenCase {
+    const existing = this.open.get(caseId);
+    if (existing) return this.refresh(existing);
+    const dir = this.paths.caseDir(caseId);
+    if (!existsSync(dir)) throw new AppFailure('NOT_FOUND', 'That case is not in local storage.', 'Choose another case.');
+    let store: CaseStore;
+    try {
+      store = CaseStore.open(dir, this.paths.backupsDir);
+    } catch {
+      throw new AppFailure('STORAGE_FAILED', 'This case file cannot be opened.', 'Restore it from a backup.', { caseId });
+    }
+    const oc = this.build(caseId, dir, store);
+    this.open.set(caseId, oc);
+    return oc;
+  }
+
+  private build(caseId: string, dir: string, store: CaseStore): OpenCase {
+    const rootState = store.rootState();
+    const nodes = store.nodes();
+    const head = store.head();
+    const history = History.rebuild(rootState, nodes, head);
+    const expected = store.digestOf(head);
+    if (contentDigest(history.state) !== expected) {
+      // Find the newest revision on the head path whose recorded digest still matches: the last intact one.
+      let intact: string | null = null;
+      for (const n of [...history.chain(head)].reverse()) {
+        const s = history.stateAt(n.id);
+        if (contentDigest(s) === store.digestOf(n.id)) {
+          intact = n.id;
+          break;
+        }
+      }
+      throw new AppFailure(
+        'STORAGE_FAILED',
+        'The saved history of this case does not reproduce its recorded content.',
+        intact ? `The last intact revision is number ${store.numberOf(intact)}. Restore the case from a backup.` : 'Restore the case from a backup.',
+        { caseId, intactRevision: intact },
+      );
+    }
+    const sources = new SourceStore(dir);
+    sources.recoverOrphans();
+    return {
+      caseId, dir, store, sources, history, rootState, originals: store.originalHeaders(),
+      indexCache: new Map(), stateCache: new Map(), compareCache: null, seenHead: head, seenCount: nodes.length,
+    };
+  }
+
+  /** Another window may have written to the same case. Rebuild from storage when the head moved. */
+  private refresh(oc: OpenCase): OpenCase {
+    const head = oc.store.head();
+    const count = oc.store.nodes().length;
+    if (head === oc.seenHead && count === oc.seenCount && head === oc.history.head) return oc;
+    const fresh = this.build(oc.caseId, oc.dir, oc.store);
+    Object.assign(oc, { history: fresh.history, indexCache: new Map(), stateCache: new Map(), compareCache: null, seenHead: head, seenCount: count });
+    return oc;
+  }
+
+  markSeen(oc: OpenCase): void {
+    oc.seenHead = oc.history.head;
+    oc.seenCount = oc.history.all().length;
+    oc.compareCache = null;
+    oc.stateCache.clear();
+  }
+
+  evict(caseId: string): void {
+    const oc = this.open.get(caseId);
+    if (oc) {
+      oc.store.close();
+      this.open.delete(caseId);
+    }
+  }
+
+  deleteCaseFiles(caseId: string): void {
+    this.evict(caseId);
+    rmSync(this.paths.caseDir(caseId), { recursive: true, force: true });
+  }
+
+  stateOf(oc: OpenCase, revision: string): CaseState {
+    if (revision === oc.history.head) return oc.history.state;
+    if (revision === oc.history.rootId) return oc.rootState;
+    const hit = oc.stateCache.get(revision);
+    if (hit) return hit;
+    let s: CaseState;
+    try {
+      s = oc.history.stateAt(revision);
+    } catch {
+      throw new AppFailure('NOT_FOUND', 'That revision does not exist in this case.');
+    }
+    if (oc.stateCache.size >= 3) oc.stateCache.delete(oc.stateCache.keys().next().value as string);
+    oc.stateCache.set(revision, s);
+    return s;
+  }
+
+  rowIndex(oc: OpenCase, recordId: string, row: string): RowIndex {
+    const hit = oc.indexCache.get(recordId);
+    if (hit && hit.row === row) return hit.idx;
+    const idx = buildRowIndex(row);
+    oc.indexCache.set(recordId, { row, idx });
+    return idx;
+  }
+
+  compare(oc: OpenCase): RecordComparison[] {
+    const head = oc.history.head;
+    if (oc.compareCache?.revision === head) return oc.compareCache.value;
+    const value = compareStates(oc.rootState, oc.history.state);
+    oc.compareCache = { revision: head, value };
+    return value;
+  }
+
+  headerOf(oc: OpenCase, state: CaseState, recordId: string): string {
+    return state.records.find((r) => r.id === recordId)?.header ?? oc.originals.get(recordId) ?? recordId;
+  }
+
+  effectViews(oc: OpenCase, state: CaseState, effects: readonly import('@seqstudio/domain').Effect[]): EffectView[] {
+    return effects.map((e) => ({
+      recordId: e.recordId,
+      header: this.headerOf(oc, state, e.recordId),
+      alignment: { ...e.alignment },
+      sequenceBefore: { ...e.sequenceBefore },
+      sequenceAfter: { ...e.sequenceAfter },
+      before: e.before,
+      after: e.after,
+      label: e.label,
+    }));
+  }
+
+  recordsMeta(oc: OpenCase, state: CaseState): RecordMeta[] {
+    return state.records.map((r) => ({ id: r.id, header: r.header, symbols: this.rowIndex(oc, r.id, r.row).symbols }));
+  }
+
+  /** Revisions on the path from the root to the head, excluding the root. Reversed edits are not counted. */
+  changeCount(oc: OpenCase): number {
+    return oc.history.chain(oc.history.head).length - 1;
+  }
+
+  summary(oc: OpenCase, saveStatus: CaseSummary['saveStatus'] = 'saved-locally'): CaseSummary {
+    const state = oc.history.state;
+    const meta = oc.store.meta();
+    const src = oc.store.source();
+    const counts = oc.store.reviewCounts();
+    let verified = false;
+    try {
+      oc.sources.read(src.digest);
+      verified = true;
+    } catch {
+      verified = false;
+    }
+    return {
+      caseId: oc.caseId,
+      alias: meta.alias,
+      aligned: state.aligned,
+      alphabet: state.alphabet,
+      width: state.width,
+      records: this.recordsMeta(oc, state),
+      revision: oc.history.head,
+      revisionNumber: oc.store.numberOf(oc.history.head),
+      sourceRevision: oc.history.rootId,
+      canUndo: oc.history.canUndo,
+      canRedo: oc.history.canRedo,
+      saveStatus,
+      source: { digest: src.digest, size: src.size, fileName: src.fileName, verified },
+      view: oc.store.viewState(),
+      pendingReviewCount: counts.pending + counts.deferred,
+      changeCount: this.changeCount(oc),
+    };
+  }
+
+  /** Keep the case list in step with the case: lengths, review marks, last position, one plain-language state. */
+  touchIndex(oc: OpenCase): void {
+    const meta = oc.store.meta();
+    const state = oc.history.state;
+    const counts = oc.store.reviewCounts();
+    const view = oc.store.viewState();
+    const rec = view?.recordId ? state.records.find((r) => r.id === view.recordId) : undefined;
+    const marks = counts.pending + counts.deferred;
+    const summary = {
+      sourceDigest: oc.store.source().digest,
+      recordLengths: state.records.slice(0, 64).map((r) => this.rowIndex(oc, r.id, r.row).symbols),
+      reviewMarks: marks,
+      stateText: marks > 0 ? `${marks} place${marks === 1 ? '' : 's'} to review` : 'Saved locally',
+      lastPosition: rec && view?.column != null ? { recordAlias: `Record ${state.records.indexOf(rec) + 1}`, column: view.column } : null,
+    };
+    this.index.upsert({ caseId: oc.caseId, alias: meta.alias, summaryJson: JSON.stringify(summary), createdAt: meta.createdAt, updatedAt: this.clock.now() });
+  }
+
+  mapBookmarks(oc: OpenCase, edits: readonly SeqEdit[]): void {
+    if (edits.length === 0) return;
+    const rows = oc.store.db.all<{ id: string; record_id: string; seq_pos: number; status: string }>('SELECT id,record_id,seq_pos,status FROM bookmark');
+    if (rows.length === 0) return;
+    const mapped = mapAnchors(rows.map((r) => ({ id: r.id, recordId: r.record_id, pos: r.seq_pos })), edits);
+    for (const m of mapped) {
+      const prev = rows.find((r) => r.id === m.id);
+      if (!prev) continue;
+      const status = prev.status === 'unresolved' ? 'unresolved' : m.status;
+      oc.store.db.run('UPDATE bookmark SET seq_pos=?, status=? WHERE id=?', m.pos, status, m.id);
+    }
+  }
+
+  columnOfSeq(oc: OpenCase, state: CaseState, recordId: string, seq: number): number | null {
+    const rec = state.records.find((r) => r.id === recordId);
+    if (!rec) return null;
+    const idx = this.rowIndex(oc, rec.id, rec.row);
+    const c = sequenceToColumn(rec.row, idx, seq);
+    return c < 0 ? null : c;
+  }
+
+  ungapped(row: string): string {
+    return ungap(row);
+  }
+  sourceMissing(oc: OpenCase): boolean {
+    try {
+      oc.sources.read(oc.store.source().digest);
+      return false;
+    } catch (e) {
+      if (e instanceof SourceMissingError) return true;
+      return true;
+    }
+  }
+  listCaseDirs(): string[] {
+    return existsSync(this.paths.casesDir) ? readdirSync(this.paths.casesDir) : [];
+  }
+}

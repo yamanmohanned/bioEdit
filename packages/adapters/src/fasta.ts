@@ -1,0 +1,359 @@
+import { firstInvalidSymbol, type AlphabetKind } from '@seqstudio/domain';
+import type { ImportIssue } from '@seqstudio/contracts';
+
+export const FASTA_PARSER_VERSION = 'fasta-1';
+
+export interface FastaLimits {
+  maxBytes: number;
+  maxRecords: number;
+  maxHeaderBytes: number;
+  maxIssues: number;
+}
+export const DEFAULT_FASTA_LIMITS: FastaLimits = {
+  maxBytes: 1024 * 1024 * 1024,
+  maxRecords: 200_000,
+  maxHeaderBytes: 16_384,
+  maxIssues: 50,
+};
+
+export interface RawRecord {
+  /** Full header text after the `>`, exactly as written. */
+  header: string;
+  /** Concatenated sequence lines, exactly as written (no line breaks). */
+  seq: string;
+  /** One-based line of the header. */
+  line: number;
+}
+
+export interface ParsedFasta {
+  records: RawRecord[];
+  lineEnding: 'LF' | 'CRLF' | 'mixed' | 'none';
+  bom: boolean;
+  finalNewline: boolean;
+  issues: ImportIssue[];
+  /** Line width when every wrapped record uses the same one, else null. */
+  wrapWidth: number | null;
+}
+
+class IssueList {
+  readonly list: ImportIssue[] = [];
+  suppressed = 0;
+  constructor(private readonly max: number) {}
+  add(i: ImportIssue): void {
+    if (this.list.length < this.max) this.list.push(i);
+    else this.suppressed++;
+  }
+  get errors(): number {
+    return this.list.filter((i) => i.severity === 'error').length;
+  }
+}
+
+/**
+ * Strict FASTA reader. It never repairs or drops content: anything unexpected is reported with a location
+ * and the safe next step. Bytes, not text, are read so that a bad byte is located exactly.
+ */
+export function parseFasta(bytes: Uint8Array, limits: FastaLimits = DEFAULT_FASTA_LIMITS): ParsedFasta {
+  const issues = new IssueList(limits.maxIssues);
+  const out: ParsedFasta = {
+    records: [],
+    lineEnding: 'none',
+    bom: false,
+    finalNewline: false,
+    issues: issues.list,
+    wrapWidth: null,
+  };
+  if (bytes.length === 0) {
+    issues.add({
+      severity: 'error',
+      code: 'EMPTY_FILE',
+      message: 'The file is empty.',
+      action: 'Choose a file that contains at least one “>” header line.',
+    });
+    return out;
+  }
+  if (bytes.length > limits.maxBytes) {
+    issues.add({
+      severity: 'error',
+      code: 'TOO_LARGE',
+      message: `The file is ${(bytes.length / 1048576).toFixed(0)} MiB; the limit is ${(limits.maxBytes / 1048576).toFixed(0)} MiB.`,
+      action: 'Split the file, or open a smaller one.',
+    });
+    return out;
+  }
+  const buf = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let pos = 0;
+  if (buf.length >= 3 && buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) {
+    out.bom = true;
+    pos = 3;
+    issues.add({
+      severity: 'info',
+      code: 'BOM',
+      message: 'The file starts with a UTF-8 byte-order mark. It is ignored for display and kept in the source snapshot.',
+    });
+  }
+  let lf = 0;
+  let crlf = 0;
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  let current: { header: string; parts: string[]; line: number; lens: number[] } | null = null;
+  const wraps = new Set<number>();
+  let lineNo = 0;
+  const finish = () => {
+    if (!current) return;
+    const seq = current.parts.length === 1 ? (current.parts[0] as string) : current.parts.join('');
+    out.records.push({ header: current.header, seq, line: current.line });
+    // wrap width: all full lines except the last must equal the first line's length
+    const lens = current.lens;
+    if (lens.length > 1) {
+      const w = lens[0] as number;
+      if (lens.slice(0, -1).every((l) => l === w) && (lens[lens.length - 1] as number) <= w) wraps.add(w);
+      else wraps.add(-1);
+    } else if (lens.length === 1) wraps.add(0);
+    current = null;
+  };
+  while (pos < buf.length) {
+    let nl = buf.indexOf(10, pos);
+    const hasNl = nl >= 0;
+    if (!hasNl) nl = buf.length;
+    lineNo++;
+    let end = nl;
+    if (hasNl && end > pos && buf[end - 1] === 13) {
+      crlf++;
+      end--;
+    } else if (hasNl) {
+      lf++;
+    }
+    const cr = buf.indexOf(13, pos);
+    if (cr >= 0 && cr < end) {
+      issues.add({
+        severity: 'error',
+        code: 'BARE_CR',
+        message: `Line ${lineNo} contains a lone carriage return (classic Mac line ending).`,
+        line: lineNo,
+        action: 'Convert the file to LF or CRLF line endings, then open it again.',
+      });
+      return out;
+    }
+    if (end > pos && buf[pos] === 0x3e) {
+      finish();
+      if (end - pos - 1 > limits.maxHeaderBytes) {
+        issues.add({
+          severity: 'error',
+          code: 'HEADER_TOO_LONG',
+          message: `The header on line ${lineNo} is longer than ${limits.maxHeaderBytes} bytes.`,
+          line: lineNo,
+          action: 'Shorten the header in the source file.',
+        });
+        return out;
+      }
+      let header: string;
+      try {
+        header = decoder.decode(buf.subarray(pos + 1, end));
+      } catch {
+        issues.add({
+          severity: 'error',
+          code: 'BAD_ENCODING',
+          message: `The header on line ${lineNo} is not valid UTF-8.`,
+          line: lineNo,
+          action: 'Re-save the file as UTF-8 (or ASCII).',
+        });
+        return out;
+      }
+      if (out.records.length >= limits.maxRecords) {
+        issues.add({
+          severity: 'error',
+          code: 'TOO_MANY_RECORDS',
+          message: `More than ${limits.maxRecords} records.`,
+          line: lineNo,
+          action: 'Split the file.',
+        });
+        return out;
+      }
+      if (header.length === 0) {
+        issues.add({
+          severity: 'warning',
+          code: 'EMPTY_HEADER',
+          message: `Record ${out.records.length + 1} (line ${lineNo}) has an empty header.`,
+          line: lineNo,
+          recordIndex: out.records.length,
+        });
+      }
+      current = { header, parts: [], line: lineNo, lens: [] };
+    } else if (end === pos) {
+      // blank line
+      issues.add({
+        severity: 'warning',
+        code: 'BLANK_LINE',
+        message: `Line ${lineNo} is blank. It is skipped; the source bytes are kept unchanged.`,
+        line: lineNo,
+      });
+    } else {
+      const line = buf.toString('latin1', pos, end);
+      if (!current) {
+        issues.add({
+          severity: 'error',
+          code: 'MISSING_HEADER',
+          message: `Line ${lineNo} holds sequence text before any “>” header line.`,
+          line: lineNo,
+          action: 'Add a header line starting with “>” above the first sequence.',
+        });
+        return out;
+      }
+      const bad = /[^\x21-\x7e]/.exec(line);
+      if (bad) {
+        const code = line.charCodeAt(bad.index);
+        const trailing = /^[ \t]+$/.test(line.slice(bad.index));
+        if (trailing) {
+          issues.add({
+            severity: 'warning',
+            code: 'TRAILING_WHITESPACE',
+            message: `Line ${lineNo} ends with whitespace. It is ignored; the source bytes are kept unchanged.`,
+            line: lineNo,
+          });
+          current.parts.push(line.slice(0, bad.index));
+          current.lens.push(bad.index);
+        } else {
+          issues.add({
+            severity: 'error',
+            code: 'UNEXPECTED_BYTE',
+            message:
+              code === 0x20 || code === 0x09
+                ? `Line ${lineNo}, column ${bad.index + 1}: a space or tab inside a sequence.`
+                : `Line ${lineNo}, column ${bad.index + 1}: unexpected byte 0x${code.toString(16).padStart(2, '0')}.`,
+            line: lineNo,
+            recordIndex: out.records.length,
+            action: 'Remove or correct the character in the source file; nothing is dropped automatically.',
+          });
+          if (issues.errors >= 20) return finalize(out, issues, buf, lf, crlf, wraps);
+        }
+      } else {
+        current.parts.push(line);
+        current.lens.push(line.length);
+      }
+    }
+    pos = nl + 1;
+  }
+  finish();
+  return finalize(out, issues, buf, lf, crlf, wraps);
+}
+
+function finalize(
+  out: ParsedFasta,
+  issues: IssueList,
+  buf: Buffer,
+  lf: number,
+  crlf: number,
+  wraps: Set<number>,
+): ParsedFasta {
+  out.finalNewline = buf.length > 0 && buf[buf.length - 1] === 10;
+  out.lineEnding = lf > 0 && crlf > 0 ? 'mixed' : crlf > 0 ? 'CRLF' : lf > 0 ? 'LF' : 'none';
+  if (out.lineEnding === 'mixed') {
+    issues.add({ severity: 'warning', code: 'MIXED_LINE_ENDINGS', message: 'The file mixes LF and CRLF line endings.' });
+  }
+  const positive = [...wraps].filter((w) => w > 0);
+  out.wrapWidth = positive.length === 1 && !wraps.has(-1) ? (positive[0] as number) : null;
+  if (out.records.length === 0 && issues.errors === 0) {
+    issues.add({
+      severity: 'error',
+      code: 'NO_RECORDS',
+      message: 'No “>” header line was found.',
+      action: 'Open a FASTA file: each record starts with a line beginning with “>”.',
+    });
+  }
+  if (issues.suppressed > 0) {
+    issues.list.push({ severity: 'info', code: 'MORE_ISSUES', message: `${issues.suppressed} further notices are not shown.` });
+  }
+  return out;
+}
+
+export interface ProfileCheck {
+  issues: ImportIssue[];
+  rectangular: boolean;
+  width: number | null;
+  hasGaps: boolean;
+}
+
+/** Facts and checks that depend on the profile the person selected. Errors block opening. */
+export function checkProfile(records: readonly RawRecord[], aligned: boolean, alphabet: AlphabetKind, maxIssues = 50): ProfileCheck {
+  const issues: ImportIssue[] = [];
+  const widths = new Set(records.map((r) => r.seq.length));
+  const rectangular = widths.size <= 1;
+  const first = records[0];
+  const width = first ? Math.max(...widths) : null;
+  let hasGaps = false;
+  let errorCount = 0;
+  records.forEach((r, i) => {
+    if (r.seq.includes('-')) hasGaps = true;
+    const bad = firstInvalidSymbol(alphabet, r.seq, aligned);
+    if (bad && errorCount < maxIssues) {
+      errorCount++;
+      const hint =
+        bad.symbol === '.' || bad.symbol === '~'
+          ? ` “${bad.symbol}” is not the gap symbol of this profile (“-”). It is not converted automatically.`
+          : '';
+      issues.push({
+        severity: 'error',
+        code: 'INVALID_SYMBOL',
+        message: `Record ${i + 1} “${r.header.slice(0, 40)}” (line ${r.line}): “${bad.symbol}” at position ${bad.index + 1} is not valid for ${alphabet.toUpperCase()}${aligned ? ' alignment' : ''}.${hint}`,
+        line: r.line,
+        recordIndex: i,
+        action: 'Choose another alphabet, or correct the source file. Nothing is changed for you.',
+      });
+    }
+    if (r.seq.length === 0 || (aligned && r.seq.split('-').join('').length === 0)) {
+      issues.push({
+        severity: 'warning',
+        code: 'NO_SYMBOLS',
+        message: `Record ${i + 1} “${r.header.slice(0, 40)}” has no sequence symbols.`,
+        line: r.line,
+        recordIndex: i,
+      });
+    }
+  });
+  if (aligned && !rectangular) {
+    const sample = records.find((r) => r.seq.length !== (first?.seq.length ?? 0));
+    issues.push({
+      severity: 'error',
+      code: 'RAGGED_ALIGNMENT',
+      message: `Rows have different lengths (${[...widths].sort((a, b) => a - b).slice(0, 5).join(', ')}${widths.size > 5 ? ', …' : ''}). For example “${sample?.header.slice(0, 40) ?? ''}” has ${sample?.seq.length ?? 0} columns and the first row has ${first?.seq.length ?? 0}. Rows are not padded automatically.`,
+      action: 'Open as unaligned records, or fix the lengths in the source.',
+    });
+  }
+  const seen = new Map<string, number>();
+  records.forEach((r) => seen.set(r.header, (seen.get(r.header) ?? 0) + 1));
+  const dups = [...seen.entries()].filter(([, n]) => n > 1);
+  if (dups.length > 0) {
+    issues.push({
+      severity: 'warning',
+      code: 'DUPLICATE_HEADERS',
+      message: `${dups.length} header${dups.length === 1 ? ' is' : 's are'} used by more than one record (for example “${(dups[0] as [string, number])[0].slice(0, 40)}”). Records keep distinct internal IDs; nothing is renamed.`,
+    });
+  }
+  const lowerAndUpper = records.some((r) => /[a-z]/.test(r.seq)) && records.some((r) => /[A-Z]/.test(r.seq));
+  if (lowerAndUpper) {
+    issues.push({ severity: 'info', code: 'MIXED_CASE', message: 'The file mixes upper and lower case symbols. Case is preserved.' });
+  }
+  return { issues, rectangular, width, hasGaps };
+}
+
+export interface SerializeOptions {
+  lineEnding?: '\n' | '\r\n';
+  /** Wrap sequence lines at this width; 0 writes each sequence on one line. */
+  wrap?: number;
+}
+
+/** Normalized FASTA text. Full headers and case are written exactly as held. */
+export function serializeFasta(records: readonly { header: string; row: string }[], opts: SerializeOptions = {}): Buffer {
+  const eol = opts.lineEnding ?? '\n';
+  const wrap = opts.wrap ?? 0;
+  const chunks: string[] = [];
+  for (const r of records) {
+    chunks.push('>', r.header, eol);
+    if (wrap > 0) {
+      for (let i = 0; i < r.row.length; i += wrap) chunks.push(r.row.slice(i, i + wrap), eol);
+      if (r.row.length === 0) chunks.push(eol);
+    } else {
+      chunks.push(r.row, eol);
+    }
+  }
+  return Buffer.from(chunks.join(''), 'utf8');
+}

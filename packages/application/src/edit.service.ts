@@ -1,0 +1,314 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { sha256 } from '@seqstudio/adapters';
+import {
+  CHECKPOINT_EVERY, // re-exported below
+} from '@seqstudio/adapters';
+import {
+  DomainError, applyPlan, mapAnchors, planOperation, type Operation, type Plan, type RevisionNode,
+} from '@seqstudio/domain';
+import type {
+  CommitResult, ComparisonView, HistoryEntry, OperationInput, PreviewResult,
+} from '@seqstudio/contracts';
+import { CaseManager, contentDigest, type OpenCase } from './case-manager.service.js';
+import { AppFailure } from './errors.js';
+import { CLOCK, EVENTS, FAULTS, IDS, EventBus, type Clock, type Faults, type IdSource } from './tokens.js';
+
+interface PreviewEntry {
+  caseId: string;
+  baseRevision: string;
+  op: OperationInput;
+  plan: Plan;
+  hash: string;
+  createdAt: number;
+}
+
+const MAX_PREVIEWS = 64;
+const PREVIEW_TTL_MS = 10 * 60 * 1000;
+const MAX_COMPARE_EDITS = 5000;
+
+export function planHash(plan: Pick<Plan, 'patches' | 'seqEdits'>): string {
+  return sha256(JSON.stringify([plan.patches, plan.seqEdits]));
+}
+
+@Injectable()
+export class EditService {
+  private readonly previews = new Map<string, PreviewEntry>();
+  constructor(
+    @Inject(CaseManager) private readonly cases: CaseManager,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(IDS) private readonly ids: IdSource,
+    @Inject(FAULTS) private readonly faults: Faults | null,
+    @Inject(EVENTS) private readonly events: EventBus,
+  ) {}
+
+  private requireHead(oc: OpenCase, baseRevision: string): void {
+    if (oc.history.head !== baseRevision) {
+      throw new AppFailure(
+        'STALE_REVISION',
+        'This case changed since the screen was last updated (another window or an earlier action). Your unsaved entry was kept.',
+        'Review the current content, then apply the change again.',
+        { currentRevision: oc.history.head },
+      );
+    }
+  }
+
+  private prune(): void {
+    const now = Date.now();
+    for (const [k, v] of this.previews) if (now - v.createdAt > PREVIEW_TTL_MS) this.previews.delete(k);
+    while (this.previews.size > MAX_PREVIEWS) this.previews.delete(this.previews.keys().next().value as string);
+  }
+
+  preview(caseId: string, baseRevision: string, op: OperationInput): PreviewResult {
+    const oc = this.cases.load(caseId);
+    this.requireHead(oc, baseRevision);
+    const state = oc.history.state;
+    const plan = planOperation(state, op as Operation);
+    const rows = oc.store.db.all<{ id: string; record_id: string; seq_pos: number }>('SELECT id,record_id,seq_pos FROM bookmark WHERE resolved=0');
+    const mapped = mapAnchors(rows.map((r) => ({ id: r.id, recordId: r.record_id, pos: r.seq_pos })), plan.seqEdits);
+    const previewId = `pv-${this.ids.next()}`;
+    this.prune();
+    this.previews.set(previewId, { caseId, baseRevision, op, plan, hash: planHash(plan), createdAt: Date.now() });
+    const width = state.width + plan.widthDelta;
+    return {
+      previewId, baseRevision, summary: plan.summary, kind: plan.kind,
+      effects: this.cases.effectViews(oc, state, plan.effects), warnings: [...plan.warnings], widthDelta: plan.widthDelta,
+      anchors: {
+        total: rows.length,
+        unresolved: mapped.filter((m) => m.status === 'unresolved').length,
+        contentChanged: mapped.filter((m) => m.status === 'content-changed').length,
+      },
+      exportNote: state.aligned ? `Aligned FASTA export stays valid: every row keeps ${width} columns.` : 'FASTA export is unaffected.',
+      operation: op,
+    };
+  }
+
+  private persistNode(oc: OpenCase, built: ReturnType<typeof oc.history.commit>, baseRevision: string, requestLog?: { id: string; hash: string; result: () => unknown }, extra?: () => void): number {
+    const { node, branchedFrom } = built;
+    const count = oc.history.all().length;
+    return oc.store.commitRevision({
+      node,
+      guard: () => {
+        if (oc.store.head() !== baseRevision) {
+          throw new AppFailure('STALE_REVISION', 'Another window changed this case first. Your entry was kept.', 'Review the current content, then apply the change again.');
+        }
+      },
+      digest: contentDigest(oc.history.state),
+      now: node.createdAt,
+      relabel: branchedFrom?.label ? { id: branchedFrom.id, label: branchedFrom.label } : undefined,
+      checkpoint: (count - 1) % CHECKPOINT_EVERY === 0 ? oc.history.state : undefined,
+      extra: () => {
+        this.cases.mapBookmarks(oc, node.seqEdits as never);
+        extra?.();
+        if (requestLog) oc.store.logRequest(requestLog.id, requestLog.hash, requestLog.result(), node.createdAt);
+      },
+    });
+  }
+
+  private resultOf(oc: OpenCase, node: RevisionNode, replayed: boolean, saveStatus: CommitResult['saveStatus'] = 'saved-locally'): CommitResult {
+    const state = oc.history.state;
+    const touched = new Set<string>();
+    for (const p of node.patches) {
+      if (p.t === 'row' || p.t === 'header') touched.add(p.recordId);
+    }
+    const changedRecords = state.records
+      .filter((r) => touched.has(r.id))
+      .map((r) => ({ id: r.id, header: r.header, symbols: this.cases.rowIndex(oc, r.id, r.row).symbols }));
+    const orderPatch = node.patches.find((p) => p.t === 'order');
+    return {
+      revision: oc.history.head, revisionNumber: oc.store.numberOf(oc.history.head), summary: node.summary,
+      effects: this.cases.effectViews(oc, state, node.effects), canUndo: oc.history.canUndo, canRedo: oc.history.canRedo,
+      width: state.width, replayed, changedRecords,
+      ...(orderPatch && orderPatch.t === 'order' ? { order: [...orderPatch.after] } : {}),
+      saveStatus,
+    };
+  }
+
+  /** Run a persisting step; on failure restore memory and report that the save failed. */
+  private guarded<T>(rollback: () => void, step: () => T): T {
+    try {
+      if (this.faults && this.faults.failCommits > 0) {
+        this.faults.failCommits--;
+        throw new Error('simulated commit failure');
+      }
+      return step();
+    } catch (e) {
+      rollback();
+      if (e instanceof AppFailure) throw e;
+      throw new AppFailure(
+        'STORAGE_FAILED',
+        'Save failed. The change was not applied and the case is unchanged.',
+        'Your entry is still on screen. Free disk space or try again.',
+      );
+    }
+  }
+
+  commit(args: { caseId: string; requestId: string; previewId: string; baseRevision: string; reason?: string | undefined }): CommitResult {
+    const oc = this.cases.load(args.caseId);
+    const hash = sha256(JSON.stringify([args.caseId, args.previewId, args.baseRevision, args.reason ?? null]));
+    const prior = oc.store.request(args.requestId);
+    if (prior) {
+      if (prior.payloadHash !== hash) {
+        throw new AppFailure('REQUEST_REUSED', 'That request ID was already used for a different change.', 'Preview the change again.');
+      }
+      return { ...(prior.result as CommitResult), replayed: true };
+    }
+    const entry = this.previews.get(args.previewId);
+    if (!entry || entry.caseId !== args.caseId || entry.baseRevision !== args.baseRevision) {
+      throw new AppFailure('PREVIEW_MISMATCH', 'That preview does not match this case and revision.', 'Preview the change again.');
+    }
+    this.requireHead(oc, args.baseRevision);
+    // Validate again against current content: the preview is only a proposal until this succeeds.
+    const plan = planOperation(oc.history.state, entry.op as Operation);
+    if (planHash(plan) !== entry.hash) {
+      throw new AppFailure('PREVIEW_MISMATCH', 'The content under the preview changed.', 'Preview the change again.');
+    }
+    const built = oc.history.commit(plan, {
+      id: `v-${this.ids.next()}`, author: 'human', createdAt: this.clock.now(),
+      ...(args.reason ? { reason: args.reason } : {}),
+    });
+    const result = this.guarded(built.rollback, () => {
+      let res!: CommitResult;
+      this.persistNode(oc, built, args.baseRevision, { id: args.requestId, hash, result: () => res }, () => {
+        res = this.resultOf(oc, built.node, false);
+      });
+      return res;
+    });
+    this.previews.delete(args.previewId);
+    this.cases.markSeen(oc);
+    this.cases.touchIndex(oc);
+    this.events.emit({ channel: 'case.changed', payload: { caseId: args.caseId, revision: oc.history.head } });
+    return result;
+  }
+
+  private move(caseId: string, baseRevision: string, dir: 'undo' | 'redo'): CommitResult {
+    const oc = this.cases.load(caseId);
+    this.requireHead(oc, baseRevision);
+    if (dir === 'undo' && !oc.history.canUndo) throw new AppFailure('HISTORY', 'Nothing to undo.');
+    if (dir === 'redo' && !oc.history.canRedo) throw new AppFailure('HISTORY', 'Nothing to redo.');
+    const fromNode = oc.history.node(oc.history.head);
+    const target = dir === 'undo' ? (fromNode.parent as string) : (fromNode.redoChild as string);
+    const moved = dir === 'undo' ? oc.history.undo() : oc.history.redo();
+    const revert = () => (dir === 'undo' ? oc.history.redo() : oc.history.undo());
+    this.guarded(revert, () => {
+      oc.store.db.tx(() => {
+        if (oc.store.head() !== baseRevision) {
+          throw new AppFailure('STALE_REVISION', 'Another window changed this case first.', 'Review the current content.');
+        }
+        oc.store.moveHead(target, dir === 'undo' ? { id: target, redoChild: fromNode.id } : null, this.clock.now());
+        this.cases.mapBookmarks(oc, moved.seqEdits as never);
+      });
+    });
+    this.cases.markSeen(oc);
+    this.cases.touchIndex(oc);
+    const state = oc.history.state;
+    const stepNode = dir === 'undo' ? fromNode : oc.history.node(oc.history.head);
+    const res = this.resultOf(oc, { ...stepNode, summary: `${dir === 'undo' ? 'Undid' : 'Redid'}: ${stepNode.summary}` }, false);
+    void state;
+    this.events.emit({ channel: 'case.changed', payload: { caseId, revision: oc.history.head } });
+    return res;
+  }
+
+  undo(caseId: string, baseRevision: string): CommitResult {
+    return this.move(caseId, baseRevision, 'undo');
+  }
+  redo(caseId: string, baseRevision: string): CommitResult {
+    return this.move(caseId, baseRevision, 'redo');
+  }
+
+  restore(args: { caseId: string; requestId: string; baseRevision: string; toRevision: string }): CommitResult {
+    const oc = this.cases.load(args.caseId);
+    const hash = sha256(JSON.stringify(['restore', args.caseId, args.baseRevision, args.toRevision]));
+    const prior = oc.store.request(args.requestId);
+    if (prior) {
+      if (prior.payloadHash !== hash) throw new AppFailure('REQUEST_REUSED', 'That request ID was already used for a different change.');
+      return { ...(prior.result as CommitResult), replayed: true };
+    }
+    this.requireHead(oc, args.baseRevision);
+    let built: ReturnType<typeof oc.history.restore>;
+    try {
+      built = oc.history.restore(args.toRevision, { id: `v-${this.ids.next()}`, author: 'human', createdAt: this.clock.now() });
+    } catch (e) {
+      if (e instanceof DomainError) throw e;
+      throw new AppFailure('NOT_FOUND', 'That revision does not exist in this case.');
+    }
+    const result = this.guarded(built.rollback, () => {
+      let res!: CommitResult;
+      this.persistNode(oc, built, args.baseRevision, { id: args.requestId, hash, result: () => res }, () => {
+        res = this.resultOf(oc, built.node, false);
+      });
+      return res;
+    });
+    this.cases.markSeen(oc);
+    this.cases.touchIndex(oc);
+    this.events.emit({ channel: 'case.changed', payload: { caseId: args.caseId, revision: oc.history.head } });
+    return result;
+  }
+
+  label(caseId: string, revision: string, label: string | null): void {
+    const oc = this.cases.load(caseId);
+    try {
+      oc.history.node(revision);
+    } catch {
+      throw new AppFailure('NOT_FOUND', 'That revision does not exist in this case.');
+    }
+    oc.store.setLabel(revision, label);
+    oc.history.setLabel(revision, label ?? undefined);
+  }
+
+  list(caseId: string): HistoryEntry[] {
+    const oc = this.cases.load(caseId);
+    const headPath = new Set(oc.history.chain(oc.history.head).map((n) => n.id));
+    const decisions = new Map(
+      oc.store.db
+        .all<{ id: string; review_id: string; decision: string; differs: number; resulting_revision: string }>(
+          'SELECT id,review_id,decision,differs,resulting_revision FROM decision WHERE resulting_revision IS NOT NULL',
+        )
+        .map((d) => [d.resulting_revision, d] as const),
+    );
+    const exported = oc.store.exportedRevisions();
+    return oc.history.all().map((n) => {
+      const d = decisions.get(n.id);
+      const state = oc.history.stateAt(n.id === oc.history.rootId ? n.id : (n.parent as string));
+      return {
+        revision: n.id, number: oc.store.numberOf(n.id), parent: n.parent, kind: n.kind, summary: n.summary, author: n.author,
+        createdAt: n.createdAt, label: n.label ?? (exported.has(n.id) ? 'Exported' : null), reason: n.reason ?? null,
+        isHead: n.id === oc.history.head, onHeadPath: headPath.has(n.id),
+        effects: this.cases.effectViews(oc, state, n.effects), digest: oc.store.digestOf(n.id),
+        decision: d ? { id: d.id, reviewId: d.review_id, decision: d.decision, differsFromProposal: d.differs === 1 } : null,
+      } satisfies HistoryEntry;
+    }).sort((a, b) => a.number - b.number);
+  }
+
+  compare(caseId: string, revision: string, against?: string): ComparisonView {
+    const oc = this.cases.load(caseId);
+    const base = against ?? oc.history.rootId;
+    const { compareStates } = this.compareFn();
+    const a = this.cases.stateOf(oc, base);
+    const b = this.cases.stateOf(oc, revision);
+    const cmp = base === oc.history.rootId && revision === oc.history.head ? this.cases.compare(oc) : compareStates(a, b);
+    let total = 0;
+    let truncated = false;
+    const records: ComparisonView['records'] = [];
+    for (const c of cmp) {
+      if (!c.headerChanged && !c.gapsChanged && c.sequenceEdits.length === 0) continue;
+      const edits = c.sequenceEdits.slice(0, Math.max(0, MAX_COMPARE_EDITS - total));
+      if (edits.length < c.sequenceEdits.length) truncated = true;
+      total += edits.length;
+      records.push({
+        recordId: c.recordId, header: this.cases.headerOf(oc, b, c.recordId), headerChanged: c.headerChanged, gapsChanged: c.gapsChanged,
+        edits: edits.map((e) => ({
+          type: e.type, source: { ...e.source }, working: { ...e.working }, sourceColumns: { ...e.sourceColumns },
+          workingColumns: { ...e.workingColumns }, before: e.before.slice(0, 200), after: e.after.slice(0, 200),
+        })),
+      });
+    }
+    return { revision, against: base, records, truncated };
+  }
+
+  private compareFn(): { compareStates: typeof import('@seqstudio/domain').compareStates } {
+    return domainCompare;
+  }
+}
+
+import { compareStates } from '@seqstudio/domain';
+const domainCompare = { compareStates };

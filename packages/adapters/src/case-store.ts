@@ -1,0 +1,286 @@
+import { mkdirSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ImportIssue, ViewStateInput } from '@seqstudio/contracts';
+import { makeState, type AlphabetKind, type CaseState, type Effect, type Patch, type RevisionNode, type SeqEdit } from '@seqstudio/domain';
+import { Db, migrate, type Migration } from './sqlite.js';
+
+export const CASE_SCHEMA_VERSION = 1;
+
+const MIGRATIONS: Migration[] = [
+  {
+    version: 1,
+    sql: `
+CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE source(
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  digest TEXT NOT NULL, size INTEGER NOT NULL, file_name TEXT NOT NULL, format TEXT NOT NULL,
+  parser_version TEXT NOT NULL, aligned INTEGER NOT NULL, alphabet TEXT NOT NULL,
+  issues_json TEXT NOT NULL, origin_path TEXT, origin_identity TEXT, created_at TEXT NOT NULL);
+CREATE TABLE record(
+  id TEXT PRIMARY KEY, ordinal INTEGER NOT NULL, header_original TEXT NOT NULL);
+CREATE TABLE revision(
+  id TEXT PRIMARY KEY, seq INTEGER NOT NULL UNIQUE, parent_id TEXT REFERENCES revision(id),
+  kind TEXT NOT NULL, summary TEXT NOT NULL, patches_json TEXT NOT NULL, seq_edits_json TEXT NOT NULL,
+  effects_json TEXT NOT NULL, author TEXT NOT NULL, reason TEXT, label TEXT, redo_child TEXT,
+  content_digest TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE checkpoint(revision_id TEXT PRIMARY KEY REFERENCES revision(id), state_json TEXT NOT NULL);
+CREATE TABLE case_head(id INTEGER PRIMARY KEY CHECK(id = 1), revision_id TEXT NOT NULL REFERENCES revision(id), updated_at TEXT NOT NULL);
+CREATE TABLE request_log(request_id TEXT PRIMARY KEY, payload_hash TEXT NOT NULL, result_json TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE view_state(id INTEGER PRIMARY KEY CHECK(id = 1), json TEXT NOT NULL);
+CREATE TABLE bookmark(
+  id TEXT PRIMARY KEY, record_id TEXT NOT NULL, seq_pos INTEGER NOT NULL, last_column INTEGER,
+  status TEXT NOT NULL, note TEXT NOT NULL, resolved INTEGER NOT NULL DEFAULT 0,
+  created_revision TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE review_run(
+  id TEXT PRIMARY KEY, provider TEXT NOT NULL, provider_kind TEXT NOT NULL, provider_version TEXT NOT NULL,
+  schema_version TEXT NOT NULL, base_revision TEXT NOT NULL, checks_json TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE review_item(
+  id TEXT PRIMARY KEY, run_id TEXT NOT NULL REFERENCES review_run(id), record_id TEXT NOT NULL,
+  base_revision TEXT NOT NULL, aln_start INTEGER, aln_end INTEGER, seq_start INTEGER, seq_end INTEGER,
+  fingerprint TEXT NOT NULL, title TEXT NOT NULL, explanation TEXT NOT NULL, observation TEXT NOT NULL,
+  limitations TEXT NOT NULL, action TEXT NOT NULL, proposal_json TEXT, status TEXT NOT NULL,
+  uncertainty_json TEXT, created_at TEXT NOT NULL);
+CREATE TABLE decision(
+  id TEXT PRIMARY KEY, review_id TEXT NOT NULL REFERENCES review_item(id), decision TEXT NOT NULL,
+  original_proposal_json TEXT, final_op_json TEXT, resulting_revision TEXT, reason TEXT,
+  differs INTEGER NOT NULL, request_id TEXT, created_at TEXT NOT NULL);
+CREATE TABLE export_log(id TEXT PRIMARY KEY, revision_id TEXT NOT NULL, kind TEXT NOT NULL, digest TEXT NOT NULL, bytes INTEGER NOT NULL, created_at TEXT NOT NULL);
+CREATE INDEX idx_revision_parent ON revision(parent_id);
+CREATE INDEX idx_item_run ON review_item(run_id);
+`,
+  },
+];
+
+export interface CaseMeta {
+  caseId: string;
+  alias: string;
+  createdAt: string;
+}
+
+export interface SourceInfo {
+  digest: string;
+  size: number;
+  fileName: string;
+  format: string;
+  parserVersion: string;
+  aligned: boolean;
+  alphabet: AlphabetKind;
+  issues: ImportIssue[];
+  originPath: string | null;
+  originIdentity: string | null;
+  createdAt: string;
+}
+
+export interface NewCase {
+  caseId: string;
+  alias: string;
+  rootRevisionId: string;
+  rootDigest: string;
+  rootState: CaseState;
+  source: SourceInfo;
+  originalHeaders: { id: string; header: string }[];
+  now: string;
+}
+
+interface RevRow {
+  id: string; seq: number; parent_id: string | null; kind: string; summary: string; patches_json: string;
+  seq_edits_json: string; effects_json: string; author: string; reason: string | null; label: string | null;
+  redo_child: string | null; content_digest: string; created_at: string;
+}
+
+export const CHECKPOINT_EVERY = 50;
+
+function stateToJson(s: CaseState): string {
+  return JSON.stringify({ a: s.alphabet, g: s.aligned, r: s.records.map((r) => [r.id, r.header, r.row]) });
+}
+function stateFromJson(json: string): CaseState {
+  const v = JSON.parse(json) as { a: AlphabetKind; g: boolean; r: [string, string, string][] };
+  return makeState(v.a, v.g, v.r.map(([id, header, row]) => ({ id, header, row })));
+}
+
+/** One case, one SQLite file. A damaged case cannot affect another. */
+export class CaseStore {
+  private constructor(readonly db: Db, readonly dir: string) {}
+
+  static create(dir: string, backupsDir: string, c: NewCase): CaseStore {
+    mkdirSync(dir, { recursive: true });
+    const db = new Db(join(dir, 'case.db'));
+    migrate(db, MIGRATIONS, backupsDir);
+    const store = new CaseStore(db, dir);
+    db.tx(() => {
+      db.run("INSERT INTO meta(key,value) VALUES('case_id',?),('alias',?),('created_at',?)", c.caseId, c.alias, c.now);
+      const s = c.source;
+      db.run(
+        `INSERT INTO source(id,digest,size,file_name,format,parser_version,aligned,alphabet,issues_json,origin_path,origin_identity,created_at)
+         VALUES(1,?,?,?,?,?,?,?,?,?,?,?)`,
+        s.digest, s.size, s.fileName, s.format, s.parserVersion, s.aligned ? 1 : 0, s.alphabet,
+        JSON.stringify(s.issues), s.originPath, s.originIdentity, s.createdAt,
+      );
+      c.originalHeaders.forEach((h, i) => db.run('INSERT INTO record(id,ordinal,header_original) VALUES(?,?,?)', h.id, i, h.header));
+      db.run(
+        `INSERT INTO revision(id,seq,parent_id,kind,summary,patches_json,seq_edits_json,effects_json,author,reason,label,redo_child,content_digest,created_at)
+         VALUES(?,0,NULL,'import','Imported source','[]','[]','[]','system',NULL,'Original',NULL,?,?)`,
+        c.rootRevisionId, c.rootDigest, c.now,
+      );
+      db.run('INSERT INTO checkpoint(revision_id,state_json) VALUES(?,?)', c.rootRevisionId, stateToJson(c.rootState));
+      db.run('INSERT INTO case_head(id,revision_id,updated_at) VALUES(1,?,?)', c.rootRevisionId, c.now);
+    });
+    return store;
+  }
+
+  static open(dir: string, backupsDir: string): CaseStore {
+    const file = join(dir, 'case.db');
+    if (!existsSync(file)) throw new Error('This case has no database file.');
+    const db = new Db(file);
+    migrate(db, MIGRATIONS, backupsDir);
+    return new CaseStore(db, dir);
+  }
+
+  close(): void {
+    this.db.close();
+  }
+
+  meta(): CaseMeta {
+    const m = new Map(this.db.all<{ key: string; value: string }>('SELECT key,value FROM meta').map((r) => [r.key, r.value]));
+    return { caseId: m.get('case_id') ?? '', alias: m.get('alias') ?? '', createdAt: m.get('created_at') ?? '' };
+  }
+  setAlias(alias: string): void {
+    this.db.run("UPDATE meta SET value=? WHERE key='alias'", alias);
+  }
+
+  source(): SourceInfo {
+    const r = this.db.get<Record<string, unknown>>('SELECT * FROM source WHERE id=1');
+    if (!r) throw new Error('Case has no source.');
+    return {
+      digest: String(r.digest), size: Number(r.size), fileName: String(r.file_name), format: String(r.format),
+      parserVersion: String(r.parser_version), aligned: r.aligned === 1, alphabet: String(r.alphabet) as AlphabetKind,
+      issues: JSON.parse(String(r.issues_json)) as ImportIssue[],
+      originPath: r.origin_path === null ? null : String(r.origin_path),
+      originIdentity: r.origin_identity === null ? null : String(r.origin_identity),
+      createdAt: String(r.created_at),
+    };
+  }
+
+  originalHeaders(): Map<string, string> {
+    return new Map(this.db.all<{ id: string; header_original: string }>('SELECT id,header_original FROM record').map((r) => [r.id, r.header_original]));
+  }
+
+  rootState(): CaseState {
+    const r = this.db.get<{ state_json: string }>(
+      'SELECT c.state_json FROM checkpoint c JOIN revision v ON v.id=c.revision_id WHERE v.seq=0',
+    );
+    if (!r) throw new Error('Case has no root snapshot.');
+    return stateFromJson(r.state_json);
+  }
+
+  nodes(): RevisionNode[] {
+    return this.db.all<RevRow & Record<string, unknown>>('SELECT * FROM revision ORDER BY seq').map((r) => ({
+      id: r.id,
+      parent: r.parent_id,
+      kind: r.kind as RevisionNode['kind'],
+      summary: r.summary,
+      patches: JSON.parse(r.patches_json) as Patch[],
+      seqEdits: JSON.parse(r.seq_edits_json) as SeqEdit[],
+      effects: JSON.parse(r.effects_json) as Effect[],
+      author: r.author as RevisionNode['author'],
+      createdAt: r.created_at,
+      ...(r.reason !== null ? { reason: r.reason } : {}),
+      ...(r.label !== null ? { label: r.label } : {}),
+      redoChild: r.redo_child,
+    }));
+  }
+
+  digestOf(revisionId: string): string {
+    const r = this.db.get<{ content_digest: string }>('SELECT content_digest FROM revision WHERE id=?', revisionId);
+    return r?.content_digest ?? '';
+  }
+  numberOf(revisionId: string): number {
+    const r = this.db.get<{ seq: number }>('SELECT seq FROM revision WHERE id=?', revisionId);
+    return r ? Number(r.seq) : -1;
+  }
+  head(): string {
+    const r = this.db.get<{ revision_id: string }>('SELECT revision_id FROM case_head WHERE id=1');
+    if (!r) throw new Error('Case has no head.');
+    return r.revision_id;
+  }
+
+  /** Persist a revision and move the head in one transaction. `extra` runs inside it (decisions, request log). */
+  commitRevision(args: {
+    node: RevisionNode;
+    digest: string;
+    now: string;
+    relabel?: { id: string; label: string } | undefined;
+    checkpoint?: CaseState | undefined;
+    /** Runs first inside the transaction; throw to abandon the commit (stale head check). */
+    guard?: (() => void) | undefined;
+    extra?: (() => void) | undefined;
+  }): number {
+    const { node } = args;
+    return this.db.tx(() => {
+      args.guard?.();
+      const seqRow = this.db.get<{ m: number | null }>('SELECT MAX(seq) AS m FROM revision');
+      const seq = (seqRow?.m ?? -1) + 1;
+      this.db.run(
+        `INSERT INTO revision(id,seq,parent_id,kind,summary,patches_json,seq_edits_json,effects_json,author,reason,label,redo_child,content_digest,created_at)
+         VALUES(?,?,?,?,?,?,?,?,?,?,?,NULL,?,?)`,
+        node.id, seq, node.parent, node.kind, node.summary, JSON.stringify(node.patches), JSON.stringify(node.seqEdits),
+        JSON.stringify(node.effects), node.author, node.reason ?? null, node.label ?? null, args.digest, node.createdAt,
+      );
+      if (node.parent) this.db.run('UPDATE revision SET redo_child=? WHERE id=?', node.id, node.parent);
+      if (args.relabel) this.db.run('UPDATE revision SET label=? WHERE id=? AND label IS NULL', args.relabel.label, args.relabel.id);
+      if (args.checkpoint) this.db.run('INSERT OR REPLACE INTO checkpoint(revision_id,state_json) VALUES(?,?)', node.id, stateToJson(args.checkpoint));
+      this.db.run('UPDATE case_head SET revision_id=?, updated_at=? WHERE id=1', node.id, args.now);
+      args.extra?.();
+      return seq;
+    });
+  }
+
+  /** Undo or redo: move the head and record which child Redo returns to. */
+  moveHead(headId: string, redoParent: { id: string; redoChild: string } | null, now: string): void {
+    this.db.tx(() => {
+      if (redoParent) this.db.run('UPDATE revision SET redo_child=? WHERE id=?', redoParent.redoChild, redoParent.id);
+      this.db.run('UPDATE case_head SET revision_id=?, updated_at=? WHERE id=1', headId, now);
+    });
+  }
+
+  setLabel(revisionId: string, label: string | null): void {
+    this.db.run('UPDATE revision SET label=? WHERE id=?', label, revisionId);
+  }
+
+  request(requestId: string): { payloadHash: string; result: unknown } | undefined {
+    const r = this.db.get<{ payload_hash: string; result_json: string }>('SELECT payload_hash,result_json FROM request_log WHERE request_id=?', requestId);
+    return r ? { payloadHash: r.payload_hash, result: JSON.parse(r.result_json) as unknown } : undefined;
+  }
+  logRequest(requestId: string, payloadHash: string, result: unknown, now: string): void {
+    this.db.run('INSERT INTO request_log(request_id,payload_hash,result_json,created_at) VALUES(?,?,?,?)', requestId, payloadHash, JSON.stringify(result), now);
+  }
+
+  viewState(): ViewStateInput | null {
+    const r = this.db.get<{ json: string }>('SELECT json FROM view_state WHERE id=1');
+    return r ? (JSON.parse(r.json) as ViewStateInput) : null;
+  }
+  saveViewState(v: ViewStateInput): void {
+    this.db.run('INSERT INTO view_state(id,json) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET json=excluded.json', JSON.stringify(v));
+  }
+
+  reviewCounts(): { pending: number; deferred: number } {
+    const r = this.db.all<{ status: string; n: number }>("SELECT status, COUNT(*) AS n FROM review_item WHERE status IN ('pending','deferred') GROUP BY status");
+    const get = (k: string) => Number(r.find((x) => x.status === k)?.n ?? 0);
+    return { pending: get('pending'), deferred: get('deferred') };
+  }
+
+  logExport(id: string, revisionId: string, kind: string, digest: string, bytes: number, now: string): void {
+    this.db.run('INSERT INTO export_log(id,revision_id,kind,digest,bytes,created_at) VALUES(?,?,?,?,?,?)', id, revisionId, kind, digest, bytes, now);
+  }
+  exportedRevisions(): Set<string> {
+    return new Set(this.db.all<{ revision_id: string }>('SELECT DISTINCT revision_id FROM export_log').map((r) => r.revision_id));
+  }
+
+  checkpointRevisions(): string[] {
+    return this.db.all<{ revision_id: string }>('SELECT revision_id FROM checkpoint').map((r) => r.revision_id);
+  }
+  checkpointState(revisionId: string): CaseState | null {
+    const r = this.db.get<{ state_json: string }>('SELECT state_json FROM checkpoint WHERE revision_id=?', revisionId);
+    return r ? stateFromJson(r.state_json) : null;
+  }
+}

@@ -1,1 +1,11 @@
+node_modules/
+dist/
+out/
+release/
+.stage/
+*.tsbuildinfo
 *.tmp
+.DS_Store
+coverage/
+test-results/
+.sstudio-profile/

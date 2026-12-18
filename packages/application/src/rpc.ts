@@ -1,0 +1,112 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { channels, isChannel, CONTRACT_VERSION, type AppInfo, type ChannelName, type Result } from '@seqstudio/contracts';
+import { CaseManager } from './case-manager.service.js';
+import { EditService } from './edit.service.js';
+import { toAppError } from './errors.js';
+import { ExportService } from './export.service.js';
+import { GrantService } from './grants.service.js';
+import { ImportService } from './import.service.js';
+import { ReviewService } from './review.service.js';
+import { BUILD, type BuildInfo } from './tokens.js';
+import { ViewService } from './view.service.js';
+
+type Handler = (req: never) => unknown;
+
+/**
+ * The single entry point for the shell. A channel must be in the contract allowlist, its request must
+ * pass the runtime schema, and every failure is returned as a typed error, never as a stack trace.
+ */
+@Injectable()
+export class StudioFacade {
+  private readonly handlers: Partial<Record<ChannelName, Handler>>;
+
+  constructor(
+    @Inject(GrantService) readonly grants: GrantService,
+    @Inject(ImportService) private readonly imports: ImportService,
+    @Inject(CaseManager) private readonly cases: CaseManager,
+    @Inject(ViewService) private readonly views: ViewService,
+    @Inject(EditService) private readonly edits: EditService,
+    @Inject(ExportService) private readonly exports: ExportService,
+    @Inject(ReviewService) private readonly reviews: ReviewService,
+    @Inject(BUILD) private readonly build: BuildInfo,
+  ) {
+    const h = <C extends ChannelName>(fn: (r: ReqOf<C>) => unknown) => fn as unknown as Handler;
+    this.handlers = {
+      'app.info': h<'app.info'>(() => this.info()),
+      'files.pickOpen': h<'files.pickOpen'>((r) => this.grants.pickOpen(r.multiple ?? false)),
+      'files.pickSave': h<'files.pickSave'>((r) => this.grants.pickSave(r.suggestedName, r.kind)),
+      'cases.list': h<'cases.list'>(() => this.views.list()),
+      'cases.open': h<'cases.open'>((r) => this.views.open(r.caseId)),
+      'cases.rename': h<'cases.rename'>((r) => this.views.rename(r.caseId, r.alias)),
+      'cases.pin': h<'cases.pin'>((r) => this.views.pin(r.caseId, r.pinned)),
+      'cases.verifySource': h<'cases.verifySource'>((r) => this.views.verifySource(r.caseId)),
+      'cases.locateSource': h<'cases.locateSource'>((r) => this.views.locateSource(r.caseId, r.grantId)),
+      'import.preview': h<'import.preview'>((r) => this.imports.preview(r.grantId)),
+      'import.revalidate': h<'import.revalidate'>((r) => this.imports.revalidate(r.previewId, r.aligned, r.alphabet)),
+      'import.commit': h<'import.commit'>((r) => this.imports.commit(r.previewId, r.aligned, r.alphabet, r.alias)),
+      'import.batch': h<'import.batch'>((r) => this.imports.batch(r.grantIds, r.commit)),
+      'case.window': h<'case.window'>((r) => this.views.window(r.caseId, r.revision, r.rowStart, r.rowEnd, r.colStart, r.colEnd)),
+      'case.readout': h<'case.readout'>((r) => this.views.readout(r.caseId, r.revision, r.recordId, r.column)),
+      'case.overview': h<'case.overview'>((r) => this.views.overview(r.caseId, r.revision, r.bins)),
+      'edit.preview': h<'edit.preview'>((r) => this.edits.preview(r.caseId, r.baseRevision, r.operation)),
+      'edit.commit': h<'edit.commit'>((r) => this.edits.commit(r)),
+      'edit.undo': h<'edit.undo'>((r) => this.edits.undo(r.caseId, r.baseRevision)),
+      'edit.redo': h<'edit.redo'>((r) => this.edits.redo(r.caseId, r.baseRevision)),
+      'history.list': h<'history.list'>((r) => this.edits.list(r.caseId)),
+      'history.restore': h<'history.restore'>((r) => this.edits.restore(r)),
+      'history.label': h<'history.label'>((r) => this.edits.label(r.caseId, r.revision, r.label)),
+      'history.compare': h<'history.compare'>((r) => this.edits.compare(r.caseId, r.revision, r.against)),
+      'view.save': h<'view.save'>((r) => this.views.saveView(r.caseId, r.view)),
+      'search.run': h<'search.run'>((r) => this.views.search(r.caseId, r.revision, r.query, r.scope, r.caseSensitive)),
+      'reference.differences': h<'reference.differences'>((r) => this.views.referenceDifferences(r.caseId, r.revision, r.referenceId)),
+      'bookmarks.list': h<'bookmarks.list'>((r) => this.views.bookmarks(r.caseId)),
+      'bookmarks.add': h<'bookmarks.add'>((r) => this.views.addBookmark(r.caseId, r.revision, r.recordId, r.column, r.note)),
+      'bookmarks.update': h<'bookmarks.update'>((r) => this.views.updateBookmark(r.caseId, r.bookmarkId, r.note, r.resolved)),
+      'bookmarks.relocate': h<'bookmarks.relocate'>((r) => this.views.relocateBookmark(r.caseId, r.revision, r.bookmarkId, r.recordId, r.column)),
+      'bookmarks.delete': h<'bookmarks.delete'>((r) => this.views.deleteBookmark(r.caseId, r.bookmarkId)),
+      'export.run': h<'export.run'>((r) => this.exports.run(r)),
+      'backup.create': h<'backup.create'>((r) => this.exports.createBackup(r.caseId, r.grantId)),
+      'backup.restore': h<'backup.restore'>((r) => this.exports.restoreBackup(r.grantId)),
+      'review.providers': h<'review.providers'>(() => this.reviews.providers()),
+      'review.run': h<'review.run'>((r) => this.reviews.run(r)),
+      'review.list': h<'review.list'>((r) => this.reviews.list(r.caseId)),
+      'review.preview': h<'review.preview'>((r) => this.reviews.preview(r)),
+      'review.decide': h<'review.decide'>((r) => this.reviews.decide(r)),
+    };
+  }
+
+  private info(): AppInfo {
+    return {
+      name: 'Sequence Studio', version: this.build.version, contract: CONTRACT_VERSION, runtime: this.build.runtime,
+      offline: true, assistance: 'off', buildKind: this.build.kind,
+    };
+  }
+
+  async handle(channel: unknown, payload: unknown): Promise<Result<unknown>> {
+    if (!isChannel(channel)) {
+      return { ok: false, error: { code: 'UNKNOWN_CHANNEL', message: 'That operation is not available.' } };
+    }
+    const parsed = channels[channel].safeParse(payload ?? {});
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: { code: 'BAD_REQUEST', message: 'The request was not valid.', detail: { fields: parsed.error.issues.slice(0, 5).map((i) => i.path.join('.')) } },
+      };
+    }
+    const fn = this.handlers[channel];
+    if (!fn) return { ok: false, error: { code: 'UNSUPPORTED', message: 'That operation is not available in this build.' } };
+    try {
+      const data = await (fn as (r: unknown) => unknown)(parsed.data);
+      return { ok: true, data: data ?? null };
+    } catch (e) {
+      return { ok: false, error: toAppError(e) };
+    }
+  }
+
+  /** Test and shell helper: release every database handle. */
+  shutdown(): void {
+    this.cases.closeAll();
+  }
+}
+
+type ReqOf<C extends ChannelName> = import('@seqstudio/contracts').Request<C>;

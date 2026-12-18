@@ -1,0 +1,7 @@
+{
+  "files": [],
+  "references": [
+    { "path": "packages/domain" }, { "path": "packages/contracts" }, { "path": "packages/adapters" },
+    { "path": "packages/workers" }, { "path": "packages/application" }, { "path": "apps/desktop" }
+  ]
+}

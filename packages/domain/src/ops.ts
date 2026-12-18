@@ -1,0 +1,390 @@
+import { GAP, firstInvalidSymbol } from './alphabet.js';
+import { buildRowIndex } from './coords.js';
+import { DomainError } from './errors.js';
+import {
+  applyPatches,
+  rowEffect,
+  verifyTransition,
+  type Effect,
+  type Patch,
+  type SeqEdit,
+} from './patch.js';
+import { findRecordIndex, getRecord, ungap, type CaseState } from './state.js';
+
+export type Operation =
+  | { kind: 'overwrite'; recordId: string; start: number; text: string; policy?: 'symbols-only' | 'allow-gaps' }
+  | { kind: 'insertSymbols'; recordId: string; at: number; text: string; strategy?: 'consume-gaps' | 'add-columns' }
+  | { kind: 'deleteSymbols'; recordId: string; start: number; end: number; strategy?: 'leave-gaps' | 'remove-columns' }
+  | { kind: 'insertGaps'; recordId: string; at: number; count: number; strategy?: 'consume-gaps' | 'add-columns' }
+  | { kind: 'slide'; recordId: string; start: number; end: number; delta: number }
+  | { kind: 'removeGapColumns'; start: number; end: number }
+  | { kind: 'renameRecord'; recordId: string; header: string }
+  | { kind: 'moveRecord'; recordId: string; toIndex: number };
+
+export type OperationKind = Operation['kind'] | 'restore';
+
+/** A validated, previewable change. Applying it is deterministic and reversible. */
+export interface Plan {
+  readonly kind: OperationKind;
+  readonly summary: string;
+  readonly patches: readonly Patch[];
+  readonly seqEdits: readonly SeqEdit[];
+  readonly effects: readonly Effect[];
+  readonly warnings: readonly string[];
+  readonly widthDelta: number;
+}
+
+/** Hard limit on text supplied by a user for one operation. */
+export const MAX_OPERATION_TEXT = 1_000_000;
+
+function intIn(name: string, v: number, lo: number, hi: number): void {
+  if (!Number.isInteger(v) || v < lo || v > hi) {
+    throw new DomainError('OUT_OF_RANGE', `${name} ${v} is outside ${lo}..${hi}.`, { name, value: v });
+  }
+}
+
+function seqEdit(recordId: string, oldRow: string, startCol: number, removed: string, inserted: string): SeqEdit | null {
+  const before = ungap(removed);
+  const after = ungap(inserted);
+  if (before === after) return null;
+  return { recordId, start: buildRowIndex(oldRow).before[startCol] as number, before, after };
+}
+
+function textChecks(state: CaseState, text: string, allowGap: boolean): void {
+  if (text.length === 0) throw new DomainError('NOOP', 'Nothing to enter.');
+  if (text.length > MAX_OPERATION_TEXT) {
+    throw new DomainError('TOO_LARGE', `Text is longer than ${MAX_OPERATION_TEXT} symbols.`, { length: text.length });
+  }
+  const bad = firstInvalidSymbol(state.alphabet, text, allowGap && state.aligned);
+  if (bad) {
+    const shown = bad.symbol.length === 1 && bad.symbol.charCodeAt(0) >= 32 ? `'${bad.symbol}'` : 'a control character';
+    throw new DomainError(
+      'INVALID_SYMBOL',
+      `${shown} at position ${bad.index + 1} of the text is not a valid ${state.alphabet.toUpperCase()} symbol. Nothing was changed.`,
+      { index: bad.index, symbol: bad.symbol },
+    );
+  }
+}
+
+function describeSeq(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
+/** Build a plan from an operation. Throws DomainError and changes nothing when the operation is invalid. */
+export function planOperation(state: CaseState, op: Operation): Plan {
+  switch (op.kind) {
+    case 'overwrite':
+      return planOverwrite(state, op);
+    case 'insertSymbols':
+      return planInsertSymbols(state, op);
+    case 'deleteSymbols':
+      return planDeleteSymbols(state, op);
+    case 'insertGaps':
+      return planInsertGaps(state, op);
+    case 'slide':
+      return planSlide(state, op);
+    case 'removeGapColumns':
+      return planRemoveGapColumns(state, op);
+    case 'renameRecord':
+      return planRename(state, op);
+    case 'moveRecord':
+      return planMove(state, op);
+  }
+}
+
+function planOverwrite(state: CaseState, op: Extract<Operation, { kind: 'overwrite' }>): Plan {
+  const rec = getRecord(state, op.recordId);
+  const policy = op.policy ?? 'symbols-only';
+  textChecks(state, op.text, policy === 'allow-gaps');
+  intIn('Start column', op.start, 0, rec.row.length);
+  if (op.start + op.text.length > rec.row.length) {
+    throw new DomainError('OUT_OF_RANGE', `Text runs past the last column (${rec.row.length}). Nothing was changed.`, {
+      start: op.start,
+    });
+  }
+  const removed = rec.row.slice(op.start, op.start + op.text.length);
+  if (removed === op.text) throw new DomainError('NOOP', 'The entered text equals the current content.');
+  if (policy === 'symbols-only') {
+    const g = removed.indexOf(GAP);
+    if (g >= 0) {
+      throw new DomainError(
+        'GAP_TARGET',
+        `Column ${op.start + g + 1} is a gap. Replacing a gap changes the sequence length; insert symbols instead.`,
+        { column: op.start + g },
+      );
+    }
+  }
+  const patch: Patch = { t: 'row', recordId: rec.id, start: op.start, removed, inserted: op.text };
+  const se = seqEdit(rec.id, rec.row, op.start, removed, op.text);
+  const newRow = rec.row.slice(0, op.start) + op.text + rec.row.slice(op.start + op.text.length);
+  const eff = rowEffect(rec.id, rec.row, newRow, op.start, op.start + op.text.length, op.start + op.text.length, 'Replace');
+  const subs = [...removed].filter((c, i) => c !== op.text[i]).length;
+  const warnings: string[] = [];
+  if (se && se.before.length !== se.after.length) {
+    warnings.push(
+      `Sequence length changes by ${se.after.length - se.before.length}; alignment width stays ${state.width}. Later symbols keep their columns.`,
+    );
+  }
+  const summary =
+    removed.length === 1 && !se
+      ? 'Gap placement changed'
+      : removed.length === 1
+        ? `1 substitution, ${removed} → ${op.text}, at ${rec.id} sequence position ${eff.sequenceBefore.start + 1}`
+        : `${describeSeq(subs, 'substitution')} in ${rec.id}, columns ${op.start + 1}–${op.start + op.text.length}`;
+  return { kind: 'overwrite', summary, patches: [patch], seqEdits: se ? [se] : [], effects: [eff], warnings, widthDelta: 0 };
+}
+
+/** Insert `text` at column boundary `at`, consuming the same number of gaps found at or after `at` in the same row. */
+function shiftInsert(rec: { id: string; row: string }, at: number, text: string): { removed: string; inserted: string } {
+  const n = text.length;
+  let seen = 0;
+  let end = at;
+  while (end < rec.row.length && seen < n) {
+    if (rec.row[end] === GAP) seen++;
+    end++;
+  }
+  if (seen < n) {
+    throw new DomainError(
+      'NO_GAP_SPACE',
+      `Only ${seen} gap${seen === 1 ? '' : 's'} follow column ${at}; ${n} needed. Add columns instead, or make room first.`,
+      { available: seen, needed: n },
+    );
+  }
+  const seg = rec.row.slice(at, end);
+  return { removed: seg, inserted: text + seg.split(GAP).join('') };
+}
+
+function planInsertSymbols(state: CaseState, op: Extract<Operation, { kind: 'insertSymbols' }>): Plan {
+  const rec = getRecord(state, op.recordId);
+  textChecks(state, op.text, false);
+  intIn('Insertion boundary', op.at, 0, rec.row.length);
+  const n = op.text.length;
+  const warnings: string[] = [];
+  const patches: Patch[] = [];
+  let widthDelta = 0;
+  let effect: Effect;
+  if (!state.aligned) {
+    patches.push({ t: 'row', recordId: rec.id, start: op.at, removed: '', inserted: op.text });
+    effect = rowEffect(rec.id, rec.row, rec.row.slice(0, op.at) + op.text + rec.row.slice(op.at), op.at, op.at, op.at + n, 'Insert');
+    widthDelta = Math.max(0, rec.row.length + n - state.width);
+  } else if (op.strategy === 'add-columns') {
+    for (const r of state.records) {
+      patches.push({ t: 'row', recordId: r.id, start: op.at, removed: '', inserted: r.id === rec.id ? op.text : GAP.repeat(n) });
+    }
+    widthDelta = n;
+    effect = rowEffect(rec.id, rec.row, rec.row.slice(0, op.at) + op.text + rec.row.slice(op.at), op.at, op.at, op.at + n, 'Insert');
+    warnings.push(`Adds ${describeSeq(n, 'column')}; every other row receives gaps there. No other sequence changes.`);
+  } else if (op.strategy === 'consume-gaps') {
+    const { removed, inserted } = shiftInsert(rec, op.at, op.text);
+    patches.push({ t: 'row', recordId: rec.id, start: op.at, removed, inserted });
+    effect = rowEffect(rec.id, rec.row, rec.row.slice(0, op.at) + inserted + rec.row.slice(op.at + removed.length), op.at, op.at + removed.length, op.at + inserted.length, 'Insert');
+    warnings.push(`Uses ${describeSeq(n, 'gap')} to the right in this row; later symbols move ${n} column${n === 1 ? '' : 's'}. Width unchanged.`);
+  } else {
+    throw new DomainError(
+      'STRATEGY_REQUIRED',
+      'This row is part of an alignment. Choose how to keep it aligned: use gaps to the right, or add columns.',
+      { options: ['consume-gaps', 'add-columns'] },
+    );
+  }
+  const se = seqEdit(rec.id, rec.row, op.at, '', op.text) as SeqEdit;
+  return {
+    kind: 'insertSymbols',
+    summary: `Insert ${describeSeq(n, 'symbol')} ${op.text.length <= 12 ? op.text : op.text.slice(0, 12) + '…'} into ${rec.id} at sequence position ${effect.sequenceBefore.start + 1}`,
+    patches,
+    seqEdits: [se],
+    effects: [effect],
+    warnings,
+    widthDelta,
+  };
+}
+
+function planDeleteSymbols(state: CaseState, op: Extract<Operation, { kind: 'deleteSymbols' }>): Plan {
+  const rec = getRecord(state, op.recordId);
+  intIn('Start column', op.start, 0, rec.row.length);
+  intIn('End column', op.end, op.start, rec.row.length);
+  const removed = rec.row.slice(op.start, op.end);
+  const n = ungap(removed).length;
+  if (n === 0) throw new DomainError('NOOP', 'The selection holds no symbols to delete.');
+  const warnings: string[] = [];
+  const patches: Patch[] = [];
+  let widthDelta = 0;
+  if (!state.aligned) {
+    patches.push({ t: 'row', recordId: rec.id, start: op.start, removed, inserted: '' });
+  } else if (op.strategy === 'leave-gaps') {
+    patches.push({ t: 'row', recordId: rec.id, start: op.start, removed, inserted: GAP.repeat(removed.length) });
+    warnings.push('Columns stay in place; the deleted symbols become gaps.');
+  } else if (op.strategy === 'remove-columns') {
+    for (const r of state.records) {
+      if (r.id === rec.id) continue;
+      const other = r.row.slice(op.start, op.end);
+      if (ungap(other).length > 0) {
+        throw new DomainError(
+          'COLUMN_NOT_EMPTY',
+          `Row ${r.id} has symbols in these columns. Removing the columns would delete them too. Nothing was changed.`,
+          { recordId: r.id },
+        );
+      }
+    }
+    for (const r of state.records) patches.push({ t: 'row', recordId: r.id, start: op.start, removed: r.row.slice(op.start, op.end), inserted: '' });
+    widthDelta = -(op.end - op.start);
+    warnings.push(`Removes ${describeSeq(op.end - op.start, 'column')} from every row (all other rows are gaps there).`);
+  } else {
+    throw new DomainError(
+      'STRATEGY_REQUIRED',
+      'This row is part of an alignment. Choose: leave gaps in place, or remove the columns.',
+      { options: ['leave-gaps', 'remove-columns'] },
+    );
+  }
+  const se = seqEdit(rec.id, rec.row, op.start, removed, '') as SeqEdit;
+  const first = patches.find((p) => p.t === 'row' && p.recordId === rec.id) as Extract<Patch, { t: 'row' }>;
+  const newRow = rec.row.slice(0, op.start) + first.inserted + rec.row.slice(op.end);
+  const effect = rowEffect(rec.id, rec.row, newRow, op.start, op.end, op.start + first.inserted.length, 'Delete');
+  return {
+    kind: 'deleteSymbols',
+    summary: `Delete ${describeSeq(n, 'symbol')} from ${rec.id}, sequence positions ${effect.sequenceBefore.start + 1}–${effect.sequenceBefore.end}`,
+    patches,
+    seqEdits: [se],
+    effects: [effect],
+    warnings,
+    widthDelta,
+  };
+}
+
+function planInsertGaps(state: CaseState, op: Extract<Operation, { kind: 'insertGaps' }>): Plan {
+  if (!state.aligned) throw new DomainError('UNSUPPORTED', 'Gaps exist only in aligned cases.');
+  const rec = getRecord(state, op.recordId);
+  intIn('Insertion boundary', op.at, 0, rec.row.length);
+  intIn('Gap count', op.count, 1, 10_000);
+  const gaps = GAP.repeat(op.count);
+  const patches: Patch[] = [];
+  let widthDelta = 0;
+  const warnings: string[] = [];
+  let effect: Effect;
+  if (op.strategy === 'add-columns') {
+    for (const r of state.records) patches.push({ t: 'row', recordId: r.id, start: op.at, removed: '', inserted: gaps });
+    widthDelta = op.count;
+    effect = rowEffect(rec.id, rec.row, rec.row.slice(0, op.at) + gaps + rec.row.slice(op.at), op.at, op.at, op.at + op.count, 'Gap');
+    warnings.push(`Adds ${describeSeq(op.count, 'gap column')} to every row.`);
+  } else if (op.strategy === 'consume-gaps') {
+    const { removed, inserted } = shiftInsert(rec, op.at, gaps);
+    patches.push({ t: 'row', recordId: rec.id, start: op.at, removed, inserted });
+    effect = rowEffect(rec.id, rec.row, rec.row.slice(0, op.at) + inserted + rec.row.slice(op.at + removed.length), op.at, op.at + removed.length, op.at + inserted.length, 'Gap');
+    warnings.push('Uses existing gap space to the right; no symbol is discarded.');
+  } else {
+    throw new DomainError('STRATEGY_REQUIRED', 'Choose: use gap space to the right, or add gap columns.', {
+      options: ['consume-gaps', 'add-columns'],
+    });
+  }
+  return {
+    kind: 'insertGaps',
+    summary: `Insert ${describeSeq(op.count, 'gap')} into ${rec.id} before column ${op.at + 1}`,
+    patches,
+    seqEdits: [],
+    effects: [effect],
+    warnings,
+    widthDelta,
+  };
+}
+
+function planSlide(state: CaseState, op: Extract<Operation, { kind: 'slide' }>): Plan {
+  if (!state.aligned) throw new DomainError('UNSUPPORTED', 'Sliding applies to aligned cases.');
+  const rec = getRecord(state, op.recordId);
+  intIn('Start column', op.start, 0, rec.row.length);
+  intIn('End column', op.end, op.start + 1, rec.row.length);
+  intIn('Distance', op.delta, -rec.row.length, rec.row.length);
+  if (op.delta === 0) throw new DomainError('NOOP', 'Distance is zero.');
+  const d = Math.abs(op.delta);
+  const lo = op.delta > 0 ? op.start : op.start + op.delta;
+  const hi = op.delta > 0 ? op.end + op.delta : op.end;
+  if (lo < 0 || hi > rec.row.length) throw new DomainError('OUT_OF_RANGE', 'The block would leave the alignment.', { lo, hi });
+  const block = rec.row.slice(op.start, op.end);
+  const target = op.delta > 0 ? rec.row.slice(op.end, op.end + d) : rec.row.slice(op.start - d, op.start);
+  if (ungap(target).length > 0) {
+    throw new DomainError(
+      'NO_GAP_SPACE',
+      `Moving ${d} column${d === 1 ? '' : 's'} would pass over a symbol. Only gap space can be used; nothing is discarded.`,
+      { requested: op.delta },
+    );
+  }
+  const removed = rec.row.slice(lo, hi);
+  const inserted = op.delta > 0 ? target + block : block + target;
+  if (removed === inserted) throw new DomainError('NOOP', 'Moving this block changes nothing.');
+  const newRow = rec.row.slice(0, lo) + inserted + rec.row.slice(hi);
+  return {
+    kind: 'slide',
+    summary: `Move columns ${op.start + 1}–${op.end} of ${rec.id} ${op.delta > 0 ? 'right' : 'left'} by ${d}`,
+    patches: [{ t: 'row', recordId: rec.id, start: lo, removed, inserted }],
+    seqEdits: [],
+    effects: [rowEffect(rec.id, rec.row, newRow, lo, hi, hi, 'Move')],
+    warnings: ['Gap-only change: every sequence stays exactly as it was.'],
+    widthDelta: 0,
+  };
+}
+
+function planRemoveGapColumns(state: CaseState, op: Extract<Operation, { kind: 'removeGapColumns' }>): Plan {
+  if (!state.aligned) throw new DomainError('UNSUPPORTED', 'Columns exist only in aligned cases.');
+  intIn('Start column', op.start, 0, state.width);
+  intIn('End column', op.end, op.start + 1, state.width);
+  for (const r of state.records) {
+    if (ungap(r.row.slice(op.start, op.end)).length > 0) {
+      throw new DomainError('COLUMN_NOT_EMPTY', `Row ${r.id} has symbols in these columns. Nothing was changed.`, { recordId: r.id });
+    }
+  }
+  const n = op.end - op.start;
+  const first = state.records[0];
+  if (!first) throw new DomainError('NOOP', 'No records.');
+  return {
+    kind: 'removeGapColumns',
+    summary: `Remove ${describeSeq(n, 'all-gap column')} (${op.start + 1}–${op.end})`,
+    patches: state.records.map((r) => ({ t: 'row', recordId: r.id, start: op.start, removed: r.row.slice(op.start, op.end), inserted: '' }) as Patch),
+    seqEdits: [],
+    effects: [rowEffect(first.id, first.row, first.row.slice(0, op.start) + first.row.slice(op.end), op.start, op.end, op.start, 'Remove columns')],
+    warnings: ['Gap-only change: every sequence stays exactly as it was.'],
+    widthDelta: -n,
+  };
+}
+
+function planRename(state: CaseState, op: Extract<Operation, { kind: 'renameRecord' }>): Plan {
+  const rec = getRecord(state, op.recordId);
+  if (/[\r\n]/.test(op.header)) throw new DomainError('INVALID_SYMBOL', 'A header cannot contain line breaks.');
+  if (op.header === rec.header) throw new DomainError('NOOP', 'The header is unchanged.');
+  const warnings: string[] = [];
+  if (state.records.some((r) => r.id !== rec.id && r.header === op.header)) {
+    warnings.push('Another record already has this header. Records keep distinct internal IDs.');
+  }
+  return {
+    kind: 'renameRecord',
+    summary: `Change header of ${rec.id}`,
+    patches: [{ t: 'header', recordId: rec.id, before: rec.header, after: op.header }],
+    seqEdits: [],
+    effects: [],
+    warnings,
+    widthDelta: 0,
+  };
+}
+
+function planMove(state: CaseState, op: Extract<Operation, { kind: 'moveRecord' }>): Plan {
+  const from = findRecordIndex(state, op.recordId);
+  intIn('Target position', op.toIndex, 0, state.records.length - 1);
+  if (from === op.toIndex) throw new DomainError('NOOP', 'The record is already there.');
+  const ids = state.records.map((r) => r.id);
+  const after = [...ids];
+  after.splice(from, 1);
+  after.splice(op.toIndex, 0, op.recordId);
+  return {
+    kind: 'moveRecord',
+    summary: `Move ${op.recordId} to position ${op.toIndex + 1}`,
+    patches: [{ t: 'order', before: ids, after }],
+    seqEdits: [],
+    effects: [],
+    warnings: ['Changes row order only.'],
+    widthDelta: 0,
+  };
+}
+
+/** Apply a plan and verify alphabet, rectangle and the declared sequence edits. */
+export function applyPlan(state: CaseState, plan: Pick<Plan, 'patches' | 'seqEdits'>): CaseState {
+  const next = applyPatches(state, plan.patches);
+  verifyTransition(state, next, plan.seqEdits);
+  return next;
+}

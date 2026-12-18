@@ -1,0 +1,205 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { readFileSync, rmSync, statSync } from 'node:fs';
+import { basename, extname } from 'node:path';
+import {
+  CaseStore, FASTA_PARSER_VERSION, SourceStore, checkProfile, type ParsedFasta,
+} from '@seqstudio/adapters';
+import { detectAlphabet, makeState, type AlphabetKind, type SeqRecord } from '@seqstudio/domain';
+import { runParseJob } from '@seqstudio/workers';
+import type { BatchItem, ImportIssue, ImportPreview } from '@seqstudio/contracts';
+import { CaseManager, contentDigest } from './case-manager.service.js';
+import { AppFailure } from './errors.js';
+import { GrantService } from './grants.service.js';
+import { CLOCK, FAULTS, IDS, type Clock, type Faults, type IdSource } from './tokens.js';
+
+interface PreviewEntry {
+  bytes: Buffer;
+  parsed: ParsedFasta;
+  digest: string;
+  fileName: string;
+  originPath: string;
+  originIdentity: string;
+  createdAt: number;
+}
+
+const MAX_PREVIEWS = 4;
+const PREVIEW_TTL_MS = 15 * 60 * 1000;
+
+@Injectable()
+export class ImportService {
+  private readonly previews = new Map<string, PreviewEntry>();
+  constructor(
+    @Inject(CaseManager) private readonly cases: CaseManager,
+    @Inject(GrantService) private readonly grants: GrantService,
+    @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(IDS) private readonly ids: IdSource,
+    @Inject(FAULTS) private readonly faults: Faults | null,
+  ) {}
+
+  private prune(): void {
+    const now = Date.now();
+    for (const [k, v] of this.previews) if (now - v.createdAt > PREVIEW_TTL_MS) this.previews.delete(k);
+    while (this.previews.size > MAX_PREVIEWS) this.previews.delete(this.previews.keys().next().value as string);
+  }
+
+  private async read(grantId: string): Promise<{ entry: PreviewEntry; previewId: string }> {
+    const path = this.grants.resolve(grantId, 'open');
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(path);
+    } catch {
+      throw new AppFailure('IO_ERROR', 'The file could not be read.', 'Check that it still exists and that you may open it.');
+    }
+    const { parsed, digest } = await runParseJob(bytes);
+    const st = statSync(path);
+    const entry: PreviewEntry = {
+      bytes, parsed, digest, fileName: basename(path), originPath: path,
+      originIdentity: `${st.dev}:${st.ino}`, createdAt: Date.now(),
+    };
+    const previewId = `p-${this.ids.next()}`;
+    this.prune();
+    this.previews.set(previewId, entry);
+    return { entry, previewId };
+  }
+
+  private existingCase(digest: string): string | undefined {
+    for (const row of this.cases.index.list()) {
+      try {
+        if ((JSON.parse(row.summaryJson) as { sourceDigest?: string }).sourceDigest === digest) return row.caseId;
+      } catch {
+        /* ignore a malformed summary */
+      }
+    }
+    return undefined;
+  }
+
+  private describe(previewId: string, e: PreviewEntry, aligned: boolean | null, alphabet: AlphabetKind | null): ImportPreview {
+    const recs = e.parsed.records;
+    const det = detectAlphabet(recs.map((r) => r.seq));
+    const widths = new Set(recs.map((r) => r.seq.length));
+    const rectangular = widths.size <= 1;
+    const hasGapsAny = recs.some((r) => r.seq.includes('-'));
+    const suggestedAligned = rectangular && recs.length > 0 && (hasGapsAny || recs.length > 1);
+    const suggestedAlphabet: AlphabetKind = det.unambiguous ? (det.candidates[0] as AlphabetKind) : det.nucleotideShare >= 0.9 ? 'dna' : 'protein';
+    const useAligned = aligned ?? suggestedAligned;
+    const useAlphabet = alphabet ?? suggestedAlphabet;
+    const issues: ImportIssue[] = [...e.parsed.issues];
+    const blocked = issues.some((i) => i.severity === 'error');
+    let width: number | null = null;
+    let hasGaps = hasGapsAny;
+    if (!blocked) {
+      const chk = checkProfile(recs, useAligned, useAlphabet);
+      issues.push(...chk.issues);
+      width = chk.width;
+      hasGaps = chk.hasGaps;
+    }
+    if (!useAligned && hasGapsAny && !blocked) {
+      issues.push({
+        severity: 'error', code: 'GAPS_IN_UNALIGNED',
+        message: 'The file contains “-” gap symbols, which unaligned records cannot hold.',
+        action: 'Open it as an alignment instead.',
+      });
+    }
+    const existing = this.existingCase(e.digest);
+    return {
+      previewId, fileName: e.fileName, size: e.bytes.length, digest: e.digest, format: 'fasta', lineEnding: e.parsed.lineEnding,
+      recordCount: recs.length, width, rectangular, hasGaps,
+      detection: { candidates: det.candidates, unambiguous: det.unambiguous, nucleotideShare: det.nucleotideShare },
+      suggested: { aligned: suggestedAligned, alphabet: suggestedAlphabet },
+      records: recs.slice(0, 20).map((r) => ({ header: r.header.slice(0, 120), length: r.seq.length, symbols: r.seq.split('-').join('').length })),
+      issues, canOpen: !issues.some((i) => i.severity === 'error'),
+      ...(existing ? { existingCaseId: existing } : {}),
+    };
+  }
+
+  async preview(grantId: string): Promise<ImportPreview> {
+    const { entry, previewId } = await this.read(grantId);
+    return this.describe(previewId, entry, null, null);
+  }
+
+  revalidate(previewId: string, aligned: boolean, alphabet: AlphabetKind): ImportPreview {
+    const e = this.previews.get(previewId);
+    if (!e) throw new AppFailure('NOT_FOUND', 'That file preview has expired.', 'Choose the file again.');
+    return this.describe(previewId, e, aligned, alphabet);
+  }
+
+  commit(previewId: string, aligned: boolean, alphabet: AlphabetKind, alias?: string): { caseId: string } {
+    const e = this.previews.get(previewId);
+    if (!e) throw new AppFailure('NOT_FOUND', 'That file preview has expired.', 'Choose the file again.');
+    return this.create(e, aligned, alphabet, alias);
+  }
+
+  private create(e: PreviewEntry, aligned: boolean, alphabet: AlphabetKind, alias?: string): { caseId: string } {
+    const view = this.describe('x', e, aligned, alphabet);
+    if (!view.canOpen) {
+      const first = view.issues.find((i) => i.severity === 'error');
+      throw new AppFailure('PARSE_ERROR', first?.message ?? 'The file cannot be opened.', first?.action ?? 'Fix the file and try again.');
+    }
+    const records: SeqRecord[] = e.parsed.records.map((r, i) => ({ id: `r${i + 1}`, header: r.header, row: r.seq }));
+    const state = makeState(alphabet, aligned, records);
+    const caseId = `c-${this.ids.next()}`;
+    const dir = this.cases.paths.caseDir(caseId);
+    const now = this.clock.now();
+    const rootId = `v-${this.ids.next()}`;
+    try {
+      if (this.faults && this.faults.failSourceWrites > 0) {
+        this.faults.failSourceWrites--;
+        throw new Error('simulated source write failure');
+      }
+      new SourceStore(dir).put(e.bytes, e.digest);
+      CaseStore.create(dir, this.cases.paths.backupsDir, {
+        caseId, alias: alias ?? (basename(e.fileName, extname(e.fileName)) || 'Case'), rootRevisionId: rootId,
+        rootDigest: contentDigest(state), rootState: state,
+        source: {
+          digest: e.digest, size: e.bytes.length, fileName: e.fileName, format: 'fasta', parserVersion: FASTA_PARSER_VERSION,
+          aligned, alphabet, issues: view.issues, originPath: e.originPath, originIdentity: e.originIdentity, createdAt: now,
+        },
+        originalHeaders: records.map((r) => ({ id: r.id, header: r.header })),
+        now,
+      }).close();
+    } catch (err) {
+      // Nothing becomes reachable unless the whole import succeeded.
+      rmSync(dir, { recursive: true, force: true });
+      if (err instanceof AppFailure) throw err;
+      throw new AppFailure('STORAGE_FAILED', 'The case could not be saved locally. Nothing was imported.', 'Check free disk space and try again.');
+    }
+    const oc = this.cases.load(caseId);
+    this.cases.touchIndex(oc);
+    return { caseId };
+  }
+
+  /** Several inputs at once. Each is isolated: one damaged file cannot affect another. */
+  async batch(grantIds: string[], commit: boolean): Promise<BatchItem[]> {
+    const out: BatchItem[] = [];
+    const seen = new Set<string>();
+    for (const g of grantIds) {
+      const fileName = this.grants.name(g);
+      try {
+        const { entry, previewId } = await this.read(g);
+        const v = this.describe(previewId, entry, null, null);
+        if (!v.canOpen) {
+          out.push({ grantId: g, fileName, status: 'failed', message: v.issues.find((i) => i.severity === 'error')?.message ?? 'Cannot be opened.' });
+          continue;
+        }
+        if (v.existingCaseId || seen.has(v.digest)) {
+          out.push({ grantId: g, fileName, status: 'duplicate', message: 'Identical to a case that is already stored.', ...(v.existingCaseId ? { caseId: v.existingCaseId } : {}) });
+          continue;
+        }
+        if (!v.detection.unambiguous) {
+          out.push({ grantId: g, fileName, status: 'skipped', message: 'The alphabet is ambiguous. Open this file on its own and choose.' });
+          continue;
+        }
+        seen.add(v.digest);
+        if (!commit) {
+          out.push({ grantId: g, fileName, status: 'ready' });
+          continue;
+        }
+        const { caseId } = this.create(entry, v.suggested.aligned, v.suggested.alphabet);
+        out.push({ grantId: g, fileName, status: 'opened', caseId });
+      } catch (e) {
+        out.push({ grantId: g, fileName, status: 'failed', message: e instanceof AppFailure ? e.message : 'This file could not be processed.' });
+      }
+    }
+    return out;
+  }
+}
