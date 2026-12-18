@@ -83,4 +83,36 @@ describe('GenBank files', () => {
     await expect(s.page.getByTestId('feature-item').nth(1)).toContainText('complement(25..40)');
     expect(readFileSync(path, 'utf8')).toBe(text);
   });
+  it('opens a GFF3 file with its own sequence the same way, and refuses one that has no sequence', async () => {
+    const seq = 'acgtacgtacgtacgtacgtacgtacgtacgtacgtacgt';
+    const T = '\t';
+    const row = (...c: (string | number)[]) => c.join(T);
+    const head = ['##gff-version 3', row('seqA', 'src', 'gene', 5, 20, '.', '+', '.', 'ID=g1;Name=bbb'), row('seqA', 'src', 'CDS', 25, 40, '.', '-', '0', 'ID=c1;Parent=g1;product=rev%20product')];
+    const text = [...head, '##FASTA', '>seqA a synthetic sequence', seq.slice(0, 20), seq.slice(20), ''].join('\n');
+    const path = writeText(join(work, 'in', 'g.gff3'), text);
+    await queueOpen(s, [path]);
+    await s.page.getByTestId('open-file').click();
+    const dlg = s.page.getByTestId('import-dialog');
+    await expect(dlg).toContainText('GFF3 file');
+    await expect(s.page.getByTestId('import-issues')).toContainText('Annotations are not carried into the case: seqA: 2 features (CDS 1, gene 1)');
+    await s.page.getByTestId('alpha-dna').check();
+    await s.page.getByTestId('import-confirm').click();
+    await s.page.getByTestId('sequence-grid').waitFor();
+    expect(await activeRows(s)).toEqual([seq]);
+    await s.page.keyboard.press('Control+Alt+g');
+    await expect(s.page.getByTestId('features-panel')).toBeVisible();
+    await expect(s.page.getByTestId('features-counts')).toContainText('2 in place');
+    await expect(s.page.getByTestId('feature-item').nth(1)).toContainText('complement(25..40)');
+    await s.page.getByTestId('features-filter').fill('rev product');
+    await expect(s.page.getByTestId('feature-item')).toHaveCount(1);
+    expect(readFileSync(path, 'utf8')).toBe(text);
+
+    const bare = writeText(join(work, 'in', 'bare.gff3'), head.join('\n') + '\n');
+    await s.page.keyboard.press('Escape');
+    await queueOpen(s, [bare]);
+    await s.page.getByTestId('open-file').click();
+    await expect(s.page.getByTestId('import-issues')).toContainText('no sequence');
+    await expect(s.page.getByTestId('import-confirm')).toBeDisabled();
+    expect(readFileSync(bare, 'utf8')).toBe(head.join('\n') + '\n');
+  });
 });

@@ -7,7 +7,7 @@ import { hardenChromium, launchPaths, startShell } from './shell.js';
 const SEQUENCE_FILTERS = [
   { name: 'Sequence files', extensions: ['fasta', 'fa', 'fna', 'faa', 'fas', 'fsa', 'txt'] },
   { name: 'Alignment files', extensions: ['aln', 'phy', 'phylip', 'sto', 'stk', 'nex', 'nexus'] },
-  { name: 'GenBank and EMBL records', extensions: ['gb', 'gbk', 'gbff', 'genbank', 'gp', 'embl', 'emb'] },
+  { name: 'GenBank, EMBL and GFF3 files', extensions: ['gb', 'gbk', 'gbff', 'genbank', 'gp', 'embl', 'emb', 'gff', 'gff3'] },
   { name: 'Sequencing traces and reads', extensions: ['ab1', 'abi', 'scf', 'fastq', 'fq'] },
   { name: 'Case backup', extensions: ['ssbackup'] },
   { name: 'All files', extensions: ['*'] },

@@ -1,12 +1,14 @@
 import { firstInvalidSymbol, type AlphabetKind } from '@seqstudio/domain';
 import type { ImportIssue } from '@seqstudio/contracts';
 import { looksLikeEmbl, parseEmbl } from './embl.js';
+import { looksLikeGff3, parseGff3 } from './gff3.js';
 import { featureSummary, looksLikeGenbank, parseGenbank } from './genbank.js';
 import { parseAlignmentLines, sniffAlignmentFormat, type AlignmentFormat } from './alignment-formats.js';
 
 export const FASTA_PARSER_VERSION = 'fasta-1';
 export const GENBANK_PARSER_VERSION = 'genbank-1';
 export const EMBL_PARSER_VERSION = 'embl-1';
+export const GFF3_PARSER_VERSION = 'gff3-1';
 
 export interface FastaLimits {
   maxBytes: number;
@@ -32,7 +34,7 @@ export interface RawRecord {
 
 export interface ParsedFasta {
   /** The file format that was read. Everything except `fasta` is an alignment written by another program. */
-  format: 'fasta' | AlignmentFormat | 'genbank' | 'embl';
+  format: 'fasta' | AlignmentFormat | 'genbank' | 'embl' | 'gff3';
   records: RawRecord[];
   lineEnding: 'LF' | 'CRLF' | 'mixed' | 'none';
   bom: boolean;
@@ -138,14 +140,14 @@ export function parseFasta(bytes: Uint8Array, limits: FastaLimits = DEFAULT_FAST
       return out;
     }
   }
-  // GenBank and EMBL flat files: sequences are read, annotations are named as not carried.
+  // GenBank, EMBL and GFF3 files: sequences are read, annotations are named as not carried.
   {
     let text: string | null = null;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf.subarray(pos)); } catch { text = null; }
-    const kind: 'genbank' | 'embl' | null = text === null ? null : looksLikeGenbank(text) ? 'genbank' : looksLikeEmbl(text) ? 'embl' : null;
+    const kind: 'genbank' | 'embl' | 'gff3' | null = text === null ? null : looksLikeGenbank(text) ? 'genbank' : looksLikeEmbl(text) ? 'embl' : looksLikeGff3(text) ? 'gff3' : null;
     if (text !== null && kind !== null) {
-      const g = kind === 'genbank' ? parseGenbank(text) : parseEmbl(text);
-      const name = kind === 'genbank' ? 'GenBank' : 'EMBL';
+      const g = kind === 'genbank' ? parseGenbank(text) : kind === 'embl' ? parseEmbl(text) : parseGff3(text);
+      const name = kind === 'genbank' ? 'GenBank' : kind === 'embl' ? 'EMBL' : 'GFF3';
       out.format = kind;
       let lf = 0, crlf = 0;
       for (let k = 0; k < buf.length; k++) if (buf[k] === 0x0a) { if (k > 0 && buf[k - 1] === 0x0d) crlf++; else lf++; }
@@ -160,8 +162,10 @@ export function parseFasta(bytes: Uint8Array, limits: FastaLimits = DEFAULT_FAST
       out.records = g.records.map((r) => ({ header: r.description ? `${r.id} ${r.description}` : r.id, seq: r.seq, line: r.line }));
       const parts = g.records.slice(0, 3).map((r) => `${r.locus}: ${r.features.length} feature${r.features.length === 1 ? '' : 's'}${r.features.length ? ` (${featureSummary(r).split(', ').slice(0, 6).join(', ')})` : ''}`);
       issues.add({
-        severity: 'info', code: kind === 'genbank' ? 'GENBANK_ANNOTATIONS' : 'EMBL_ANNOTATIONS',
-        message: `Read ${g.records.length} ${name} record${g.records.length === 1 ? '' : 's'}: sequences exactly as written (case kept), name from the version (else the accession) and the description line. Annotations are not carried into the case: ${parts.join('; ')}${g.records.length > 3 ? `; and ${g.records.length - 3} more record(s)` : ''}, plus the header fields (references, source organism, comments) and any circular topology. They stay in the original file, which the case keeps unchanged; export from the case writes sequences only.`,
+        severity: 'info', code: kind === 'genbank' ? 'GENBANK_ANNOTATIONS' : kind === 'embl' ? 'EMBL_ANNOTATIONS' : 'GFF3_ANNOTATIONS',
+        message: kind === 'gff3'
+          ? `Read ${g.records.length} sequence${g.records.length === 1 ? '' : 's'} from the ##FASTA section of a GFF3 file: sequences exactly as written (case kept), named by the first word of their FASTA name line. Annotations are not carried into the case: ${parts.join('; ')}${g.records.length > 3 ? `; and ${g.records.length - 3} more sequence(s)` : ''}. Lines that share an ID are one feature; attribute values are decoded. They stay in the original file, which the case keeps unchanged; export from the case writes sequences only.`
+          : `Read ${g.records.length} ${name} record${g.records.length === 1 ? '' : 's'}: sequences exactly as written (case kept), name from the version (else the accession) and the description line. Annotations are not carried into the case: ${parts.join('; ')}${g.records.length > 3 ? `; and ${g.records.length - 3} more record(s)` : ''}, plus the header fields (references, source organism, comments) and any circular topology. They stay in the original file, which the case keeps unchanged; export from the case writes sequences only.`,
       });
       return out;
     }

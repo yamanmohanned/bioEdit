@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { SourceMissingError, SourceMismatchError, parseEmbl, parseGenbank, type GenbankParse } from '@seqstudio/adapters';
+import { SourceMissingError, SourceMismatchError, parseEmbl, parseGenbank, parseGff3, type GenbankParse } from '@seqstudio/adapters';
 import { mapInterval, pathBetween, ungap, type RevisionNode } from '@seqstudio/domain';
 import type { FeatureEntry, FeatureList, FeaturePart, FeatureRecord, FeatureStatus } from '@seqstudio/contracts';
 import { CaseManager } from './case-manager.service.js';
@@ -27,7 +27,7 @@ export class FeatureService {
   list(caseId: string, revision: string): FeatureList {
     const oc = this.cases.load(caseId);
     const src = oc.store.source();
-    if (src.format !== 'genbank' && src.format !== 'embl') return none(revision, 'This case was not opened from a GenBank or EMBL file, so it has no annotation to show.', src.fileName);
+    if (src.format !== 'genbank' && src.format !== 'embl' && src.format !== 'gff3') return none(revision, 'This case was not opened from a GenBank, EMBL or GFF3 file, so it has no annotation to show.', src.fileName);
     const state = this.cases.stateOf(oc, revision);
     let g = this.parsed.get(src.digest);
     if (!g) {
@@ -37,7 +37,7 @@ export class FeatureService {
         throw e;
       }
       const text = new TextDecoder('utf-8').decode(bytes);
-      g = src.format === 'embl' ? parseEmbl(text) : parseGenbank(text);
+      g = src.format === 'embl' ? parseEmbl(text) : src.format === 'gff3' ? parseGff3(text) : parseGenbank(text);
       if (this.parsed.size >= 4) this.parsed.delete(this.parsed.keys().next().value as string);
       this.parsed.set(src.digest, g);
     }

@@ -54,5 +54,7 @@ SEQSTUDIO_ABIF_DIR=<Tests/Abi> SEQSTUDIO_FASTQ_DIR=<Tests/Quality> SEQSTUDIO_ALI
 ```
 
 Result recorded 2026-12-18 (Linux): 4 files, **200 tests passed** (ABIF 13, FASTQ 64, alignment formats 64, GenBank 59 including 10 hand-written and location cases that run without the folder; earlier recorded without GenBank and NEXUS: 132). With MAFFT 7.505 installed, `analysis.test.ts` runs its MAFFT case (8 passed); without MAFFT that case is skipped.
+Added later (GFF3, EV-U35): `SEQSTUDIO_GFF3_DIR=<folder made by packages/adapters/test/oracle/gff3_prepare.py from the annotation-only GFF3 files of the gffutils 0.14 sdist, MIT licence>`; the annotation lines are real, the sequences are generated (deterministic ACGT) because those files have none. `gff3.test.ts` then runs 32 tests (13 more than without), 10 of which compare BCBio-GFF 0.7.1's parts on the real files. Run the oracle with `python3 -I gff3_oracle.py <dir> <out.json>` in an environment where `BCBio.GFF` imports (BCBio-GFF installed from its wheel with `--no-deps` over Biopython 1.89).
+
 Added later (EMBL, EV-U30): with `SEQSTUDIO_EMBL_DIR` also set, `packages/adapters` and `features.test.ts` run **273 tests, all passed** (11 files; `embl.test.ts` 25, of which 17 compare Biopython's results on its EMBL test files).
 The 9 Nexus test files in the same sdist are compared with Biopython AlignIO in `alignment-formats.test.ts` (see EV-U26).

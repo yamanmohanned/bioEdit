@@ -1,0 +1,9 @@
+##gff-version 3
+t1	a	gene	1	30	0.0	+	.	ID=p
+t1	a	gene	31	60	1e-5	-	.	ID=m
+t1	a	gene	61	90	.	.	.	ID=u
+t1	a	gene	91	120	.	?	.	ID=q
+##FASTA
+>t1 description of the sequence
+cgattcaaatgacggcagcaggccgggagtccctgagaggcttgttccggaaatgtgcca
+tctgcgtgcgaacgcagcgtaagaggagggctagctgcgtcgagatcgggatctcaaaac

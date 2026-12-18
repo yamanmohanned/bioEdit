@@ -110,10 +110,31 @@ describe('features.list', () => {
     expect((await features(h, caseId, ins.revision)).by['gene:5..20']?.parts[0]).toMatchObject({ start: 7, end: 23 });
   });
 
+  it('shows GFF3 annotation too: a discontinuous feature as one, strands, qualifiers, and carried through an edit', async () => {
+    h = await startHarness();
+    const T = '\t';
+    const gff = ['##gff-version 3', ['s1', 'src', 'gene', '5', '20', '.', '+', '.', 'ID=g1;Name=aaa'].join(T),
+      ['s1', 'src', 'CDS', '25', '30', '.', '-', '0', 'ID=c1;Parent=g1'].join(T), ['s1', 'src', 'CDS', '35', '40', '.', '-', '1', 'ID=c1;Parent=g1'].join(T),
+      ['s1', 'src', 'repeat_region', '30', '99', '.', '+', '.', 'ID=r1'].join(T), '##FASTA', '>s1 first', seq, ''].join('\n');
+    const { caseId, summary } = await importText(h, 'a.gff3', gff);
+    expect(summary.source.format).toBe('gff3');
+    const { f, by } = await features(h, caseId, summary.revision);
+    expect(f).toMatchObject({ available: true, counts: { unchanged: 2, unreadable: 1 } });
+    expect(by['gene:5..20']?.qualifiers).toEqual([{ name: 'source', value: 'src' }, { name: 'ID', value: 'g1' }, { name: 'Name', value: 'aaa' }]);
+    expect(by['CDS:complement(join(25..30,35..40))']).toMatchObject({ operator: 'join', status: 'unchanged' });
+    expect(by['CDS:complement(join(25..30,35..40))']?.parts.map((p) => [p.start, p.end, p.strand])).toEqual([[34, 40, -1], [24, 30, -1]]); // parts of a minus-strand feature run 5' to 3', as in Biopython
+    expect(by['repeat_region:30..99']).toMatchObject({ status: 'unreadable' });
+    const rec = f.records[0]?.recordId as string;
+    const ins = await commit(h, caseId, summary.revision, { kind: 'insertSymbols', recordId: rec, at: 0, text: 'ggg', strategy: 'add-columns' });
+    const after = await features(h, caseId, ins.revision);
+    expect(after.by['gene:5..20']).toMatchObject({ status: 'moved', parts: [{ start: 7, end: 23 }] });
+    expect(after.by['CDS:complement(join(25..30,35..40))']?.parts.map((p) => [p.start, p.end])).toEqual([[37, 43], [27, 33]]);
+  });
+
   it('says why there is nothing to show for a case that did not come from GenBank, and ignores a record that does not match', async () => {
     h = await startHarness();
     const fa = await importText(h, 'plain.fasta', '>a\nACGT\n>b\nACGT\n');
-    expect(await h.ok<FeatureList>('features.list', { caseId: fa.caseId, revision: fa.summary.revision })).toMatchObject({ available: false, reason: expect.stringMatching(/not opened from a GenBank or EMBL file/), records: [] });
+    expect(await h.ok<FeatureList>('features.list', { caseId: fa.caseId, revision: fa.summary.revision })).toMatchObject({ available: false, reason: expect.stringMatching(/not opened from a GenBank, EMBL or GFF3 file/), records: [] });
   });
 });
 

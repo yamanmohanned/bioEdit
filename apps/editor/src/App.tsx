@@ -192,7 +192,7 @@ export function App() {
     { id: 'backup-create', label: 'Save a backup of this case…', run: () => runCommand('backup-create'), enabled: !!s },
     { id: 'backup-restore', label: 'Restore a case from a backup…', run: () => runCommand('backup-restore') },
     { id: 'bookmarks', label: 'Bookmarks', run: () => runCommand('bookmarks'), enabled: !!s },
-    { id: 'features', label: 'Annotated features (GenBank, EMBL)', run: () => runCommand('features'), enabled: !!s && isAnnotated(s.summary.source.format) },
+    { id: 'features', label: 'Annotated features (GenBank, EMBL, GFF3)', run: () => runCommand('features'), enabled: !!s && isAnnotated(s.summary.source.format) },
     { id: 'changes', label: 'List changes against the original', run: () => runCommand('changes'), enabled: !!s },
     { id: 'text', label: 'Plain text view', run: () => runCommand('text'), enabled: !!s },
     { id: 'back', label: 'Back to the previous location', run: () => runCommand('back'), enabled: !!s },

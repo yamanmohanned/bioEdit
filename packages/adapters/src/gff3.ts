@@ -1,0 +1,190 @@
+/**
+ * GFF3 reader for files that carry their own sequences (a `##FASTA` section after the annotation lines), written from the public
+ * GFF3 specification (Sequence Ontology, version 1.26) and checked against BCBio-GFF on Biopython.
+ *
+ * It produces the same record shape as the GenBank and EMBL readers, so the import preview, the location checks and the annotated
+ * features panel work the same way. Annotation lines whose sequence is not in the file are counted and named, never guessed at.
+ *
+ * Rules, all from the specification:
+ *  - coordinates are one-based and inclusive; strand `-` becomes `complement(...)`; `.` and `?` carry no strand;
+ *  - nine tab-separated columns; the attribute column is `tag=value;tag=value`, values may be comma lists, and `%XX` escapes
+ *    (tab, newline, `%`, `;`, `=`, `&`, `,` and control characters) are decoded;
+ *  - lines that share an `ID` (and a sequence, type and strand) are one discontinuous feature, written as a join of their parts
+ *    in ascending order;
+ *  - the first line must be `##gff-version 3`.
+ *
+ * A file without `##FASTA` has no sequence to open as a case and is refused with that reason; the file is never changed.
+ */
+import type { ImportIssue } from '@seqstudio/contracts';
+import { err, parseLocation, warn, type GenbankFeature, type GenbankParse, type GenbankRecord } from './genbank.js';
+
+export function looksLikeGff3(text: string): boolean {
+  return /^\s*##gff-version\s/.test(text.slice(0, 2048));
+}
+
+/** At most this many individual notices of one kind are listed; the rest are counted in one closing notice. */
+const MAX_LISTED = 5;
+
+/** Decodes `%XX` escapes (as UTF-8 bytes); a run that is not valid UTF-8 is left as written. */
+export function percentDecode(s: string): string {
+  if (!s.includes('%')) return s;
+  return s.replace(/(?:%[0-9A-Fa-f]{2})+/g, (run) => { try { return decodeURIComponent(run); } catch { return run; } });
+}
+
+interface Pending {
+  seqid: string;
+  type: string;
+  strand: '+' | '-' | '.' | '?';
+  parts: { start: number; end: number; line: number; phase: string }[];
+  source: string;
+  score: string;
+  attrs: { name: string; value: string | null }[];
+  line: number;
+  id: string | null;
+  circular: boolean;
+}
+
+export function parseGff3(text: string): GenbankParse {
+  const issues: ImportIssue[] = [];
+  const all = text.split(/\r\n|\n|\r/);
+  if (all.length > 0 && all[all.length - 1] === '') all.pop();
+  let i = 0;
+  while (i < all.length && (all[i] as string).trim() === '') i++;
+  const first = (all[i] ?? '').trim();
+  const ver = /^##gff-version\s+(\S+)/.exec(first)?.[1];
+  if (ver === undefined) { err(issues, 'GFF3_FORMAT', 'A GFF3 file must start with “##gff-version 3”.', i + 1); return { records: [], issues }; }
+  if (!/^3(\.\d+)*$/.test(ver)) {
+    err(issues, 'GFF3_VERSION', `This file says “##gff-version ${ver}”. Only GFF version 3 is read (version 2 and GTF use a different attribute syntax).`, i + 1, 'Convert it to GFF3 or open the sequence as FASTA. The file was not changed.');
+    return { records: [], issues };
+  }
+
+  const counts = new Map<string, number>();
+  const listed = (code: string, message: string, line: number): void => {
+    const n = (counts.get(code) ?? 0) + 1;
+    counts.set(code, n);
+    if (n <= MAX_LISTED) warn(issues, code, message, line);
+  };
+
+  const feats: Pending[] = [];
+  const byId = new Map<string, Pending>();
+  const regions = new Map<string, { start: number; end: number; line: number }>();
+  let fastaAt = -1;
+  for (let k = i + 1; k < all.length; k++) {
+    const ln = all[k] as string;
+    const no = k + 1;
+    if (ln.trim() === '') continue;
+    if (ln.startsWith('##FASTA')) { fastaAt = k + 1; break; }
+    if (ln.startsWith('>')) { fastaAt = k; break; } // a FASTA section without its ##FASTA line is still read as one
+    if (ln.startsWith('#')) {
+      const m = /^##sequence-region\s+(\S+)\s+(\d+)\s+(\d+)\s*$/.exec(ln);
+      if (m) regions.set(percentDecode(m[1] as string), { start: Number(m[2]), end: Number(m[3]), line: no });
+      continue;
+    }
+    const cols = ln.split('\t');
+    if (cols.length !== 9) { listed('GFF3_COLUMNS', `This line has ${cols.length} tab-separated column${cols.length === 1 ? '' : 's'}, not 9; it is not used.`, no); continue; }
+    const [seqidRaw, source, type, startS, endS, score, strandS, phase, attrS] = cols as [string, string, string, string, string, string, string, string, string];
+    if (!/^\d+$/.test(startS) || !/^\d+$/.test(endS)) { listed('GFF3_COORDINATE', `The start (“${startS.slice(0, 20)}”) or end (“${endS.slice(0, 20)}”) is not a whole number; the line is not used.`, no); continue; }
+    const start = Number(startS), end = Number(endS);
+    if (start < 1 || end < start) { listed('GFF3_COORDINATE', `The range ${start}..${end} is not valid (positions start at 1 and the end may not be before the start); the line is not used.`, no); continue; }
+    if (strandS !== '+' && strandS !== '-' && strandS !== '.' && strandS !== '?') { listed('GFF3_STRAND', `The strand “${strandS.slice(0, 10)}” is not one of + - . ?; the line is not used.`, no); continue; }
+    if (type === '' || type === '.') { listed('GFF3_TYPE', 'The type column is empty; the line is not used.', no); continue; }
+    const attrs: { name: string; value: string | null }[] = [];
+    let id: string | null = null;
+    let circular = false;
+    if (attrS !== '.' && attrS.trim() !== '') {
+      for (const tok of attrS.split(';')) {
+        const t = tok.trim();
+        if (t === '') continue;
+        const eq = t.indexOf('=');
+        if (eq <= 0) { listed('GFF3_ATTRIBUTE', `The attribute “${t.slice(0, 40)}” has no “tag=value” form and is skipped.`, no); continue; }
+        const name = percentDecode(t.slice(0, eq));
+        const values = t.slice(eq + 1).split(',');
+        for (const v of values) attrs.push({ name, value: percentDecode(v) });
+        if (name === 'ID') id = percentDecode(t.slice(eq + 1));
+        if (name === 'Is_circular' && percentDecode(t.slice(eq + 1)).toLowerCase() === 'true') circular = true;
+      }
+    }
+    const seqid = percentDecode(seqidRaw);
+    const part = { start, end, line: no, phase: phase === '' ? '.' : phase };
+    if (id !== null) {
+      const prev = byId.get(`${seqid}\t${id}`);
+      if (prev) {
+        if (prev.type === type && prev.strand === strandS) { prev.parts.push(part); continue; }
+        listed('GFF3_DUPLICATE_ID', `ID “${id.slice(0, 40)}” is already used by a ${prev.type} feature on line ${prev.line} with a different type or strand, so this line is kept as a separate feature.`, no);
+      }
+    }
+    const p: Pending = { seqid, type, strand: strandS, parts: [part], source: source === '.' ? '' : source, score: score === '.' ? '' : score, attrs, line: no, id, circular };
+    feats.push(p);
+    if (id !== null && !byId.has(`${seqid}\t${id}`)) byId.set(`${seqid}\t${id}`, p);
+  }
+
+  // ---- sequences
+  const seqs: { id: string; description: string; seq: string; line: number }[] = [];
+  if (fastaAt >= 0) {
+    let cur: { id: string; description: string; parts: string[]; line: number } | null = null;
+    const done = (): void => { if (cur) { seqs.push({ id: cur.id, description: cur.description, seq: cur.parts.join(''), line: cur.line }); cur = null; } };
+    for (let k = fastaAt; k < all.length; k++) {
+      const ln = all[k] as string;
+      if (ln.startsWith('>')) {
+        done();
+        const h = ln.slice(1).trim();
+        const m = /^(\S+)\s*(.*)$/.exec(h);
+        if (!m) { err(issues, 'GFF3_SEQUENCE', 'A sequence in the ##FASTA section has an empty name.', k + 1); continue; }
+        cur = { id: m[1] as string, description: m[2] as string, parts: [], line: k + 1 };
+      } else if (ln.trim() !== '') {
+        if (!cur) { err(issues, 'GFF3_SEQUENCE', 'Sequence letters come before the first “>” name line in the ##FASTA section.', k + 1); continue; }
+        const letters = ln.replace(/[ \t]/g, '');
+        const bad = /[^A-Za-z*\-.]/.exec(letters);
+        if (bad) { err(issues, 'GFF3_SEQUENCE', `A sequence line holds a symbol that is not a letter (“${bad[0]}”).`, k + 1); continue; }
+        cur.parts.push(letters);
+      }
+    }
+    done();
+  }
+  if (seqs.length === 0 && !issues.some((x) => x.severity === 'error')) {
+    err(issues, 'GFF3_NO_SEQUENCE', `This GFF3 file holds ${feats.length} annotation line${feats.length === 1 ? '' : 's'} and no sequence (it has no ##FASTA section), so there is nothing to open as a case.`,
+      fastaAt >= 0 ? fastaAt : undefined, 'Open the sequence as a FASTA file. Attaching a separate GFF3 file to an open case is not available yet. The file was not changed.');
+  }
+  const seen = new Set<string>();
+  for (const s of seqs) {
+    if (seen.has(s.id)) err(issues, 'GFF3_SEQUENCE', `The name “${s.id}” is used by more than one sequence in the ##FASTA section.`, s.line);
+    seen.add(s.id);
+    if (s.seq === '') err(issues, 'GFF3_SEQUENCE', `Sequence ${s.id} is empty.`, s.line);
+  }
+  if (issues.some((x) => x.severity === 'error')) return { records: [], issues };
+
+  // ---- features onto their sequences
+  const circular = new Set(feats.filter((f) => f.circular).map((f) => f.seqid));
+  const records: GenbankRecord[] = seqs.map((s) => ({
+    id: s.id, locus: s.id, accession: null, version: null, description: s.description, moleculeType: null,
+    topology: circular.has(s.id) ? 'circular' : null, division: null, date: null, declaredLength: null, unit: null, organism: null,
+    seq: s.seq, features: [], line: s.line, otherSections: [],
+  }));
+  const index = new Map(records.map((r) => [r.id, r]));
+  const orphan = new Map<string, number>();
+  for (const f of feats) {
+    const rec = index.get(f.seqid);
+    if (!rec) { orphan.set(f.seqid, (orphan.get(f.seqid) ?? 0) + 1); continue; }
+    const parts = [...f.parts].sort((a, b) => a.start - b.start || a.end - b.end);
+    const span = (p: { start: number; end: number }) => (p.start === p.end ? `${p.start}` : `${p.start}..${p.end}`);
+    const body = parts.length === 1 ? span(parts[0] as { start: number; end: number }) : `join(${parts.map(span).join(',')})`;
+    const location = f.strand === '-' ? `complement(${body})` : body;
+    const qualifiers: { name: string; value: string | null }[] = [];
+    if (f.source !== '') qualifiers.push({ name: 'source', value: f.source });
+    if (f.score !== '') qualifiers.push({ name: 'score', value: f.score });
+    const phases = f.parts.map((p) => p.phase);
+    if (phases.some((p) => p !== '.')) qualifiers.push({ name: 'phase', value: phases.join(',') });
+    if (f.strand === '?') qualifiers.push({ name: 'strand', value: 'unknown (?)' });
+    qualifiers.push(...f.attrs);
+    const feature: GenbankFeature = { key: f.type, location, line: f.line, qualifiers, parsed: parseLocation(location, rec.seq.length, rec.topology) };
+    rec.features.push(feature);
+    if (!feature.parsed.ok) warn(issues, 'GFF3_LOCATION', `The ${f.type} feature at ${location.length > 60 ? location.slice(0, 57) + '…' : location} cannot be used: ${feature.parsed.reason}.`, f.line);
+  }
+  for (const [id, n] of orphan) warn(issues, 'GFF3_NO_SEQUENCE_FOR', `${n} annotation line${n === 1 ? '' : 's'} name${n === 1 ? 's' : ''} the sequence “${id.slice(0, 40)}”, which is not in the file's ##FASTA section; they are not shown.`);
+  for (const [id, r] of regions) {
+    const rec = index.get(id);
+    if (rec && r.end !== rec.seq.length) warn(issues, 'GFF3_REGION', `##sequence-region says ${id} runs ${r.start}..${r.end}, but its sequence has ${rec.seq.length} symbols.`, r.line);
+  }
+  for (const [code, n] of counts) if (n > MAX_LISTED) warn(issues, code, `${n - MAX_LISTED} more notices of this kind (${n} in all) are not listed.`);
+  return { records, issues };
+}
