@@ -1,9 +1,9 @@
 /** Clustal, PHYLIP and Stockholm files opened in the real window: named in the dialog, opened as alignments, source untouched. */
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { afterAll, beforeAll, describe, it } from 'vitest';
-import { activeRows, cleanup, launch, makeWork, queueOpen, writeText } from './launch.js';
+import { activeRows, cleanup, launch, makeWork, openAligned, queueOpen, queueSave, writeText } from './launch.js';
 import type { Session } from './launch.js';
 
 describe('alignment files from other programs', () => {
@@ -42,5 +42,42 @@ describe('alignment files from other programs', () => {
     await expect(s.page.getByTestId('import-dialog')).toContainText('Stockholm alignment');
     await expect(s.page.getByTestId('import-issues')).toContainText('annotation or comment line');
     await s.page.keyboard.press('Escape');
+  });
+});
+
+describe('exporting Clustal and PHYLIP', () => {
+  const work = makeWork();
+  let s: Session;
+  beforeAll(async () => { s = await launch({ profile: join(work, 'profile'), work }); });
+  afterAll(async () => { await s?.close(); cleanup(work); });
+  beforeAll(() => { mkdirSync(join(work, 'out'), { recursive: true }); });
+  const palette = async (text: string) => { await s.page.keyboard.press('Control+k'); await s.page.keyboard.type(text); await s.page.keyboard.press('Enter'); };
+
+  it('writes a checked Clustal file, then reads it back as the same alignment', async () => {
+    await openAligned(s, writeText(join(work, 'in', 'c.fasta'), '>one\nACGT-ACGTA\n>two\nACGTTACGTA\n>three\nAC-TTACGTA\n'));
+    const out = join(work, 'out', 'c.aln');
+    await queueSave(s, out);
+    await palette('Export Clustal alignment…');
+    await expect(s.page.getByTestId('export-dialog')).toContainText('Export finished and checked');
+    await expect(s.page.getByTestId('export-dialog')).toContainText('Names usable in this format');
+    const text = readFileSync(out, 'utf8');
+    expect(text.split('\n')[0]).toContain('CLUSTAL');
+    expect(text).toContain('one        ACGT-ACGTA'); // names padded to the longest (five) plus six
+    await s.page.getByTestId('export-close').click();
+  });
+
+  it('refuses names with spaces by default and exports the first words only when asked, saying so', async () => {
+    await openAligned(s, writeText(join(work, 'in', 'd.fasta'), '>ASV01 Kath\nACGT\n>ASV02 Other\nACGA\n'));
+    const out = join(work, 'out', 'd.phy');
+    await queueSave(s, out);
+    await palette('Export PHYLIP alignment…');
+    await expect(s.page.getByTestId('export-dialog')).toContainText('contains a space');
+    await expect(s.page.getByTestId('export-dialog')).toContainText('first word');
+    await s.page.getByTestId('export-close').click();
+    await queueSave(s, out);
+    await palette('PHYLIP alignment using the first word');
+    await expect(s.page.getByTestId('export-dialog')).toContainText('2 of 2 names were shortened to their first word');
+    expect(readFileSync(out, 'utf8').split('\n')[0]).toBe(' 2 4');
+    await s.page.getByTestId('export-close').click();
   });
 });

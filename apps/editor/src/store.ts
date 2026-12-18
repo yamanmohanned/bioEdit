@@ -1652,14 +1652,14 @@ export async function addBookmark(caseId: string, note: string): Promise<void> {
   }
 }
 
-export async function exportCopy(kind: 'aligned-fasta' | 'original-copy' | 'change-report', opts: { includeSymbols?: boolean; includeHeaders?: boolean } = {}): Promise<void> {
+export async function exportCopy(kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip', opts: { includeSymbols?: boolean; includeHeaders?: boolean; nameMode?: 'whole' | 'first-word' } = {}): Promise<void> {
   const s = activeSession(store.state);
   if (!s) return;
   const base = fileStem(s.summary.alias);
-  const suggested = kind === 'aligned-fasta' ? `${base}-reviewed.fasta` : kind === 'original-copy' ? `${base}-original.fasta` : `${base}-changes.tsv`;
+  const suggested = kind === 'clustal' ? `${base}.aln` : kind === 'phylip' ? `${base}.phy` : kind === 'aligned-fasta' ? `${base}-reviewed.fasta` : kind === 'original-copy' ? `${base}-original.fasta` : `${base}-changes.tsv`;
   store.set({ exporting: { result: null, error: null, busy: true, kind } });
   try {
-    const picked = await api<PickSaveResult>('files.pickSave', { suggestedName: suggested, kind: kind === 'change-report' ? 'report' : 'fasta' });
+    const picked = await api<PickSaveResult>('files.pickSave', { suggestedName: suggested, kind: kind === 'change-report' ? 'report' : kind === 'clustal' || kind === 'phylip' ? kind : 'fasta' });
     if (picked.cancelled) {
       store.set({ exporting: null });
       return;

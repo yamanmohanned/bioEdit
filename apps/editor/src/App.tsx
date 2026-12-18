@@ -65,6 +65,8 @@ export function App() {
     switch (id) {
       case 'open': void pickAndPreview(); break;
       case 'export': if (cur) void exportCopy('aligned-fasta'); break;
+      case 'export-clustal': case 'export-phylip': if (cur) void exportCopy(id === 'export-clustal' ? 'clustal' : 'phylip'); break;
+      case 'export-clustal-first': case 'export-phylip-first': if (cur) void exportCopy(id === 'export-clustal-first' ? 'clustal' : 'phylip', { nameMode: 'first-word' }); break;
       case 'export-original': if (cur) void exportCopy('original-copy'); break;
       case 'export-report': if (cur) void exportCopy('change-report'); break;
       case 'export-report-full': if (cur) void exportCopy('change-report', { includeSymbols: true, includeHeaders: true }); break;
@@ -157,6 +159,10 @@ export function App() {
     { id: 'undo', label: 'Undo', run: () => runCommand('undo'), enabled: !!s?.summary.canUndo },
     { id: 'redo', label: 'Redo', run: () => runCommand('redo'), enabled: !!s?.summary.canRedo },
     { id: 'export', label: 'Export aligned FASTA…', run: () => runCommand('export'), enabled: !!s },
+    { id: 'export-clustal', label: 'Export Clustal alignment…', run: () => runCommand('export-clustal'), enabled: !!s?.summary.aligned },
+    { id: 'export-clustal-first', label: 'Export Clustal alignment using the first word of each name…', run: () => runCommand('export-clustal-first'), enabled: !!s?.summary.aligned },
+    { id: 'export-phylip', label: 'Export PHYLIP alignment…', run: () => runCommand('export-phylip'), enabled: !!s?.summary.aligned },
+    { id: 'export-phylip-first', label: 'Export PHYLIP alignment using the first word of each name…', run: () => runCommand('export-phylip-first'), enabled: !!s?.summary.aligned },
     { id: 'export-original', label: 'Export a copy of the original…', run: () => runCommand('export-original'), enabled: !!s },
     { id: 'export-report', label: 'Export a change report (no symbols, no record names)…', run: () => runCommand('export-report'), enabled: !!s },
     { id: 'export-report-full', label: 'Export a change report including symbols and record names…', run: () => runCommand('export-report-full'), enabled: !!s },

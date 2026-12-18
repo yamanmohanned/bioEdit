@@ -205,6 +205,8 @@ export function Toolbar({ s, onCommand }: { s: Session | null; onCommand: (id: s
           {(close) => (
             <>
               <MenuItem icon="export" disabled={!s} onClick={() => { close(); onCommand('export'); }}>Aligned FASTA</MenuItem>
+              <MenuItem icon="export" disabled={!s?.summary.aligned} hint={s && !s.summary.aligned ? 'Needs an aligned case' : undefined} onClick={() => { close(); onCommand('export-clustal'); }}>Clustal alignment</MenuItem>
+              <MenuItem icon="export" disabled={!s?.summary.aligned} hint={s && !s.summary.aligned ? 'Needs an aligned case' : undefined} onClick={() => { close(); onCommand('export-phylip'); }}>PHYLIP alignment</MenuItem>
               <MenuItem icon="copy" disabled={!s} onClick={() => { close(); onCommand('export-original'); }}>Copy of the original file</MenuItem>
               <MenuItem icon="text" disabled={!s} onClick={() => { close(); onCommand('export-report'); }}>Change report (no symbols, no names)</MenuItem>
               <MenuItem icon="text" disabled={!s} onClick={() => { close(); onCommand('export-report-full'); }}>Change report with symbols and names</MenuItem>

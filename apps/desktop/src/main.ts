@@ -20,7 +20,7 @@ function dialogs(win: () => BrowserWindow | null): DialogPort {
     },
     async pickSave(suggestedName, kind) {
       const w = win();
-      const filters = kind === 'report' ? [{ name: 'Tab-separated text', extensions: ['tsv'] }] : kind === 'backup' ? [{ name: 'Case backup', extensions: ['ssbackup'] }] : [{ name: 'FASTA', extensions: ['fasta', 'fa'] }];
+      const filters = kind === 'report' ? [{ name: 'Tab-separated text', extensions: ['tsv'] }] : kind === 'backup' ? [{ name: 'Case backup', extensions: ['ssbackup'] }] : kind === 'clustal' ? [{ name: 'Clustal alignment', extensions: ['aln'] }] : kind === 'phylip' ? [{ name: 'PHYLIP alignment', extensions: ['phy'] }] : [{ name: 'FASTA', extensions: ['fasta', 'fa'] }];
       const opts = { defaultPath: join(app.getPath('documents'), suggestedName), filters };
       const r = await (w ? dialog.showSaveDialog(w, opts) : dialog.showSaveDialog(opts));
       return r.canceled || !r.filePath ? null : r.filePath;

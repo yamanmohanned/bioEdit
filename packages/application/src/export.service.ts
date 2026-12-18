@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import {
-  CaseStore, Db, ExportError, SourceStore, parseFasta, serializeFasta, sha256, writeAtomic, type WriteOps,
+  AlignmentExportError, CaseStore, Db, ExportError, SourceStore, exportNames, parseFasta, serializeClustal, serializeFasta, serializePhylip, sha256, writeAtomic, type WriteOps,
 } from '@seqstudio/adapters';
 import { History, applyPatches, buildRowIndex, eventsOfNode, ungap, type CaseState, type ChangeEvent } from '@seqstudio/domain';
 import type { BackupResult, ExportCheck, ExportResult } from '@seqstudio/contracts';
@@ -30,11 +30,11 @@ export class ExportService {
 
   run(args: {
     caseId: string; requestId: string; revision?: string | undefined; grantId: string;
-    kind: 'aligned-fasta' | 'original-copy' | 'change-report'; includeSymbols?: boolean | undefined;
+    kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip'; nameMode?: 'whole' | 'first-word' | undefined; includeSymbols?: boolean | undefined;
     includeHeaders?: boolean | undefined; overwrite?: boolean | undefined;
   }): ExportResult {
     const oc = this.cases.load(args.caseId);
-    const hash = sha256(JSON.stringify(['export', args.caseId, args.revision ?? null, args.grantId, args.kind, args.includeSymbols ?? false, args.includeHeaders ?? false, args.overwrite ?? false]));
+    const hash = sha256(JSON.stringify(['export', args.caseId, args.revision ?? null, args.grantId, args.kind, args.nameMode ?? 'whole', args.includeSymbols ?? false, args.includeHeaders ?? false, args.overwrite ?? false]));
     const prior = oc.store.request(args.requestId);
     if (prior) {
       if (prior.payloadHash !== hash) throw new AppFailure('REQUEST_REUSED', 'That request ID was already used for a different export.');
@@ -49,11 +49,24 @@ export class ExportService {
     const checks: ExportCheck[] = [];
     let data: Buffer;
     let state: CaseState | null = null;
+    let names: string[] | null = null;
     if (args.kind === 'original-copy') {
       data = oc.sources.read(src.digest);
     } else if (args.kind === 'aligned-fasta') {
       state = this.cases.stateOf(oc, revision);
       data = serializeFasta(state.records, { wrap: 0 });
+    } else if (args.kind === 'clustal' || args.kind === 'phylip') {
+      state = this.cases.stateOf(oc, revision);
+      if (!state.aligned) throw new AppFailure('UNSUPPORTED', 'Clustal and PHYLIP files hold alignments. This case is not aligned.', 'Export FASTA instead, or align the records first.');
+      try {
+        const nm = exportNames(state.records.map((r) => r.header), args.nameMode ?? 'whole', args.kind);
+        names = nm.names;
+        data = (args.kind === 'clustal' ? serializeClustal : serializePhylip)(nm.names, state.records.map((r) => r.row));
+        checks.push({ name: 'Names usable in this format', passed: true, detail: nm.shortened > 0 ? `${nm.shortened} of ${state.records.length} names were shortened to their first word; all names are distinct.` : `${state.records.length} names written whole; all are distinct.${args.kind === 'phylip' && nm.longest > 10 ? ' Names longer than 10 characters need a reader that accepts relaxed PHYLIP names.' : ''}` });
+      } catch (e) {
+        if (e instanceof AlignmentExportError) throw new AppFailure('UNSUPPORTED', e.message, e.action);
+        throw e;
+      }
     } else {
       data = this.report(oc, revision, args.includeSymbols ?? false, args.includeHeaders ?? false);
     }
@@ -70,8 +83,8 @@ export class ExportService {
       checks.push({ name: 'Re-read without errors', passed: errs.length === 0, detail: errs[0]?.message ?? 'The exported file parses cleanly.' });
       const same =
         back.records.length === state.records.length &&
-        back.records.every((r, i) => r.header === state!.records[i]!.header && r.seq === state!.records[i]!.row);
-      checks.push({ name: 'Rows, order and headers match the revision', passed: same, detail: `${state.records.length} records compared.` });
+        back.records.every((r, i) => r.header === (names ? names[i] : state!.records[i]!.header) && r.seq === state!.records[i]!.row);
+      checks.push({ name: 'Rows, order and headers match the revision', passed: same, detail: `${state.records.length} records compared${names ? ' (names as written to this format)' : ''}.` });
       if (state.aligned) {
         const widths = new Set(back.records.map((r) => r.seq.length));
         checks.push({ name: 'Gap columns preserved', passed: widths.size === 1 && widths.has(state.width), detail: `${state.width} columns in every row.` });

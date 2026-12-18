@@ -12,7 +12,7 @@ Test paths are relative to the repository root.
 | B01 | Editing interaction (modes, quick edit, multi-select, drag) | **partial** | next/previous difference from a reference row (F7, Shift+F7) with wrap-round: `apps/editor/test/navigation.test.ts`, `e2e/navigation.e2e.ts`; command palette and remappable shortcuts existed | modes, rectangular selection, drag reorder, quick-edit mode not started |
 | B02 | Layout and usability | not started | About dialog and header mark only | |
 | B03 | Workflow measurement | not started | | |
-| C01 | Alignment formats | **implemented (read)** | Clustal, PHYLIP, Stockholm open as alignments: EV-U12 | NEXUS, MSF, export to these formats not started |
+| C01 | Alignment formats | **implemented** | Clustal, PHYLIP, Stockholm open as alignments (EV-U12); Clustal and PHYLIP export (EV-U16) | NEXUS, MSF, Stockholm export not started |
 | C02 | FASTQ | **implemented (read-only viewer)** | EV-U11, `e2e/trace.e2e.ts` | not editable as a case, no trimming or QC reports |
 | C03 | AB1 chromatogram viewer | **implemented (read-only)** | EV-U10, `e2e/trace.e2e.ts` | SCF not read; no base-call editing; no export of trace values |
 | C04–C05 | GenBank / GFF3 | not started | | |

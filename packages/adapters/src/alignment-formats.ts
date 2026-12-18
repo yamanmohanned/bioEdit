@@ -181,3 +181,71 @@ function stockholm(lines: readonly string[]): Body {
   if (markup > 0) issues.push(warn(`${markup} annotation or comment line(s) (# lines) were ignored; only the sequences are kept.`));
   return { records, issues };
 }
+
+// ---------------------------------------------------------------------------------------------------------------- writing
+
+export class AlignmentExportError extends Error {
+  constructor(message: string, readonly action: string) { super(message); this.name = 'AlignmentExportError'; }
+}
+
+export interface ExportNames { names: string[]; shortened: number; longest: number }
+
+/**
+ * The names a Clustal or PHYLIP file can carry. Both formats separate the name from the sequence by white space, so a name
+ * cannot contain it. With `whole` any name with white space is refused; with `first-word` the first word is used, and the
+ * result is refused if two records would then share a name. Nothing is cut silently: the number of shortened names is returned.
+ */
+export function exportNames(headers: readonly string[], mode: 'whole' | 'first-word', format: AlignmentFormat): ExportNames {
+  const bad = format === 'phylip' ? /[()[\]:;,]/ : null;
+  const names: string[] = [];
+  let shortened = 0;
+  headers.forEach((h, i) => {
+    let n = h;
+    if (/\s/.test(h) || h === '') {
+      if (mode === 'whole') throw new AlignmentExportError(`The name of record ${i + 1} contains a space or is empty${h ? ` (“${h.slice(0, 40)}${h.length > 40 ? '…' : ''}”)` : ''}. ${FORMAT_LABEL[format]} files cannot hold it.`, 'Rename the record, or export using the first word of each name.');
+      n = h.trim().split(/\s+/)[0] ?? '';
+      if (n === '') throw new AlignmentExportError(`Record ${i + 1} has no name to use.`, 'Rename the record first.');
+      shortened++;
+    }
+    if (bad?.test(n)) throw new AlignmentExportError(`The name of record ${i + 1} (“${n.slice(0, 40)}”) contains a character that PHYLIP programs cannot read: ( ) [ ] : ; ,`, 'Rename the record first.');
+    names.push(n);
+  });
+  const seen = new Map<string, number>();
+  names.forEach((n, i) => {
+    if (seen.has(n)) throw new AlignmentExportError(`Records ${(seen.get(n) as number) + 1} and ${i + 1} would both be named “${n.slice(0, 40)}”. The file could not tell them apart.`, 'Rename one of them first.');
+    seen.set(n, i);
+  });
+  return { names, shortened, longest: names.reduce((m, n) => Math.max(m, n.length), 0) };
+}
+
+function checkRows(rows: readonly string[]): number {
+  const w = rows[0]?.length ?? 0;
+  if (rows.length === 0 || w === 0) throw new AlignmentExportError('There is nothing to write.', 'Open a case with sequences.');
+  if (rows.some((r) => r.length !== w)) throw new AlignmentExportError('The records have different lengths, so this is not an alignment.', 'Align the records first, or export FASTA.');
+  return w;
+}
+
+/** Clustal: blocks of 60 columns, name column padded, a blank conservation line after each block. Residue counts are not written. */
+export function serializeClustal(names: readonly string[], rows: readonly string[]): Buffer {
+  const w = checkRows(rows);
+  const pad = names.reduce((m, n) => Math.max(m, n.length), 0) + 6;
+  const out: string[] = ['CLUSTAL W multiple sequence alignment (written by Sequence Studio)', '', ''];
+  for (let at = 0; at < w; at += 60) {
+    rows.forEach((r, i) => out.push((names[i] as string).padEnd(pad) + r.slice(at, at + 60)));
+    out.push(' '.repeat(pad + Math.min(60, w - at)), '');
+  }
+  return Buffer.from(out.join('\n') + '\n', 'utf8');
+}
+
+/** Relaxed PHYLIP, interleaved: a count line, then blocks of 50 columns in groups of ten. Names are written whole. */
+export function serializePhylip(names: readonly string[], rows: readonly string[]): Buffer {
+  const w = checkRows(rows);
+  const pad = Math.max(10, names.reduce((m, n) => Math.max(m, n.length), 0)) + 2;
+  const group = (s: string) => (s.match(/.{1,10}/g) ?? []).join(' ');
+  const out: string[] = [` ${rows.length} ${w}`];
+  for (let at = 0; at < w; at += 50) {
+    rows.forEach((r, i) => out.push((at === 0 ? (names[i] as string).padEnd(pad) : ' '.repeat(pad)) + group(r.slice(at, at + 50))));
+    if (at + 50 < w) out.push('');
+  }
+  return Buffer.from(out.join('\n') + '\n', 'utf8');
+}
