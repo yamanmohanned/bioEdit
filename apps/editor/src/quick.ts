@@ -9,8 +9,15 @@ import { api } from './api';
 import { applyResult, errorOf, isBlock, operationFromDraft, ownWrite, rangeSelection, requestId, requestScroll, schedulePersist, select, store, type Draft } from './store';
 import { quickDecision, symbolFor } from './quick-logic';
 
-/** `key` is what was typed; the symbol it stands for is decided when the job runs, over the symbol that is there by then. */
-interface Job { recordId: string; col: number; key: string }
+/**
+ * One queued key press. For a symbol, `key` is what was typed; the symbol it stands for is decided when the job runs, over the
+ * symbol that is there by then. The other kinds carry the place they were pressed at.
+ */
+type Job =
+  | { kind: 'symbol'; recordId: string; col: number; key: string }
+  | { kind: 'gap'; recordId: string; col: number }
+  | { kind: 'slide'; recordId: string; col: number; colEnd: number; delta: number }
+  | { kind: 'delete'; recordId: string; col: number; colEnd: number };
 const queues = new Map<string, { jobs: Job[]; running: boolean }>();
 
 /** True when the key was taken by Quick edit; false leaves it to the normal editing keys. */
@@ -20,10 +27,8 @@ export function quickKey(caseId: string, key: string): boolean {
   if (!/^[A-Za-z*-]$/.test(key)) return false;
   const row = s.summary.records.findIndex((r) => r.id === s.sel!.recordId);
   if (row < 0) return false;
-  const job: Job = { recordId: s.sel.recordId, col: s.sel.col, key };
-  const q = queues.get(caseId) ?? queues.set(caseId, { jobs: [], running: false }).get(caseId)!;
-  q.jobs.push(job);
-  store.patchSession(caseId, { quickBusy: s.quickBusy + 1 });
+  const job: Job = { kind: 'symbol', recordId: s.sel.recordId, col: s.sel.col, key };
+  enqueue(caseId, job);
   // Move on to the next cell now; the write for this one follows in order.
   const next = Math.min(s.summary.width - 1, s.sel.col + 1);
   if (next !== s.sel.col) {
@@ -32,6 +37,72 @@ export function quickKey(caseId: string, key: string): boolean {
   }
   void pump(caseId);
   return true;
+}
+
+function enqueue(caseId: string, job: Job): void {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  const q = queues.get(caseId) ?? queues.set(caseId, { jobs: [], running: false }).get(caseId)!;
+  q.jobs.push(job);
+  store.patchSession(caseId, { quickBusy: s.quickBusy + 1 });
+}
+
+/**
+ * Space in Quick edit: put one gap before the selected symbol. When gap space follows in the row it is used and the width
+ * stays, so the gap is written at once. Without gap space the alignment would need a new column in every row, which is shown
+ * and confirmed first. The selection stays on the symbol it was on, which has moved one column to the right.
+ */
+export function quickGap(caseId: string): boolean {
+  const s = store.state.sessions[caseId];
+  if (!s || s.mode !== 'quick' || s.draft || !s.sel || s.sel.col !== s.sel.colEnd || isBlock(s)) return false;
+  if (!s.summary.aligned) {
+    store.toast('info', 'Gaps exist only in aligned cases.', 'Open the sequences as an alignment, or align them first.');
+    return true;
+  }
+  enqueue(caseId, { kind: 'gap', recordId: s.sel.recordId, col: s.sel.col });
+  const next = Math.min(s.summary.width - 1, s.sel.col + 1);
+  if (next !== s.sel.col) select(caseId, s.sel.recordId, next);
+  void pump(caseId);
+  return true;
+}
+
+/**
+ * Slide the selected symbols one column (or `delta` columns) through gap space. The sequences do not change; only the gaps
+ * around them do. In Quick edit it is written at once; in Navigate it is shown first and confirmed with Enter.
+ */
+export function slideSelection(caseId: string, delta: number): boolean {
+  const s = store.state.sessions[caseId];
+  if (!s || s.draft || !s.sel || isBlock(s)) return false;
+  if (s.mode === 'review') {
+    store.toast('info', 'Review mode does not edit.', 'Switch to Navigate or Quick edit to slide symbols (Ctrl+Alt+E).');
+    return true;
+  }
+  const { recordId, col, colEnd } = s.sel;
+  if (s.mode === 'quick') {
+    enqueue(caseId, { kind: 'slide', recordId, col, colEnd, delta });
+    // The selection follows the symbols so a held key keeps sliding them. A refused slide puts it back on the block.
+    const width = s.summary.width;
+    if (col + delta >= 0 && colEnd + delta < width) store.patchSession(caseId, { sel: rangeSelection(recordId, col + delta, colEnd + delta) });
+    requestScroll(caseId, 'reveal');
+    void pump(caseId);
+    return true;
+  }
+  const draft = slideDraft(recordId, col, colEnd, delta);
+  void stage(caseId, draft);
+  return true;
+}
+
+/** Delete in Quick edit: the selected symbols are removed after one look at the effect. Enter applies it, Escape drops it. */
+export function quickDelete(caseId: string): boolean {
+  const s = store.state.sessions[caseId];
+  if (!s || s.mode !== 'quick' || s.draft || !s.sel || isBlock(s)) return false;
+  enqueue(caseId, { kind: 'delete', recordId: s.sel.recordId, col: s.sel.col, colEnd: s.sel.colEnd });
+  void pump(caseId);
+  return true;
+}
+
+function slideDraft(recordId: string, col: number, colEnd: number, delta: number): Draft {
+  return { mode: 'slide', target: { recordId, col, colEnd }, text: '', strategy: '', count: 1, delta, header: '' };
 }
 
 async function pump(caseId: string): Promise<void> {
@@ -80,9 +151,41 @@ async function symbolAt(caseId: string, recordId: string, col: number): Promise<
 async function run(caseId: string, job: Job): Promise<boolean> {
   const s = store.state.sessions[caseId];
   if (!s) return false;
-  const here = await symbolAt(caseId, job.recordId, job.col);
-  if (here === undefined) return false;
-  const draft: Draft = { mode: 'overwrite', target: { recordId: job.recordId, col: job.col, colEnd: job.col }, text: symbolFor(job.key, here), strategy: '', count: 1, delta: 1, header: '' };
+  switch (job.kind) {
+    case 'symbol': {
+      const here = await symbolAt(caseId, job.recordId, job.col);
+      if (here === undefined) return false;
+      return attempt(caseId, { mode: 'overwrite', target: { recordId: job.recordId, col: job.col, colEnd: job.col }, text: symbolFor(job.key, here), strategy: '', count: 1, delta: 1, header: '' }, 'apply');
+    }
+    case 'gap': {
+      const draft: Draft = { mode: 'gaps', target: { recordId: job.recordId, col: job.col, colEnd: job.col }, text: '', strategy: 'consume-gaps', count: 1, delta: 1, header: '' };
+      const r = await attempt(caseId, draft, 'apply', 'NO_GAP_SPACE');
+      if (r !== 'no-gap-space') return r;
+      // No gap space to its right: offer the new column instead, with its effect on every row.
+      store.toast('info', 'No gap space follows in this row, so a gap would add a column to every row.', 'Press Enter to add it or Escape to cancel.');
+      return attempt(caseId, { ...draft, strategy: 'add-columns' }, 'stage');
+    }
+    case 'slide':
+      return attempt(caseId, slideDraft(job.recordId, job.col, job.colEnd, job.delta), 'apply');
+    case 'delete':
+      return attempt(caseId, { mode: 'delete', target: { recordId: job.recordId, col: job.col, colEnd: job.colEnd }, text: '', strategy: s.summary.aligned ? 'leave-gaps' : '', count: 1, delta: 1, header: '' }, 'stage');
+  }
+}
+
+async function stage(caseId: string, draft: Draft): Promise<boolean> {
+  return attempt(caseId, draft, 'stage');
+}
+
+/**
+ * Check an edit on the server. 'apply' writes it when nothing in the check needs a decision and otherwise hands it over;
+ * 'stage' always hands it over, with its preview, so one Enter confirms it. `softCode` names a refusal that the caller deals
+ * with itself: it is then returned as 'no-gap-space' and nothing is shown.
+ */
+async function attempt(caseId: string, draft: Draft, how: 'apply' | 'stage'): Promise<boolean>;
+async function attempt(caseId: string, draft: Draft, how: 'apply' | 'stage', softCode: 'NO_GAP_SPACE'): Promise<boolean | 'no-gap-space'>;
+async function attempt(caseId: string, draft: Draft, how: 'apply' | 'stage', softCode?: 'NO_GAP_SPACE'): Promise<boolean | 'no-gap-space'> {
+  const s = store.state.sessions[caseId];
+  if (!s) return false;
   const { op, error } = operationFromDraft({ draft, summary: s.summary });
   if (!op) {
     store.toast('error', error ?? 'That edit cannot be made.');
@@ -93,14 +196,15 @@ async function run(caseId: string, job: Job): Promise<boolean> {
     preview = await api<PreviewResult>('edit.preview', { caseId, baseRevision: s.summary.revision, operation: op });
   } catch (e) {
     const err = errorOf(e);
+    if (softCode && err.code === softCode) return 'no-gap-space';
     // A refused edit (a locked range, a gap, a symbol that is not allowed) is explained and left as an unfinished edit.
     hand(caseId, draft, null, err);
     return false;
   }
-  const decision = quickDecision(preview);
+  const decision = how === 'apply' ? quickDecision(preview) : { apply: false as const, reason: '' };
   if (!decision.apply) {
     hand(caseId, draft, preview, null);
-    store.toast('info', `Needs your confirmation: ${decision.reason}`, 'Press Enter to apply it or Escape to cancel.');
+    if (how === 'apply') store.toast('info', `Needs your confirmation: ${decision.reason}`, 'Press Enter to apply it or Escape to cancel.');
     return false;
   }
   try {
@@ -122,7 +226,7 @@ function hand(caseId: string, draft: Draft, preview: PreviewResult | null, error
   const s = store.state.sessions[caseId];
   if (!s) return;
   const t = draft.target;
-  store.patchSession(caseId, { draft, preview, error, sel: rangeSelection(t.recordId, t.col, t.col) });
+  store.patchSession(caseId, { draft, preview, error, sel: rangeSelection(t.recordId, t.col, t.colEnd) });
   requestScroll(caseId, 'reveal');
   schedulePersist(caseId);
 }

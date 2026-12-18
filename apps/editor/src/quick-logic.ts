@@ -21,6 +21,8 @@ export function symbolFor(key: string, current: string | null): string {
 
 export interface QuickPreview {
   kind: string;
+  /** The operation that was checked; only its strategy is read. */
+  operation?: { kind?: string; strategy?: string };
   warnings: readonly string[];
   widthDelta: number;
   effects: readonly unknown[];
@@ -28,14 +30,27 @@ export interface QuickPreview {
 }
 
 /**
+ * The only notes a gap-only change may carry and still be written at once. Both say that no symbol is touched; any other note
+ * (a caution range, a locked neighbour, a changed width) is a reason to ask first.
+ */
+export const GAP_ONLY_NOTES: readonly string[] = [
+  'Gap-only change: every sequence stays exactly as it was.',
+  'Uses existing gap space to the right; no symbol is discarded.',
+];
+
+/**
  * Whether a checked change may be written without asking. Anything that changes the length of a sequence or the width of the
  * alignment, produces a warning, touches more than one place or would leave a bookmark without a place needs a decision first.
+ * Two gap-only changes are written at once because they never change a symbol, a length or the width: sliding a block through
+ * gap space, and inserting a gap that uses the gap space to its right. Both are one revision, so Undo takes back one key press.
  */
 export function quickDecision(p: QuickPreview): { apply: true } | { apply: false; reason: string } {
-  if (p.kind !== 'overwrite' && p.kind !== 'moveRecord') return { apply: false, reason: 'This kind of change always needs a preview and a confirmation.' };
+  const gapOnly = p.kind === 'slide' || (p.kind === 'insertGaps' && p.operation?.strategy === 'consume-gaps');
+  if (p.kind !== 'overwrite' && p.kind !== 'moveRecord' && !gapOnly) return { apply: false, reason: 'This kind of change always needs a preview and a confirmation.' };
   // Moving a record changes no symbol and its only note ("Changes row order only.") is not a warning; it is reversible.
   if (p.kind === 'moveRecord') return { apply: true };
-  if (p.warnings.length > 0) return { apply: false, reason: p.warnings[0] as string };
+  const other = p.warnings.find((w) => !(gapOnly && GAP_ONLY_NOTES.includes(w)));
+  if (other !== undefined) return { apply: false, reason: other };
   if (p.widthDelta !== 0) return { apply: false, reason: 'The alignment width would change.' };
   if (p.effects.length !== 1) return { apply: false, reason: 'More than one place would change.' };
   if (p.anchors.unresolved > 0) return { apply: false, reason: `${p.anchors.unresolved === 1 ? 'A bookmark' : `${p.anchors.unresolved} bookmarks`} would lose ${p.anchors.unresolved === 1 ? 'its' : 'their'} place.` };

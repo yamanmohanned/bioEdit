@@ -1,4 +1,4 @@
-import { quickKey } from './quick';
+import { quickDelete, quickGap, quickKey, slideSelection } from './quick';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   activeSession, beginDraft, copySelection, isBlock, setMode, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
@@ -86,6 +86,7 @@ export function App() {
       case 'gaps-remove-columns': if (cur) { openPanel('search', 'gaps'); void previewGapColumns(cur.caseId); } break;
       case 'gaps-copy': if (cur) openPanel('search', 'gaps'); break;
       case 'insert-gaps': if (cur?.sel) { beginDraft(cur.caseId, 'gaps'); } break;
+      case 'slide-left': case 'slide-right': if (cur?.sel) slideSelection(cur.caseId, id === 'slide-left' ? -1 : 1); break;
       case 'move-row-up': case 'move-row-down': if (cur?.sel) startMoveRow(cur.caseId, id === 'move-row-up' ? -1 : 1); break;
       case 'move-row': if (cur?.sel) beginDraft(cur.caseId, 'move'); break;
       case 'rename-case': if (cur) setPanel('rename-case'); break;
@@ -146,6 +147,8 @@ export function App() {
     { id: 'gaps-copy', label: 'Make an unaligned copy without gaps…', run: () => runCommand('gaps-copy'), enabled: !!s?.summary.aligned },
     { id: 'insert-gaps', label: 'Insert gaps at the selection…', run: () => runCommand('insert-gaps'), enabled: !!s?.sel },
     { id: 'move-row', label: 'Move the selected record to another row…', run: () => runCommand('move-row'), enabled: !!s?.sel },
+    { id: 'slide-left', label: 'Slide the selected symbols one column left through gaps', run: () => runCommand('slide-left'), enabled: !!s?.sel && !!s.summary.aligned },
+    { id: 'slide-right', label: 'Slide the selected symbols one column right through gaps', run: () => runCommand('slide-right'), enabled: !!s?.sel && !!s.summary.aligned },
     { id: 'move-row-up', label: 'Move the selected record up one row', run: () => runCommand('move-row-up'), enabled: !!s?.sel },
     { id: 'move-row-down', label: 'Move the selected record down one row', run: () => runCommand('move-row-down'), enabled: !!s?.sel },
     { id: 'rename-case', label: 'Rename this case…', run: () => runCommand('rename-case'), enabled: !!s },
@@ -248,7 +251,17 @@ export function App() {
         case 'Enter': case 'F2': handled(); if (e.repeat) break; if (!sel) select(id, cur.summary.records[0]?.id ?? '', 0); beginDraft(id, 'overwrite'); break;
         case 'Insert': handled(); if (e.repeat) break; beginDraft(id, 'insert'); break;
         // A held Delete must not open a new delete edit over and over.
-        case 'Delete': case 'Backspace': handled(); if (e.repeat) break; beginDraft(id, 'delete'); break;
+        case 'Delete': case 'Backspace':
+          handled();
+          if (e.repeat) break;
+          // In Quick edit the effect is shown at once, so one Enter applies it; elsewhere the edit starts as a form.
+          if (cur.mode === 'quick' && !cur.draft && quickDelete(id)) break;
+          beginDraft(id, 'delete');
+          break;
+        // Space in Quick edit puts a gap before the selected symbol; held, it keeps adding gaps in front of it.
+        case ' ':
+          if (!mod && !e.altKey && cur.mode === 'quick' && sel) { handled(); if (!quickGap(id)) beginDraft(id, 'gaps'); }
+          break;
         // Escape leaves an unfinished edit first; with none, it leaves Quick edit and returns to safe navigation.
         case 'Escape': if (cur.draft) { handled(); cancelDraft(id); } else if (isBlock(cur) && sel) { handled(); select(id, sel.recordId, sel.focus); } else if (cur.mode === 'quick') { handled(); setMode(id, 'navigation'); } break;
         default:

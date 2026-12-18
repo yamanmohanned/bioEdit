@@ -19,6 +19,8 @@ export const BINDABLE: Bindable[] = [
   { id: 'protect-lock', label: 'Lock the selected range', key: 'Ctrl+Alt+L' },
   { id: 'move-row-up', label: 'Move the selected record up one row', key: 'Alt+Shift+Up' },
   { id: 'move-row-down', label: 'Move the selected record down one row', key: 'Alt+Shift+Down' },
+  { id: 'slide-left', label: 'Slide the selected symbols one column left through gaps', key: 'Alt+Shift+Left' },
+  { id: 'slide-right', label: 'Slide the selected symbols one column right through gaps', key: 'Alt+Shift+Right' },
   { id: 'bookmarks', label: 'Bookmarks', key: 'Ctrl+B' },
   { id: 'next-review', label: 'Next place to review', key: 'F8' },
   { id: 'prev-review', label: 'Previous place to review', key: 'Shift+F8' },

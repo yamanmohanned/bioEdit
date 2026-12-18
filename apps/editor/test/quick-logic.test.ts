@@ -46,3 +46,23 @@ describe('editChip', () => {
     expect(editChip({ ...base, status: 'Not saved' }).label).toBe('Failed · nothing changed');
   });
 });
+
+describe('quickDecision for gap-only changes', () => {
+  const slide = { ...clean, kind: 'slide', warnings: ['Gap-only change: every sequence stays exactly as it was.'] };
+  const gap = { ...clean, kind: 'insertGaps', operation: { strategy: 'consume-gaps' }, warnings: ['Uses existing gap space to the right; no symbol is discarded.'] };
+  it('writes a slide through gap space and a gap that uses gap space at once', () => {
+    expect(quickDecision(slide)).toEqual({ apply: true });
+    expect(quickDecision(gap)).toEqual({ apply: true });
+  });
+  it('asks first when a gap would add columns, when the width changes, or when any other note is present', () => {
+    expect(quickDecision({ ...gap, operation: { strategy: 'add-columns' }, warnings: ['Adds 1 gap column to every row.'], widthDelta: 1 })).toMatchObject({ apply: false });
+    expect(quickDecision({ ...gap, operation: { strategy: 'add-columns' }, warnings: [] })).toMatchObject({ apply: false });
+    expect(quickDecision({ ...slide, warnings: [...slide.warnings, 'Part of this range is marked as caution.'] })).toMatchObject({ apply: false, reason: 'Part of this range is marked as caution.' });
+    expect(quickDecision({ ...slide, widthDelta: 1 })).toMatchObject({ apply: false });
+    expect(quickDecision({ ...slide, effects: [{}, {}] })).toMatchObject({ apply: false });
+  });
+  it('does not let the gap-only notes excuse a change that is not gap-only', () => {
+    expect(quickDecision({ ...clean, warnings: slide.warnings })).toMatchObject({ apply: false });
+    expect(quickDecision({ ...clean, kind: 'deleteSymbols', warnings: [] })).toMatchObject({ apply: false });
+  });
+});

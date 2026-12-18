@@ -19,6 +19,7 @@ the table below has no duplicate binding and that the refusal rules hold. The ke
 | Alt+Down / Alt+Up | Next / previous deletion mark |
 | Ctrl+Alt+L | Lock the selected range |
 | Alt+Shift+Up / Alt+Shift+Down | Move the selected record up / down one row |
+| Alt+Shift+Left / Alt+Shift+Right | Slide the selected symbols one column left / right through gap space (never over a symbol) |
 | Ctrl+B | Bookmarks |
 | F8 / Shift+F8 | Next / previous place to review |
 | Ctrl+Z / Ctrl+Y (also Ctrl+Shift+Z) | Undo / redo |
@@ -48,6 +49,8 @@ Mark the selected range as caution · Show or hide the review pane · Locate the
 | Enter, F2 or a letter | Start replacing the selected symbol |
 | Enter (in the editor) | Review the change, then confirm it |
 | Esc | Cancel the draft and return to the grid |
+| Space (Quick edit) | Put one gap before the selected symbol: written at once when gap space follows in the row, otherwise shown first because it adds a column to every row |
+| Delete / Backspace (Quick edit) | Show the effect of deleting the selected symbols; Enter applies, Esc drops |
 | Tab / Shift+Tab | Move between controls; the keyboard is never trapped |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
 | Ctrl+Shift+PageUp / PageDown | Move the focused tab left / right |
