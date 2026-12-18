@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ImportPreview } from '@seqstudio/contracts';
 import {
-  cancelClosing, closeTab, commitImport, openBatch, openExisting, revalidateImport, setBatchAlphabet, stopBatch, store, useStore,
+  cancelClosing, closeTab, commitImport, openBatch, openExisting, renameCase, revalidateImport, setBatchAlphabet, stopBatch, store, useStore,
 } from '../store';
 import { api } from '../api';
 import { Name } from './Name';
@@ -179,6 +179,35 @@ export function ExportDialog() {
           </ul>
         </>
       )}
+    </Modal>
+  );
+}
+
+/** Change the display name of a case. The name labels the tab and the case list; it never touches the sequences or the history. */
+export function RenameCaseDialog({ caseId, onClose }: { caseId: string; onClose: () => void }) {
+  const s = useStore((x) => x.sessions[caseId]);
+  const [name, setName] = useState(s ? displayName(s.summary.alias) : '');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!s) return null;
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    const problem = await renameCase(caseId, name);
+    setBusy(false);
+    if (problem) setErr(problem);
+    else onClose();
+  };
+  return (
+    <Modal title="Rename this case" onClose={onClose} testid="rename-case-dialog" footer={<><button type="button" onClick={onClose}>Cancel</button><button type="button" className="primary" disabled={busy} onClick={() => void save()} data-testid="rename-case-save">Rename</button></>}>
+      <div className="stack" onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void save(); } }}>
+        <div className="field">
+          <label htmlFor="rename-case">Case name</label>
+          <input id="rename-case" type="text" autoComplete="off" autoFocus maxLength={120} value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} data-testid="rename-case-input" />
+          <span className="sub">This name labels the tab and the case list. The original file, the sequences and the history are not changed.</span>
+        </div>
+        {err && <div className="note error" role="alert" data-testid="rename-case-error">{err}</div>}
+      </div>
     </Modal>
   );
 }

@@ -24,7 +24,7 @@ export interface Settings {
 
 const DEFAULT_SETTINGS: Settings = { theme: 'light', zoom: 1, density: 'comfortable', contrast: 'normal', privacy: false, autoAdvance: false, textScale: 1, keymap: {} };
 
-export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename';
+export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename' | 'move';
 /** The one place an unfinished edit applies to. It is fixed when the edit begins and never follows the selection. */
 export interface DraftTarget {
   recordId: string;
@@ -144,7 +144,7 @@ export function freshSearch(): SearchState {
   };
 }
 
-export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'commands' | 'text' | 'review' | 'bookmarks' | 'help' | 'checks';
+export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'help' | 'checks';
 
 export type OverviewKey = 'changes' | 'pending' | 'deferred' | 'accepted' | 'modified' | 'reversed' | 'bookmarks';
 export const OVERVIEW_KEYS: { key: OverviewKey; label: string }[] = [
@@ -871,9 +871,11 @@ export function beginDraft(caseId: string, mode: EditMode): void {
   if (!s?.sel) return;
   const rec = s.summary.records.find((r) => r.id === s.sel!.recordId);
   const aligned = s.summary.aligned;
+  // a move starts at the record's own place; `count` is the one-based row it should end up in
+  const place = Math.max(1, s.summary.records.findIndex((r) => r.id === s.sel!.recordId) + 1);
   store.patchSession(caseId, {
     draft: {
-      mode, target: { recordId: s.sel.recordId, col: s.sel.col, colEnd: s.sel.colEnd }, text: '', count: 1, delta: 1, header: rec?.header ?? '',
+      mode, target: { recordId: s.sel.recordId, col: s.sel.col, colEnd: s.sel.colEnd }, text: '', count: mode === 'move' ? place : 1, delta: 1, header: rec?.header ?? '',
       strategy: mode === 'insert' || mode === 'gaps' ? (aligned ? 'consume-gaps' : '') : mode === 'delete' ? (aligned ? 'leave-gaps' : '') : '',
     },
     preview: null, error: null,
@@ -905,7 +907,7 @@ export function cancelDraft(caseId: string): void {
  * The operation an unfinished edit stands for, computed only from the edit's own fixed target. The current selection plays no
  * part, so moving around cannot send an edit to another record or range. `error` explains a draft that cannot be a valid edit.
  */
-export function operationFromDraft(s: Pick<Session, 'draft'>): { op: OperationInput | null; error: string | null } {
+export function operationFromDraft(s: Pick<Session, 'draft' | 'summary'>): { op: OperationInput | null; error: string | null } {
   const d = s.draft;
   if (!d) return { op: null, error: null };
   const t = d.target;
@@ -934,6 +936,13 @@ export function operationFromDraft(s: Pick<Session, 'draft'>): { op: OperationIn
       return { op: { kind: 'slide', recordId: t.recordId, start: t.col, end: t.colEnd + 1, delta: d.delta }, error: null };
     case 'rename':
       return { op: { kind: 'renameRecord', recordId: t.recordId, header: d.header }, error: null };
+    case 'move': {
+      const records = s.summary.records;
+      const from = records.findIndex((r) => r.id === t.recordId);
+      if (d.count < 1 || d.count > records.length) return { op: null, error: `Choose a row from 1 to ${records.length}.` };
+      if (d.count - 1 === from) return { op: null, error: null };
+      return { op: { kind: 'moveRecord', recordId: t.recordId, toIndex: d.count - 1 }, error: null };
+    }
   }
 }
 
@@ -1576,6 +1585,41 @@ export async function backupCase(): Promise<void> {
   } catch (e) {
     store.toast('error', errorOf(e).message, errorOf(e).action);
   }
+}
+
+/**
+ * Give a case another display name. The name is a label for the list and the tabs only: it is not part of the history, the
+ * sequences or any export. Resolves to a message when the name cannot be used, otherwise null.
+ */
+export async function renameCase(caseId: string, alias: string): Promise<string | null> {
+  const name = alias.trim();
+  if (!name) return 'Enter a name for the case.';
+  if (name.length > 120) return 'Use at most 120 characters.';
+  try {
+    await api('cases.rename', { caseId, alias: name });
+    const summary = await api<CaseSummary>('cases.open', { caseId });
+    store.patchSession(caseId, { summary });
+    await refreshCases();
+    store.toast('info', `Case renamed to “${displayName(name)}”.`);
+    return null;
+  } catch (e) {
+    return errorOf(e).message;
+  }
+}
+
+/** Start a move of the selected record up or down, already reviewed so Enter confirms it. */
+export function startMoveRow(caseId: string, by: -1 | 1): void {
+  const s = store.state.sessions[caseId];
+  if (!s?.sel) return;
+  const from = s.summary.records.findIndex((r) => r.id === s.sel!.recordId);
+  const to = from + by;
+  if (from < 0 || to < 0 || to >= s.summary.records.length) {
+    store.toast('info', by < 0 ? 'This record is already the first row.' : 'This record is already the last row.');
+    return;
+  }
+  beginDraft(caseId, 'move');
+  updateDraft(caseId, { count: to + 1 });
+  void requestPreview(caseId);
 }
 
 /** Pin or unpin a case; pinned cases stay at the top of the recent list. */

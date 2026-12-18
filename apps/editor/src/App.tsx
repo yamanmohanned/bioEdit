@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   activeSession, beginDraft, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
-  protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, stepMark, stepMatch, store,
+  protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepMark, stepMatch, store,
   toggleMarks, togglePinCase, openCase, useStore, loadProviders, pickAndPreview,
 } from './store';
 import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
 import { Inspector, focusGrid } from './components/Inspector';
-import { BatchDialog, CloseDraftDialog, ExportDialog, GotoDialog, ImportDialog } from './components/Dialogs';
+import { BatchDialog, CloseDraftDialog, ExportDialog, GotoDialog, ImportDialog, RenameCaseDialog } from './components/Dialogs';
 import { BookmarksPanel, ChecksDialog, CommandPalette, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
 import type { Command } from './components/Panels';
 import { effectiveBindings, eventBinding, lookup } from './keymap';
@@ -80,6 +80,9 @@ export function App() {
       case 'gaps-remove-columns': if (cur) { openPanel('search', 'gaps'); void previewGapColumns(cur.caseId); } break;
       case 'gaps-copy': if (cur) openPanel('search', 'gaps'); break;
       case 'insert-gaps': if (cur?.sel) { beginDraft(cur.caseId, 'gaps'); } break;
+      case 'move-row-up': case 'move-row-down': if (cur?.sel) startMoveRow(cur.caseId, id === 'move-row-up' ? -1 : 1); break;
+      case 'move-row': if (cur?.sel) beginDraft(cur.caseId, 'move'); break;
+      case 'rename-case': if (cur) setPanel('rename-case'); break;
       case 'protect-lock': if (cur?.sel) void protectSelection(cur.caseId, 'lock'); break;
       case 'protect-caution': if (cur?.sel) void protectSelection(cur.caseId, 'caution'); break;
       case 'retarget-draft': if (cur?.draft) retargetDraft(cur.caseId); break;
@@ -130,6 +133,10 @@ export function App() {
     { id: 'gaps-remove-columns', label: 'Remove all-gap columns…', run: () => runCommand('gaps-remove-columns'), enabled: !!s?.summary.aligned },
     { id: 'gaps-copy', label: 'Make an unaligned copy without gaps…', run: () => runCommand('gaps-copy'), enabled: !!s?.summary.aligned },
     { id: 'insert-gaps', label: 'Insert gaps at the selection…', run: () => runCommand('insert-gaps'), enabled: !!s?.sel },
+    { id: 'move-row', label: 'Move the selected record to another row…', run: () => runCommand('move-row'), enabled: !!s?.sel },
+    { id: 'move-row-up', label: 'Move the selected record up one row', run: () => runCommand('move-row-up'), enabled: !!s?.sel },
+    { id: 'move-row-down', label: 'Move the selected record down one row', run: () => runCommand('move-row-down'), enabled: !!s?.sel },
+    { id: 'rename-case', label: 'Rename this case…', run: () => runCommand('rename-case'), enabled: !!s },
     { id: 'protect-lock', label: 'Lock the selected range', run: () => runCommand('protect-lock'), enabled: !!s?.sel },
     { id: 'protect-caution', label: 'Mark the selected range as caution', run: () => runCommand('protect-caution'), enabled: !!s?.sel },
     { id: 'retarget-draft', label: 'Move the unfinished edit to the selection', run: () => runCommand('retarget-draft'), enabled: !!s?.draft && !!s.sel },
@@ -263,6 +270,7 @@ export function App() {
         )}
       </div>
       <StatusBar s={s} columns={columns} />
+      {panel === 'rename-case' && s && <RenameCaseDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'goto' && s && <GotoDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} onGo={(rec, col) => { pushNav(s.caseId); gotoMark(s.caseId, { recordId: rec, col }, false); setPanel(null); setTimeout(focusGrid, 0); }} />}
       {panel === 'checks' && s && <ChecksDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'commands' && <CommandPalette commands={commands} onClose={() => { setPanel(null); focusGrid(); }} />}

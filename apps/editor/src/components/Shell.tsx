@@ -66,11 +66,13 @@ function MenuButton({ icon, label, labelClass, ariaLabel, testid, panelTestid, c
 }
 
 function MenuItem({ icon, children, onClick, disabled, testid, pressed, hint }: { icon?: IconName; children: ReactNode; onClick: () => void; disabled?: boolean; testid?: string; pressed?: boolean; hint?: string }) {
+  // a command that cannot run always says why; with no more specific reason given, it is because no case is open
+  const why = hint ?? 'Open a case first';
   return (
-    <button type="button" className="mi" onClick={onClick} disabled={disabled} data-testid={testid} {...(pressed !== undefined ? { 'aria-pressed': pressed } : {})} title={disabled && hint ? hint : undefined}>
+    <button type="button" className="mi" onClick={onClick} disabled={disabled} data-testid={testid} {...(pressed !== undefined ? { 'aria-pressed': pressed } : {})} title={disabled ? why : undefined}>
       {icon ? <Icon name={icon} /> : <span className="icon" />}
       <span className="mi-text">{children}</span>
-      {disabled && hint ? <span className="sub">{hint}</span> : null}
+      {disabled ? <span className="sub">{why}</span> : null}
     </button>
   );
 }
@@ -266,6 +268,8 @@ export function Toolbar({ s, onCommand }: { s: Session | null; onCommand: (id: s
                 <MenuItem icon="compare" disabled={!s} onClick={() => { close(); onCommand('changes'); }}>Compare with the original</MenuItem>
                 <MenuItem icon="review" disabled={!s} onClick={() => { close(); onCommand('next-review'); }}>Next place to review</MenuItem>
               </div>
+              <MenuItem icon="edit" disabled={!s} onClick={() => { close(); onCommand('rename-case'); }}>Rename this case…</MenuItem>
+              <MenuItem icon="edit" disabled={!hasSel} hint={!hasSel ? 'Select a cell first' : undefined} onClick={() => { close(); onCommand('move-row'); }}>Move the selected record to another row…</MenuItem>
               <MenuItem icon="bookmark" disabled={!s} onClick={() => { close(); onCommand('bookmarks'); }}>Bookmarks</MenuItem>
               <MenuItem icon="text" disabled={!s} onClick={() => { close(); onCommand('text'); }}>Plain text view</MenuItem>
               <MenuItem icon="find" onClick={() => { close(); onCommand('commands'); }}>Command search</MenuItem>

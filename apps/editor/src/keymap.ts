@@ -17,6 +17,8 @@ export const BINDABLE: Bindable[] = [
   { id: 'next-mark', label: 'Next deletion mark', key: 'Alt+Down' },
   { id: 'prev-mark', label: 'Previous deletion mark', key: 'Alt+Up' },
   { id: 'protect-lock', label: 'Lock the selected range', key: 'Ctrl+Alt+L' },
+  { id: 'move-row-up', label: 'Move the selected record up one row', key: 'Alt+Shift+Up' },
+  { id: 'move-row-down', label: 'Move the selected record down one row', key: 'Alt+Shift+Down' },
   { id: 'bookmarks', label: 'Bookmarks', key: 'Ctrl+B' },
   { id: 'next-review', label: 'Next place to review', key: 'F8' },
   { id: 'prev-review', label: 'Previous place to review', key: 'Shift+F8' },

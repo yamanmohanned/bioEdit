@@ -17,6 +17,7 @@ const MODES: { id: EditMode; label: string; hint: string }[] = [
   { id: 'gaps', label: 'Gaps', hint: 'Insert gap columns' },
   { id: 'slide', label: 'Slide', hint: 'Slide the selection through neighbouring gaps' },
   { id: 'rename', label: 'Rename', hint: 'Change the record name' },
+  { id: 'move', label: 'Move row', hint: 'Move the record to another row' },
 ];
 
 export function EffectLine({ e }: { e: EffectView }) {
@@ -34,9 +35,12 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
   const input = useRef<HTMLInputElement>(null);
   const decide = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (input.current) {
-      input.current.focus();
-      input.current.setSelectionRange(input.current.value.length, input.current.value.length);
+    const el = input.current;
+    if (el) {
+      el.focus();
+      // number fields refuse a caret position (that call used to throw and blank the window); select their value instead
+      if (el.type === 'number') el.select();
+      else el.setSelectionRange(el.value.length, el.value.length);
     } else {
       // A delete has nothing to type, so the decision button takes focus and Enter reviews and then confirms it.
       decide.current?.focus();
@@ -77,7 +81,7 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
   return (
     <div className="stack" onKeyDown={onKey}>
       <div className="draft-target" data-testid="draft-target">
-        Editing record {targetRow + 1}{targetRecord ? <> (<Name text={targetRecord.header} />)</> : null}, {range}. Nothing changes until you confirm.
+        {d.mode === 'move' ? 'Moving' : 'Editing'} record {targetRow + 1}{targetRecord ? <> (<Name text={targetRecord.header} />)</> : null}{d.mode === 'move' ? '' : `, ${range}`}. Nothing changes until you confirm.
       </div>
       {moved && (
         <div className="row">
@@ -95,6 +99,13 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
         <div className="field">
           <label htmlFor="draft-header">Record name</label>
           <input id="draft-header" ref={input} type="text" autoComplete="off" value={d.header} onChange={(e) => upd({ header: e.target.value })} data-testid="draft-header" />
+        </div>
+      )}
+      {d.mode === 'move' && (
+        <div className="field">
+          <label htmlFor="draft-row">Move to row (1 to {s.summary.records.length})</label>
+          <input id="draft-row" ref={input} type="number" min={1} max={s.summary.records.length} value={d.count} onChange={(e) => upd({ count: Math.trunc(Number(e.target.value)) || 1 })} data-testid="draft-row" />
+          <span className="sub">Only the order of the rows changes. Sequences, names and columns stay as they are.</span>
         </div>
       )}
       {d.mode === 'gaps' && (
