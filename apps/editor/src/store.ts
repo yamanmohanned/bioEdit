@@ -306,7 +306,8 @@ export async function init(): Promise<void> {
       if (e.channel === 'launch.files') void openLaunchFiles();
       if (e.channel === 'case.changed') {
         const s = store.state.sessions[e.caseId];
-        if (s && s.summary.revision !== e.revision) void externalChange(e.caseId);
+        // This window's own commit, undo or restore announces itself too. It is already being applied, so it is not "another window".
+        if (s && !ownWrites.get(e.caseId) && s.summary.revision !== e.revision) void externalChange(e.caseId);
       }
     });
     await openLaunchFiles();
@@ -327,6 +328,16 @@ export async function openLaunchFiles(): Promise<void> {
 
 export async function refreshCases(): Promise<void> {
   store.set({ cases: await api<CaseListItem[]>('cases.list') });
+}
+
+/** Cases with a write of this window in flight. Their change announcement is this window's own. */
+const ownWrites = new Map<string, number>();
+export function ownWrite<T>(caseId: string, fn: () => Promise<T>): Promise<T> {
+  ownWrites.set(caseId, (ownWrites.get(caseId) ?? 0) + 1);
+  return fn().finally(() => {
+    const n = (ownWrites.get(caseId) ?? 1) - 1;
+    if (n <= 0) ownWrites.delete(caseId); else ownWrites.set(caseId, n);
+  });
 }
 
 async function externalChange(caseId: string): Promise<void> {
@@ -866,6 +877,18 @@ export function setZoom(caseId: string, zoom: number): void {
 
 // ---------------------------------------------------------------- editing
 
+/**
+ * The symbol a typed key stands for. A substitution follows the case of the symbol it replaces: typing a over a lower-case g
+ * gives a, typing a over G gives A. Letters are never forced to upper case, because a lower-case run is data (for example a
+ * soft-masked region). The text box in the inspector shows the exact result before anything is applied, and it can be edited.
+ * Without a matching readout (gap, nothing selected or the answer has not arrived yet) the key is used in upper case.
+ */
+export function typedSymbol(key: string, readout: Readout | null, sel: { recordId: string; col: number } | null): string {
+  const here = readout && sel && readout.recordId === sel.recordId && readout.column === sel.col ? readout.symbol : null;
+  if (here && /^[a-z]$/.test(here) && /^[A-Za-z]$/.test(key)) return key.toLowerCase();
+  return key.toUpperCase();
+}
+
 export function beginDraft(caseId: string, mode: EditMode): void {
   const s = store.state.sessions[caseId];
   if (!s?.sel) return;
@@ -998,8 +1021,10 @@ export async function confirmPreview(caseId: string): Promise<boolean> {
   const asked = fingerprint(s);
   store.patchSession(caseId, { status: 'Saving…' });
   try {
-    const r = await api<CommitResult>('edit.commit', { caseId, requestId: requestId(), previewId: s.preview.previewId, baseRevision: s.summary.revision });
-    await applyResult(caseId, r, true);
+    await ownWrite(caseId, async () => {
+      const r = await api<CommitResult>('edit.commit', { caseId, requestId: requestId(), previewId: s.preview!.previewId, baseRevision: s.summary.revision });
+      await applyResult(caseId, r, true);
+    });
     const now = store.state.sessions[caseId];
     // The change is written. Clear the draft only if it is still the one that was written, not a newer one typed meanwhile.
     if (now && now.generation === generation && (now.draft === null || JSON.stringify(operationFromDraft(now).op) === JSON.stringify(s.preview.operation) || fingerprint(now) === asked)) {
@@ -1026,8 +1051,10 @@ async function move(caseId: string, channel: 'edit.undo' | 'edit.redo'): Promise
   const s = store.state.sessions[caseId];
   if (!s) return;
   try {
-    const r = await api<CommitResult>(channel, { caseId, baseRevision: s.summary.revision });
-    await applyResult(caseId, r, false);
+    await ownWrite(caseId, async () => {
+      const r = await api<CommitResult>(channel, { caseId, baseRevision: s.summary.revision });
+      await applyResult(caseId, r, false);
+    });
   } catch (e) {
     const err = errorOf(e);
     store.toast('error', err.message, err.action);
@@ -1038,8 +1065,10 @@ export async function restoreRevision(caseId: string, toRevision: string): Promi
   const s = store.state.sessions[caseId];
   if (!s) return;
   try {
-    const r = await api<CommitResult>('history.restore', { caseId, requestId: requestId(), baseRevision: s.summary.revision, toRevision });
-    await applyResult(caseId, r, false, true);
+    await ownWrite(caseId, async () => {
+      const r = await api<CommitResult>('history.restore', { caseId, requestId: requestId(), baseRevision: s.summary.revision, toRevision });
+      await applyResult(caseId, r, false, true);
+    });
     store.toast('info', 'Restored as a new revision. The earlier revisions stay in history.');
   } catch (e) {
     const err = errorOf(e);
@@ -1375,12 +1404,15 @@ export async function commitBulkAction(caseId: string): Promise<boolean> {
   patchSearch(caseId, { busy: true, error: null, requestGen: gen }, true);
   store.patchSession(caseId, { status: 'Saving…' });
   try {
-    const r = await api<CommitResult>('bulk.commit', {
-      caseId, baseRevision: bulk.baseRevision, previewId: bulk.previewId, requestId: pendingBulk.requestId, acknowledged: s.search.acknowledged,
+    const r = await ownWrite(caseId, async () => {
+      const done = await api<CommitResult>('bulk.commit', {
+        caseId, baseRevision: bulk.baseRevision, previewId: bulk.previewId, requestId: pendingBulk!.requestId, acknowledged: s.search.acknowledged,
+      });
+      pendingBulk = null;
+      patchSearch(caseId, { busy: false, bulk: null, acknowledged: [], excluded: [] }, true);
+      await applyResult(caseId, done, false);
+      return done;
     });
-    pendingBulk = null;
-    patchSearch(caseId, { busy: false, bulk: null, acknowledged: [], excluded: [] }, true);
-    await applyResult(caseId, r, false);
     store.toast('info', `${r.summary}. Undo restores it in one step.`);
     if (store.state.sessions[caseId]?.search.query && store.state.sessions[caseId]?.search.exact) void runFind(caseId);
     return true;
@@ -1707,11 +1739,14 @@ export async function decideReview(
   const s = store.state.sessions[caseId];
   if (!s) return;
   try {
-    const r = await api<ReviewDecisionResult>('review.decide', {
-      caseId, requestId: requestId(), reviewId, baseRevision: s.summary.revision, decision, ...(modified ? { modified } : {}), ...(reason ? { reason } : {}),
+    await ownWrite(caseId, async () => {
+      const done = await api<ReviewDecisionResult>('review.decide', {
+        caseId, requestId: requestId(), reviewId, baseRevision: s.summary.revision, decision, ...(modified ? { modified } : {}), ...(reason ? { reason } : {}),
+      });
+      if (done.commit) await applyResult(caseId, done.commit, true);
+      else await refreshSide(caseId);
+      return done;
     });
-    if (r.commit) await applyResult(caseId, r.commit, true);
-    else await refreshSide(caseId);
     await refreshCases();
     const now = store.state.sessions[caseId];
     if (now && store.state.settings.autoAdvance) {

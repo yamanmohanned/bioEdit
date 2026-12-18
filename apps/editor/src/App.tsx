@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  activeSession, beginDraft, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
+  activeSession, beginDraft, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
   protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepMark, stepMatch, store,
   toggleMarks, togglePinCase, openCase, useStore, loadProviders, pickAndPreview,
 } from './store';
@@ -229,7 +229,7 @@ export function App() {
             if (e.repeat) break;
             beginDraft(id, 'overwrite');
             const fresh = store.state.sessions[id];
-            if (fresh?.draft) store.patchSession(id, { draft: { ...fresh.draft, text: key.toUpperCase() } });
+            if (fresh?.draft) store.patchSession(id, { draft: { ...fresh.draft, text: typedSymbol(key, fresh.readout, fresh.sel) } });
           }
       }
     };
