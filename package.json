@@ -8,9 +8,15 @@
     "node": ">=22.12.0"
   },
   "description": "Sequence Studio - offline desktop editor for reviewing sequence records",
-  "scripts": {},
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc -b && tsc -p apps/editor --noEmit",
+    "test": "vitest run",
+    "start": "electron apps/desktop/dist/src/main.js"
+  },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
     "@types/node": "^22.20.8",
     "eslint": "10.17.0",
     "playwright-core": "1.66.1",

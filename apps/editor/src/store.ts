@@ -1,0 +1,837 @@
+import { useSyncExternalStore } from 'react';
+import type {
+  AppError, AppInfo, BatchItem, BookmarkView, CaseListItem, CaseSummary, CommitResult, ComparisonView, ExportResult, HistoryEntry,
+  ImportPreview, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, Readout, ReviewItemView,
+  ProviderInfo, ReviewDecisionResult, SearchResult, ViewStateInput,
+} from '@seqstudio/contracts';
+import { ApiError, api, bridge } from './api';
+import { TILE_COLS, TileCache } from './tiles';
+
+export interface Settings {
+  theme: 'light' | 'dark';
+  zoom: number;
+  density: 'comfortable' | 'compact';
+  contrast: 'normal' | 'high';
+  layout: 'side' | 'bottom';
+  privacy: boolean;
+  autoAdvance: boolean;
+  textScale: number;
+}
+
+const DEFAULT_SETTINGS: Settings = { theme: 'light', zoom: 1, density: 'comfortable', contrast: 'normal', layout: 'side', privacy: false, autoAdvance: false, textScale: 1 };
+
+export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename';
+export interface Draft {
+  mode: EditMode;
+  text: string;
+  /** insert / gaps / delete strategy for aligned rows */
+  strategy: 'consume-gaps' | 'add-columns' | 'leave-gaps' | 'remove-columns' | '';
+  count: number;
+  header: string;
+  delta: number;
+}
+
+export interface Selection {
+  recordId: string;
+  col: number;
+  /** Inclusive end column; equals `col` for a single cell. */
+  colEnd: number;
+}
+
+export interface NavEntry {
+  recordId: string | null;
+  col: number | null;
+  scrollLeft: number;
+  scrollTop: number;
+}
+
+export interface Session {
+  caseId: string;
+  summary: CaseSummary;
+  sel: Selection | null;
+  scroll: { left: number; top: number };
+  zoom: number;
+  pinned: string[];
+  referenceId: string | null;
+  dim: boolean;
+  pinSource: boolean;
+  compare: ComparisonView | null;
+  overview: OverviewData | null;
+  bookmarks: BookmarkView[];
+  review: ReviewItemView[];
+  history: HistoryEntry[] | null;
+  readout: Readout | null;
+  draft: Draft | null;
+  preview: PreviewResult | null;
+  error: AppError | null;
+  nav: NavEntry[];
+  status: string;
+  diffColumns: Set<number> | null;
+  tiles: TileCache;
+  sourceTiles: TileCache;
+  tick: number;
+  reviewSel: string | null;
+  focusRevision: string | null;
+  /** One-shot request for the sequence view to move its scroll position. */
+  scrollReq: { kind: 'reveal' | 'center' | 'exact'; left?: number; top?: number; n: number } | null;
+}
+
+export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'commands' | 'text' | 'review' | 'bookmarks' | 'help';
+
+export interface Toast { id: number; kind: 'info' | 'error'; message: string; action?: string }
+
+export interface State {
+  info: AppInfo | null;
+  cases: CaseListItem[];
+  tabs: string[];
+  active: string | null;
+  sessions: Record<string, Session>;
+  settings: Settings;
+  panel: Panel;
+  importing: { previews: ImportPreview[]; index: number; aligned: boolean; alphabet: 'dna' | 'rna' | 'protein' | 'unknown'; busy: boolean; error: AppError | null } | null;
+  batch: BatchItem[] | null;
+  exporting: { result: ExportResult | null; error: AppError | null; busy: boolean; kind: string } | null;
+  search: { query: string; scope: 'headers' | 'symbols'; caseSensitive: boolean; result: SearchResult | null; busy: boolean };
+  providers: ProviderInfo[];
+  toasts: Toast[];
+  focusMode: boolean;
+  inspectorOpen: boolean;
+  gutterWidth: number;
+  loading: boolean;
+  fatal: AppError | null;
+}
+
+function loadSettings(): Settings {
+  try {
+    const raw = localStorage.getItem('sstudio.settings');
+    if (raw) return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) };
+  } catch {
+    /* defaults */
+  }
+  return DEFAULT_SETTINGS;
+}
+
+class Store {
+  state: State = {
+    info: null, cases: [], tabs: [], active: null, sessions: {}, settings: loadSettings(), panel: null, importing: null, batch: null,
+    exporting: null, search: { query: '', scope: 'symbols', caseSensitive: false, result: null, busy: false }, providers: [], toasts: [],
+    focusMode: false, inspectorOpen: true, gutterWidth: 184, loading: false, fatal: null,
+  };
+  private listeners = new Set<() => void>();
+  private toastId = 1;
+  subscribe = (fn: () => void): (() => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+  getSnapshot = (): State => this.state;
+  set(patch: Partial<State>): void {
+    this.state = { ...this.state, ...patch };
+    this.emit();
+  }
+  emit(): void {
+    for (const l of this.listeners) l();
+  }
+  /** Update one session immutably. */
+  patchSession(caseId: string, patch: Partial<Session>): void {
+    const s = this.state.sessions[caseId];
+    if (!s) return;
+    this.state = { ...this.state, sessions: { ...this.state.sessions, [caseId]: { ...s, ...patch } } };
+    this.emit();
+  }
+  toast(kind: Toast['kind'], message: string, action?: string): void {
+    const id = this.toastId++;
+    this.state = { ...this.state, toasts: [...this.state.toasts.slice(-3), { id, kind, message, ...(action ? { action } : {}) }] };
+    this.emit();
+    setTimeout(() => {
+      this.state = { ...this.state, toasts: this.state.toasts.filter((t) => t.id !== id) };
+      this.emit();
+    }, kind === 'error' ? 9000 : 3500);
+  }
+}
+
+export const store = new Store();
+
+export function useStore<T>(selector: (s: State) => T): T {
+  return useSyncExternalStore(store.subscribe, () => selector(store.getSnapshot()));
+}
+
+export function activeSession(s: State): Session | null {
+  return s.active ? (s.sessions[s.active] ?? null) : null;
+}
+
+function errorOf(e: unknown): AppError {
+  if (e instanceof ApiError) return e.error;
+  return { code: 'INTERNAL', message: 'Something went wrong. Nothing was changed.' };
+}
+
+// ---------------------------------------------------------------- settings
+
+export function applySettingsToDocument(s: Settings): void {
+  const root = document.documentElement;
+  root.dataset.theme = s.theme;
+  root.dataset.contrast = s.contrast;
+  root.style.setProperty('--rem', `${14 * s.textScale}px`);
+}
+
+export function updateSettings(patch: Partial<Settings>): void {
+  const settings = { ...store.state.settings, ...patch };
+  applySettingsToDocument(settings);
+  try {
+    localStorage.setItem('sstudio.settings', JSON.stringify(settings));
+  } catch {
+    /* preferences are optional */
+  }
+  store.set({ settings });
+}
+
+// ---------------------------------------------------------------- startup
+
+export async function init(): Promise<void> {
+  applySettingsToDocument(store.state.settings);
+  try {
+    const info = await api<AppInfo>('app.info');
+    store.set({ info });
+    await refreshCases();
+    bridge().onFlush?.(async () => {
+      for (const id of store.state.tabs) await persistView(id);
+    });
+    bridge().onEvent((e) => {
+      if (e.channel === 'case.changed') {
+        const s = store.state.sessions[e.caseId];
+        if (s && s.summary.revision !== e.revision) void externalChange(e.caseId);
+      }
+    });
+  } catch (e) {
+    store.set({ fatal: errorOf(e) });
+  }
+}
+
+export async function refreshCases(): Promise<void> {
+  store.set({ cases: await api<CaseListItem[]>('cases.list') });
+}
+
+async function externalChange(caseId: string): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  // Another window changed the case. Reload the summary, keep the draft, and say so.
+  const summary = await api<CaseSummary>('cases.open', { caseId });
+  s.tiles.reset();
+  s.sourceTiles.reset();
+  store.patchSession(caseId, { summary, status: 'Updated from another window', preview: null });
+  void refreshSide(caseId);
+}
+
+// ---------------------------------------------------------------- opening files
+
+export async function pickAndPreview(): Promise<void> {
+  try {
+    const r = await api<PickOpenResult>('files.pickOpen', { multiple: true });
+    if (r.cancelled) return;
+    await previewGrants(r.grants.map((g) => g.grantId));
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
+}
+
+export async function previewGrants(grantIds: string[]): Promise<void> {
+  if (grantIds.length > 1) {
+    store.set({ loading: true });
+    try {
+      const items = await api<BatchItem[]>('import.batch', { grantIds, commit: false });
+      store.set({ batch: items, loading: false });
+    } catch (e) {
+      store.set({ loading: false });
+      store.toast('error', errorOf(e).message, errorOf(e).action);
+    }
+    return;
+  }
+  store.set({ loading: true });
+  try {
+    const p = await api<ImportPreview>('import.preview', { grantId: grantIds[0] });
+    store.set({ loading: false, importing: { previews: [p], index: 0, aligned: p.suggested.aligned, alphabet: p.detection.unambiguous ? p.suggested.alphabet : 'unknown', busy: false, error: null } });
+  } catch (e) {
+    store.set({ loading: false });
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
+}
+
+export async function openBatch(): Promise<void> {
+  const b = store.state.batch;
+  if (!b) return;
+  store.set({ loading: true });
+  try {
+    const items = await api<BatchItem[]>('import.batch', { grantIds: b.filter((x) => x.status === 'ready').map((x) => x.grantId), commit: true });
+    const merged = b.map((x) => items.find((y) => y.grantId === x.grantId) ?? x);
+    store.set({ batch: merged, loading: false });
+    await refreshCases();
+  } catch (e) {
+    store.set({ loading: false });
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
+}
+
+export async function revalidateImport(aligned: boolean, alphabet: 'dna' | 'rna' | 'protein' | 'unknown'): Promise<void> {
+  const imp = store.state.importing;
+  if (!imp) return;
+  const cur = imp.previews[imp.index];
+  if (!cur) return;
+  try {
+    const p = await api<ImportPreview>('import.revalidate', { previewId: cur.previewId, aligned, alphabet });
+    store.set({ importing: { ...imp, previews: [p], aligned, alphabet, error: null } });
+  } catch (e) {
+    store.set({ importing: { ...imp, aligned, alphabet, error: errorOf(e) } });
+  }
+}
+
+export async function commitImport(): Promise<void> {
+  const imp = store.state.importing;
+  if (!imp) return;
+  const p = imp.previews[imp.index];
+  if (!p) return;
+  store.set({ importing: { ...imp, busy: true } });
+  try {
+    const { caseId } = await api<{ caseId: string }>('import.commit', { previewId: p.previewId, aligned: imp.aligned, alphabet: imp.alphabet });
+    store.set({ importing: null });
+    await refreshCases();
+    await openCase(caseId);
+  } catch (e) {
+    store.set({ importing: { ...imp, busy: false, error: errorOf(e) } });
+  }
+}
+
+export async function openExisting(caseId: string): Promise<void> {
+  store.set({ importing: null });
+  await openCase(caseId);
+}
+
+// ---------------------------------------------------------------- sessions
+
+const DEFAULT_VIEW: ViewStateInput = { recordId: null, column: null, scrollRow: 0, scrollColumn: 0, zoom: 1, pinnedRecordIds: [] };
+
+function makeSession(summary: CaseSummary): Session {
+  const caseId = summary.caseId;
+  const rows = () => store.state.sessions[caseId]?.summary.records.length ?? summary.records.length;
+  const cols = () => store.state.sessions[caseId]?.summary.width ?? summary.width;
+  const bump = () => {
+    const s = store.state.sessions[caseId];
+    if (s) store.patchSession(caseId, { tick: s.tick + 1 });
+  };
+  const fetchTiles = (revision: () => string) => async (rs: number, re: number, cs: number, ce: number) => {
+    const w = await api<{ rows: string[] }>('case.window', { caseId, revision: revision(), rowStart: rs, rowEnd: re, colStart: cs, colEnd: ce });
+    return w.rows;
+  };
+  const view = summary.view ?? DEFAULT_VIEW;
+  const sel = view.recordId && view.column != null && summary.records.some((r) => r.id === view.recordId)
+    ? { recordId: view.recordId, col: Math.min(view.column, summary.width - 1), colEnd: Math.min(view.columnEnd ?? view.column, summary.width - 1) }
+    : null;
+  return {
+    caseId, summary, sel, scroll: { left: 0, top: 0 }, zoom: view.zoom, pinned: view.pinnedRecordIds, referenceId: view.referenceId ?? null,
+    dim: view.dimMatching ?? false, pinSource: false, compare: null, overview: null, bookmarks: [], review: [], history: null, readout: null,
+    draft: null, preview: null, error: null, nav: [], status: summary.saveStatus === 'saved-locally' ? 'Saved locally' : 'Save failed',
+    diffColumns: null,
+    tiles: new TileCache(fetchTiles(() => store.state.sessions[caseId]?.summary.revision ?? summary.revision), bump, rows, cols),
+    sourceTiles: new TileCache(fetchTiles(() => store.state.sessions[caseId]?.summary.sourceRevision ?? summary.sourceRevision), bump, rows, cols),
+    tick: 0, reviewSel: null, focusRevision: null, scrollReq: null,
+  };
+}
+
+export async function openCase(caseId: string): Promise<void> {
+  const existing = store.state.sessions[caseId];
+  if (existing) {
+    switchTab(caseId);
+    return;
+  }
+  try {
+    const summary = await api<CaseSummary>('cases.open', { caseId });
+    const session = makeSession(summary);
+    const view = summary.view;
+    session.scroll = { left: (view?.scrollColumn ?? 0), top: (view?.scrollRow ?? 0) };
+    store.set({
+      sessions: { ...store.state.sessions, [caseId]: session },
+      tabs: store.state.tabs.includes(caseId) ? store.state.tabs : [...store.state.tabs, caseId],
+      active: caseId, panel: null,
+    });
+    await refreshSide(caseId);
+    if (session.sel) await refreshReadout(caseId);
+  } catch (e) {
+    const err = errorOf(e);
+    store.toast('error', err.message, err.action);
+  }
+}
+
+export async function refreshSide(caseId: string): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  try {
+    const [compare, bookmarks, review] = await Promise.all([
+      api<ComparisonView>('history.compare', { caseId, revision: s.summary.revision }),
+      api<BookmarkView[]>('bookmarks.list', { caseId }),
+      api<ReviewItemView[]>('review.list', { caseId }).catch(() => [] as ReviewItemView[]),
+    ]);
+    store.patchSession(caseId, { compare, bookmarks, review });
+    await refreshOverview(caseId);
+    if (s.referenceId) await refreshReference(caseId);
+  } catch {
+    /* side data is a convenience; the editor stays usable */
+  }
+}
+
+export async function refreshOverview(caseId: string): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  try {
+    const overview = await api<OverviewData>('case.overview', { caseId, revision: s.summary.revision, bins: 800 });
+    store.patchSession(caseId, { overview });
+  } catch {
+    /* ignore */
+  }
+}
+
+export async function refreshReference(caseId: string): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s || !s.referenceId) {
+    store.patchSession(caseId, { diffColumns: null });
+    return;
+  }
+  try {
+    const d = await api<{ columns: number[] }>('reference.differences', { caseId, revision: s.summary.revision, referenceId: s.referenceId });
+    store.patchSession(caseId, { diffColumns: new Set(d.columns) });
+  } catch {
+    store.patchSession(caseId, { diffColumns: null });
+  }
+}
+
+export async function refreshReadout(caseId: string): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s?.sel) {
+    store.patchSession(caseId, { readout: null });
+    return;
+  }
+  const { recordId, col } = s.sel;
+  try {
+    const readout = await api<Readout>('case.readout', { caseId, revision: s.summary.revision, recordId, column: col });
+    const now = store.state.sessions[caseId];
+    if (now?.sel?.recordId === recordId && now.sel.col === col && now.summary.revision === s.summary.revision) store.patchSession(caseId, { readout });
+  } catch {
+    /* the selection may be outside the data after an edit */
+  }
+}
+
+export function switchTab(caseId: string): void {
+  persistView(store.state.active);
+  store.set({ active: caseId, panel: null });
+}
+
+export async function closeTab(caseId: string): Promise<void> {
+  persistView(caseId);
+  const tabs = store.state.tabs.filter((t) => t !== caseId);
+  const { [caseId]: _gone, ...rest } = store.state.sessions;
+  void _gone;
+  store.set({ tabs, sessions: rest, active: store.state.active === caseId ? (tabs[tabs.length - 1] ?? null) : store.state.active });
+  await refreshCases();
+}
+
+const persistTimers = new Map<string, ReturnType<typeof setTimeout>>();
+/** Save the view (selection, scroll, zoom) shortly after it stops changing, so a restart returns to the same place. */
+export function schedulePersist(caseId: string): void {
+  const old = persistTimers.get(caseId);
+  if (old) clearTimeout(old);
+  persistTimers.set(caseId, setTimeout(() => { persistTimers.delete(caseId); persistView(caseId); }, 350));
+}
+
+export function persistView(caseId: string | null): Promise<unknown> {
+  if (!caseId) return Promise.resolve();
+  const s = store.state.sessions[caseId];
+  if (!s) return Promise.resolve();
+  const view: ViewStateInput = {
+    recordId: s.sel?.recordId ?? null, column: s.sel?.col ?? null, columnEnd: s.sel?.colEnd ?? null,
+    scrollRow: Math.round(s.scroll.top), scrollColumn: Math.round(s.scroll.left), zoom: s.zoom, pinnedRecordIds: s.pinned.slice(0, 50),
+    referenceId: s.referenceId, dimMatching: s.dim,
+  };
+  return api('view.save', { caseId, view }).catch((e) => console.error('view.save failed', e instanceof ApiError ? e.error.code : 'unknown'));
+}
+
+// ---------------------------------------------------------------- selection
+
+export function rowIndexOf(s: Session, recordId: string): number {
+  return s.summary.records.findIndex((r) => r.id === recordId);
+}
+
+export function select(caseId: string, recordId: string, col: number, extend = false): void {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  const c = Math.max(0, Math.min(col, s.summary.width - 1));
+  const sel: Selection = extend && s.sel && s.sel.recordId === recordId
+    ? { recordId, col: Math.min(s.sel.col, c), colEnd: Math.max(s.sel.colEnd, c) }
+    : { recordId, col: c, colEnd: c };
+  store.patchSession(caseId, { sel, preview: null, error: null });
+  schedulePersist(caseId);
+  void refreshReadout(caseId);
+}
+
+export function moveSelection(caseId: string, dRow: number, dCol: number, extend: boolean, big = false): void {
+  const s = store.state.sessions[caseId];
+  if (!s || s.summary.records.length === 0) return;
+  const cur = s.sel ?? { recordId: (s.summary.records[0] as { id: string }).id, col: 0, colEnd: 0 };
+  const row = Math.max(0, Math.min(s.summary.records.length - 1, rowIndexOf(s, cur.recordId) + dRow));
+  const rec = s.summary.records[row] as { id: string };
+  if (extend && dRow === 0) {
+    // grow or shrink the selection at the moving edge
+    const anchor = cur.col === cur.colEnd ? cur.col : (s.nav[0]?.col ?? cur.col);
+    void anchor;
+    const edge = dCol < 0 ? cur.col : cur.colEnd;
+    const next = Math.max(0, Math.min(s.summary.width - 1, edge + dCol));
+    const sel = dCol < 0 ? { ...cur, col: Math.min(next, cur.colEnd) } : { ...cur, colEnd: Math.max(next, cur.col) };
+    if (dCol < 0 && next > cur.col) return;
+    store.patchSession(caseId, { sel, preview: null });
+    schedulePersist(caseId);
+    requestScroll(caseId, 'reveal');
+    void refreshReadout(caseId);
+    return;
+  }
+  const col = Math.max(0, Math.min(s.summary.width - 1, (big ? (dCol < 0 ? 0 : s.summary.width - 1) : cur.col + dCol)));
+  select(caseId, rec.id, dCol === 0 ? cur.col : col, false);
+  requestScroll(caseId, 'reveal');
+}
+
+export function setScroll(caseId: string, left: number, top: number): void {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  // Scrolling happens at frame rate; it is recorded without notifying subscribers (the view owns the scroll position).
+  s.scroll = { left, top };
+  schedulePersist(caseId);
+}
+
+let scrollNonce = 0;
+export function requestScroll(caseId: string, kind: 'reveal' | 'center' | 'exact', left?: number, top?: number): void {
+  store.patchSession(caseId, { scrollReq: { kind, ...(left !== undefined ? { left } : {}), ...(top !== undefined ? { top } : {}), n: ++scrollNonce } });
+}
+
+export function pushNav(caseId: string): void {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  const entry: NavEntry = { recordId: s.sel?.recordId ?? null, col: s.sel?.col ?? null, scrollLeft: s.scroll.left, scrollTop: s.scroll.top };
+  store.patchSession(caseId, { nav: [...s.nav.slice(-49), entry] });
+}
+
+/** Return to the exact earlier location: selection and scroll position. */
+export function navBack(caseId: string): NavEntry | null {
+  const s = store.state.sessions[caseId];
+  if (!s || s.nav.length === 0) return null;
+  const entry = s.nav[s.nav.length - 1] as NavEntry;
+  store.patchSession(caseId, {
+    nav: s.nav.slice(0, -1),
+    sel: entry.recordId && entry.col != null ? { recordId: entry.recordId, col: entry.col, colEnd: entry.col } : null,
+  });
+  requestScroll(caseId, 'exact', entry.scrollLeft, entry.scrollTop);
+  void refreshReadout(caseId);
+  return entry;
+}
+
+export function setZoom(caseId: string, zoom: number): void {
+  const z = Math.max(0.5, Math.min(4, Math.round(zoom * 100) / 100));
+  store.patchSession(caseId, { zoom: z });
+  schedulePersist(caseId);
+}
+
+// ---------------------------------------------------------------- editing
+
+export function beginDraft(caseId: string, mode: EditMode): void {
+  const s = store.state.sessions[caseId];
+  if (!s?.sel) return;
+  const rec = s.summary.records.find((r) => r.id === s.sel!.recordId);
+  const aligned = s.summary.aligned;
+  store.patchSession(caseId, {
+    draft: {
+      mode, text: '', count: 1, delta: 1, header: rec?.header ?? '',
+      strategy: mode === 'insert' || mode === 'gaps' ? (aligned ? 'consume-gaps' : '') : mode === 'delete' ? (aligned ? 'leave-gaps' : '') : '',
+    },
+    preview: null, error: null,
+  });
+}
+
+export function updateDraft(caseId: string, patch: Partial<Draft>): void {
+  const s = store.state.sessions[caseId];
+  if (!s?.draft) return;
+  store.patchSession(caseId, { draft: { ...s.draft, ...patch }, preview: null, error: null });
+}
+
+export function cancelDraft(caseId: string): void {
+  store.patchSession(caseId, { draft: null, preview: null, error: null });
+}
+
+function operationFromDraft(s: Session): OperationInput | null {
+  const d = s.draft;
+  const sel = s.sel;
+  if (!d || !sel) return null;
+  const strategy = d.strategy || undefined;
+  switch (d.mode) {
+    case 'overwrite':
+      return { kind: 'overwrite', recordId: sel.recordId, start: sel.col, text: d.text, ...(d.text.includes('-') ? { policy: 'allow-gaps' as const } : {}) };
+    case 'insert':
+      return { kind: 'insertSymbols', recordId: sel.recordId, at: sel.col, text: d.text, ...(strategy ? { strategy: strategy as 'consume-gaps' | 'add-columns' } : {}) };
+    case 'delete':
+      return { kind: 'deleteSymbols', recordId: sel.recordId, start: sel.col, end: sel.colEnd + 1, ...(strategy ? { strategy: strategy as 'leave-gaps' | 'remove-columns' } : {}) };
+    case 'gaps':
+      return { kind: 'insertGaps', recordId: sel.recordId, at: sel.col, count: d.count, ...(strategy ? { strategy: strategy as 'consume-gaps' | 'add-columns' } : {}) };
+    case 'slide':
+      return { kind: 'slide', recordId: sel.recordId, start: sel.col, end: sel.colEnd + 1, delta: d.delta };
+    case 'rename':
+      return { kind: 'renameRecord', recordId: sel.recordId, header: d.header };
+  }
+}
+
+export async function requestPreview(caseId: string): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  const op = operationFromDraft(s);
+  if (!op) return;
+  try {
+    const preview = await api<PreviewResult>('edit.preview', { caseId, baseRevision: s.summary.revision, operation: op });
+    store.patchSession(caseId, { preview, error: null });
+  } catch (e) {
+    store.patchSession(caseId, { preview: null, error: errorOf(e) });
+  }
+}
+
+let requestCounter = 0;
+function requestId(): string {
+  return `ui-${Date.now().toString(36)}-${(++requestCounter).toString(36)}`;
+}
+
+export async function confirmPreview(caseId: string): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s?.preview) return;
+  store.patchSession(caseId, { status: 'Saving…' });
+  try {
+    const r = await api<CommitResult>('edit.commit', { caseId, requestId: requestId(), previewId: s.preview.previewId, baseRevision: s.summary.revision });
+    await applyResult(caseId, r, true);
+    store.patchSession(caseId, { draft: null, preview: null, error: null });
+  } catch (e) {
+    const err = errorOf(e);
+    // The draft stays visible so nothing typed is lost; the status says plainly that nothing was saved.
+    store.patchSession(caseId, { error: err, status: err.code === 'STORAGE_FAILED' ? 'Save failed' : 'Not saved' });
+  }
+}
+
+export async function doUndo(caseId: string): Promise<void> {
+  await move(caseId, 'edit.undo');
+}
+export async function doRedo(caseId: string): Promise<void> {
+  await move(caseId, 'edit.redo');
+}
+
+async function move(caseId: string, channel: 'edit.undo' | 'edit.redo'): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  try {
+    const r = await api<CommitResult>(channel, { caseId, baseRevision: s.summary.revision });
+    await applyResult(caseId, r, false);
+  } catch (e) {
+    const err = errorOf(e);
+    store.toast('error', err.message, err.action);
+  }
+}
+
+export async function restoreRevision(caseId: string, toRevision: string): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  try {
+    const r = await api<CommitResult>('history.restore', { caseId, requestId: requestId(), baseRevision: s.summary.revision, toRevision });
+    await applyResult(caseId, r, false, true);
+    store.toast('info', 'Restored as a new revision. The earlier revisions stay in history.');
+  } catch (e) {
+    const err = errorOf(e);
+    store.toast('error', err.message, err.action);
+  }
+}
+
+/** Fold a commit / undo / redo result into the session. Only the affected tiles are refreshed when columns did not move. */
+export async function applyResult(caseId: string, r: CommitResult, selectChange: boolean, full = false): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  const summary = await api<CaseSummary>('cases.open', { caseId });
+  const widthChanged = summary.width !== s.summary.width;
+  const orderChanged = r.order !== undefined;
+  const everything = full || widthChanged || orderChanged;
+  const patch: Partial<Session> = { summary, status: r.saveStatus === 'saved-locally' ? 'Saved locally' : 'Save failed', history: null };
+  store.patchSession(caseId, patch);
+  const now = store.state.sessions[caseId] as Session;
+  if (everything) {
+    now.tiles.reset();
+    now.sourceTiles.reset();
+  } else {
+    for (const e of r.effects) {
+      const row = summary.records.findIndex((x) => x.id === e.recordId);
+      if (row >= 0) now.tiles.invalidate(row, row + 1, e.alignment.start, Math.max(e.alignment.end, e.alignment.start + 1) + 0);
+    }
+    if (r.effects.length === 0) now.tiles.reset();
+  }
+  // keep the selection on the changed symbol after a commit; clamp otherwise
+  if (selectChange && r.effects[0]) {
+    const e = r.effects[0];
+    store.patchSession(caseId, { sel: { recordId: e.recordId, col: e.alignment.start, colEnd: Math.max(e.alignment.start, e.alignment.start + (e.after.length || 1) - 1) } });
+  } else if (now.sel) {
+    const col = Math.min(now.sel.col, summary.width - 1);
+    store.patchSession(caseId, { sel: { ...now.sel, col, colEnd: Math.min(now.sel.colEnd, summary.width - 1) } });
+  }
+  await Promise.all([refreshSide(caseId), refreshReadout(caseId)]);
+  void refreshCases();
+}
+
+// ---------------------------------------------------------------- navigation to marks
+
+export interface Mark {
+  kind: 'change' | 'review' | 'bookmark';
+  recordId: string;
+  col: number;
+  label: string;
+  id: string;
+}
+
+export function marksOf(s: Session): Mark[] {
+  const marks: Mark[] = [];
+  const rows = new Map(s.summary.records.map((r, i) => [r.id, i] as const));
+  for (const c of s.compare?.records ?? []) {
+    c.edits.forEach((e, i) => marks.push({ kind: 'change', recordId: c.recordId, col: e.workingColumns.start, label: `${e.type} · ${c.header}`, id: `change:${c.recordId}:${i}` }));
+  }
+  for (const r of s.review) {
+    if ((r.status === 'pending' || r.status === 'deferred') && r.alignment && !r.stale) {
+      marks.push({ kind: 'review', recordId: r.recordId, col: r.alignment.start, label: r.title, id: `review:${r.reviewId}` });
+    }
+  }
+  for (const b of s.bookmarks) {
+    if (b.column !== null && !b.resolved) marks.push({ kind: 'bookmark', recordId: b.recordId, col: b.column, label: b.note || 'Bookmark', id: `bookmark:${b.bookmarkId}` });
+  }
+  return marks.sort((a, b) => a.col - b.col || (rows.get(a.recordId) ?? 0) - (rows.get(b.recordId) ?? 0));
+}
+
+/** F8 / Shift+F8: the next or previous location to review, after the current selection, wrapping around. */
+export function nextMark(caseId: string, dir: 1 | -1): Mark | null {
+  const s = store.state.sessions[caseId];
+  if (!s) return null;
+  const marks = marksOf(s).filter((m) => m.kind !== 'bookmark' || true);
+  if (marks.length === 0) return null;
+  const rows = new Map(s.summary.records.map((r, i) => [r.id, i] as const));
+  const here = s.sel ? { col: s.sel.col, row: rows.get(s.sel.recordId) ?? 0 } : { col: -1, row: -1 };
+  const cmp = (m: Mark) => m.col - here.col || (rows.get(m.recordId) ?? 0) - here.row;
+  const ordered = dir === 1 ? marks.filter((m) => cmp(m) > 0) : marks.filter((m) => cmp(m) < 0).reverse();
+  return (ordered[0] ?? (dir === 1 ? marks[0] : marks[marks.length - 1])) as Mark;
+}
+
+export function gotoMark(caseId: string, m: { recordId: string; col: number }, recordNav = true): void {
+  if (recordNav) pushNav(caseId);
+  store.patchSession(caseId, { sel: { recordId: m.recordId, col: m.col, colEnd: m.col }, focusRevision: null });
+  requestScroll(caseId, 'center');
+  void refreshReadout(caseId);
+}
+
+// ---------------------------------------------------------------- panels and misc
+
+export function setPanel(panel: Panel): void {
+  store.set({ panel: store.state.panel === panel ? null : panel });
+}
+
+export async function loadHistory(caseId: string): Promise<void> {
+  const history = await api<HistoryEntry[]>('history.list', { caseId });
+  store.patchSession(caseId, { history });
+}
+
+export async function runSearch(): Promise<void> {
+  const st = store.state;
+  const s = activeSession(st);
+  if (!s || !st.search.query) return;
+  store.set({ search: { ...st.search, busy: true } });
+  try {
+    const result = await api<SearchResult>('search.run', { caseId: s.caseId, revision: s.summary.revision, query: st.search.query, scope: st.search.scope, caseSensitive: st.search.caseSensitive });
+    store.set({ search: { ...store.state.search, result, busy: false } });
+  } catch (e) {
+    store.set({ search: { ...store.state.search, busy: false, result: null } });
+    store.toast('error', errorOf(e).message);
+  }
+}
+
+export async function setReference(caseId: string, recordId: string | null): Promise<void> {
+  store.patchSession(caseId, { referenceId: recordId, dim: recordId ? (store.state.sessions[caseId]?.dim ?? false) : false });
+  await refreshReference(caseId);
+}
+
+export async function addBookmark(caseId: string, note: string): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s?.sel) return;
+  try {
+    await api('bookmarks.add', { caseId, revision: s.summary.revision, recordId: s.sel.recordId, column: s.sel.col, note });
+    await refreshSide(caseId);
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
+}
+
+export async function exportCopy(kind: 'aligned-fasta' | 'original-copy' | 'change-report', opts: { includeSymbols?: boolean; includeHeaders?: boolean } = {}): Promise<void> {
+  const s = activeSession(store.state);
+  if (!s) return;
+  const base = s.summary.alias.replace(/[^\w.-]+/g, '-');
+  const suggested = kind === 'aligned-fasta' ? `${base}-reviewed.fasta` : kind === 'original-copy' ? `${base}-original.fasta` : `${base}-changes.tsv`;
+  store.set({ exporting: { result: null, error: null, busy: true, kind } });
+  try {
+    const picked = await api<PickSaveResult>('files.pickSave', { suggestedName: suggested, kind: kind === 'change-report' ? 'report' : 'fasta' });
+    if (picked.cancelled) {
+      store.set({ exporting: null });
+      return;
+    }
+    const result = await api<ExportResult>('export.run', {
+      caseId: s.caseId, requestId: requestId(), grantId: picked.grant.grantId, kind, ...opts,
+    });
+    store.set({ exporting: { result, error: null, busy: false, kind } });
+    store.patchSession(s.caseId, { history: null });
+  } catch (e) {
+    store.set({ exporting: { result: null, error: errorOf(e), busy: false, kind } });
+  }
+}
+
+export async function loadProviders(): Promise<void> {
+  try {
+    store.set({ providers: await api<ProviderInfo[]>('review.providers') });
+  } catch {
+    store.set({ providers: [] });
+  }
+}
+
+export async function runReview(caseId: string, provider: 'deterministic' | 'test-fixture', checks: string[]): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  try {
+    await api('review.run', { caseId, revision: s.summary.revision, provider, checks });
+    await refreshSide(caseId);
+    await refreshCases();
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
+}
+
+export async function decideReview(
+  caseId: string, reviewId: string, decision: 'accept' | 'modify' | 'reject' | 'defer' | 'resolve', modified?: OperationInput, reason?: string,
+): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  try {
+    const r = await api<ReviewDecisionResult>('review.decide', {
+      caseId, requestId: requestId(), reviewId, baseRevision: s.summary.revision, decision, ...(modified ? { modified } : {}), ...(reason ? { reason } : {}),
+    });
+    if (r.commit) await applyResult(caseId, r.commit, true);
+    else await refreshSide(caseId);
+    await refreshCases();
+    const now = store.state.sessions[caseId];
+    if (now && store.state.settings.autoAdvance) {
+      const m = nextMark(caseId, 1);
+      if (m && marksOf(now).some((x) => x.kind === 'review')) gotoMark(caseId, m);
+    }
+  } catch (e) {
+    const err = errorOf(e);
+    store.toast('error', err.message, err.action);
+  }
+}
+
+export function columnsHint(): number {
+  return TILE_COLS;
+}

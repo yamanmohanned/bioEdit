@@ -1,0 +1,251 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { api } from '../api';
+import {
+  addBookmark, gotoMark, loadHistory, restoreRevision, runSearch, setPanel, store, useStore, refreshSide,
+} from '../store';
+import type { Session } from '../store';
+import { Modal, GotoDialog } from './Dialogs';
+import { EffectLine, focusGrid } from './Inspector';
+
+function Side({ title, onClose, children, testid }: { title: string; onClose: () => void; children: React.ReactNode; testid: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.querySelector<HTMLElement>('[data-autofocus], button, input')?.focus();
+  }, []);
+  return (
+    <div className="sidepanel" role="complementary" aria-label={title} data-testid={testid} ref={ref} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); focusGrid(); } }}>
+      <header><span>{title}</span><button type="button" className="quiet" onClick={() => { onClose(); focusGrid(); }} aria-label={`Close ${title}`}>✕</button></header>
+      <div className="content">{children}</div>
+    </div>
+  );
+}
+
+function when(iso: string): string {
+  try {
+    return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  } catch {
+    return iso;
+  }
+}
+
+export function HistoryPanel({ s }: { s: Session }) {
+  useEffect(() => {
+    void loadHistory(s.caseId);
+  }, [s.caseId, s.summary.revision]);
+  const [label, setLabel] = useState('');
+  const h = s.history;
+  const saveLabel = async (rev: string, text: string) => {
+    await api('history.label', { caseId: s.caseId, revision: rev, label: text.trim() ? text.trim() : null });
+    await loadHistory(s.caseId);
+  };
+  return (
+    <Side title="History" onClose={() => setPanel(null)} testid="history-panel">
+      <p className="sub">Every change is a revision. Restoring one creates a new revision, so nothing is lost. The original is revision 0.</p>
+      {!h ? <div className="sub">Loading…</div> : (
+        <ol className="hist" reversed>
+          {[...h].reverse().map((e) => (
+            <li key={e.revision} className={`${e.isHead ? 'head' : ''}${!e.onHeadPath ? ' off' : ''}`} data-testid="history-item">
+              <div className="row" style={{ justifyContent: 'space-between' }}>
+                <strong>{e.number === 0 ? 'Original import' : `Revision ${e.number}`}{e.isHead ? ' · current' : ''}</strong>
+                <span className="pill">{e.author === 'review' ? 'after review' : e.author === 'human' ? 'by you' : 'system'}</span>
+              </div>
+              <div>{e.summary}</div>
+              <div className="sub">{when(e.createdAt)}{!e.onHeadPath ? ' · not on the current line (undone)' : ''}</div>
+              {e.label && <div className="sub">Name: <strong>{e.label}</strong></div>}
+              {e.decision && <div className="sub">Decision: {e.decision.decision}{e.decision.differsFromProposal ? ' (differs from the suggestion)' : ''}</div>}
+              {e.effects.slice(0, 2).map((x, i) => <div key={i} className="sub">{x.header}: {x.label}</div>)}
+              <div className="row" style={{ marginTop: '.3rem' }}>
+                {!e.isHead && <button type="button" onClick={() => void restoreRevision(s.caseId, e.revision)} data-testid="restore">Restore as new revision</button>}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <div className="field" style={{ marginTop: '.6rem' }}>
+        <label htmlFor="hl">Name the current revision</label>
+        <div className="row"><input id="hl" type="text" value={label} onChange={(e) => setLabel(e.target.value)} /><button type="button" disabled={!label.trim()} onClick={() => { void saveLabel(s.summary.revision, label); setLabel(''); }}>Save name</button></div>
+      </div>
+    </Side>
+  );
+}
+
+export function SearchPanel({ s }: { s: Session }) {
+  const q = useStore((x) => x.search);
+  const set = (p: Partial<typeof q>) => store.set({ search: { ...store.state.search, ...p } });
+  return (
+    <Side title="Search" onClose={() => setPanel(null)} testid="search-panel">
+      <form onSubmit={(e) => { e.preventDefault(); void runSearch(); }} className="stack">
+        <div className="field">
+          <label htmlFor="sq">Find</label>
+          <input id="sq" data-autofocus type="search" value={q.query} onChange={(e) => set({ query: e.target.value })} data-testid="search-input" />
+        </div>
+        <div className="row">
+          <label className="row"><input type="radio" name="sc" checked={q.scope === 'symbols'} onChange={() => set({ scope: 'symbols' })} /> Sequence</label>
+          <label className="row"><input type="radio" name="sc" checked={q.scope === 'headers'} onChange={() => set({ scope: 'headers' })} /> Names</label>
+          <label className="row"><input type="checkbox" checked={q.caseSensitive} onChange={(e) => set({ caseSensitive: e.target.checked })} /> Match case</label>
+        </div>
+        <button type="submit" className="primary" disabled={!q.query || q.busy}>Search</button>
+      </form>
+      {q.result && (
+        <div style={{ marginTop: '.6rem' }} data-testid="search-results">
+          <div className="sub">{q.result.hits.length}{q.result.truncated ? '+' : ''} {q.result.hits.length === 1 ? 'match' : 'matches'}. Matches that cross a gap are marked.</div>
+          <ul className="cmdlist">
+            {q.result.hits.slice(0, 200).map((h, i) => (
+              <li key={i}>
+                <button type="button" onClick={() => { gotoMark(s.caseId, { recordId: h.recordId, col: h.columns ? h.columns.start : 0 }); }}>
+                  <span><bdi dir="auto">{h.header}</bdi></span>
+                  <span className="sub">{h.sequencePosition}{h.spansGap ? ' · spans a gap' : ''}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </Side>
+  );
+}
+
+export function BookmarksPanel({ s }: { s: Session }) {
+  const [note, setNote] = useState('');
+  return (
+    <Side title="Bookmarks" onClose={() => setPanel(null)} testid="bookmarks-panel">
+      <p className="sub">A bookmark stays on its symbol when you insert or delete before it. If its symbol is removed, it says so instead of guessing.</p>
+      <div className="field">
+        <label htmlFor="bn">Note for the selected symbol</label>
+        <div className="row"><input id="bn" data-autofocus type="text" value={note} onChange={(e) => setNote(e.target.value)} disabled={!s.sel} /><button type="button" disabled={!s.sel} onClick={() => { void addBookmark(s.caseId, note); setNote(''); }} data-testid="bookmark-add">Add</button></div>
+      </div>
+      <ul className="cmdlist" data-testid="bookmark-list">
+        {s.bookmarks.map((b) => (
+          <li key={b.bookmarkId}>
+            <button type="button" disabled={b.column === null} onClick={() => b.column !== null && gotoMark(s.caseId, { recordId: b.recordId, col: b.column })}>
+              <span><bdi dir="auto">{b.note || 'Bookmark'}</bdi> · <bdi dir="auto">{b.header}</bdi></span>
+              <span className="sub">{b.status === 'unresolved' ? 'needs a new place' : b.status === 'content-changed' ? 'symbol changed' : `column ${(b.column ?? 0) + 1}`}</span>
+            </button>
+            <div className="row" style={{ padding: '0 .5rem' }}>
+              {b.status === 'unresolved' && s.sel && <button type="button" onClick={() => void api('bookmarks.relocate', { caseId: s.caseId, revision: s.summary.revision, bookmarkId: b.bookmarkId, recordId: s.sel!.recordId, column: s.sel!.col }).then(() => refreshSide(s.caseId))}>Place at selection</button>}
+              <button type="button" className="quiet" onClick={() => void api('bookmarks.delete', { caseId: s.caseId, bookmarkId: b.bookmarkId }).then(() => refreshSide(s.caseId))}>Remove</button>
+            </div>
+          </li>
+        ))}
+        {s.bookmarks.length === 0 && <li className="sub">No bookmarks yet.</li>}
+      </ul>
+    </Side>
+  );
+}
+
+export function ReviewPanel({ s }: { s: Session }) {
+  return (
+    <Side title="Changes against the original" onClose={() => setPanel(null)} testid="changes-panel">
+      {!s.compare || s.compare.records.length === 0 ? <div className="sub">No differences from the original.</div> : (
+        <ul className="hist">
+          {s.compare.records.flatMap((r) => r.edits.map((e, i) => (
+            <li key={`${r.recordId}-${i}`}>
+              <button type="button" className="quiet" style={{ width: '100%', textAlign: 'left' }} onClick={() => gotoMark(s.caseId, { recordId: r.recordId, col: e.workingColumns.start })}>
+                <strong>{e.type}</strong> · <bdi dir="auto">{r.header}</bdi>
+                <div className="diff"><span className="k">original</span><span className={e.before ? 'del' : 'sub'}>{e.before || '(nothing)'}</span><span className="k">now</span><span className={e.after ? 'ins' : 'sub'}>{e.after || '(nothing)'}</span></div>
+              </button>
+            </li>
+          )))}
+        </ul>
+      )}
+      {s.compare?.truncated && <div className="sub">Only the first changes are listed.</div>}
+    </Side>
+  );
+}
+
+export function TextView({ s }: { s: Session }) {
+  const [text, setText] = useState('Loading…');
+  useEffect(() => {
+    const sel = s.sel;
+    const row = sel ? s.summary.records.findIndex((r) => r.id === sel.recordId) : 0;
+    const col = sel?.col ?? 0;
+    const c0 = Math.max(0, col - 30);
+    const c1 = Math.min(s.summary.width, col + 31);
+    void api<{ rows: string[] }>('case.window', { caseId: s.caseId, revision: s.summary.revision, rowStart: Math.max(0, row - 3), rowEnd: Math.min(s.summary.records.length, row + 4), colStart: c0, colEnd: c1 })
+      .then((w) => {
+        const base = Math.max(0, row - 3);
+        setText(w.rows.map((r, i) => `${(s.summary.records[base + i]?.header ?? '').slice(0, 24).padEnd(24)} ${r}`).join('\n'));
+      });
+  }, [s.caseId, s.summary.revision, s.sel]);
+  return (
+    <Side title="Plain text around the selection" onClose={() => setPanel(null)} testid="text-panel">
+      <p className="sub">The same symbols as plain text, for reading with a screen reader or copying.</p>
+      <pre className="mono" tabIndex={0} aria-label="Sequence text" style={{ overflow: 'auto', whiteSpace: 'pre' }}>{text}</pre>
+    </Side>
+  );
+}
+
+export function HelpPanel() {
+  const rows: [string, string][] = [
+    ['Arrow keys', 'Move the selected cell'],
+    ['Shift + Arrow', 'Extend the selection along the row'],
+    ['Home / End', 'Start / end of the row'],
+    ['Ctrl + Home / End', 'First / last cell'],
+    ['Enter, F2 or a letter', 'Start replacing the selected symbol'],
+    ['Enter (in the editor)', 'Review the change, then confirm it'],
+    ['Esc', 'Cancel the draft and return to the grid'],
+    ['Ctrl + Z / Ctrl + Y', 'Undo / redo'],
+    ['F8 / Shift + F8', 'Next / previous place to review'],
+    ['Ctrl + G', 'Go to a position (alignment or sequence)'],
+    ['Alt + Left', 'Back to the previous location'],
+    ['Ctrl + F', 'Search'],
+    ['Ctrl + B', 'Bookmarks'],
+    ['Ctrl + H', 'History'],
+    ['Ctrl + O', 'Open a file'],
+    ['Ctrl + E', 'Export a checked copy'],
+    ['Ctrl + K', 'Command search'],
+    ['Ctrl + + / Ctrl + −', 'Zoom the sequence'],
+    ['Ctrl + Tab', 'Next tab'],
+  ];
+  return (
+    <Side title="Keyboard" onClose={() => setPanel(null)} testid="help-panel">
+      <table className="t">
+        <tbody>{rows.map(([k, v]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{v}</td></tr>)}</tbody>
+      </table>
+    </Side>
+  );
+}
+
+export interface Command { id: string; label: string; keys?: string; run: () => void; enabled?: boolean }
+
+export function CommandPalette({ commands, onClose }: { commands: Command[]; onClose: () => void }) {
+  const [q, setQ] = useState('');
+  const [i, setI] = useState(0);
+  const list = useMemo(() => commands.filter((c) => c.enabled !== false && c.label.toLowerCase().includes(q.toLowerCase())), [commands, q]);
+  return (
+    <Modal title="Commands" onClose={onClose} testid="command-palette">
+      <div onKeyDown={(e) => {
+        if (e.key === 'ArrowDown') { e.preventDefault(); setI((x) => Math.min(list.length - 1, x + 1)); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); setI((x) => Math.max(0, x - 1)); }
+        else if (e.key === 'Enter') { e.preventDefault(); const c = list[i]; if (c) { onClose(); setTimeout(() => c.run(), 0); } }
+      }}>
+        <input data-autofocus type="search" style={{ width: '100%' }} aria-label="Type a command" value={q} onChange={(e) => { setQ(e.target.value); setI(0); }} data-testid="command-input" />
+        <ul className="cmdlist" role="listbox" aria-label="Commands">
+          {list.map((c, k) => (
+            <li key={c.id}><button type="button" role="option" aria-selected={k === i} onClick={() => { onClose(); setTimeout(() => c.run(), 0); }}><span>{c.label}</span><span className="sub">{c.keys ?? ''}</span></button></li>
+          ))}
+          {list.length === 0 && <li className="sub">No command matches.</li>}
+        </ul>
+      </div>
+    </Modal>
+  );
+}
+
+export function Switcher({ onClose, onOpen }: { onClose: () => void; onOpen: (caseId: string) => void }) {
+  const cases = useStore((x) => x.cases);
+  const [q, setQ] = useState('');
+  const list = cases.filter((c) => c.alias.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <Modal title="Cases" onClose={onClose} testid="switcher">
+      <input data-autofocus type="search" style={{ width: '100%' }} aria-label="Find a case" value={q} onChange={(e) => setQ(e.target.value)} />
+      <ul className="recent">
+        {list.map((c) => (
+          <li key={c.caseId}><button type="button" onClick={() => { onClose(); onOpen(c.caseId); }}><span><bdi dir="auto">{c.alias}</bdi></span><span className="sub">{c.stateText}</span></button></li>
+        ))}
+        {list.length === 0 && <li className="sub">No case matches.</li>}
+      </ul>
+    </Modal>
+  );
+}
+
+export { GotoDialog, EffectLine };

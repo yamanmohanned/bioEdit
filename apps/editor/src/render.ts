@@ -1,0 +1,313 @@
+import type { Metrics, Viewport } from './geometry';
+import { visibleRange } from './geometry';
+import type { TileCache } from './tiles';
+
+export interface Palette {
+  paper: string; ink: string; faint: string; grid: string; teal: string; amber: string; gap: string;
+  a: string; c: string; g: string; t: string; selFill: string; band: string; dim: string; bg2: string; danger: string;
+}
+
+export function readPalette(root: HTMLElement = document.documentElement): Palette {
+  const cs = getComputedStyle(root);
+  const v = (n: string) => cs.getPropertyValue(n).trim() || '#000';
+  return {
+    paper: v('--paper'), ink: v('--ink'), faint: v('--faint'), grid: v('--grid'), teal: v('--teal'), amber: v('--amber'), gap: v('--gap'),
+    a: v('--sym-a'), c: v('--sym-c'), g: v('--sym-g'), t: v('--sym-t'), selFill: v('--sel-fill'), band: v('--band'), dim: v('--dim'),
+    bg2: v('--bg2'), danger: v('--danger'),
+  };
+}
+
+export const MONO = '"DejaVu Sans Mono","Cascadia Mono","Cascadia Code",Consolas,"Liberation Mono","Menlo",monospace';
+
+export interface Frame {
+  m: Metrics;
+  vp: Viewport;
+  rows: number;
+  cols: number;
+  fontPx: number;
+  dpr: number;
+  pal: Palette;
+  alphabet: string;
+}
+
+export function setup(canvas: HTMLCanvasElement, width: number, height: number, dpr: number): CanvasRenderingContext2D {
+  const w = Math.max(1, Math.round(width * dpr));
+  const h = Math.max(1, Math.round(height * dpr));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  return ctx;
+}
+
+/** Cell advance of the monospace font at a size. Measured, not assumed. */
+export function measureCell(fontPx: number, density: 'comfortable' | 'compact'): { cellW: number; cellH: number } {
+  const c = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+  c.font = `${fontPx}px ${MONO}`;
+  const adv = c.measureText('MMMMMMMMMM').width / 10;
+  const pad = density === 'compact' ? 2 : 4;
+  return { cellW: Math.round((adv + pad) * 100) / 100, cellH: Math.round(fontPx * (density === 'compact' ? 1.45 : 1.75)) };
+}
+
+function isAmbiguous(alphabet: string, ch: string): boolean {
+  const u = ch.toUpperCase();
+  if (alphabet === 'dna' || alphabet === 'rna') return 'RYSWKMBDHVN'.includes(u);
+  if (alphabet === 'protein') return 'BZXJ'.includes(u);
+  return false;
+}
+
+export interface TextOptions {
+  tiles: TileCache;
+  referenceRow: number | null;
+  dim: boolean;
+  diffColumns: Set<number> | null;
+  activeRow: number | null;
+  pad: number;
+}
+
+/** Layer 1: symbols, row band, column grouping. Gaps are a bar, ambiguous symbols carry a dotted underline. */
+export function drawText(ctx: CanvasRenderingContext2D, f: Frame, o: TextOptions): void {
+  const { m, vp, pal } = f;
+  const v = visibleRange(m, vp, f.rows, f.cols);
+  o.tiles.ensure(v.r0, v.r1, Math.max(0, v.c0 - 16), Math.min(f.cols, v.c1 + 16));
+  if (o.activeRow !== null && o.activeRow >= v.r0 && o.activeRow < v.r1) {
+    ctx.fillStyle = pal.band;
+    ctx.fillRect(0, o.activeRow * m.cellH - vp.scrollTop, vp.width, m.cellH);
+  }
+  // group lines every ten columns (view only; data is unchanged)
+  ctx.strokeStyle = pal.grid;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let c = Math.ceil(v.c0 / 10) * 10; c < v.c1; c += 10) {
+    if (c === 0) continue;
+    const x = Math.round(c * m.cellW - vp.scrollLeft) + 0.5;
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, vp.height);
+  }
+  ctx.stroke();
+  const showGlyph = m.cellW >= 6.5;
+  ctx.font = `${f.fontPx}px ${MONO}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  const base = Math.round(m.cellH / 2 + f.fontPx * 0.34);
+  const ref = o.referenceRow !== null ? o.tiles.slice(o.referenceRow, v.c0, v.c1) : null;
+  for (let r = v.r0; r < v.r1; r++) {
+    const line = o.tiles.slice(r, v.c0, v.c1);
+    if (line === null) {
+      ctx.fillStyle = pal.grid;
+      ctx.fillRect(0, r * m.cellH - vp.scrollTop + m.cellH / 2 - 1, vp.width, 2);
+      continue;
+    }
+    const y = r * m.cellH - vp.scrollTop;
+    let last = '';
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i] as string;
+      const col = v.c0 + i;
+      const x = col * m.cellW - vp.scrollLeft;
+      if (ch === '-') {
+        ctx.fillStyle = pal.gap;
+        ctx.fillRect(Math.round(x + m.cellW * 0.28), Math.round(y + m.cellH / 2), Math.max(2, Math.round(m.cellW * 0.44)), 2);
+        continue;
+      }
+      let color: string;
+      const u = ch.toUpperCase();
+      color = u === 'A' ? pal.a : u === 'C' ? pal.c : u === 'G' ? pal.g : u === 'T' || u === 'U' ? pal.t : pal.ink;
+      if (f.alphabet === 'protein') color = pal.ink;
+      let matchesRef = false;
+      if (o.dim && ref !== null && r !== o.referenceRow && ref[i] === ch && !(o.diffColumns?.has(col))) matchesRef = true;
+      if (matchesRef) color = pal.dim;
+      if (color !== last) {
+        ctx.fillStyle = color;
+        last = color;
+      }
+      if (showGlyph) ctx.fillText(ch, x + m.cellW / 2, y + base);
+      else ctx.fillRect(Math.round(x), Math.round(y + 2), Math.max(1, Math.ceil(m.cellW) - 1), Math.max(2, m.cellH - 4));
+      if (showGlyph && isAmbiguous(f.alphabet, ch)) {
+        ctx.fillStyle = pal.amber;
+        for (let dx = 0.22; dx < 0.8; dx += 0.18) ctx.fillRect(Math.round(x + m.cellW * dx), Math.round(y + base + 3), 2, 2);
+        last = '';
+      }
+    }
+  }
+}
+
+export interface SelectionOptions {
+  rowIndex: number;
+  col: number;
+  colEnd: number;
+  focused: boolean;
+}
+
+/** Layer 2: selection fill and an outlined focus ring (never colour alone: the ring is a shape). */
+export function drawSelection(ctx: CanvasRenderingContext2D, f: Frame, s: SelectionOptions | null): void {
+  if (!s) return;
+  const { m, vp, pal } = f;
+  const x = s.col * m.cellW - vp.scrollLeft;
+  const w = (s.colEnd - s.col + 1) * m.cellW;
+  const y = s.rowIndex * m.cellH - vp.scrollTop;
+  if (x + w < 0 || x > vp.width || y + m.cellH < 0 || y > vp.height) return;
+  ctx.fillStyle = pal.selFill;
+  ctx.fillRect(x, y, w, m.cellH);
+  ctx.strokeStyle = pal.teal;
+  ctx.lineWidth = s.focused ? 2.5 : 1.5;
+  ctx.strokeRect(x + 1, y + 1, w - 2, m.cellH - 2);
+  if (!s.focused) {
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle = pal.paper;
+    ctx.strokeRect(x + 1, y + 1, w - 2, m.cellH - 2);
+    ctx.setLineDash([]);
+  }
+}
+
+export interface EvidenceMark {
+  row: number;
+  kind: 'substitution' | 'insertion' | 'deletion' | 'review' | 'deferred' | 'bookmark' | 'gaps';
+  c0: number;
+  c1: number;
+}
+
+/**
+ * Layer 3: committed changes and review marks. Solid underline = committed substitution; a cap above = insertion;
+ * a boundary tick = deletion; a hollow diamond = a place to review; a flag = bookmark.
+ */
+export function drawEvidence(ctx: CanvasRenderingContext2D, f: Frame, marks: EvidenceMark[]): void {
+  const { m, vp, pal } = f;
+  for (const k of marks) {
+    const y = k.row * m.cellH - vp.scrollTop;
+    if (y + m.cellH < 0 || y > vp.height) continue;
+    const x0 = k.c0 * m.cellW - vp.scrollLeft;
+    const x1 = Math.max(k.c1, k.c0 + 1) * m.cellW - vp.scrollLeft;
+    if (x1 < 0 || x0 > vp.width) continue;
+    switch (k.kind) {
+      case 'substitution':
+        ctx.fillStyle = pal.teal;
+        ctx.fillRect(x0 + 1, y + m.cellH - 3, x1 - x0 - 2, 3);
+        break;
+      case 'insertion':
+        ctx.fillStyle = pal.teal;
+        ctx.fillRect(x0 + 1, y + m.cellH - 3, x1 - x0 - 2, 3);
+        ctx.fillRect(x0 + 1, y + 1, x1 - x0 - 2, 2);
+        ctx.fillRect(x0 + 1, y + 1, 2, 6);
+        ctx.fillRect(x1 - 3, y + 1, 2, 6);
+        break;
+      case 'deletion':
+        ctx.fillStyle = pal.teal;
+        ctx.fillRect(Math.round(x0) - 1, y + 2, 3, m.cellH - 4);
+        ctx.fillRect(Math.round(x0) - 4, y + 2, 9, 2);
+        ctx.fillRect(Math.round(x0) - 4, y + m.cellH - 4, 9, 2);
+        break;
+      case 'gaps':
+        ctx.fillStyle = pal.teal;
+        ctx.fillRect(x0 + 1, y + m.cellH - 2, x1 - x0 - 2, 1);
+        break;
+      case 'review':
+      case 'deferred': {
+        const cx = (x0 + x1) / 2;
+        const cy = y + 6;
+        ctx.strokeStyle = pal.amber;
+        ctx.lineWidth = 2;
+        if (k.kind === 'deferred') ctx.setLineDash([2, 2]);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - 5);
+        ctx.lineTo(cx + 5, cy);
+        ctx.lineTo(cx, cy + 5);
+        ctx.lineTo(cx - 5, cy);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.setLineDash([]);
+        break;
+      }
+      case 'bookmark':
+        ctx.fillStyle = pal.teal;
+        ctx.beginPath();
+        ctx.moveTo(x0 + 1, y + 1);
+        ctx.lineTo(x0 + 9, y + 1);
+        ctx.lineTo(x0 + 1, y + 9);
+        ctx.closePath();
+        ctx.fill();
+        break;
+    }
+  }
+}
+
+export function drawRuler(ctx: CanvasRenderingContext2D, f: Frame, height: number): void {
+  const { m, vp, pal } = f;
+  ctx.fillStyle = pal.bg2;
+  ctx.fillRect(0, 0, vp.width, height);
+  ctx.font = `12px ${MONO}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = pal.faint;
+  ctx.strokeStyle = pal.faint;
+  ctx.lineWidth = 1;
+  const v = visibleRange(m, vp, f.rows, f.cols);
+  ctx.beginPath();
+  for (let c = v.c0; c < v.c1; c++) {
+    const n = c + 1;
+    const x = Math.round(c * m.cellW - vp.scrollLeft) + 0.5;
+    if (n % 10 === 0 || n === 1) {
+      ctx.moveTo(x, height - 9);
+      ctx.lineTo(x, height);
+    } else if (n % 5 === 0) {
+      ctx.moveTo(x, height - 5);
+      ctx.lineTo(x, height);
+    }
+  }
+  ctx.stroke();
+  for (let c = v.c0; c < v.c1; c++) {
+    const n = c + 1;
+    if (n % 10 === 0 || n === 1) ctx.fillText(String(n), Math.round(c * m.cellW - vp.scrollLeft) + 3, height - 12);
+  }
+  ctx.fillStyle = pal.grid;
+  ctx.fillRect(0, height - 1, vp.width, 1);
+}
+
+export interface OverviewMarks {
+  bins: { start: number; end: number; changes: number; pending: number; deferred: number; bookmarks: number }[];
+  width: number;
+}
+
+export function drawOverview(
+  ctx: CanvasRenderingContext2D, w: number, h: number, pal: Palette, data: OverviewMarks | null, view: { left: number; width: number; total: number },
+): void {
+  ctx.fillStyle = pal.bg2;
+  ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = pal.grid;
+  ctx.fillRect(0, h - 1, w, 1);
+  if (!data || data.width === 0) return;
+  const px = (col: number) => (col / data.width) * w;
+  for (const b of data.bins) {
+    const x = px(b.start);
+    const bw = Math.max(2, px(b.end) - x);
+    if (b.changes > 0) {
+      ctx.fillStyle = pal.teal;
+      ctx.fillRect(x, h - 9, bw, 6);
+    }
+    if (b.bookmarks > 0) {
+      ctx.fillStyle = pal.faint;
+      ctx.fillRect(x, 3, bw, 3);
+    }
+    if (b.pending > 0 || b.deferred > 0) {
+      const cx = x + bw / 2;
+      ctx.strokeStyle = pal.amber;
+      ctx.lineWidth = 2;
+      if (b.pending === 0) ctx.setLineDash([2, 2]);
+      ctx.beginPath();
+      ctx.moveTo(cx, 3);
+      ctx.lineTo(cx + 5, 8);
+      ctx.lineTo(cx, 13);
+      ctx.lineTo(cx - 5, 8);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+  }
+  const vx = (view.left / view.total) * w;
+  const vw = Math.max(6, (view.width / view.total) * w);
+  ctx.strokeStyle = pal.ink;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(vx + 0.75, 0.75, Math.min(vw, w - vx) - 1.5, h - 2.5);
+}

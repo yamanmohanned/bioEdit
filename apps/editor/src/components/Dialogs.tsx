@@ -1,0 +1,218 @@
+import { useEffect, useRef, useState } from 'react';
+import type { ImportPreview } from '@seqstudio/contracts';
+import {
+  commitImport, openBatch, openExisting, revalidateImport, store, useStore,
+} from '../store';
+import { api } from '../api';
+
+function useTrap(active: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!active) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const el = ref.current;
+    const first = el?.querySelector<HTMLElement>('[data-autofocus], button, input, select');
+    first?.focus();
+    return () => prev?.focus?.();
+  }, [active]);
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== 'Tab') return;
+    const el = ref.current;
+    if (!el) return;
+    const f = [...el.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]')];
+    if (f.length === 0) return;
+    const first = f[0] as HTMLElement;
+    const last = f[f.length - 1] as HTMLElement;
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  };
+  return { ref, onKeyDown };
+}
+
+export function Modal({ title, onClose, children, footer, testid }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; testid?: string }) {
+  const { ref, onKeyDown } = useTrap(true);
+  return (
+    <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div
+        className="modal" role="dialog" aria-modal="true" aria-label={title} ref={ref} data-testid={testid}
+        onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } onKeyDown(e); }}
+      >
+        <h2>{title}</h2>
+        {children}
+        {footer && <div className="footer">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+function fmtBytes(n: number): string {
+  if (n < 1024) return `${n} bytes`;
+  if (n < 1048576) return `${(n / 1024).toFixed(1)} KiB`;
+  return `${(n / 1048576).toFixed(1)} MiB`;
+}
+
+function Issues({ p }: { p: ImportPreview }) {
+  if (p.issues.length === 0) return <div className="sub">No problems found in the file.</div>;
+  return (
+    <ul className="issues" data-testid="import-issues">
+      {p.issues.slice(0, 12).map((i, k) => (
+        <li key={k} className={i.severity}>
+          <span className="sev">{i.severity === 'error' ? 'Error' : i.severity === 'warning' ? 'Warning' : 'Note'}</span>
+          {i.message}{i.line ? ` (line ${i.line})` : ''}
+          {i.action ? <div className="sub">{i.action}</div> : null}
+        </li>
+      ))}
+      {p.issues.length > 12 && <li>…and {p.issues.length - 12} more.</li>}
+    </ul>
+  );
+}
+
+export function ImportDialog() {
+  const imp = useStore((s) => s.importing);
+  if (!imp) return null;
+  const p = imp.previews[imp.index];
+  if (!p) return null;
+  const close = () => store.set({ importing: null });
+  const ambiguous = !p.detection.unambiguous;
+  const needChoice = ambiguous && imp.alphabet === 'unknown';
+  const cannot = !p.canOpen || (imp.aligned && !p.rectangular) || needChoice;
+  return (
+    <Modal
+      title={`Open ${p.fileName}`}
+      onClose={close}
+      testid="import-dialog"
+      footer={(
+        <>
+          {p.existingCaseId && <button type="button" onClick={() => void openExisting(p.existingCaseId as string)} data-testid="open-existing">Open the existing copy</button>}
+          <button type="button" onClick={close} data-testid="import-cancel">Cancel</button>
+          <button type="button" className="primary" disabled={cannot || imp.busy} onClick={() => void commitImport()} data-testid="import-confirm">Open</button>
+        </>
+      )}
+    >
+      <div className="sub">
+        {p.recordCount} records · {fmtBytes(p.size)} · {p.lineEnding === 'none' ? 'no line breaks' : `${p.lineEnding} line endings`} · fingerprint <span className="mono">{p.digest.slice(0, 12)}</span>
+      </div>
+      <p style={{ margin: '.5rem 0' }}>The original file is copied into the case exactly as it is and is never changed. Edits live in a separate working revision.</p>
+      {p.existingCaseId && <div className="card warn" data-testid="duplicate-note">A case with exactly this file already exists. You can open it instead of making another.</div>}
+      <div className="row" style={{ margin: '.6rem 0' }}>
+        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="lbl">Open as</legend>
+          <label className="row"><input type="radio" name="aligned" checked={imp.aligned} disabled={!p.rectangular} onChange={() => void revalidateImport(true, imp.alphabet)} data-testid="as-alignment" /> Alignment (rows share columns){!p.rectangular ? ' — rows have different lengths' : ''}</label>
+          <label className="row"><input type="radio" name="aligned" checked={!imp.aligned} onChange={() => void revalidateImport(false, imp.alphabet)} data-testid="as-records" /> Separate records</label>
+        </fieldset>
+        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="lbl">Kind of sequence {ambiguous ? '(please choose)' : ''}</legend>
+          {(['dna', 'rna', 'protein'] as const).map((a) => (
+            <label key={a} className="row"><input type="radio" name="alphabet" checked={imp.alphabet === a} onChange={() => void revalidateImport(imp.aligned, a)} data-testid={`alpha-${a}`} /> {a === 'dna' ? 'DNA' : a === 'rna' ? 'RNA' : 'Protein'}{p.detection.candidates.includes(a) ? ' · fits the file' : ''}</label>
+          ))}
+        </fieldset>
+      </div>
+      {ambiguous && <div className="card warn">These letters fit more than one kind of sequence ({p.detection.candidates.join(' or ') || 'unknown'}). Choose the kind so symbols are checked correctly.</div>}
+      {imp.error && <div className="card err" role="alert">{imp.error.message}{imp.error.action ? <div className="sub">{imp.error.action}</div> : null}</div>}
+      <Issues p={p} />
+      <table className="t" aria-label="Records in the file">
+        <thead><tr><th>#</th><th>Name</th><th>Length</th></tr></thead>
+        <tbody>
+          {p.records.slice(0, 8).map((r, i) => <tr key={i}><td>{i + 1}</td><td><bdi dir="auto">{r.header || '(no name)'}</bdi></td><td>{r.length}</td></tr>)}
+          {p.records.length > 8 && <tr><td colSpan={3} className="sub">…and {p.records.length - 8} more records</td></tr>}
+        </tbody>
+      </table>
+    </Modal>
+  );
+}
+
+export function BatchDialog() {
+  const b = useStore((s) => s.batch);
+  if (!b) return null;
+  const close = () => store.set({ batch: null });
+  const ready = b.filter((x) => x.status === 'ready').length;
+  const opened = b.some((x) => x.status === 'opened');
+  return (
+    <Modal title="Open several files" onClose={close} testid="batch-dialog" footer={(
+      <>
+        <button type="button" onClick={close}>{opened ? 'Close' : 'Cancel'}</button>
+        {!opened && <button type="button" className="primary" disabled={ready === 0} onClick={() => void openBatch()} data-testid="batch-open">Create {ready} {ready === 1 ? 'case' : 'cases'}</button>}
+      </>
+    )}>
+      <p className="sub">Each file becomes its own case. Files that need a decision (for example an unclear sequence kind) are skipped and listed so you can open them one at a time.</p>
+      <table className="t">
+        <thead><tr><th>File</th><th>Result</th></tr></thead>
+        <tbody>{b.map((x, i) => <tr key={i}><td><bdi dir="auto">{x.fileName}</bdi></td><td>{x.status}{x.message ? ` — ${x.message}` : ''}</td></tr>)}</tbody>
+      </table>
+    </Modal>
+  );
+}
+
+export function ExportDialog() {
+  const ex = useStore((s) => s.exporting);
+  if (!ex || (ex.busy && !ex.result && !ex.error)) return ex?.busy ? <div className="toasts"><div className="toast">Writing and checking the file…</div></div> : null;
+  const close = () => store.set({ exporting: null });
+  return (
+    <Modal title={ex.error ? 'Export did not finish' : 'Export finished and checked'} onClose={close} testid="export-dialog" footer={<button type="button" className="primary" onClick={close} data-testid="export-close">Close</button>}>
+      {ex.error && (
+        <div className="card err" role="alert" data-testid="export-error">
+          <div style={{ fontWeight: 700 }}>{ex.error.message}</div>
+          {ex.error.action && <div className="sub">{ex.error.action}</div>}
+          <div className="sub">No file was left half-written, and your working revision is unchanged.</div>
+        </div>
+      )}
+      {ex.result && (
+        <>
+          <div className="sub"><bdi>{ex.result.fileName}</bdi> · {fmtBytes(ex.result.bytes)} · revision {ex.result.revision.slice(0, 8)}</div>
+          <ul className="issues" data-testid="export-checks">
+            {ex.result.checks.map((c, i) => <li key={i} className={c.passed ? '' : 'error'}><span className="sev">{c.passed ? 'Passed' : 'Failed'}</span>{c.name}<div className="sub">{c.detail}</div></li>)}
+          </ul>
+        </>
+      )}
+    </Modal>
+  );
+}
+
+export function GotoDialog({ caseId, onClose, onGo }: { caseId: string; onClose: () => void; onGo: (recordId: string, col: number) => void }) {
+  const s = useStore((x) => x.sessions[caseId]);
+  const [coord, setCoord] = useState<'alignment' | 'sequence'>('alignment');
+  const [value, setValue] = useState('');
+  const [err, setErr] = useState('');
+  const [rec, setRec] = useState(s?.sel?.recordId ?? s?.summary.records[0]?.id ?? '');
+  if (!s) return null;
+  const go = async () => {
+    const n = Number(value.trim());
+    if (!Number.isInteger(n) || n < 1) { setErr('Enter a whole number, starting at 1.'); return; }
+    if (coord === 'alignment') {
+      if (n > s.summary.width) { setErr(`This alignment has ${s.summary.width} columns.`); return; }
+      onGo(rec || (s.summary.records[0]?.id ?? ''), n - 1);
+      return;
+    }
+    const meta = s.summary.records.find((r) => r.id === rec);
+    if (!meta) { setErr('Choose a record.'); return; }
+    if (n > meta.symbols) { setErr(`This sequence has ${meta.symbols} symbols.`); return; }
+    try {
+      const r = await api<{ column: number }>('case.locate', { caseId, revision: s.summary.revision, recordId: rec, sequence: n - 1 });
+      onGo(rec, r.column);
+    } catch {
+      setErr('That position could not be found.');
+    }
+  };
+  return (
+    <Modal title="Go to position" onClose={onClose} testid="goto-dialog" footer={<><button type="button" onClick={onClose}>Cancel</button><button type="button" className="primary" onClick={() => void go()} data-testid="goto-go">Go</button></>}>
+      <div className="stack" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void go(); } }}>
+        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="lbl">Count positions in</legend>
+          <label className="row"><input type="radio" name="coord" checked={coord === 'alignment'} onChange={() => setCoord('alignment')} data-testid="goto-alignment" /> Alignment columns (gaps count)</label>
+          <label className="row"><input type="radio" name="coord" checked={coord === 'sequence'} onChange={() => setCoord('sequence')} data-testid="goto-sequence" /> Sequence positions of one record (gaps do not count)</label>
+        </fieldset>
+        {coord === 'sequence' && (
+          <div className="field">
+            <label htmlFor="goto-rec">Record</label>
+            <select id="goto-rec" value={rec} onChange={(e) => setRec(e.target.value)}>{s.summary.records.map((r) => <option key={r.id} value={r.id}>{r.header}</option>)}</select>
+          </div>
+        )}
+        <div className="field">
+          <label htmlFor="goto-value">Position (1 to {coord === 'alignment' ? s.summary.width : (s.summary.records.find((r) => r.id === rec)?.symbols ?? 0)})</label>
+          <input id="goto-value" data-autofocus type="text" inputMode="numeric" value={value} onChange={(e) => { setValue(e.target.value); setErr(''); }} data-testid="goto-value" />
+        </div>
+        {err && <div className="card err" role="alert">{err}</div>}
+      </div>
+    </Modal>
+  );
+}

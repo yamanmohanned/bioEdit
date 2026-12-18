@@ -1,0 +1,209 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  activeSession, beginDraft, cancelDraft, closeTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, pushNav,
+  openCase, requestScroll, select, setPanel, setZoom, store, switchTab, useStore, loadProviders, runReview, pickAndPreview,
+} from './store';
+import type { Session } from './store';
+import { SequenceView } from './components/SequenceView';
+import { Inspector, focusGrid } from './components/Inspector';
+import { BatchDialog, ExportDialog, GotoDialog, ImportDialog } from './components/Dialogs';
+import { BookmarksPanel, CommandPalette, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
+import type { Command } from './components/Panels';
+import { EmptyState, FatalScreen, Toasts, TopStrip } from './components/Shell';
+
+function isTyping(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null;
+  if (!el || !el.tagName) return false;
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable;
+}
+
+function inGrid(t: EventTarget | null): boolean {
+  return !!(t as HTMLElement | null)?.closest?.('[data-testid="sequence-grid"]');
+}
+
+export function App() {
+  const s = useStore(activeSession);
+  const panel = useStore((x) => x.panel);
+  const fatal = useStore((x) => x.fatal);
+  const layout = useStore((x) => x.settings.layout);
+  const inspectorOpen = useStore((x) => x.inspectorOpen);
+  const info = useStore((x) => x.info);
+  const importing = useStore((x) => x.importing);
+  const batch = useStore((x) => x.batch);
+  const exporting = useStore((x) => x.exporting);
+  const [columns, setColumns] = useState(0);
+  const ready = useCallback((c: number) => setColumns(c), []);
+
+  useEffect(() => {
+    void init();
+  }, []);
+  const caseId = s?.caseId ?? null;
+  useEffect(() => {
+    if (caseId) {
+      const t = setTimeout(() => { if (!document.querySelector('[role=dialog]')) focusGrid(); }, 0);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [caseId]);
+
+  const runCommand = useCallback((id: string) => {
+    const cur = activeSession(store.state);
+    switch (id) {
+      case 'open': void pickAndPreview(); break;
+      case 'export': if (cur) void exportCopy('aligned-fasta'); break;
+      case 'export-original': if (cur) void exportCopy('original-copy'); break;
+      case 'export-report': if (cur) void exportCopy('change-report'); break;
+      case 'goto': if (cur) setPanel('goto'); break;
+      case 'search': if (cur) setPanel('search'); break;
+      case 'history': if (cur) setPanel('history'); break;
+      case 'bookmarks': if (cur) setPanel('bookmarks'); break;
+      case 'changes': if (cur) setPanel('review'); break;
+      case 'text': if (cur) setPanel('text'); break;
+      case 'help': setPanel('help'); break;
+      case 'commands': setPanel('commands'); break;
+      case 'switcher': setPanel('switcher'); break;
+      case 'undo': if (cur) void doUndo(cur.caseId); break;
+      case 'redo': if (cur) void doRedo(cur.caseId); break;
+      case 'back': if (cur) { navBack(cur.caseId); } break;
+      case 'next-review': case 'prev-review': {
+        if (!cur) break;
+        const m = nextMark(cur.caseId, id === 'next-review' ? 1 : -1);
+        if (m) { pushNav(cur.caseId); gotoMark(cur.caseId, m, false); }
+        else store.toast('info', 'Nothing is marked for review in this case.');
+        break;
+      }
+      case 'run-checks': if (cur) { void loadProviders(); void runReview(cur.caseId, 'deterministic', ['ambiguous-symbols', 'duplicate-labels', 'label-whitespace', 'unresolved-anchors']); } break;
+      case 'close-tab': if (cur) void closeTab(cur.caseId); break;
+      case 'zoom-in': if (cur) setZoom(cur.caseId, cur.zoom * 1.1); break;
+      case 'zoom-out': if (cur) setZoom(cur.caseId, cur.zoom / 1.1); break;
+      case 'zoom-reset': if (cur) setZoom(cur.caseId, 1); break;
+      case 'toggle-layout': store.set({ settings: { ...store.state.settings, layout: store.state.settings.layout === 'side' ? 'bottom' : 'side' } }); break;
+    }
+  }, []);
+
+  const commands: Command[] = useMemo(() => [
+    { id: 'open', label: 'Open a file', keys: 'Ctrl+O', run: () => runCommand('open') },
+    { id: 'goto', label: 'Go to a position', keys: 'Ctrl+G', run: () => runCommand('goto'), enabled: !!s },
+    { id: 'search', label: 'Search', keys: 'Ctrl+F', run: () => runCommand('search'), enabled: !!s },
+    { id: 'history', label: 'Show history', keys: 'Ctrl+H', run: () => runCommand('history'), enabled: !!s },
+    { id: 'next-review', label: 'Next place to review', keys: 'F8', run: () => runCommand('next-review'), enabled: !!s },
+    { id: 'prev-review', label: 'Previous place to review', keys: 'Shift+F8', run: () => runCommand('prev-review'), enabled: !!s },
+    { id: 'run-checks', label: 'Run local checks', run: () => runCommand('run-checks'), enabled: !!s },
+    { id: 'undo', label: 'Undo', keys: 'Ctrl+Z', run: () => runCommand('undo'), enabled: !!s },
+    { id: 'redo', label: 'Redo', keys: 'Ctrl+Y', run: () => runCommand('redo'), enabled: !!s },
+    { id: 'export', label: 'Export aligned FASTA…', keys: 'Ctrl+E', run: () => runCommand('export'), enabled: !!s },
+    { id: 'export-original', label: 'Export a copy of the original…', run: () => runCommand('export-original'), enabled: !!s },
+    { id: 'export-report', label: 'Export a change report…', run: () => runCommand('export-report'), enabled: !!s },
+    { id: 'bookmarks', label: 'Bookmarks', keys: 'Ctrl+B', run: () => runCommand('bookmarks'), enabled: !!s },
+    { id: 'changes', label: 'List changes against the original', run: () => runCommand('changes'), enabled: !!s },
+    { id: 'text', label: 'Plain text view', run: () => runCommand('text'), enabled: !!s },
+    { id: 'back', label: 'Back to the previous location', keys: 'Alt+Left', run: () => runCommand('back'), enabled: !!s },
+    { id: 'switcher', label: 'Switch case', run: () => runCommand('switcher') },
+    { id: 'layout', label: 'Move the inspector (side / below)', run: () => runCommand('toggle-layout') },
+    { id: 'help', label: 'Keyboard shortcuts', run: () => runCommand('help') },
+  ], [s, runCommand]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const cur = activeSession(store.state);
+      const mod = e.ctrlKey || e.metaKey;
+      const typing = isTyping(e.target);
+      const key = e.key;
+      if (mod && !e.altKey) {
+        const k = key.toLowerCase();
+        const map: Record<string, string> = { o: 'open', e: 'export', k: 'commands', g: 'goto', f: 'search', h: 'history', b: 'bookmarks', w: 'close-tab' };
+        if (map[k] && !(typing && (k === 'f' || k === 'g' || k === 'b' || k === 'h') && false)) {
+          if (!cur && !['open', 'commands'].includes(map[k] as string)) return;
+          e.preventDefault();
+          runCommand(map[k] as string);
+          return;
+        }
+        if ((k === 'z' || k === 'y') && !typing) {
+          e.preventDefault();
+          runCommand(k === 'y' || e.shiftKey ? 'redo' : 'undo');
+          return;
+        }
+        if (key === '=' || key === '+') { e.preventDefault(); runCommand('zoom-in'); return; }
+        if (key === '-') { e.preventDefault(); runCommand('zoom-out'); return; }
+        if (key === '0') { e.preventDefault(); runCommand('zoom-reset'); return; }
+        if (key === 'Tab' && cur) {
+          e.preventDefault();
+          const tabs = store.state.tabs;
+          const i = tabs.indexOf(cur.caseId);
+          const n = tabs[(i + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length];
+          if (n) switchTab(n);
+          return;
+        }
+      }
+      if (key === 'F8' && cur) { e.preventDefault(); runCommand(e.shiftKey ? 'prev-review' : 'next-review'); return; }
+      if (e.altKey && key === 'ArrowLeft' && cur) { e.preventDefault(); runCommand('back'); return; }
+      if (!cur || typing || !inGrid(e.target) || store.state.panel === 'goto') return;
+      const id = cur.caseId;
+      const rows = cur.summary.records.length;
+      const width = cur.summary.width;
+      const sel = cur.sel;
+      const rowOf = sel ? cur.summary.records.findIndex((r) => r.id === sel.recordId) : 0;
+      const handled = () => e.preventDefault();
+      switch (key) {
+        case 'ArrowLeft': handled(); moveSelection(id, 0, -1, e.shiftKey, mod); break;
+        case 'ArrowRight': handled(); moveSelection(id, 0, 1, e.shiftKey, mod); break;
+        case 'ArrowUp': handled(); if (mod) selectRow(cur, 0); else moveSelection(id, -1, 0, false); break;
+        case 'ArrowDown': handled(); if (mod) selectRow(cur, rows - 1); else moveSelection(id, 1, 0, false); break;
+        case 'PageUp': handled(); moveSelection(id, -8, 0, false); break;
+        case 'PageDown': handled(); moveSelection(id, 8, 0, false); break;
+        case 'Home': handled(); if (mod) { selectRow(cur, 0, 0); } else select(id, cur.summary.records[Math.max(0, rowOf)]?.id ?? '', 0); requestScroll(id, 'reveal'); break;
+        case 'End': handled(); if (mod) { selectRow(cur, rows - 1, width - 1); } else select(id, cur.summary.records[Math.max(0, rowOf)]?.id ?? '', width - 1); requestScroll(id, 'reveal'); break;
+        case 'Enter': case 'F2': handled(); if (!sel) select(id, cur.summary.records[0]?.id ?? '', 0); beginDraft(id, 'overwrite'); break;
+        case 'Insert': handled(); beginDraft(id, 'insert'); break;
+        case 'Delete': case 'Backspace': handled(); beginDraft(id, 'delete'); break;
+        case 'Escape': if (cur.draft) { handled(); cancelDraft(id); } break;
+        default:
+          if (!mod && !e.altKey && key.length === 1 && sel && /[A-Za-z*\-]/.test(key)) {
+            handled();
+            beginDraft(id, 'overwrite');
+            store.patchSession(id, { draft: { ...(store.state.sessions[id]?.draft as NonNullable<Session['draft']>), text: key.toUpperCase() } });
+          }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [runCommand]);
+
+  if (fatal) return <FatalScreen />;
+  const bottom = layout === 'bottom';
+  return (
+    <div className="app" data-testid="app" data-build={info?.buildKind ?? ''} data-columns={columns}>
+      <TopStrip s={s} onCommand={runCommand} />
+      {s ? (
+        <div className={`body${bottom ? ' bottom' : ''}`}>
+          <div className="editor">
+            <SequenceView key={s.caseId} s={s} ready={ready} />
+            {panel === 'history' && <HistoryPanel s={s} />}
+            {panel === 'search' && <SearchPanel s={s} />}
+            {panel === 'bookmarks' && <BookmarksPanel s={s} />}
+            {panel === 'review' && <ReviewPanel s={s} />}
+            {panel === 'text' && <TextView s={s} />}
+            {panel === 'help' && <HelpPanel />}
+          </div>
+          {inspectorOpen && <Inspector s={s} />}
+        </div>
+      ) : (
+        <div className="body">{panel === 'help' ? <HelpPanel /> : null}<EmptyState /></div>
+      )}
+      {panel === 'goto' && s && <GotoDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} onGo={(rec, col) => { pushNav(s.caseId); gotoMark(s.caseId, { recordId: rec, col }, false); setPanel(null); setTimeout(focusGrid, 0); }} />}
+      {panel === 'commands' && <CommandPalette commands={commands} onClose={() => { setPanel(null); focusGrid(); }} />}
+      {panel === 'switcher' && <Switcher onClose={() => setPanel(null)} onOpen={(id) => void openCase(id)} />}
+      {importing && <ImportDialog />}
+      {batch && <BatchDialog />}
+      {exporting && <ExportDialog />}
+      <Toasts />
+    </div>
+  );
+}
+
+function selectRow(cur: Session, row: number, col?: number): void {
+  const rec = cur.summary.records[row];
+  if (!rec) return;
+  select(cur.caseId, rec.id, col ?? cur.sel?.col ?? 0);
+  requestScroll(cur.caseId, 'reveal');
+}

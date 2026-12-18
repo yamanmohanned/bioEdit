@@ -1,0 +1,145 @@
+import { app, BrowserWindow, ipcMain, session, shell as electronShell } from 'electron';
+import type { IpcMainInvokeEvent } from 'electron';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createStudio } from '@seqstudio/application';
+import type { BuildInfo, DialogPort, Faults, Studio } from '@seqstudio/application';
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+export interface ShellOptions {
+  profileDir: string;
+  dialogs: (win: () => BrowserWindow | null) => DialogPort;
+  kind: 'production' | 'test';
+  faults?: Faults | null;
+  devTools?: boolean;
+  width?: number;
+  height?: number;
+}
+
+export interface Shell {
+  studio: Studio;
+  window: () => BrowserWindow | null;
+  /** Network requests that were refused (scheme and host only). */
+  blocked: string[];
+}
+
+function rendererIndex(): string {
+  // dist/src/shell.js -> dist/renderer/index.html
+  return join(here, '..', 'renderer', 'index.html');
+}
+
+/** Start the application services and the window. Shared by the production and the test entry points. */
+export async function startShell(o: ShellOptions): Promise<Shell> {
+  let win: BrowserWindow | null = null;
+  const blocked: string[] = [];
+  const indexUrl = pathToFileURL(rendererIndex()).href;
+
+  const studio = await createStudio({
+    profileDir: o.profileDir,
+    dialogs: o.dialogs(() => win),
+    build: {
+      kind: o.kind,
+      version: app.getVersion(),
+      runtime: { node: process.versions.node, electron: process.versions.electron ?? '', chrome: process.versions.chrome ?? '' },
+    } satisfies BuildInfo,
+    faults: o.faults ?? null,
+  });
+
+  const trusted = (e: IpcMainInvokeEvent): boolean => {
+    const url = e.senderFrame?.url ?? '';
+    return url === indexUrl || url.startsWith(`${indexUrl}#`);
+  };
+
+  ipcMain.handle('studio:invoke', async (e, channel: unknown, payload: unknown) => {
+    if (!trusted(e)) return { ok: false, error: { code: 'BAD_REQUEST', message: 'That request did not come from the application window.' } };
+    return studio.facade.handle(channel, payload);
+  });
+  ipcMain.handle('studio:drop', async (e, path: unknown) => {
+    if (!trusted(e)) return { ok: false, error: { code: 'BAD_REQUEST', message: 'That request did not come from the application window.' } };
+    if (typeof path !== 'string' || path.length === 0) {
+      return { ok: false, error: { code: 'IO_ERROR', message: 'That item cannot be opened.', action: 'Use Open to choose the file.' } };
+    }
+    try {
+      return { ok: true, data: studio.facade.grants.grantOpen(path) };
+    } catch {
+      return { ok: false, error: { code: 'IO_ERROR', message: 'That file cannot be read.', action: 'Choose the file again.' } };
+    }
+  });
+
+  studio.events.on((ev) => {
+    win?.webContents.send('studio:event', { channel: ev.channel, ...ev.payload });
+  });
+
+  const ses = session.defaultSession;
+  // Nothing in the program talks to a network. Anything that is not a local file or an internal scheme is refused.
+  ses.webRequest.onBeforeRequest((details, cb) => {
+    let ok = false;
+    try {
+      const u = new URL(details.url);
+      ok = u.protocol === 'file:' || u.protocol === 'devtools:' || u.protocol === 'data:' || u.protocol === 'blob:' || u.protocol === 'chrome-extension:';
+      if (!ok && blocked.length < 200) blocked.push(`${u.protocol}//${u.host}`);
+    } catch {
+      /* unparsable: refuse */
+    }
+    cb({ cancel: !ok });
+  });
+  ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
+  ses.setPermissionCheckHandler(() => false);
+
+  const create = async (): Promise<void> => {
+    win = new BrowserWindow({
+      width: o.width ?? 1366,
+      height: o.height ?? 768,
+      minWidth: 640,
+      minHeight: 420,
+      show: false,
+      title: 'Sequence Studio',
+      backgroundColor: '#F7F8F6',
+      autoHideMenuBar: true,
+      webPreferences: {
+        preload: join(here, 'preload.cjs'),
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false,
+        webSecurity: true,
+        spellcheck: false,
+        devTools: o.devTools ?? false,
+        webviewTag: false,
+        additionalArguments: [],
+      },
+    });
+    win.setMenuBarVisibility(false);
+    win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    win.webContents.on('will-navigate', (ev, url) => { if (url !== indexUrl) ev.preventDefault(); });
+    win.webContents.on('will-attach-webview', (ev) => ev.preventDefault());
+    win.webContents.on('render-process-gone', () => {
+      // Everything is stored on disk; a reload returns to the last saved revision.
+      void win?.loadFile(rendererIndex());
+    });
+    win.once('ready-to-show', () => win?.show());
+    win.on('closed', () => { win = null; });
+    await win.loadFile(rendererIndex());
+  };
+
+  await create();
+  app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) void create(); });
+  app.on('window-all-closed', () => { app.quit(); });
+  let closing = false;
+  app.on('before-quit', (e) => {
+    if (closing) return;
+    closing = true;
+    e.preventDefault();
+    // Let the page save where the person was (selection, scroll), then release the databases.
+    const flushed = new Promise<void>((resolve) => {
+      const w = win;
+      if (!w || w.isDestroyed()) { resolve(); return; }
+      const timer = setTimeout(resolve, 1500);
+      ipcMain.once('studio:flushed', () => { clearTimeout(timer); resolve(); });
+      w.webContents.send('studio:flush');
+    });
+    void flushed.then(() => studio.close()).finally(() => app.exit(0));
+  });
+  void electronShell;
+  return { studio, window: () => win, blocked };
+}

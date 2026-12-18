@@ -1,0 +1,36 @@
+import { app, dialog, Menu } from 'electron';
+import type { BrowserWindow } from 'electron';
+import { join } from 'node:path';
+import type { DialogPort } from '@seqstudio/application';
+import { startShell } from './shell.js';
+
+const SEQUENCE_FILTERS = [
+  { name: 'Sequence files', extensions: ['fasta', 'fa', 'fna', 'faa', 'fas', 'fsa', 'txt'] },
+  { name: 'All files', extensions: ['*'] },
+];
+
+function dialogs(win: () => BrowserWindow | null): DialogPort {
+  return {
+    async pickOpen(multiple) {
+      const w = win();
+      const r = await (w ? dialog.showOpenDialog(w, { properties: multiple ? ['openFile', 'multiSelections'] : ['openFile'], filters: SEQUENCE_FILTERS }) : dialog.showOpenDialog({ properties: ['openFile'], filters: SEQUENCE_FILTERS }));
+      return r.canceled ? null : r.filePaths;
+    },
+    async pickSave(suggestedName, kind) {
+      const w = win();
+      const filters = kind === 'report' ? [{ name: 'Tab-separated text', extensions: ['tsv'] }] : kind === 'backup' ? [{ name: 'Case backup', extensions: ['ssbackup'] }] : [{ name: 'FASTA', extensions: ['fasta', 'fa'] }];
+      const opts = { defaultPath: join(app.getPath('documents'), suggestedName), filters };
+      const r = await (w ? dialog.showSaveDialog(w, opts) : dialog.showSaveDialog(opts));
+      return r.canceled || !r.filePath ? null : r.filePath;
+    },
+  };
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  void app.whenReady().then(async () => {
+    Menu.setApplicationMenu(null);
+    await startShell({ profileDir: join(app.getPath('userData'), 'studio'), dialogs, kind: 'production' });
+  });
+}

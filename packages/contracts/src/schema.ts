@@ -97,6 +97,7 @@ export const channels = {
     colEnd: int,
   }),
   'case.readout': z.object({ ...caseRef, revision: uuidish, recordId: id, column: int }),
+  'case.locate': z.object({ ...caseRef, revision: uuidish, recordId: id, sequence: int }),
   'case.overview': z.object({ ...caseRef, revision: uuidish, bins: z.number().int().min(1).max(4000) }),
   'edit.preview': z.object({ ...edit, operation: operationSchema }),
   'edit.commit': z.object({ ...edit, requestId: uuidish, previewId: uuidish, reason: z.string().max(500).optional() }),

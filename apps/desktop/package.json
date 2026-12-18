@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "main": "./dist/main.js",
+  "main": "./dist/src/main.js",
   "description": "Sequence Studio desktop shell",
   "scripts": {
     "build": "tsc -b"

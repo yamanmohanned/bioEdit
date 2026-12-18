@@ -81,6 +81,17 @@ export class ViewService {
     };
   }
 
+  /** Column that holds a zero-based position of a record's own sequence. */
+  locate(caseId: string, revision: string, recordId: string, sequence: number): { column: number } {
+    const oc = this.cases.load(caseId);
+    const state = this.cases.stateOf(oc, revision === 'head' ? oc.history.head : revision);
+    const rec = state.records.find((r) => r.id === recordId);
+    if (!rec) throw new AppFailure('UNKNOWN_RECORD', 'That record does not exist.');
+    const column = sequenceToColumn(rec.row, this.cases.rowIndex(oc, rec.id, rec.row), sequence);
+    if (column < 0) throw new AppFailure('OUT_OF_RANGE', 'That position is outside this sequence.');
+    return { column };
+  }
+
   overview(caseId: string, revision: string, bins: number): OverviewData {
     const oc = this.cases.load(caseId);
     const rev = revision === 'head' ? oc.history.head : revision;
@@ -237,4 +248,3 @@ export class ViewService {
     return this.verifySource(caseId);
   }
 }
-void sequenceToColumn;

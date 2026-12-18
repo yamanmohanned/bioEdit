@@ -25,6 +25,15 @@ const DOMAIN_ACTIONS: Partial<Record<string, string>> = {
   NOOP: 'Nothing to do.',
 };
 
+/**
+ * Test builds may observe unexpected errors (name and stack only, never shown to the person). Production leaves this unset,
+ * so nothing is logged and nothing that could carry a path or sequence text leaves the function.
+ */
+let internalErrorSink: ((e: unknown) => void) | null = null;
+export function setInternalErrorSink(fn: ((e: unknown) => void) | null): void {
+  internalErrorSink = fn;
+}
+
 export function toAppError(e: unknown): AppError {
   if (e instanceof AppFailure) {
     return { code: e.code, message: e.message, ...(e.action ? { action: e.action } : {}), ...(e.detail ? { detail: e.detail } : {}) };
@@ -53,5 +62,6 @@ export function toAppError(e: unknown): AppError {
     return { code, message: e.message, ...(e.action ? { action: e.action } : {}) };
   }
   // Never echo unknown error text: it can carry paths or sequence content.
+  internalErrorSink?.(e);
   return { code: 'INTERNAL', message: 'Something went wrong inside the application. Your case was not changed.', action: 'Try again. If it repeats, restart the application.' };
 }
