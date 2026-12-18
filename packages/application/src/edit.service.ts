@@ -2,10 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sha256 } from '@seqstudio/adapters';
 import { CHECKPOINT_EVERY } from '@seqstudio/adapters';
 import {
-  DomainError, compareStates, mapAnchors, planOperation, type Operation, type Plan, type RevisionNode,
+  DomainError, compareStates, mapAnchors, planOperation, type Operation, type Patch, type Plan, type RevisionNode, type SpanEdit,
 } from '@seqstudio/domain';
 import type {
-  CommitResult, ComparisonView, HistoryEntry, OperationInput, PreviewResult,
+  CommitResult, ComparisonView, DirtyRegion, HistoryEntry, OperationInput, PreviewResult,
 } from '@seqstudio/contracts';
 import { CaseManager, contentDigest, type OpenCase } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
@@ -24,6 +24,28 @@ const MAX_PREVIEWS = 64;
 const PREVIEW_TTL_MS = 10 * 60 * 1000;
 const MAX_COMPARE_EDITS = 5000;
 
+/**
+ * Which displayed columns a change can have altered. A change of length moves everything behind it, so its range runs to the
+ * end of the row. Forward and inverse patches share their first changed column, so Undo and Redo use the same answer.
+ */
+export function dirtyOf(patches: readonly Patch[]): DirtyRegion {
+  const out: DirtyRegion = { all: false, records: [] };
+  for (const p of patches) {
+    if (p.t === 'order') {
+      out.all = true;
+    } else if (p.t === 'row') {
+      const same = p.removed.length === p.inserted.length;
+      out.records.push({ recordId: p.recordId, start: p.start, end: same ? p.start + p.removed.length : null });
+    } else if (p.t === 'spans' && p.edits.length > 0) {
+      const first = p.edits[0] as SpanEdit;
+      const last = p.edits[p.edits.length - 1] as SpanEdit;
+      const same = p.edits.every((e) => e.removed.length === e.inserted.length);
+      out.records.push({ recordId: p.recordId, start: first.at, end: same ? last.at + last.removed.length : null });
+    }
+  }
+  return out;
+}
+
 export function planHash(plan: Pick<Plan, 'patches' | 'seqEdits'>): string {
   return sha256(JSON.stringify([plan.patches, plan.seqEdits]));
 }
@@ -39,7 +61,7 @@ export class EditService {
     @Inject(EVENTS) private readonly events: EventBus,
   ) {}
 
-  private requireHead(oc: OpenCase, baseRevision: string): void {
+  requireHead(oc: OpenCase, baseRevision: string): void {
     if (oc.history.head !== baseRevision) {
       throw new AppFailure(
         'STALE_REVISION',
@@ -106,7 +128,7 @@ export class EditService {
     const state = oc.history.state;
     const touched = new Set<string>();
     for (const p of node.patches) {
-      if (p.t === 'row' || p.t === 'header') touched.add(p.recordId);
+      if (p.t === 'row' || p.t === 'spans' || p.t === 'header') touched.add(p.recordId);
     }
     const changedRecords = state.records
       .filter((r) => touched.has(r.id))
@@ -115,7 +137,7 @@ export class EditService {
     return {
       revision: oc.history.head, revisionNumber: oc.store.numberOf(oc.history.head), summary: node.summary,
       effects: this.cases.effectViews(oc, state, node.effects), canUndo: oc.history.canUndo, canRedo: oc.history.canRedo,
-      width: state.width, replayed, changedRecords,
+      width: state.width, replayed, changedRecords, dirty: dirtyOf(node.patches),
       ...(orderPatch && orderPatch.t === 'order' ? { order: [...orderPatch.after] } : {}),
       saveStatus,
     };
@@ -184,7 +206,7 @@ export class EditService {
    */
   commitPlan(args: {
     caseId: string; baseRevision: string; plan: Plan; author: 'human' | 'review'; reason?: string | undefined;
-    requestId: string; requestHash: string; extra: (revisionId: string) => void; result: () => unknown;
+    requestId: string; requestHash: string; extra: (revisionId: string) => void; result?: (() => unknown) | undefined;
   }): CommitResult {
     const oc = this.cases.load(args.caseId);
     this.requireHead(oc, args.baseRevision);
@@ -193,7 +215,7 @@ export class EditService {
     });
     const res = this.guarded(built.rollback, () => {
       let out!: CommitResult;
-      this.persistNode(oc, built, args.baseRevision, { id: args.requestId, hash: args.requestHash, result: args.result }, () => {
+      this.persistNode(oc, built, args.baseRevision, { id: args.requestId, hash: args.requestHash, result: args.result ?? (() => out) }, () => {
         out = this.resultOf(oc, built.node, false);
         args.extra(built.node.id);
       });

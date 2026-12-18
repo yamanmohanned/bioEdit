@@ -3,11 +3,13 @@ import { Global, Module, type DynamicModule, type OnModuleDestroy, Inject, Injec
 import { NestFactory } from '@nestjs/core';
 import { randomUUID } from 'node:crypto';
 import { ProfilePaths, type WriteOps } from '@seqstudio/adapters';
+import { BulkService } from './bulk.service.js';
 import { CaseManager } from './case-manager.service.js';
 import { EditService } from './edit.service.js';
 import { ExportService, WRITE_OPS } from './export.service.js';
 import { GrantService } from './grants.service.js';
 import { ImportService } from './import.service.js';
+import { MarksService } from './marks.service.js';
 import { ReviewService } from './review.service.js';
 import type { ReviewProvider } from './review/provider.js';
 import { StudioFacade } from './rpc.js';
@@ -67,7 +69,7 @@ class CoreModule {
 
 @Module({ providers: [ImportService], exports: [ImportService] })
 class ImportModule {}
-@Module({ providers: [EditService], exports: [EditService] })
+@Module({ providers: [EditService, BulkService, MarksService], exports: [EditService, BulkService, MarksService] })
 class EditingModule {}
 @Module({ providers: [ExportService], exports: [ExportService] })
 class ExportModule {}

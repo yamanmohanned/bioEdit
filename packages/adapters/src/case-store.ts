@@ -4,7 +4,7 @@ import type { ImportIssue, ViewStateInput } from '@seqstudio/contracts';
 import { makeState, type AlphabetKind, type CaseState, type Effect, type Patch, type RevisionNode, type SeqEdit } from '@seqstudio/domain';
 import { Db, migrate, type Migration } from './sqlite.js';
 
-export const CASE_SCHEMA_VERSION = 1;
+export const CASE_SCHEMA_VERSION = 2;
 
 const MIGRATIONS: Migration[] = [
   {
@@ -49,6 +49,20 @@ CREATE INDEX idx_revision_parent ON revision(parent_id);
 CREATE INDEX idx_item_run ON review_item(run_id);
 `,
   },
+  {
+    version: 2,
+    // Protected ranges are stored as the column boundaries they had in the revision they were drawn on. They are carried to
+    // any other revision by walking the operation log, so undo and redo never lose them. Gap runs removed to make an
+    // unaligned copy are kept as inherited events, so the copy's deletion marks can show where they were.
+    sql: `
+CREATE TABLE protection(
+  id TEXT PRIMARY KEY, record_id TEXT NOT NULL, start_col INTEGER NOT NULL, end_col INTEGER NOT NULL,
+  level TEXT NOT NULL CHECK(level IN ('lock','caution')), created_revision TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE inherited_event(
+  id TEXT PRIMARY KEY, record_id TEXT NOT NULL, boundary INTEGER NOT NULL, gaps INTEGER NOT NULL,
+  parent_case_id TEXT NOT NULL, parent_revision TEXT NOT NULL, parent_start INTEGER NOT NULL, parent_end INTEGER NOT NULL);
+`,
+  },
 ];
 
 export interface CaseMeta {
@@ -80,6 +94,34 @@ export interface NewCase {
   source: SourceInfo;
   originalHeaders: { id: string; header: string }[];
   now: string;
+  /** Present when the case is an unaligned copy of another case. */
+  derivation?: {
+    parentCaseId: string;
+    parentRevision: string;
+    kind: 'ungapped-copy';
+    events: InheritedRow[];
+  } | undefined;
+}
+
+export interface InheritedRow {
+  id: string;
+  recordId: string;
+  boundary: number;
+  gaps: number;
+  parentCaseId: string;
+  parentRevision: string;
+  parentStart: number;
+  parentEnd: number;
+}
+
+export interface ProtectionRow {
+  id: string;
+  recordId: string;
+  start: number;
+  end: number;
+  level: 'lock' | 'caution';
+  createdRevision: string;
+  createdAt: string;
 }
 
 interface RevRow {
@@ -124,6 +166,16 @@ export class CaseStore {
       );
       db.run('INSERT INTO checkpoint(revision_id,state_json) VALUES(?,?)', c.rootRevisionId, stateToJson(c.rootState));
       db.run('INSERT INTO case_head(id,revision_id,updated_at) VALUES(1,?,?)', c.rootRevisionId, c.now);
+      if (c.derivation) {
+        const d = c.derivation;
+        db.run("INSERT INTO meta(key,value) VALUES('parent_case_id',?),('parent_revision',?),('derivation',?)", d.parentCaseId, d.parentRevision, d.kind);
+        for (const e of d.events) {
+          db.run(
+            'INSERT INTO inherited_event(id,record_id,boundary,gaps,parent_case_id,parent_revision,parent_start,parent_end) VALUES(?,?,?,?,?,?,?,?)',
+            e.id, e.recordId, e.boundary, e.gaps, e.parentCaseId, e.parentRevision, e.parentStart, e.parentEnd,
+          );
+        }
+      }
     });
     return store;
   }
@@ -144,6 +196,45 @@ export class CaseStore {
     const m = new Map(this.db.all<{ key: string; value: string }>('SELECT key,value FROM meta').map((r) => [r.key, r.value]));
     return { caseId: m.get('case_id') ?? '', alias: m.get('alias') ?? '', createdAt: m.get('created_at') ?? '' };
   }
+  /** Where an unaligned copy came from, or null for a case made by importing a file. */
+  derivation(): { parentCaseId: string; parentRevision: string; kind: string } | null {
+    const m = new Map(this.db.all<{ key: string; value: string }>('SELECT key,value FROM meta').map((r) => [r.key, r.value]));
+    const p = m.get('parent_case_id');
+    return p ? { parentCaseId: p, parentRevision: m.get('parent_revision') ?? '', kind: m.get('derivation') ?? '' } : null;
+  }
+  inheritedEvents(): InheritedRow[] {
+    return this.db
+      .all<{ id: string; record_id: string; boundary: number; gaps: number; parent_case_id: string; parent_revision: string; parent_start: number; parent_end: number }>(
+        'SELECT * FROM inherited_event ORDER BY record_id, boundary, id',
+      )
+      .map((r) => ({
+        id: r.id, recordId: r.record_id, boundary: Number(r.boundary), gaps: Number(r.gaps), parentCaseId: r.parent_case_id,
+        parentRevision: r.parent_revision, parentStart: Number(r.parent_start), parentEnd: Number(r.parent_end),
+      }));
+  }
+
+  protections(): ProtectionRow[] {
+    return this.db
+      .all<{ id: string; record_id: string; start_col: number; end_col: number; level: 'lock' | 'caution'; created_revision: string; created_at: string }>(
+        'SELECT * FROM protection ORDER BY created_at, id',
+      )
+      .map((r) => ({
+        id: r.id, recordId: r.record_id, start: Number(r.start_col), end: Number(r.end_col), level: r.level,
+        createdRevision: r.created_revision, createdAt: r.created_at,
+      }));
+  }
+  addProtection(p: ProtectionRow): void {
+    this.db.run(
+      'INSERT INTO protection(id,record_id,start_col,end_col,level,created_revision,created_at) VALUES(?,?,?,?,?,?,?)',
+      p.id, p.recordId, p.start, p.end, p.level, p.createdRevision, p.createdAt,
+    );
+  }
+  removeProtection(id: string): boolean {
+    const before = this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM protection WHERE id=?', id);
+    this.db.run('DELETE FROM protection WHERE id=?', id);
+    return Number(before?.n ?? 0) > 0;
+  }
+
   setAlias(alias: string): void {
     this.db.run("UPDATE meta SET value=? WHERE key='alias'", alias);
   }
