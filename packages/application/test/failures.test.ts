@@ -104,7 +104,7 @@ describe('F02 export is atomic, verified and refuses to overwrite or alias the o
 
   it('protects the original through a symlink, a hard link and the private store', async () => {
     h = await startHarness();
-    const { caseId, summary } = await importText(h, 'orig.fasta', '>a\nACGU\n', { aligned: false, alphabet: 'rna' });
+    const { caseId } = await importText(h, 'orig.fasta', '>a\nACGU\n', { aligned: false, alphabet: 'rna' });
     const orig = join(h.work, 'orig.fasta');
     const before = readFileSync(orig);
     const sym = join(h.work, 'link-sym.fasta');
@@ -116,7 +116,6 @@ describe('F02 export is atomic, verified and refuses to overwrite or alias the o
       expect(r.ok, dest).toBe(false);
     }
     expect(readFileSync(orig).equals(before)).toBe(true);
-    void summary;
   });
 
   it('exports an older revision exactly as it was, and the destination is checked for identity before replacing it', async () => {

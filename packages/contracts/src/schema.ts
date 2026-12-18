@@ -5,7 +5,6 @@ export const CONTRACT_VERSION = '1.0.0';
 const id = z.string().min(1).max(80);
 const uuidish = z.string().min(1).max(80).regex(/^[A-Za-z0-9._:-]+$/);
 const int = z.number().int().min(0).max(2_000_000_000);
-const text = z.string().max(1_000_000);
 const alphabet = z.enum(['dna', 'rna', 'protein', 'unknown']);
 
 export const operationSchema = z.discriminatedUnion('kind', [
@@ -62,6 +61,18 @@ const viewState = z.object({
   referenceId: id.nullable().optional(),
   dimMatching: z.boolean().optional(),
   filters: z.array(z.string().max(40)).max(10).optional(),
+  /**
+   * An unfinished edit. It is never a revision: it is kept beside the view so that a restart or a crash returns the
+   * person to what they were typing. An invalid draft is dropped instead of failing the whole save.
+   */
+  draft: z.object({
+    mode: z.enum(['overwrite', 'insert', 'delete', 'gaps', 'slide', 'rename']),
+    text: z.string().max(100_000),
+    strategy: z.enum(['consume-gaps', 'add-columns', 'leave-gaps', 'remove-columns', '']),
+    count: z.number().finite().min(-1_000_000).max(1_000_000),
+    header: z.string().max(4000),
+    delta: z.number().finite().min(-2_000_000).max(2_000_000),
+  }).nullable().optional().catch(null),
 });
 export type ViewStateInput = z.infer<typeof viewState>;
 
@@ -72,6 +83,7 @@ const edit = { ...caseRef, baseRevision: uuidish };
 export const channels = {
   'app.info': z.object({}),
   'files.pickOpen': z.object({ multiple: z.boolean().optional() }),
+  'files.takeLaunch': z.object({}),
   'files.pickSave': z.object({ suggestedName: z.string().max(200), kind: z.enum(['fasta', 'report', 'backup', 'case']) }),
   'cases.list': z.object({}),
   'cases.open': z.object({ ...caseRef }),

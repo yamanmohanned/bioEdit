@@ -3,7 +3,7 @@
  * Expected values come from the fixture file read by an independent parser (parseFastaForTest), never from the app.
  */
 import { expect } from '@playwright/test';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import { clickCell, cleanup, fixture, invoke, launch, makeWork, openAligned, parseFastaForTest, root, settled, writeText } from './launch.js';

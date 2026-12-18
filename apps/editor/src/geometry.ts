@@ -97,7 +97,6 @@ export function scrollToCenter(
   m: Metrics, vp: Viewport, row: number, col: number, rows: number, cols: number,
 ): { scrollLeft: number; scrollTop: number } {
   const scrollLeft = col * m.cellW + m.cellW / 2 - vp.width / 2;
-  const scrollTop = Math.min(vp.scrollTop, row * m.cellH);
   const base = scrollToReveal(m, { ...vp, scrollLeft, scrollTop: vp.scrollTop }, row, col, rows, cols, 0);
   return { scrollLeft: base.scrollLeft, scrollTop: base.scrollTop };
 }

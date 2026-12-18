@@ -307,7 +307,7 @@ export class ReviewService {
     return it;
   }
 
-  private operationFor(oc: OpenCase, it: ItemRow, res: Resolved, modified?: OperationInput): OperationInput {
+  private operationFor(it: ItemRow, res: Resolved, modified?: OperationInput): OperationInput {
     if (modified) return modified;
     if (it.action !== 'propose' || !res.proposal) {
       throw new AppFailure('BAD_REQUEST', 'This finding only points out something to look at. There is nothing to accept.', 'Use Mark resolved, or Decide later.');
@@ -330,7 +330,7 @@ export class ReviewService {
     if (res.stale) {
       throw new AppFailure('REVIEW_STALE', 'The content this was prepared for has changed, so it cannot be applied.', 'Reject it or decide later, then run the check again.');
     }
-    const op = this.operationFor(oc, it, res, r.modified);
+    const op = this.operationFor(it, res, r.modified);
     if (r.modified && (r.modified as { recordId?: string }).recordId !== it.record_id) {
       throw new AppFailure('BAD_REQUEST', 'A changed suggestion has to stay on the same record.');
     }
@@ -399,7 +399,7 @@ export class ReviewService {
     if (view && view.conflictWith.length > 0) {
       throw new AppFailure('REVIEW_CONFLICT', 'Another suggestion overlaps this one. Nothing is applied automatically.', 'Reject or defer one of them first.');
     }
-    const op = this.operationFor(oc, it, res, r.modified);
+    const op = this.operationFor(it, res, r.modified);
     if (r.decision === 'modify' && (op as { recordId?: string }).recordId !== it.record_id) {
       throw new AppFailure('BAD_REQUEST', 'A changed suggestion has to stay on the same record.');
     }

@@ -1,6 +1,7 @@
-import { app, BrowserWindow, ipcMain, session, shell as electronShell } from 'electron';
+import { app, BrowserWindow, ipcMain, session } from 'electron';
 import type { IpcMainInvokeEvent } from 'electron';
-import { dirname, join } from 'node:path';
+import { statSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStudio } from '@seqstudio/application';
 import type { BuildInfo, DialogPort, Faults, ReviewProvider, Studio } from '@seqstudio/application';
@@ -33,7 +34,25 @@ export interface ShellOptions {
   height?: number;
 }
 
+/** Files named on the command line (a double click on an associated file, or Open with). Switches and folders are ignored. */
+export function launchPaths(argv: readonly string[], workingDir: string = process.cwd()): string[] {
+  const skip = process.defaultApp ? 2 : 1;
+  const out: string[] = [];
+  for (const a of argv.slice(skip)) {
+    if (a.startsWith('-') || a.length === 0) continue;
+    const p = isAbsolute(a) ? a : resolve(workingDir, a);
+    try {
+      if (statSync(p).isFile()) out.push(p);
+    } catch {
+      /* not a file: ignore */
+    }
+  }
+  return out;
+}
+
 export interface Shell {
+  /** Offer files to the window: they appear as an import preview. Used for the start-up arguments and a second start. */
+  openPaths(paths: string[]): void;
   studio: Studio;
   window: () => BrowserWindow | null;
   /** Network requests that were refused (scheme and host only). */
@@ -161,6 +180,13 @@ export async function startShell(o: ShellOptions): Promise<Shell> {
     });
     void flushed.then(() => studio.close()).finally(() => app.exit(0));
   });
-  void electronShell;
-  return { studio, window: () => win, blocked };
+  const openPaths = (paths: string[]): void => {
+    if (studio.facade.grants.queueLaunchPaths(paths) === 0) return;
+    if (win && !win.isDestroyed()) {
+      if (win.isMinimized()) win.restore();
+      win.focus();
+      win.webContents.send('studio:event', { channel: 'launch.files' });
+    }
+  };
+  return { openPaths, studio, window: () => win, blocked };
 }

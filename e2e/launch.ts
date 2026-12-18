@@ -33,9 +33,10 @@ export function fixture(name: string): string {
   return readFileSync(join(root, 'fixtures', name), 'utf8');
 }
 
-export async function launch(opts: { profile: string; work: string; width?: number; height?: number; scale?: number; env?: Record<string, string>; netlog?: string }): Promise<Session> {
+export async function launch(opts: { profile: string; work: string; width?: number; height?: number; scale?: number; env?: Record<string, string>; netlog?: string; extraArgs?: string[] }): Promise<Session> {
   const args = [join(root, 'apps/desktop/dist/e2e/e2e-main.js'), '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'];
   if (opts.scale && opts.scale !== 1) args.push(`--force-device-scale-factor=${opts.scale}`);
+  if (opts.extraArgs) args.unshift(...opts.extraArgs);
   if (opts.netlog) args.push(`--log-net-log=${opts.netlog}`, '--net-log-capture-mode=Everything');
   const app = await electron.launch({
     executablePath: electronPath,

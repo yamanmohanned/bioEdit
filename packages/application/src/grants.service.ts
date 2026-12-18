@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { statSync } from 'node:fs';
 import { basename } from 'node:path';
-import type { FileGrant, PickOpenResult, PickSaveResult } from '@seqstudio/contracts';
+import type { FileGrant, LaunchFiles, PickOpenResult, PickSaveResult } from '@seqstudio/contracts';
 import { DIALOGS, IDS, type DialogPort, type IdSource } from './tokens.js';
 import { AppFailure } from './errors.js';
 
@@ -47,6 +47,26 @@ export class GrantService {
   }
   grantSave(path: string): FileGrant {
     return this.remember(path, 'save');
+  }
+
+  private launch: FileGrant[] = [];
+  /** Remember files the program was started with. Paths that cannot be read are skipped. */
+  queueLaunchPaths(paths: string[]): number {
+    let queued = 0;
+    for (const p of paths.slice(0, 20)) {
+      try {
+        this.launch.push(this.grantOpen(p));
+        queued++;
+      } catch {
+        /* an argument that is not a readable file is ignored */
+      }
+    }
+    return queued;
+  }
+  takeLaunch(): LaunchFiles {
+    const grants = this.launch;
+    this.launch = [];
+    return { grants };
   }
 
   async pickOpen(multiple: boolean): Promise<PickOpenResult> {

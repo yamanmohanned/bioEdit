@@ -352,7 +352,7 @@ export function Switcher({ onClose, onOpen }: { onClose: () => void; onOpen: (ca
   const cases = useStore((x) => x.cases);
   const privacy = useStore((x) => x.settings.privacy);
   const [q, setQ] = useState('');
-  const list = cases.filter((c) => privacy || true).filter((c) => c.alias.toLowerCase().includes(q.toLowerCase()));
+  const list = cases.filter((c) => c.alias.toLowerCase().includes(q.toLowerCase()));
   return (
     <Modal title="Cases" onClose={onClose} testid="switcher">
       <input data-autofocus type="search" style={{ width: '100%' }} aria-label="Find a case" value={q} onChange={(e) => setQ(e.target.value)} />

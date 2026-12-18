@@ -10,18 +10,21 @@
   "description": "Sequence Studio - offline desktop editor for reviewing sequence records",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "typecheck": "tsc -b && tsc -p apps/editor --noEmit",
+    "typecheck": "tsc -b && tsc -p apps/editor --noEmit && tsc -p tsconfig.tests.json",
     "test": "vitest run",
-    "start": "electron apps/desktop/dist/src/main.js"
+    "test:e2e": "vitest run -c vitest.e2e.config.ts",
+    "bench": "vitest run -c vitest.bench.config.ts && node scripts/bench-report.mjs",
+    "start": "electron apps/desktop/dist/src/main.js",
+    "lint": "node scripts/lint.mjs",
+    "package": "node scripts/package.mjs",
+    "verify:package": "node scripts/verify-package.mjs && vitest run -c vitest.package.config.ts",
+    "check": "pnpm lint && pnpm typecheck && vitest run"
   },
   "devDependencies": {
-    "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.1",
     "@types/node": "^22.20.8",
-    "eslint": "10.17.0",
     "playwright-core": "1.66.1",
     "typescript": "7.1.2",
-    "typescript-eslint": "8.76.0",
     "vitest": "5.1.2"
   }
 }

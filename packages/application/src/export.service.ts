@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 import {
   CaseStore, Db, ExportError, SourceStore, parseFasta, serializeFasta, sha256, writeAtomic, type WriteOps,
 } from '@seqstudio/adapters';
-import { statesEqual, ungap, type CaseState } from '@seqstudio/domain';
+import { History, ungap, type CaseState } from '@seqstudio/domain';
 import type { BackupResult, ExportCheck, ExportResult } from '@seqstudio/contracts';
 import { CaseManager, contentDigest } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
@@ -207,7 +207,6 @@ export class ExportService {
         const head = store.head();
         // Rebuild the head from the recorded operations and compare with the recorded digest.
         const root = store.rootState();
-        const { History } = importDomain();
         const h = History.rebuild(root, nodes, head);
         if (contentDigest(h.state) !== store.digestOf(head)) return fail('The recorded history does not reproduce the saved content.');
         return { ok: true, caseId: meta.caseId, alias: meta.alias, revisions: nodes.length, workPath: work };
@@ -256,9 +255,3 @@ export class ExportService {
     }
   }
 }
-
-import * as domain from '@seqstudio/domain';
-function importDomain(): typeof domain {
-  return domain;
-}
-void statesEqual;

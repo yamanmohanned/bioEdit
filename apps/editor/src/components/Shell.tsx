@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  closeTab, doRedo, doUndo, openCase, pickAndPreview, previewGrants, setPanel, setReference, store, switchTab, updateSettings, useStore,
+  closeTab, doRedo, doUndo, openCase, locateOriginal, pickAndPreview, previewGrants, restoreBackup, setPanel, setReference, store, switchTab, updateSettings, useStore,
 } from '../store';
 import type { Session, Settings } from '../store';
 import { bridge } from '../api';
@@ -161,13 +161,17 @@ export function EmptyState() {
         <div className="row">
           <button type="button" className="primary" onClick={() => void pickAndPreview()} disabled={loading} data-testid="empty-open">Open files…</button>
           <span className="sub">or drop files here</span>
+          <button type="button" onClick={() => void restoreBackup()} disabled={loading} data-testid="empty-restore">Restore a backup…</button>
         </div>
         {cases.length > 0 && (
           <>
             <h2 style={{ fontSize: '.9rem', margin: '1.1rem 0 0', color: 'var(--faint)' }}>Recent cases</h2>
             <ul className="recent" data-testid="recent-list">
               {cases.map((c, i) => (
-                <li key={c.caseId}><CaseRow c={c} index={i} privacy={privacy} onOpen={openIt} /></li>
+                <li key={c.caseId}>
+                  <CaseRow c={c} index={i} privacy={privacy} onOpen={openIt} />
+                  {c.status === 'source-missing' && <button type="button" className="locate" onClick={() => void locateOriginal(c.caseId)} data-testid="locate-original">Locate the original file…</button>}
+                </li>
               ))}
             </ul>
           </>

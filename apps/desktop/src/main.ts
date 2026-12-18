@@ -2,10 +2,11 @@ import { app, dialog, Menu } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { join } from 'node:path';
 import type { DialogPort } from '@seqstudio/application';
-import { hardenChromium, startShell } from './shell.js';
+import { hardenChromium, launchPaths, startShell } from './shell.js';
 
 const SEQUENCE_FILTERS = [
   { name: 'Sequence files', extensions: ['fasta', 'fa', 'fna', 'faa', 'fas', 'fsa', 'txt'] },
+  { name: 'Case backup', extensions: ['ssbackup'] },
   { name: 'All files', extensions: ['*'] },
 ];
 
@@ -33,6 +34,8 @@ if (!app.requestSingleInstanceLock()) {
 } else {
   void app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
-    await startShell({ profileDir: join(app.getPath('userData'), 'studio'), dialogs, kind: 'production' });
+    const shell = await startShell({ profileDir: join(app.getPath('userData'), 'studio'), dialogs, kind: 'production' });
+    shell.openPaths(launchPaths(process.argv));
+    app.on('second-instance', (_e, argv, workingDir) => shell.openPaths(launchPaths(argv, workingDir)));
   });
 }

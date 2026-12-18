@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { createReadStream, existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { sha256 } from '@seqstudio/adapters';
 import { isAmbiguousSymbol, describeColumn, readoutText, referenceDifferences, searchState, sequenceToColumn } from '@seqstudio/domain';
 import type {
@@ -13,7 +13,6 @@ import { CLOCK, IDS, type Clock, type IdSource } from './tokens.js';
 
 const MAX_WINDOW_ROWS = 600;
 const MAX_WINDOW_COLS = 8000;
-void createReadStream;
 
 @Injectable()
 export class ViewService {

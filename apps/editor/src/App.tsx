@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   activeSession, beginDraft, cancelDraft, closeTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, pushNav,
-  openCase, requestScroll, select, setPanel, setZoom, store, switchTab, useStore, loadProviders, runReview, pickAndPreview,
+  backupCase, locateOriginal, openCase, togglePinCase, requestScroll, restoreBackup, select, setPanel, setZoom, store, switchTab, useStore, loadProviders, pickAndPreview,
 } from './store';
 import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
@@ -32,6 +32,7 @@ export function App() {
   const batch = useStore((x) => x.batch);
   const exporting = useStore((x) => x.exporting);
   const keymap = useStore((x) => x.settings.keymap);
+  const casePinned = useStore((x) => x.cases.find((c) => c.caseId === x.active)?.pinned ?? false);
   const bindings = useMemo(() => effectiveBindings(keymap), [keymap]);
   const lookupRef = useRef(lookup(keymap));
   lookupRef.current = lookup(keymap);
@@ -78,6 +79,10 @@ export function App() {
         break;
       }
       case 'run-checks': if (cur) { void loadProviders(); setPanel('checks'); } break;
+      case 'pin-case': if (cur) void togglePinCase(cur.caseId); break;
+      case 'locate-original': if (cur) void locateOriginal(cur.caseId); break;
+      case 'backup-create': if (cur) void backupCase(); break;
+      case 'backup-restore': void restoreBackup(); break;
       case 'close-tab': if (cur) void closeTab(cur.caseId); break;
       case 'zoom-in': if (cur) setZoom(cur.caseId, cur.zoom * 1.1); break;
       case 'zoom-out': if (cur) setZoom(cur.caseId, cur.zoom / 1.1); break;
@@ -99,6 +104,10 @@ export function App() {
     { id: 'export-original', label: 'Export a copy of the original…', run: () => runCommand('export-original'), enabled: !!s },
     { id: 'export-report', label: 'Export a change report (no symbols, no record names)…', run: () => runCommand('export-report'), enabled: !!s },
     { id: 'export-report-full', label: 'Export a change report including symbols and record names…', run: () => runCommand('export-report-full'), enabled: !!s },
+    { id: 'pin-case', label: casePinned ? 'Unpin this case' : 'Pin this case to the top of the list', run: () => runCommand('pin-case'), enabled: !!s },
+    { id: 'locate-original', label: 'Locate the original file…', run: () => runCommand('locate-original'), enabled: !!s && !s.summary.source.verified },
+    { id: 'backup-create', label: 'Save a backup of this case…', run: () => runCommand('backup-create'), enabled: !!s },
+    { id: 'backup-restore', label: 'Restore a case from a backup…', run: () => runCommand('backup-restore') },
     { id: 'bookmarks', label: 'Bookmarks', run: () => runCommand('bookmarks'), enabled: !!s },
     { id: 'changes', label: 'List changes against the original', run: () => runCommand('changes'), enabled: !!s },
     { id: 'text', label: 'Plain text view', run: () => runCommand('text'), enabled: !!s },
@@ -109,7 +118,7 @@ export function App() {
     { id: 'zoom-out', label: 'Zoom out', run: () => runCommand('zoom-out'), enabled: !!s },
     { id: 'zoom-reset', label: 'Zoom to 100%', run: () => runCommand('zoom-reset'), enabled: !!s },
     { id: 'help', label: 'Keyboard shortcuts', run: () => runCommand('help') },
-  ].map((c) => ({ ...c, keys: bindings[c.id] })), [s, runCommand, bindings]);
+  ].map((c) => ({ ...c, keys: bindings[c.id] })), [s, runCommand, bindings, casePinned]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

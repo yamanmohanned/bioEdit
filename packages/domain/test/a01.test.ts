@@ -7,7 +7,6 @@ import {
   describeColumn,
   planOperation,
   readoutText,
-  statesEqual,
   ungap,
   DomainError,
 } from '@seqstudio/domain';

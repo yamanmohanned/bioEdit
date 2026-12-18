@@ -283,7 +283,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
         </div>
       ) : null}
       <div className="editor-main">
-        <Gutter s={s} m={m} top={vpPos.top} height={size.h} first={v.r0} last={v.r1} width={gutterWidth} />
+        <Gutter s={s} m={m} top={vpPos.top} first={v.r0} last={v.r1} width={gutterWidth} />
         <div className="canvas-col">
           <div className="ruler" aria-hidden="true"><canvas ref={rulerCv} /></div>
           <div
@@ -327,7 +327,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   );
 }
 
-function Gutter({ s, m, top, height, first, last, width }: { s: Session; m: { cellH: number }; top: number; height: number; first: number; last: number; width: number }) {
+function Gutter({ s, m, top, first, last, width }: { s: Session; m: { cellH: number }; top: number; first: number; last: number; width: number }) {
   const items = [];
   for (let r = Math.max(0, first - 1); r < Math.min(s.summary.records.length, last + 1); r++) {
     const rec = s.summary.records[r];
@@ -351,7 +351,6 @@ function Gutter({ s, m, top, height, first, last, width }: { s: Session; m: { ce
       </button>,
     );
   }
-  void height;
   return (
     <div className="gutter" style={{ width }} data-testid="gutter">
       <div className="gh"><span>Records · {s.summary.records.length}</span><span>length</span></div>

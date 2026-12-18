@@ -82,7 +82,7 @@ export async function startHarness(opts: { profile?: string; work?: string; faul
 export type Req<C extends ChannelName> = Request<C>;
 
 export async function importText(
-  h: Harness, name: string, text: string, opts: { aligned?: boolean; alphabet?: 'dna' | 'rna' | 'protein' | 'unknown' } = {},
+  h: Harness, name: string, text: string | Buffer, opts: { aligned?: boolean; alphabet?: 'dna' | 'rna' | 'protein' | 'unknown' } = {},
 ): Promise<{ caseId: string; summary: import('@seqstudio/contracts').CaseSummary }> {
   const path = writeFixture(h.work, name, text);
   const preview = await h.ok<import('@seqstudio/contracts').ImportPreview>('import.preview', { grantId: h.openGrant(path) });

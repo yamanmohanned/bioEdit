@@ -81,11 +81,10 @@ describe('keyboard-only walkthrough', () => {
     await typed('Review places', 'Filters to “Review places in this case…”');
     await key('Enter', 'Runs it');
     const dlg = s.page.getByTestId('checks-dialog');
-    if (await dlg.isVisible()) {
-      await tabTo('run-checks', 'Focus reaches Run');
-      await key('Enter', 'The local checks run; the places they mark are added to the overview');
-      await expect(dlg).toBeHidden();
-    }
+    await expect(dlg).toBeVisible();
+    await tabTo('run-checks', 'Focus reaches Run');
+    await key('Enter', 'The local checks run; the places they mark are added to the overview');
+    await expect(dlg).toBeHidden();
     await expect(s.page.getByTestId('sequence-grid')).toBeVisible();
     await key('F8', 'Next place to review: the active cell moves there and the inspector shows the evidence');
     await expect(s.page.getByTestId('review-card')).toBeVisible();

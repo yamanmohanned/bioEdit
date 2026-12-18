@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CaseSummary, CommitResult, ExportResult, ImportPreview, PreviewResult, Readout } from '@seqstudio/contracts';
@@ -159,7 +159,5 @@ describe('A01 end to end through the NestJS application', () => {
     expect(r).toMatchObject({ ok: false });
     expect(readFileSync(path, 'utf8')).toBe(A01_TEXT);
     expect(existsSync(path)).toBe(true);
-    void statSync;
-    void writeFileSync;
   });
 });

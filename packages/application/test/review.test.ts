@@ -287,7 +287,7 @@ describe('R04 history and reversal', () => {
 });
 
 describe('R05 provider failure leaves the document alone', () => {
-  it.each([['hang', 'timeout'], ['invalid', 'invalid output'], ['throws', 'provider error']] as const)('%s (%s) changes nothing and editing keeps working', async (script) => {
+  it.each([['hang', 'timeout'], ['invalid', 'invalid output'], ['throws', 'provider error']] as const)('%s (%s) changes nothing and editing keeps working', async (script, _why) => {
     h = await startHarness({ extra: { providers: [createFixtureProvider(script)], reviewTimeoutMs: 80 } });
     const { caseId, summary } = await importText(h, 'a01.fasta', A01_TEXT);
     const r = await h.call('review.run', { caseId, revision: summary.revision, provider: 'test-fixture', checks: ['ambiguous-symbols'] });

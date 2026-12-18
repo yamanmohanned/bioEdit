@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { EffectView, OperationInput, PreviewResult, ReviewItemView } from '@seqstudio/contracts';
 import {
-  beginDraft, cancelDraft, confirmPreview, decideReview, gotoMark, previewReview, requestPreview, store, updateDraft, useStore,
+  beginDraft, cancelDraft, confirmPreview, decideReview, gotoMark, previewReview, requestPreview, store, updateDraft,
 } from '../store';
 import type { Draft, EditMode, Session } from '../store';
 

@@ -1,0 +1,21 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "composite": false,
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "declaration": false,
+    "declarationMap": false,
+    "noEmit": true,
+    "lib": ["ES2023", "DOM"],
+    "paths": {
+      "@seqstudio/domain": ["./packages/domain/src/index.ts"],
+      "@seqstudio/contracts": ["./packages/contracts/src/index.ts"],
+      "@seqstudio/adapters": ["./packages/adapters/src/index.ts"],
+      "@seqstudio/workers": ["./packages/workers/src/index.ts"],
+      "@seqstudio/application": ["./packages/application/src/index.ts"],
+      "@seqstudio/test-support": ["./packages/test-support/src/index.ts"]
+    }
+  },
+  "include": ["packages/*/test/**/*.ts", "apps/*/test/**/*.ts", "e2e/**/*.ts", "vitest*.ts"]
+}

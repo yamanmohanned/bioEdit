@@ -140,6 +140,7 @@ export function parseFasta(bytes: Uint8Array, limits: FastaLimits = DEFAULT_FAST
     } else if (lens.length === 1) wraps.add(0);
     current = null;
   };
+  let nextCr = buf.indexOf(13, pos);
   while (pos < buf.length) {
     let nl = buf.indexOf(10, pos);
     const hasNl = nl >= 0;
@@ -152,7 +153,10 @@ export function parseFasta(bytes: Uint8Array, limits: FastaLimits = DEFAULT_FAST
     } else if (hasNl) {
       lf++;
     }
-    const cr = buf.indexOf(13, pos);
+    // The next carriage return is searched for once and reused: searching from `pos` on every line made the
+    // parse time grow with lines × file size (a 6 MB alignment took 9 s; a 50 MB one never finished).
+    if (nextCr >= 0 && nextCr < pos) nextCr = buf.indexOf(13, pos);
+    const cr = nextCr;
     if (cr >= 0 && cr < end) {
       issues.add({
         severity: 'error',

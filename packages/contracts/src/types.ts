@@ -28,6 +28,7 @@ export interface FileGrant {
   size: number;
 }
 export type PickOpenResult = { cancelled: true } | { cancelled: false; grants: FileGrant[] };
+export interface LaunchFiles { grants: FileGrant[] }
 export type PickSaveResult = { cancelled: true } | { cancelled: false; grant: FileGrant };
 
 export interface AppInfo {
@@ -303,7 +304,9 @@ export interface BackupInfo { caseId: string; alias: string; revisions: number }
 
 export type ProgressEvent = { channel: 'job.progress'; jobId: string; label: string; done: number; total: number };
 export type ChangedEvent = { channel: 'case.changed'; caseId: string; revision: string };
-export type PushEvent = ProgressEvent | ChangedEvent;
+/** Files the program was started with (a command-line argument or a second start). Fetch them with files.takeLaunch. */
+export type LaunchEvent = { channel: 'launch.files' };
+export type PushEvent = ProgressEvent | ChangedEvent | LaunchEvent;
 
 export interface SourceCheck {
   ok: boolean;

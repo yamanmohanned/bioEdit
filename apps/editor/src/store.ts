@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import type {
-  AppError, AppInfo, BatchItem, BookmarkView, CaseListItem, CaseSummary, CommitResult, ComparisonView, ExportResult, HistoryEntry,
-  ImportPreview, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, Readout, ReviewItemView,
-  ProviderInfo, ReviewDecisionResult, SearchResult, ViewStateInput,
+  AppError, AppInfo, BackupResult, BatchItem, BookmarkView, CaseListItem, CaseSummary, CommitResult, ComparisonView, ExportResult, HistoryEntry,
+  ImportPreview, LaunchFiles, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, Readout, ReviewItemView,
+  ProviderInfo, ReviewDecisionResult, SearchResult, SourceCheck, ViewStateInput,
 } from '@seqstudio/contracts';
 import { ApiError, api, bridge } from './api';
 import { TILE_COLS, TileCache } from './tiles';
@@ -213,13 +213,25 @@ export async function init(): Promise<void> {
       for (const id of store.state.tabs) await persistView(id);
     });
     bridge().onEvent((e) => {
+      if (e.channel === 'launch.files') void openLaunchFiles();
       if (e.channel === 'case.changed') {
         const s = store.state.sessions[e.caseId];
         if (s && s.summary.revision !== e.revision) void externalChange(e.caseId);
       }
     });
+    await openLaunchFiles();
   } catch (e) {
     store.set({ fatal: errorOf(e) });
+  }
+}
+
+/** Files the program was started with arrive as an ordinary import preview, never as a silent open. */
+export async function openLaunchFiles(): Promise<void> {
+  try {
+    const r = await api<LaunchFiles>('files.takeLaunch');
+    if (r.grants.length) await previewGrants(r.grants.map((g) => g.grantId));
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
   }
 }
 
@@ -363,10 +375,13 @@ function makeSession(summary: CaseSummary): Session {
   const sel = view.recordId && view.column != null && summary.records.some((r) => r.id === view.recordId)
     ? { recordId: view.recordId, col: Math.min(view.column, summary.width - 1), colEnd: Math.min(view.columnEnd ?? view.column, summary.width - 1) }
     : null;
+  // An unfinished edit from the last visit comes back as a draft only (never applied) and only where it still has a target.
+  const recovered: Draft | null = sel && view.draft ? { ...view.draft } : null;
   return {
     caseId, summary, sel, scroll: { left: 0, top: 0 }, zoom: view.zoom, pinned: view.pinnedRecordIds, referenceId: view.referenceId ?? null,
     dim: view.dimMatching ?? false, pinSource: false, compare: null, overview: null, bookmarks: [], review: [], history: null, readout: null,
-    draft: null, preview: null, error: null, nav: [], status: summary.saveStatus === 'saved-locally' ? 'Saved locally' : 'Save failed',
+    draft: recovered, preview: null, error: null, nav: [],
+    status: recovered ? 'Unfinished edit recovered' : summary.saveStatus === 'saved-locally' ? 'Saved locally' : 'Save failed',
     diffColumns: null,
     tiles: new TileCache(fetchTiles(() => store.state.sessions[caseId]?.summary.revision ?? summary.revision), bump, rows, cols),
     sourceTiles: new TileCache(fetchTiles(() => store.state.sessions[caseId]?.summary.sourceRevision ?? summary.sourceRevision), bump, rows, cols),
@@ -464,8 +479,8 @@ export function switchTab(caseId: string): void {
 export async function closeTab(caseId: string): Promise<void> {
   persistView(caseId);
   const tabs = store.state.tabs.filter((t) => t !== caseId);
-  const { [caseId]: _gone, ...rest } = store.state.sessions;
-  void _gone;
+  const rest = { ...store.state.sessions };
+  delete rest[caseId];
   store.set({ tabs, sessions: rest, active: store.state.active === caseId ? (tabs[tabs.length - 1] ?? null) : store.state.active });
   await refreshCases();
 }
@@ -478,6 +493,14 @@ export function schedulePersist(caseId: string): void {
   persistTimers.set(caseId, setTimeout(() => { persistTimers.delete(caseId); persistView(caseId); }, 350));
 }
 
+/** An unfinished edit is kept when something was typed; an empty editor that was only opened is not worth recovering. */
+function isWorthKeeping(s: Session): boolean {
+  const d = s.draft;
+  if (!d) return false;
+  if (d.mode === 'rename') return d.header !== (s.summary.records.find((r) => r.id === s.sel?.recordId)?.header ?? d.header);
+  return d.text.length > 0;
+}
+
 export function persistView(caseId: string | null): Promise<unknown> {
   if (!caseId) return Promise.resolve();
   const s = store.state.sessions[caseId];
@@ -486,6 +509,7 @@ export function persistView(caseId: string | null): Promise<unknown> {
     recordId: s.sel?.recordId ?? null, column: s.sel?.col ?? null, columnEnd: s.sel?.colEnd ?? null,
     scrollRow: Math.round(s.scroll.top), scrollColumn: Math.round(s.scroll.left), zoom: s.zoom, pinnedRecordIds: s.pinned.slice(0, 50),
     referenceId: s.referenceId, dimMatching: s.dim,
+    draft: s.sel && isWorthKeeping(s) ? s.draft : null,
   };
   return api('view.save', { caseId, view }).catch((e) => console.error('view.save failed', e instanceof ApiError ? e.error.code : 'unknown'));
 }
@@ -516,8 +540,6 @@ export function moveSelection(caseId: string, dRow: number, dCol: number, extend
   const rec = s.summary.records[row] as { id: string };
   if (extend && dRow === 0) {
     // grow or shrink the selection at the moving edge
-    const anchor = cur.col === cur.colEnd ? cur.col : (s.nav[0]?.col ?? cur.col);
-    void anchor;
     const edge = dCol < 0 ? cur.col : cur.colEnd;
     const next = Math.max(0, Math.min(s.summary.width - 1, edge + dCol));
     const sel = dCol < 0 ? { ...cur, col: Math.min(next, cur.colEnd) } : { ...cur, colEnd: Math.max(next, cur.col) };
@@ -587,16 +609,19 @@ export function beginDraft(caseId: string, mode: EditMode): void {
     },
     preview: null, error: null,
   });
+  schedulePersist(caseId);
 }
 
 export function updateDraft(caseId: string, patch: Partial<Draft>): void {
   const s = store.state.sessions[caseId];
   if (!s?.draft) return;
   store.patchSession(caseId, { draft: { ...s.draft, ...patch }, preview: null, error: null });
+  schedulePersist(caseId);
 }
 
 export function cancelDraft(caseId: string): void {
   store.patchSession(caseId, { draft: null, preview: null, error: null });
+  schedulePersist(caseId);
 }
 
 function operationFromDraft(s: Session): OperationInput | null {
@@ -647,6 +672,7 @@ export async function confirmPreview(caseId: string): Promise<boolean> {
     const r = await api<CommitResult>('edit.commit', { caseId, requestId: requestId(), previewId: s.preview.previewId, baseRevision: s.summary.revision });
     await applyResult(caseId, r, true);
     store.patchSession(caseId, { draft: null, preview: null, error: null });
+    schedulePersist(caseId);
     return true;
   } catch (e) {
     const err = errorOf(e);
@@ -828,6 +854,68 @@ export async function exportCopy(kind: 'aligned-fasta' | 'original-copy' | 'chan
     store.patchSession(s.caseId, { history: null });
   } catch (e) {
     store.set({ exporting: { result: null, error: errorOf(e), busy: false, kind } });
+  }
+}
+
+/** Save a checked copy of the whole case (original snapshot, every revision, bookmarks, review notes). */
+export async function backupCase(): Promise<void> {
+  const s = activeSession(store.state);
+  if (!s) return;
+  const base = s.summary.alias.replace(/[^\w.-]+/g, '-');
+  try {
+    const picked = await api<PickSaveResult>('files.pickSave', { suggestedName: `${base}.ssbackup`, kind: 'backup' });
+    if (picked.cancelled) return;
+    const r = await api<BackupResult>('backup.create', { caseId: s.caseId, grantId: picked.grant.grantId });
+    if (r.verified) store.toast('info', `Backup saved and checked: ${r.fileName}`);
+    else store.toast('error', `The backup was written but did not pass its check: ${r.fileName}`, 'Save it again to another place.');
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
+}
+
+/** Pin or unpin a case; pinned cases stay at the top of the recent list. */
+export async function togglePinCase(caseId: string): Promise<void> {
+  const cur = store.state.cases.find((c) => c.caseId === caseId);
+  try {
+    await api('cases.pin', { caseId, pinned: !cur?.pinned });
+    await refreshCases();
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
+}
+
+/** Reconnect the original file after the stored snapshot went missing. The file is accepted only when its digest matches. */
+export async function locateOriginal(caseId: string): Promise<void> {
+  try {
+    const picked = await api<PickOpenResult>('files.pickOpen', { multiple: false });
+    if (picked.cancelled) return;
+    const first = picked.grants[0];
+    if (!first) return;
+    const check = await api<SourceCheck>('cases.locateSource', { caseId, grantId: first.grantId });
+    await refreshCases();
+    if (store.state.sessions[caseId]) {
+      const summary = await api<CaseSummary>('cases.open', { caseId });
+      store.patchSession(caseId, { summary, status: 'Original reconnected' });
+    }
+    store.toast(check.ok ? 'info' : 'error', check.message, check.action);
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
+}
+
+/** Restore a case from a backup. The file is validated on a copy first; an existing case with the same identity is kept. */
+export async function restoreBackup(): Promise<void> {
+  try {
+    const picked = await api<PickOpenResult>('files.pickOpen', { multiple: false });
+    if (picked.cancelled) return;
+    const first = picked.grants[0];
+    if (!first) return;
+    const r = await api<{ caseId: string; alias: string; revisions: number }>('backup.restore', { grantId: first.grantId });
+    await refreshCases();
+    await openCase(r.caseId);
+    store.toast('info', `Restored from backup with ${r.revisions} revision${r.revisions === 1 ? '' : 's'}. The content was checked against its record.`);
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
   }
 }
 

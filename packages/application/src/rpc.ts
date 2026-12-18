@@ -34,6 +34,7 @@ export class StudioFacade {
     this.handlers = {
       'app.info': h<'app.info'>(() => this.info()),
       'files.pickOpen': h<'files.pickOpen'>((r) => this.grants.pickOpen(r.multiple ?? false)),
+      'files.takeLaunch': h<'files.takeLaunch'>(() => this.grants.takeLaunch()),
       'files.pickSave': h<'files.pickSave'>((r) => this.grants.pickSave(r.suggestedName, r.kind)),
       'cases.list': h<'cases.list'>(() => this.views.list()),
       'cases.open': h<'cases.open'>((r) => this.views.open(r.caseId)),

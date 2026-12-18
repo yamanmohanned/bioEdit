@@ -1,10 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sha256 } from '@seqstudio/adapters';
+import { CHECKPOINT_EVERY } from '@seqstudio/adapters';
 import {
-  CHECKPOINT_EVERY, // re-exported below
-} from '@seqstudio/adapters';
-import {
-  DomainError, applyPlan, mapAnchors, planOperation, type Operation, type Plan, type RevisionNode,
+  DomainError, compareStates, mapAnchors, planOperation, type Operation, type Plan, type RevisionNode,
 } from '@seqstudio/domain';
 import type {
   CommitResult, ComparisonView, HistoryEntry, OperationInput, PreviewResult,
@@ -227,10 +225,8 @@ export class EditService {
     });
     this.cases.markSeen(oc);
     this.cases.touchIndex(oc);
-    const state = oc.history.state;
     const stepNode = dir === 'undo' ? fromNode : oc.history.node(oc.history.head);
     const res = this.resultOf(oc, { ...stepNode, summary: `${dir === 'undo' ? 'Undid' : 'Redid'}: ${stepNode.summary}` }, false);
-    void state;
     this.events.emit({ channel: 'case.changed', payload: { caseId, revision: oc.history.head } });
     return res;
   }
@@ -309,7 +305,6 @@ export class EditService {
   compare(caseId: string, revision: string, against?: string): ComparisonView {
     const oc = this.cases.load(caseId);
     const base = against ?? oc.history.rootId;
-    const { compareStates } = this.compareFn();
     const a = this.cases.stateOf(oc, base);
     const b = this.cases.stateOf(oc, revision);
     const cmp = base === oc.history.rootId && revision === oc.history.head ? this.cases.compare(oc) : compareStates(a, b);
@@ -331,11 +326,4 @@ export class EditService {
     }
     return { revision, against: base, records, truncated };
   }
-
-  private compareFn(): { compareStates: typeof import('@seqstudio/domain').compareStates } {
-    return domainCompare;
-  }
 }
-
-import { compareStates } from '@seqstudio/domain';
-const domainCompare = { compareStates };

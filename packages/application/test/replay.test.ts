@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import type { CaseSummary, CommitResult, ExportResult, ImportPreview, PreviewResult } from '@seqstudio/contracts';
+import type { CaseSummary, CommitResult, ImportPreview, PreviewResult } from '@seqstudio/contracts';
 import { importText, startHarness, writeFixture, type Harness } from './harness.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
