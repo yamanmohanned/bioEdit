@@ -1095,6 +1095,8 @@ export async function applyResult(caseId: string, r: CommitResult, selectChange:
   if (selectChange && r.effects[0]) {
     const e = r.effects[0];
     store.patchSession(caseId, { sel: rangeSelection(e.recordId, e.alignment.start, Math.max(e.alignment.start, e.alignment.start + (e.after.length || 1) - 1)) });
+    // the changed place is brought into view, so the person sees the result of the confirmation
+    requestScroll(caseId, 'reveal');
   } else if (now.sel) {
     const last = Math.max(0, summary.width - 1);
     store.patchSession(caseId, { sel: rangeSelection(now.sel.recordId, Math.min(now.sel.anchor, last), Math.min(now.sel.focus, last)) });

@@ -13,3 +13,7 @@ export * from './ops.js';
 export * from './patch.js';
 export * from './search.js';
 export * from './state.js';
+export * from './analysis/seq.js';
+export * from './analysis/stats.js';
+export * from './analysis/align.js';
+export * from './analysis/msa.js';
