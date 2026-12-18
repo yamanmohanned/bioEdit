@@ -11,7 +11,7 @@ was **not** done or **not** verified, it says so. Windows was not available: **W
 | Starting point | `901c85a`, the tip of `origin/main-agg9wb` (Codex's last commit: the update prompt and baseline diagnostics on top of the audited P6 commit `cd27a1f`) |
 | Why that base | It is the most recent implementation, contains every earlier commit (P0–P6) and the baseline diagnostics. `origin/main` only holds the specification and research assets (`c751345`) and has no implementation. |
 | Development branch | `claude/laughing-ritchie-l6nx3m`, created from `901c85a`. No history was rewritten, nothing was force-pushed, merged, published or deployed. |
-| Current head | the commit that adds this file (see `git log -1`); 14 commits since the start, all pushed except the final documentation commit until it is pushed |
+| Current head | last code and documentation commit `727831b`; 14 commits since the start, all pushed. The results in section 4 were re-run on this head (build, check, end-to-end, package, verify:package) after the final code change. A later commit, if any, only records this paragraph |
 | Pull request | none opened (not asked for) |
 
 Commits, oldest first: `9296d9f` domain (span patches, literal search, bulk planner, ledger, marks) · `7b8d69e` application (schema v2,
@@ -79,7 +79,7 @@ All on Linux x64 in a container (4 cores, software rendering). End-to-end and pa
 | --- | --- |
 | `pnpm install --frozen-lockfile` | "Lockfile is up to date … Already up to date" |
 | `pnpm build` | Build complete |
-| `pnpm check` (`pnpm lint` + `pnpm typecheck` + `vitest run`) | lint: 71 source files against 13 rules, 250 text files audited for non-English script, no violations; strict `tsc` clean; **26 files, 314 tests passed** |
+| `pnpm check` (`pnpm lint` + `pnpm typecheck` + `vitest run`) | lint: 71 source files against 13 rules, 251 text files audited for non-English script, no violations; strict `tsc` clean; **26 files, 314 tests passed** |
 | `xvfb-run … pnpm test:e2e` | **14 files, 89 tests passed** (about 250 s) |
 | `pnpm package` | "Packaged 3038 program files into release/SequenceStudio-linux-x64" (unsigned, portable folder) |
 | `xvfb-run … pnpm verify:package` | no test entry, no test provider, no maps, no development packages, digests match; **4 packaged tests passed** (offline and security checks run against the packaged folder) |

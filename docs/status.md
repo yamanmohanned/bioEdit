@@ -36,7 +36,7 @@ and a measured layout check at four window sizes and four text sizes.
 | Command | Result |
 | --- | --- |
 | `pnpm install --frozen-lockfile` | lockfile up to date |
-| `pnpm lint` (`node scripts/lint.mjs`) | 71 source files, 13 rules, 250 text files audited for non-English script, no violations |
+| `pnpm lint` (`node scripts/lint.mjs`) | 71 source files, 13 rules, 251 text files audited for non-English script, no violations |
 | `pnpm typecheck` | `tsc -b`, `tsc -p apps/editor --noEmit`, `tsc -p tsconfig.tests.json`: clean with `strict`, `noUncheckedIndexedAccess`, `noUnusedLocals`, `noUnusedParameters`, `noImplicitReturns` |
 | `pnpm check` | 26 files, **314 tests passed** |
 | `xvfb-run -a -s "-screen 0 2560x1440x24" pnpm test:e2e` | 14 files, **89 tests passed** (rebuild first: `pnpm build`) |
