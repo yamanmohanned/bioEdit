@@ -237,6 +237,9 @@ export function Toolbar({ s, onCommand }: { s: Session | null; onCommand: (id: s
         <button type="button" className="tb" disabled={!s} aria-pressed={panel === 'review'} onClick={() => onCommand('changes')} data-testid="open-compare" aria-label="Compare with the original" title={need(s, 'Compare with the original')}><Icon name="compare" /><span className="lbl hide-1">Compare</span></button>
         <button type="button" className="tb" disabled={!s} onClick={() => onCommand('next-review')} data-testid="next-review" aria-label={`Next place to review${pending ? `, ${pending} pending` : ''}`} title={need(s, 'Next place to review (F8)')}><Icon name="review" /><span className="lbl hide-1">Review{pending ? ` · ${pending}` : ''}</span></button>
       </Group>
+      <Group label="Analysis" hide={2}>
+        <button type="button" className="tb" disabled={!s} aria-pressed={panel === 'analysis'} onClick={() => onCommand('analysis')} data-testid="open-analysis" aria-label="Analyse and align" title={need(s, 'Analyse this case, or align its records into a new case')}><Icon name="compare" /><span className="lbl hide-1">Analyse</span></button>
+      </Group>
       <Group label="Deletion marks" hide={1}>
         <button type="button" className="tb quiet" disabled={!s} aria-pressed={marksOn} onClick={() => s && toggleMarks(s.caseId)} data-testid="toggle-marks" title={need(s, 'Show deletion marks (Ctrl+Alt+M)')} aria-label="Show deletion marks"><Icon name={marksOn ? 'marks' : 'eyeOff'} /></button>
         <button type="button" className="tb quiet" disabled={!s} onClick={() => s && void stepMark(s.caseId, 'previous')} data-testid="prev-mark" title={need(s, 'Previous deletion mark (Alt+Up)')} aria-label="Previous deletion mark"><Icon name="chevronLeft" /></button>
@@ -269,6 +272,7 @@ export function Toolbar({ s, onCommand }: { s: Session | null; onCommand: (id: s
                 <MenuItem icon="compare" disabled={!s} onClick={() => { close(); onCommand('changes'); }}>Compare with the original</MenuItem>
                 <MenuItem icon="review" disabled={!s} onClick={() => { close(); onCommand('next-review'); }}>Next place to review</MenuItem>
               </div>
+              <MenuItem icon="compare" disabled={!s} onClick={() => { close(); onCommand('analysis'); }}>Analyse and align…</MenuItem>
               <MenuItem icon="edit" disabled={!s} onClick={() => { close(); onCommand('rename-case'); }}>Rename this case…</MenuItem>
               <MenuItem icon="edit" disabled={!hasSel} hint={!hasSel ? 'Select a cell first' : undefined} onClick={() => { close(); onCommand('move-row'); }}>Move the selected record to another row…</MenuItem>
               <MenuItem icon="bookmark" disabled={!s} onClick={() => { close(); onCommand('bookmarks'); }}>Bookmarks</MenuItem>
@@ -426,12 +430,13 @@ export function EmptyState() {
     const files = [...e.dataTransfer.files];
     if (files.length === 0) return;
     const ids: string[] = [];
+    const names: string[] = [];
     for (const f of files) {
       const r = await bridge().grantDroppedFile(f);
-      if (r.ok) ids.push((r.data as { grantId: string }).grantId);
+      if (r.ok) { ids.push((r.data as { grantId: string }).grantId); names.push((r.data as { name?: string }).name ?? f.name); }
       else store.toast('error', r.error.message, r.error.action);
     }
-    if (ids.length) await previewGrants(ids);
+    if (ids.length) await previewGrants(ids, names);
   };
   const openIt = (id: string) => void openCase(id);
   return (

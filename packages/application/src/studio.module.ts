@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { randomUUID } from 'node:crypto';
 import { ProfilePaths, type WriteOps } from '@seqstudio/adapters';
 import { AnalysisService } from './analysis.service.js';
+import { TraceService } from './trace.service.js';
 import { BulkService } from './bulk.service.js';
 import { CaseManager } from './case-manager.service.js';
 import { EditService } from './edit.service.js';
@@ -74,7 +75,7 @@ class ImportModule {}
 class EditingModule {}
 @Module({ providers: [ExportService], exports: [ExportService] })
 class ExportModule {}
-@Module({ providers: [AnalysisService], exports: [AnalysisService] })
+@Module({ providers: [AnalysisService, TraceService], exports: [AnalysisService, TraceService] })
 class AnalysisModule {}
 @Module({ imports: [EditingModule], providers: [ReviewService], exports: [ReviewService] })
 class ReviewModule {}

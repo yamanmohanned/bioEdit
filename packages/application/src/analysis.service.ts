@@ -141,8 +141,8 @@ export class AnalysisService {
   engines(): EngineInfo[] {
     const m = findMafft();
     return [
-      { id: 'centre-star', name: 'Built-in centre-star (basic)', available: true, version: '1', location: null, note: 'A simple heuristic that aligns every sequence to one centre sequence. Good for similar DNA or RNA records; not an optimal or biologically validated alignment.' },
-      { id: 'mafft', name: 'MAFFT', available: m !== null, version: m?.version ?? null, location: m?.path ?? null, note: m ? 'External program found on this computer. Sequence Studio runs it locally with fixed arguments; nothing is sent anywhere.' : 'Not installed. Install MAFFT and restart, or set SEQSTUDIO_MAFFT to its full path.' },
+      { id: 'centre-star', name: 'Built-in centre-star (basic)', available: true, version: '1', note: 'A simple heuristic that aligns every sequence to one centre sequence. Good for similar DNA or RNA records; not an optimal or biologically validated alignment.' },
+      { id: 'mafft', name: 'MAFFT', available: m !== null, version: m?.version ?? null, note: m ? 'External program found on this computer. Sequence Studio runs it locally with fixed arguments; nothing is sent anywhere.' : 'Not installed. Install MAFFT and restart, or set SEQSTUDIO_MAFFT to its full path.' },
     ];
   }
 

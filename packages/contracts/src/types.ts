@@ -480,8 +480,6 @@ export interface EngineInfo {
   name: string;
   available: boolean;
   version: string | null;
-  /** Where the executable was found (mafft) or null. */
-  location: string | null;
   note: string;
 }
 
@@ -498,3 +496,49 @@ export interface AlignResult {
   inputDigest: string;
   warnings: string[];
 }
+
+/** A sequencing trace or read file opened read-only. Nothing here is written to any case; the file is never modified. */
+export interface TraceChannel { base: string; tag: string; samples: number[] }
+export interface TraceAbif {
+  kind: 'abif';
+  fileName: string;
+  size: number;
+  sha256: string;
+  version: number;
+  sampleName: string | null;
+  bases: string;
+  basesSource: 'PBAS2' | 'PBAS1';
+  otherBases: { tag: 'PBAS1' | 'PBAS2'; text: string; differingPositions: number } | null;
+  quality: number[] | null;
+  qualitySource: 'PCON2' | 'PCON1' | null;
+  peakPositions: number[] | null;
+  channels: TraceChannel[];
+  channelKind: 'analysed' | 'raw';
+  sampleCount: number;
+  warnings: string[];
+  tags: string[];
+}
+export interface TraceFastqRead { id: string; description: string; sequence: string; quality: number[] }
+export interface TraceFastq {
+  kind: 'fastq';
+  fileName: string;
+  size: number;
+  sha256: string;
+  encoding: 'phred33' | 'phred64';
+  reads: number;
+  bases: number;
+  minLength: number;
+  maxLength: number;
+  meanQuality: number;
+  histogram: number[];
+  minScore: number;
+  maxScore: number;
+  q20: number;
+  q30: number;
+  warnings: string[];
+  /** The first reads, for display. `shown` of `reads` are included. */
+  sample: TraceFastqRead[];
+  shown: number;
+  truncated: boolean;
+}
+export type TraceOpenResult = TraceAbif | TraceFastq;

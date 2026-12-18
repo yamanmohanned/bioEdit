@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type {
   AppError, AppInfo, BackupResult, BatchItem, BookmarkView, BulkPreviewView, CaseListItem, CaseSummary, CommitResult, ComparisonView, CopyPreview, CopyResult, ExportResult,
   HistoryEntry, ImportPreview, LaunchFiles, MarkStep, MarkWindow, MatchPage, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, ProtectionView,
-  Readout, ReviewItemView, ProviderInfo, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, ViewStateInput,
+  Readout, ReviewItemView, ProviderInfo, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, TraceOpenResult, ViewStateInput,
 } from '@seqstudio/contracts';
 import { ApiError, api, bridge } from './api';
 import { TILE_COLS, TileCache } from './tiles';
@@ -144,13 +144,20 @@ export function freshSearch(): SearchState {
   };
 }
 
-export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'help' | 'checks' | 'about';
+export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'help' | 'checks' | 'about' | 'analysis';
 
 export type OverviewKey = 'changes' | 'pending' | 'deferred' | 'accepted' | 'modified' | 'reversed' | 'bookmarks';
 export const OVERVIEW_KEYS: { key: OverviewKey; label: string }[] = [
   { key: 'changes', label: 'Changes' }, { key: 'pending', label: 'To review' }, { key: 'deferred', label: 'Decide later' },
   { key: 'accepted', label: 'Accepted' }, { key: 'modified', label: 'Modified' }, { key: 'reversed', label: 'Reversed' }, { key: 'bookmarks', label: 'Bookmarks' },
 ];
+
+export interface TraceView {
+  files: { grantId: string; name: string }[];
+  index: number;
+  loaded: Record<string, { result: TraceOpenResult | null; error: AppError | null }>;
+  busy: boolean;
+}
 
 export interface Toast { id: number; kind: 'info' | 'error'; message: string; action?: string }
 
@@ -186,6 +193,8 @@ export interface State {
   panelFocus: 'find' | 'replace' | 'gaps' | 'protect' | null;
   loading: boolean;
   fatal: AppError | null;
+  /** Sequencing traces and FASTQ files opened for viewing. Read-only: no case is created and the files are never written. */
+  trace: TraceView | null;
 }
 
 function loadSettings(): Settings {
@@ -206,7 +215,7 @@ class Store {
     info: null, cases: [], tabs: [], active: null, sessions: {}, settings: loadSettings(), panel: null, importing: null, batch: null, batchRunning: false, batchAlphabet: 'unknown',
     exporting: null, providers: [], toasts: [],
     focusMode: false, overviewFilter: { changes: true, pending: true, deferred: true, accepted: true, modified: true, reversed: true, bookmarks: true }, inspectorOpen: true, gutterWidth: 184,
-    paneHeight: 0, dockWidth: 0, pinnedTabs: [], closing: null, panelFocus: null, loading: false, fatal: null,
+    paneHeight: 0, dockWidth: 0, pinnedTabs: [], closing: null, panelFocus: null, loading: false, fatal: null, trace: null,
   };
   private listeners = new Set<() => void>();
   private toastId = 1;
@@ -320,7 +329,7 @@ export async function init(): Promise<void> {
 export async function openLaunchFiles(): Promise<void> {
   try {
     const r = await api<LaunchFiles>('files.takeLaunch');
-    if (r.grants.length) await previewGrants(r.grants.map((g) => g.grantId));
+    if (r.grants.length) await previewGrants(r.grants.map((g) => g.grantId), r.grants.map((g) => g.name));
   } catch (e) {
     store.toast('error', errorOf(e).message, errorOf(e).action);
   }
@@ -357,13 +366,54 @@ export async function pickAndPreview(): Promise<void> {
   try {
     const r = await api<PickOpenResult>('files.pickOpen', { multiple: true });
     if (r.cancelled) return;
-    await previewGrants(r.grants.map((g) => g.grantId));
+    await previewGrants(r.grants.map((g) => g.grantId), r.grants.map((g) => g.name));
   } catch (e) {
     store.toast('error', errorOf(e).message, errorOf(e).action);
   }
 }
 
-export async function previewGrants(grantIds: string[]): Promise<void> {
+/** Sequencing traces and read files are viewed, not imported as cases. */
+const TRACE_FILE = /\.(ab1|abi|fastq|fq)$/i;
+export const isTraceName = (name: string): boolean => TRACE_FILE.test(name);
+
+export async function openTraceFiles(files: { grantId: string; name: string }[]): Promise<void> {
+  if (files.length === 0) return;
+  store.set({ trace: { files, index: 0, loaded: {}, busy: false } });
+  await loadTrace(0);
+}
+
+export async function loadTrace(index: number, encoding?: 'phred33' | 'phred64'): Promise<void> {
+  const t = store.state.trace;
+  const f = t?.files[index];
+  if (!t || !f) return;
+  store.set({ trace: { ...t, index, busy: true } });
+  let entry: TraceView['loaded'][string];
+  try {
+    const result = await api<TraceOpenResult>('trace.open', encoding ? { grantId: f.grantId, encoding } : { grantId: f.grantId });
+    entry = { result, error: null };
+  } catch (e) {
+    // A refused encoding change keeps the reads that are already on screen, so the person can see the reason and choose again.
+    entry = { result: encoding ? t.loaded[f.grantId]?.result ?? null : null, error: errorOf(e) };
+  }
+  const now = store.state.trace;
+  if (!now) return;
+  store.set({ trace: { ...now, index: now.files[now.index]?.grantId === f.grantId ? index : now.index, busy: false, loaded: { ...now.loaded, [f.grantId]: entry } } });
+}
+
+export function closeTraceView(): void {
+  store.set({ trace: null });
+}
+
+export async function previewGrants(grantIds: string[], names?: string[]): Promise<void> {
+  if (names) {
+    const traces = grantIds.map((grantId, i) => ({ grantId, name: names[i] ?? 'file' })).filter((f) => isTraceName(f.name));
+    if (traces.length > 0) {
+      const rest = grantIds.filter((id) => !traces.some((t) => t.grantId === id));
+      await openTraceFiles(traces);
+      if (rest.length === 0) return;
+      grantIds = rest;
+    }
+  }
   if (grantIds.length > 1) {
     store.set({ loading: true });
     try {
@@ -1003,7 +1053,7 @@ export async function requestPreview(caseId: string): Promise<void> {
 }
 
 let requestCounter = 0;
-function requestId(): string {
+export function requestId(): string {
   return `ui-${Date.now().toString(36)}-${(++requestCounter).toString(36)}`;
 }
 

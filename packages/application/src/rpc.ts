@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { channels, isChannel, CONTRACT_VERSION, type AppInfo, type ChannelName, type Result } from '@seqstudio/contracts';
 import { AnalysisService } from './analysis.service.js';
+import { TraceService } from './trace.service.js';
 import { BulkService } from './bulk.service.js';
 import { CaseManager } from './case-manager.service.js';
 import { EditService } from './edit.service.js';
@@ -34,6 +35,7 @@ export class StudioFacade {
     @Inject(BulkService) private readonly bulk: BulkService,
     @Inject(MarksService) private readonly marks: MarksService,
     @Inject(AnalysisService) private readonly analysis: AnalysisService,
+    @Inject(TraceService) private readonly traces: TraceService,
     @Inject(BUILD) private readonly build: BuildInfo,
   ) {
     const h = <C extends ChannelName>(fn: (r: ReqOf<C>) => unknown) => fn as unknown as Handler;
@@ -84,6 +86,7 @@ export class StudioFacade {
       'bookmarks.relocate': h<'bookmarks.relocate'>((r) => this.views.relocateBookmark(r.caseId, r.revision, r.bookmarkId, r.recordId, r.column)),
       'bookmarks.delete': h<'bookmarks.delete'>((r) => this.views.deleteBookmark(r.caseId, r.bookmarkId)),
       'analysis.run': h<'analysis.run'>((r) => this.analysis.run(r.caseId, r.revision, r.request)),
+      'trace.open': h<'trace.open'>((r) => this.traces.open(r.grantId, r.encoding)),
       'analysis.engines': h<'analysis.engines'>(() => this.analysis.engines()),
       'analysis.align': h<'analysis.align'>((r) => this.analysis.align(r)),
       'export.run': h<'export.run'>((r) => this.exports.run(r)),

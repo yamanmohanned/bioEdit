@@ -32,12 +32,12 @@ function useTrap(active: boolean) {
   return { ref, onKeyDown };
 }
 
-export function Modal({ title, onClose, children, footer, testid }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; testid?: string }) {
+export function Modal({ title, onClose, children, footer, testid, wide }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; testid?: string; wide?: boolean }) {
   const { ref, onKeyDown } = useTrap(true);
   return (
     <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div
-        className="modal" role="dialog" aria-modal="true" aria-label={title} ref={ref} data-testid={testid}
+        className={wide ? 'modal wide' : 'modal'} role="dialog" aria-modal="true" aria-label={title} ref={ref} data-testid={testid}
         onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } onKeyDown(e); }}
       >
         <h2>{title}</h2>

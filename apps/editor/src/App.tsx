@@ -8,6 +8,8 @@ import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
 import { Inspector, focusGrid } from './components/Inspector';
 import { BatchDialog, CloseDraftDialog, ExportDialog, GotoDialog, ImportDialog, AboutDialog, RenameCaseDialog } from './components/Dialogs';
+import { TraceDialog } from './components/TraceViewer';
+import { AnalysisDialog } from './components/AnalysisDialog';
 import { BookmarksPanel, ChecksDialog, CommandPalette, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
 import type { Command } from './components/Panels';
 import { effectiveBindings, eventBinding, lookup } from './keymap';
@@ -95,6 +97,7 @@ export function App() {
       case 'text': if (cur) setPanel('text'); break;
       case 'help': setPanel('help'); break;
       case 'about': setPanel('about'); break;
+      case 'analysis': case 'align-records': if (cur) setPanel('analysis'); break;
       case 'commands': setPanel('commands'); break;
       case 'switcher': setPanel('switcher'); break;
       case 'undo': if (cur) void doUndo(cur.caseId); break;
@@ -171,6 +174,8 @@ export function App() {
     { id: 'zoom-in', label: 'Zoom in', run: () => runCommand('zoom-in'), enabled: !!s },
     { id: 'zoom-out', label: 'Zoom out', run: () => runCommand('zoom-out'), enabled: !!s },
     { id: 'zoom-reset', label: 'Zoom to 100%', run: () => runCommand('zoom-reset'), enabled: !!s },
+    { id: 'analysis', label: 'Analyse: composition, identity, translation, ORFs, pairwise alignment…', run: () => runCommand('analysis'), enabled: !!s },
+    { id: 'align-records', label: 'Align the records of this case into a new case…', run: () => runCommand('align-records'), enabled: !!s },
     { id: 'help', label: 'Keyboard shortcuts', run: () => runCommand('help') },
     { id: 'about', label: 'About Sequence Studio', run: () => runCommand('about') },
   ].map(({ keysText, ...c }) => ({ ...c, keys: keysText ?? bindings[c.id] })), [s, runCommand, bindings, casePinned, tabPinned]);
@@ -277,7 +282,9 @@ export function App() {
       {panel === 'checks' && s && <ChecksDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'commands' && <CommandPalette commands={commands} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'switcher' && <SwitcherHost />}
+      {panel === 'analysis' && s && <AnalysisDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'about' && <AboutDialog onClose={() => { setPanel(null); focusGrid(); }} />}
+      <TraceDialog />
       {importing && <ImportDialog />}
       {batch && <BatchDialog />}
       {exporting && <ExportDialog />}

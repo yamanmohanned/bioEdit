@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { findMafft } from '@seqstudio/adapters';
-import type { AlignResult, AnalysisResult, CaseSummary, EngineInfo, ImportPreview } from '@seqstudio/contracts';
+import type { AlignResult, AnalysisResult, CaseSummary, EngineInfo, ImportPreview, TraceOpenResult } from '@seqstudio/contracts';
 import { startHarness, writeFixture, type Harness } from './harness.js';
 
 let h: Harness | undefined;
@@ -124,5 +124,38 @@ describe('automatic alignment makes a new case and leaves the parent alone', () 
     const { caseId, summary } = await open(h, '>a\nACGT\n>b\nACGA\n', false);
     const one = await h.call('analysis.align', { caseId, revision: summary.revision, requestId: 'one', engine: 'centre-star', recordIds: [summary.records[0]!.id, 'nope'] });
     expect(one).toMatchObject({ ok: false });
+  });
+});
+
+describe('trace.open (read-only trace and FASTQ viewer)', () => {
+  it('reads an AB1 file and a FASTQ file without changing them, and refuses damage and other formats', async () => {
+    const { syntheticAbif } = await import('../../adapters/test/support/abif-writer');
+    const { statSync, writeFileSync } = await import('node:fs');
+    const { join } = await import('node:path');
+    h = await startHarness();
+    const ab1 = join(h.work, 'x.ab1');
+    const bytes = syntheticAbif();
+    writeFileSync(ab1, bytes);
+    const before = readFileSync(ab1);
+    const t = await h.ok<TraceOpenResult>('trace.open', { grantId: h.openGrant(ab1) });
+    expect(t.kind).toBe('abif');
+    if (t.kind === 'abif') {
+      expect(t.bases).toBe('ACGTTGCA');
+      expect(t.channels.map((c) => c.base)).toEqual(['G', 'A', 'T', 'C']);
+      expect(t.sha256).toMatch(/^[0-9a-f]{64}$/);
+      expect(t.size).toBe(bytes.length);
+    }
+    expect(readFileSync(ab1).equals(before)).toBe(true);
+    expect(statSync(ab1).size).toBe(bytes.length);
+
+    const fq = writeFixture(h.work, 'r.fastq', '@r1 x\nACGT\n+\nIIII\n@r2\nAC\n+\n#5\n');
+    const f = await h.ok<TraceOpenResult>('trace.open', { grantId: h.openGrant(fq) });
+    expect(f).toMatchObject({ kind: 'fastq', reads: 2, bases: 6, shown: 2, truncated: false });
+
+    const bad = join(h.work, 'bad.ab1');
+    writeFileSync(bad, bytes.subarray(0, 100));
+    expect(await h.call('trace.open', { grantId: h.openGrant(bad) })).toMatchObject({ ok: false, error: { code: 'PARSE_ERROR' } });
+    const fa2 = writeFixture(h.work, 'a.fasta', '>a\nACGT\n');
+    expect(await h.call('trace.open', { grantId: h.openGrant(fa2) })).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED' } });
   });
 });

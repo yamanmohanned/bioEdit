@@ -6,6 +6,7 @@ import { hardenChromium, launchPaths, startShell } from './shell.js';
 
 const SEQUENCE_FILTERS = [
   { name: 'Sequence files', extensions: ['fasta', 'fa', 'fna', 'faa', 'fas', 'fsa', 'txt'] },
+  { name: 'Sequencing traces and reads', extensions: ['ab1', 'abi', 'fastq', 'fq'] },
   { name: 'Case backup', extensions: ['ssbackup'] },
   { name: 'All files', extensions: ['*'] },
 ];

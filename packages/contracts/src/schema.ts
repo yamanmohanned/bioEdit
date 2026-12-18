@@ -188,6 +188,7 @@ export const channels = {
     ]),
   }),
   'analysis.engines': z.object({}),
+  'trace.open': z.object({ grantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional() }),
   'analysis.align': z.object({
     ...caseRef,
     revision: uuidish,
