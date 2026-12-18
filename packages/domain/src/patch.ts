@@ -11,6 +11,21 @@ export interface RowPatch {
   readonly removed: string;
   readonly inserted: string;
 }
+/**
+ * One span of a multi-span row patch. `at` is a column of the OLD row. Spans of one patch are ordered, disjoint and
+ * never touch the same column twice, so the new row can be built in one pass without repeated string copies.
+ */
+export interface SpanEdit {
+  readonly at: number;
+  readonly removed: string;
+  readonly inserted: string;
+}
+/** Several disjoint edits to one row, applied together. The only row patch of its record in a plan, like `RowPatch`. */
+export interface SpanPatch {
+  readonly t: 'spans';
+  readonly recordId: string;
+  readonly edits: readonly SpanEdit[];
+}
 export interface HeaderPatch {
   readonly t: 'header';
   readonly recordId: string;
@@ -22,7 +37,7 @@ export interface OrderPatch {
   readonly before: readonly string[];
   readonly after: readonly string[];
 }
-export type Patch = RowPatch | HeaderPatch | OrderPatch;
+export type Patch = RowPatch | SpanPatch | HeaderPatch | OrderPatch;
 
 /**
  * A change to the ungapped sequence of one record, in sequence coordinates.
@@ -39,11 +54,44 @@ export function invertPatch(p: Patch): Patch {
   switch (p.t) {
     case 'row':
       return { t: 'row', recordId: p.recordId, start: p.start, removed: p.inserted, inserted: p.removed };
+    case 'spans': {
+      // In the new row every span sits after the net shift of the spans before it.
+      let shift = 0;
+      const edits: SpanEdit[] = p.edits.map((e) => {
+        const inv = { at: e.at + shift, removed: e.inserted, inserted: e.removed };
+        shift += e.inserted.length - e.removed.length;
+        return inv;
+      });
+      return { t: 'spans', recordId: p.recordId, edits };
+    }
     case 'header':
       return { t: 'header', recordId: p.recordId, before: p.after, after: p.before };
     case 'order':
       return { t: 'order', before: p.after, after: p.before };
   }
+}
+
+/** Apply ordered, disjoint span edits to one row after checking that each removed text is what the row holds. */
+export function applySpans(recordId: string, row: string, edits: readonly SpanEdit[]): string {
+  const parts: string[] = [];
+  let cursor = 0;
+  for (const e of edits) {
+    if (!Number.isInteger(e.at) || e.at < cursor || e.at + e.removed.length > row.length) {
+      throw new DomainError('INVARIANT', `Spans of ${recordId} overlap or run past the row.`, { recordId, at: e.at });
+    }
+    if (row.slice(e.at, e.at + e.removed.length) !== e.removed) {
+      throw new DomainError('STALE_CONTENT', `Row ${recordId} no longer holds the content this change was made against.`, { recordId, start: e.at });
+    }
+    parts.push(row.slice(cursor, e.at), e.inserted);
+    cursor = e.at + e.removed.length;
+  }
+  parts.push(row.slice(cursor));
+  return parts.join('');
+}
+
+/** The single span list a row-like patch stands for. */
+export function spansOf(p: RowPatch | SpanPatch): readonly SpanEdit[] {
+  return p.t === 'spans' ? p.edits : [{ at: p.start, removed: p.removed, inserted: p.inserted }];
 }
 
 export function invertPatches(patches: readonly Patch[]): Patch[] {
@@ -56,11 +104,11 @@ export function invertSeqEdits(edits: readonly SeqEdit[]): SeqEdit[] {
 
 /** Apply patches, verifying that the text being replaced is exactly what was observed when the plan was made. */
 export function applyPatches(state: CaseState, patches: readonly Patch[]): CaseState {
-  const rows = new Map<string, RowPatch>();
+  const rows = new Map<string, RowPatch | SpanPatch>();
   const headers = new Map<string, HeaderPatch>();
   let order: OrderPatch | null = null;
   for (const p of patches) {
-    if (p.t === 'row') {
+    if (p.t === 'row' || p.t === 'spans') {
       if (rows.has(p.recordId)) throw new DomainError('INVARIANT', `Two row patches for ${p.recordId}.`);
       rows.set(p.recordId, p);
     } else if (p.t === 'header') {
@@ -79,7 +127,9 @@ export function applyPatches(state: CaseState, patches: readonly Patch[]): CaseS
     let row = r.row;
     let header = r.header;
     const rp = rows.get(r.id);
-    if (rp) {
+    if (rp && rp.t === 'spans') {
+      row = applySpans(r.id, row, rp.edits);
+    } else if (rp) {
       const seen = row.slice(rp.start, rp.start + rp.removed.length);
       if (rp.start < 0 || rp.start + rp.removed.length > row.length || seen !== rp.removed) {
         throw new DomainError('STALE_CONTENT', `Row ${r.id} no longer holds the content this change was made against.`, {
@@ -113,13 +163,68 @@ export function applyPatches(state: CaseState, patches: readonly Patch[]): CaseS
   return makeState(state.alphabet, state.aligned, records);
 }
 
+function mismatch(e: SeqEdit): DomainError {
+  return new DomainError('INVARIANT', 'Declared sequence edit does not match the sequence.', { recordId: e.recordId });
+}
+
+/**
+ * Many ordered edits in one pass, for the two orders a bulk plan produces: highest position first in the coordinates of the
+ * unedited sequence (the plan), or lowest first in the coordinates where the earlier edits are already applied (its undo).
+ * Returns null when the list is neither, and the caller applies the edits one at a time.
+ */
+function applyDisjoint(seq: string, edits: readonly SeqEdit[]): string | null {
+  let descending = true;
+  let ascending = true;
+  let delta = 0;
+  let cursor = 0;
+  for (let i = 0; i < edits.length; i++) {
+    const e = edits[i] as SeqEdit;
+    if (i > 0) {
+      const a = edits[i - 1] as SeqEdit;
+      if (e.start + e.before.length > a.start) descending = false;
+    }
+    const pos = e.start - delta;
+    if (pos < cursor) ascending = false;
+    cursor = pos + e.before.length;
+    delta += e.after.length - e.before.length;
+  }
+  if (descending) {
+    const parts: string[] = [];
+    let end = seq.length;
+    for (const e of edits) {
+      if (e.start + e.before.length > seq.length || seq.slice(e.start, e.start + e.before.length) !== e.before) throw mismatch(e);
+      parts.push(seq.slice(e.start + e.before.length, end), e.after);
+      end = e.start;
+    }
+    parts.push(seq.slice(0, end));
+    return parts.reverse().join('');
+  }
+  if (ascending) {
+    const parts: string[] = [];
+    let from = 0;
+    let shift = 0;
+    for (const e of edits) {
+      const pos = e.start - shift;
+      if (pos + e.before.length > seq.length || seq.slice(pos, pos + e.before.length) !== e.before) throw mismatch(e);
+      parts.push(seq.slice(from, pos), e.after);
+      from = pos + e.before.length;
+      shift += e.after.length - e.before.length;
+    }
+    parts.push(seq.slice(from));
+    return parts.join('');
+  }
+  return null;
+}
+
 /** Apply sequence edits to an ungapped sequence. Used to check that a plan did exactly what it declared. */
 export function applySeqEdits(seq: string, edits: readonly SeqEdit[]): string {
+  if (edits.length > 1) {
+    const once = applyDisjoint(seq, edits);
+    if (once !== null) return once;
+  }
   let s = seq;
   for (const e of edits) {
-    if (s.slice(e.start, e.start + e.before.length) !== e.before) {
-      throw new DomainError('INVARIANT', 'Declared sequence edit does not match the sequence.', { recordId: e.recordId });
-    }
+    if (s.slice(e.start, e.start + e.before.length) !== e.before) throw mismatch(e);
     s = s.slice(0, e.start) + e.after + s.slice(e.start + e.before.length);
   }
   return s;

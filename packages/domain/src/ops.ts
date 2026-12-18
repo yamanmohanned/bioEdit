@@ -21,7 +21,7 @@ export type Operation =
   | { kind: 'renameRecord'; recordId: string; header: string }
   | { kind: 'moveRecord'; recordId: string; toIndex: number };
 
-export type OperationKind = Operation['kind'] | 'restore';
+export type OperationKind = Operation['kind'] | 'restore' | 'bulkDelete' | 'bulkReplace' | 'removeAllGapColumns';
 
 /** A validated, previewable change. Applying it is deterministic and reversible. */
 export interface Plan {
