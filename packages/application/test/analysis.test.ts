@@ -54,8 +54,8 @@ describe('analysis channels', () => {
     const id = await h.ok<AnalysisResult>('analysis.run', { caseId: al.caseId, revision: al.summary.revision, request: { task: 'identity', denominator: 'compared' } });
     expect(id.table!.rows[0]).toEqual(['a', 100, 80, 80]);
     const cols = await h.ok<AnalysisResult>('analysis.run', { caseId: al.caseId, revision: al.summary.revision, request: { task: 'columns' } });
-    expect(cols.blocks[0]!.text).toBe('ACGAGA');
-    expect(cols.table!.rows[4]).toEqual([5, 1, 2, 'G', '', 1, 0, 'G']);
+    expect(cols.blocks[0]!.text).toBe('ACGA-A'); // column 5 is two gaps and one G: gaps exceed half
+    expect(cols.table!.rows[4]).toEqual([5, 1, 2, 'G', '', 1, 0, '-']);
   });
 
   it('pairwise alignment reports score and source coordinates', async () => {
