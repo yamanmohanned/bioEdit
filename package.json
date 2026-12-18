@@ -14,7 +14,7 @@
     "test": "vitest run",
     "test:e2e": "vitest run -c vitest.e2e.config.ts",
     "bench": "vitest run -c vitest.bench.config.ts && node scripts/bench-report.mjs",
-    "start": "electron apps/desktop/dist/src/main.js",
+    "start": "pnpm --filter @seqstudio/desktop exec electron dist/src/main.js",
     "lint": "node scripts/lint.mjs",
     "package": "node scripts/package.mjs",
     "verify:package": "node scripts/verify-package.mjs && vitest run -c vitest.package.config.ts",
