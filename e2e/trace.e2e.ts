@@ -1,10 +1,11 @@
-/** Opening a sequencing trace (AB1) and a FASTQ file in the real window: read-only, no case created, the file unchanged. */
+/** Opening a sequencing trace (AB1, SCF) and a FASTQ file in the real window: read-only, no case created, the file unchanged. */
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 import { byteTag, charTag, int16Tag, pTag, writeAbif } from '../packages/adapters/test/support/abif-writer.js';
+import { scfSpec, writeScf } from '../packages/adapters/test/support/scf-writer.js';
 import { cleanup, makeWork, launch, queueOpen } from './launch.js';
 import type { Session } from './launch.js';
 
@@ -91,6 +92,28 @@ describe('trace and FASTQ viewer', () => {
     await expect(s.page.getByTestId('trace-dialog')).toHaveCount(0);
     await expect(s.page.getByTestId('empty-state')).toBeVisible(); // still no case
     expect(sha(readFileSync(ab1))).toBe(sha(f.bytes)); // the file is untouched
+  });
+
+  it('opens an SCF file read-only with its A, C, G, T traces, probabilities and comments, and leaves the file unchanged', async () => {
+    const spec = scfSpec({ sampleSize: 2, bases: 'ACGTACGTAC', peaks: [8, 18, 28, 38, 48, 58, 68, 78, 88, 98],
+      probs: [...'ACGTACGTAC'].map((b, i) => ['A', 'C', 'G', 'T'].map((x) => (x === b ? 20 + i * 4 : 2)) as [number, number, number, number]),
+      traces: ['A', 'C', 'G', 'T'].map((b) => Array.from({ length: 110 }, (_, k) => 20 + [...'ACGTACGTAC'].reduce((v, x, i) => v + (x === b ? Math.round(1500 * Math.exp(-((k - (8 + i * 10)) ** 2) / 8)) : 0), 0))), comments: 'NAME=scf sample\n' });
+    const bytes = writeScf(spec);
+    const path = join(work, 'sample.scf');
+    writeFileSync(path, bytes);
+    await queueOpen(s, [path]);
+    await s.page.getByTestId('open-file').click();
+    await expect(s.page.getByTestId('trace-dialog')).toBeVisible();
+    await expect(s.page.getByTestId('trace-facts')).toContainText('scf sample');
+    await expect(s.page.getByTestId('trace-facts')).toContainText('SCF version 3.00');
+    await expect(s.page.getByTestId('trace-facts')).toContainText('A · C · G · T (fixed order of the SCF format)');
+    await expect(s.page.getByTestId('trace-sha')).toHaveText(sha(bytes));
+    const canvas = s.page.getByTestId('trace-canvas');
+    const box = (await canvas.boundingBox())!;
+    await s.page.mouse.click(box.x + 28 * 3, box.y + 150);
+    await expect(s.page.getByTestId('trace-readout')).toHaveText('Base 3 of 10: G · quality 28 · peak at sample 28');
+    await s.page.getByTestId('trace-close').click();
+    expect(sha(readFileSync(path))).toBe(sha(bytes));
   });
 
   it('a damaged trace is refused with a plain message and the file is left alone', async () => {

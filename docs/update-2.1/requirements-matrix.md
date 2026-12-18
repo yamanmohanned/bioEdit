@@ -14,7 +14,7 @@ Test paths are relative to the repository root.
 | B03 | Workflow measurement | not started | | |
 | C01 | Alignment formats | **implemented** | Clustal, PHYLIP, Stockholm open as alignments (EV-U12); Clustal and PHYLIP export (EV-U16); NEXUS read and write (EV-U26) | MSF, Stockholm export not started |
 | C02 | FASTQ | **implemented (read-only viewer)** | EV-U11, `e2e/trace.e2e.ts` | not editable as a case, no trimming or QC reports |
-| C03 | AB1 chromatogram viewer | **implemented (read-only)** | EV-U10, `e2e/trace.e2e.ts` | SCF not read; no base-call editing; no export of trace values |
+| C03 | AB1 chromatogram viewer | **implemented (read-only)** | EV-U10, `e2e/trace.e2e.ts` | SCF read (EV-U27) but not yet compared with real files; no base-call editing; no export of trace values |
 | C04–C05 | GenBank / GFF3 | not started | | |
 | D01 | Composition, identity, conservation, consensus, translation, ORFs | **implemented** | `analysis.test.ts` (domain 26, application 8), `e2e/analysis.e2e.ts` | codon usage UI, protein substitution matrices |
 | D02 | Pairwise alignment (global/local, affine) | **implemented** | EV-U13 | no linked source-coordinate view in the grid |

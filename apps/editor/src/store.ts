@@ -398,7 +398,7 @@ export async function pickAndPreview(): Promise<void> {
 }
 
 /** Sequencing traces and read files are viewed, not imported as cases. */
-const TRACE_FILE = /\.(ab1|abi|fastq|fq)$/i;
+const TRACE_FILE = /\.(ab1|abi|scf|fastq|fq)$/i;
 export const isTraceName = (name: string): boolean => TRACE_FILE.test(name);
 
 export async function openTraceFiles(files: { grantId: string; name: string }[]): Promise<void> {

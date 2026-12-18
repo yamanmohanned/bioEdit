@@ -13,7 +13,8 @@ that does not share its code. Where no independent check exists, that is said.
 | Pairwise alignment (Needleman-Wunsch, Smith-Waterman, affine Gotoh) | score = matches and mismatches minus open + (k - 1) x extend | exhaustive enumeration of all alignments (300 global + 150 local random pairs), plus hand cases | tie-break order is fixed and stated; several optimal alignments can exist |
 | Centre-star MSA | heuristic; centre = best total score (up to 12 sequences) else longest | property checks (ungapped rows equal inputs, one width, order, case) | **no claim of an optimal or biologically validated alignment** |
 | MAFFT MSA | MAFFT `--auto --preservecase`, one thread | the output must reproduce every input after gap removal (checked on every run) | alignment quality is MAFFT's; it is not independently scored here |
-| ABIF reading | bytes to bases, quality, peaks, channels | Biopython 1.89 digests on 4 instrument files and 3 edge files | SCF; files from instruments not in that set |
+| SCF reading | format description; hand-computed v3 decoding | none (no independent reader or real file available) | real SCF files; v3 delta decoding unconfirmed on instrument output |
+| ABIF reading | bytes to bases, quality, peaks, channels | Biopython 1.89 digests on 4 instrument files and 3 edge files | files from instruments not in that set |
 | FASTQ reading | strict four-line and wrapped records | Biopython 1.89 on 37 valid and 22 invalid files | Solexa-scale quality; paired files; compressed files |
 | Clustal, PHYLIP, Stockholm, NEXUS reading | records as written | Biopython 1.89 AlignIO on 55 files | MSF; very large alignments |
 

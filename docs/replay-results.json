@@ -46,13 +46,13 @@
     {
       "test": "T-ABI-01..05, B-03, B-04",
       "studyResult": "base calls shown; trace-value export crashes; editing and saving overwrites the instrument file",
-      "thisProduct": "named as \"This looks like an ABI trace file (ABIF). Trace files are no…\"; refused before any record is created; source bytes unchanged",
+      "thisProduct": "named as \"This looks like an ABI trace file (ABIF). Trace files are vi…\"; refused before any record is created; source bytes unchanged",
       "decision": "defer (evidence-led, read-only first)"
     },
     {
       "test": "T-SCF-01, T-SCF-02, B-13",
       "studyResult": "SCF 3.00 fails; 2.00 loads with empty error dialogs",
-      "thisProduct": "named as \"This looks like an SCF trace file. Trace files are not suppo…\"; refused before any record is created; source bytes unchanged",
+      "thisProduct": "named as \"This looks like an SCF trace file. Trace files are viewed, n…\"; refused before any record is created; source bytes unchanged",
       "decision": "defer"
     },
     {

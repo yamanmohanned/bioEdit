@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { TraceAbif, TraceFastq } from '@seqstudio/contracts';
+import type { TraceAbif, TraceFastq, TraceScf } from '@seqstudio/contracts';
 import { closeTraceView, loadTrace, useStore } from '../store';
 import { Modal } from './Dialogs';
 import { copyText } from '../clipboard';
@@ -9,7 +9,7 @@ const num = (n: number, d = 1) => n.toLocaleString('en-US', { maximumFractionDig
 const int = (n: number) => n.toLocaleString('en-US');
 const css = (name: string, fallback: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
 
-/** Sequencing traces (AB1) and FASTQ reads, opened for viewing only. The file is never changed and no case is created. */
+/** Sequencing traces (AB1, SCF) and FASTQ reads, opened for viewing only. The file is never changed and no case is created. */
 export function TraceDialog() {
   const t = useStore((x) => x.trace);
   if (!t) return null;
@@ -39,7 +39,7 @@ export function TraceDialog() {
           <strong>{entry.error.message}</strong>{entry.error.action && <div className="sub">{entry.error.action}</div>}
         </div>
       )}
-      {result?.kind === 'abif' && <AbifView key={f?.grantId} t={result} />}
+      {(result?.kind === 'abif' || result?.kind === 'scf') && <AbifView key={f?.grantId} t={result} />}
       {result?.kind === 'fastq' && <FastqView key={f?.grantId} t={result} grantIndex={t.index} />}
     </Modal>
   );
@@ -56,7 +56,7 @@ function Warnings({ list }: { list: string[] }) {
 
 const H = 250, TOP = 64;
 
-function AbifView({ t }: { t: TraceAbif }) {
+function AbifView({ t }: { t: TraceAbif | TraceScf }) {
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(840);
@@ -190,12 +190,21 @@ function AbifView({ t }: { t: TraceAbif }) {
         ['Sample', t.sampleName ?? 'not named in the file'],
         ['File', `${t.fileName} · ${int(t.size)} bytes`],
         ['SHA-256', <code key="h" className="hash" data-testid="trace-sha">{t.sha256}</code>],
-        ['Format', `ABIF version ${(t.version / 100).toFixed(2)} · ${t.channelKind === 'analysed' ? 'analysed traces' : 'raw (unprocessed) traces'} · ${int(t.sampleCount)} samples per channel`],
-        ['Base calls', `${int(t.bases.length)} bases from ${t.basesSource}`],
-        ['Quality', q ? `mean ${num(q.mean)} · ${num(q.q20 * 100, 1)}% ≥ Q20 · ${num(q.q30 * 100, 1)}% ≥ Q30 (from ${t.qualitySource})` : 'not available in this file'],
-        ['Channels', t.channels.map((c) => c.base).join(' · ') + ' (order from the file, not assumed)'],
+        ...(t.kind === 'abif'
+          ? [
+            ['Format', `ABIF version ${(t.version / 100).toFixed(2)} · ${t.channelKind === 'analysed' ? 'analysed traces' : 'raw (unprocessed) traces'} · ${int(t.sampleCount)} samples per channel`],
+            ['Base calls', `${int(t.bases.length)} bases from ${t.basesSource}`],
+            ['Quality', q ? `mean ${num(q.mean)} · ${num(q.q20 * 100, 1)}% ≥ Q20 · ${num(q.q30 * 100, 1)}% ≥ Q30 (from ${t.qualitySource})` : 'not available in this file'],
+            ['Channels', t.channels.map((c) => c.base).join(' · ') + ' (order from the file, not assumed)'],
+          ] as [string, React.ReactNode][]
+          : [
+            ['Format', `SCF version ${t.version} · ${int(t.sampleCount)} samples per channel · ${t.sampleSize}-byte samples`],
+            ['Base calls', `${int(t.bases.length)} bases${t.clip.left || t.clip.right ? ` · the file marks ${t.clip.left} at the start and ${t.clip.right} at the end as clipped (shown, not removed)` : ''}`],
+            ['Quality', q ? `mean ${num(q.mean)} · ${num(q.q20 * 100, 1)}% ≥ Q20 · ${num(q.q30 * 100, 1)}% ≥ Q30 (probability value of each called base)` : 'not available in this file'],
+            ['Channels', 'A · C · G · T (fixed order of the SCF format)'],
+          ] as [string, React.ReactNode][]),
       ]} />
-      <Warnings list={[...t.warnings, ...(t.otherBases ? [`${t.otherBases.tag} differs from ${t.basesSource} at ${t.otherBases.differingPositions} position(s); the file holds edited base calls. Showing ${t.basesSource}.`] : [])]} />
+      <Warnings list={[...t.warnings, ...(t.kind === 'abif' && t.otherBases ? [`${t.otherBases.tag} differs from ${t.basesSource} at ${t.otherBases.differingPositions} position(s); the file holds edited base calls. Showing ${t.basesSource}.`] : [])]} />
       <div className="row">
         <button type="button" onClick={() => zoomTo(zoom / 1.25)} data-testid="trace-zoom-out" aria-label="Zoom out">−</button>
         <button type="button" onClick={() => zoomTo(zoom * 1.25)} data-testid="trace-zoom-in" aria-label="Zoom in">+</button>
@@ -220,10 +229,17 @@ function AbifView({ t }: { t: TraceAbif }) {
         <summary>Called sequence ({int(t.bases.length)} bases)</summary>
         <pre className="seqtext" data-testid="trace-bases">{t.bases}</pre>
       </details>
-      <details>
-        <summary>Tags in the file ({t.tags.length})</summary>
-        <div className="sub" style={{ wordBreak: 'break-word' }}>{t.tags.join(' · ')}</div>
-      </details>
+      {t.kind === 'abif' ? (
+        <details>
+          <summary>Tags in the file ({t.tags.length})</summary>
+          <div className="sub" style={{ wordBreak: 'break-word' }}>{t.tags.join(' · ')}</div>
+        </details>
+      ) : (
+        <details>
+          <summary>Comments in the file ({t.comments.length})</summary>
+          <pre className="seqtext" data-testid="trace-comments">{t.comments.map((c) => (c.key ? `${c.key}=${c.value}` : c.value)).join('\n') || 'none'}</pre>
+        </details>
+      )}
     </div>
   );
 }

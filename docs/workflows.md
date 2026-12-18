@@ -100,7 +100,7 @@ Scope decisions for what the study encountered, including what this release does
 | Batch open | new need from the plan | Batch dialog, stoppable; W07 |
 | GenBank, EMBL, NBRF, MSF, GFF | defer | Named and refused; see the format matrix in the handoff |
 | FASTQ | defer (plan: after core formats) | Named and refused: quality scores cannot yet stay tied to positions |
-| ABIF, SCF traces (T-ABI, T-SCF, B-03, B-04, B-13) | defer (evidence-led: read-only first) | Named and refused; no trace is invented |
+| ABIF, SCF traces (T-ABI, T-SCF, B-03, B-04, B-13) | read-only viewer | Opened for viewing only; SCF checked against the format description, not against real files; no trace is invented |
 | `.bio` project, XML, `.pmd` | investigate | Not analysed in the study; no sample |
 | Audible readout, printing, figure export, scripts, taxonomy, matrix plotter, PCR/Tm (untested) | defer | Not in release |
 | Install-folder and `C:\Windows` writes (B-15, B-16) | repair | Per-user profile only |

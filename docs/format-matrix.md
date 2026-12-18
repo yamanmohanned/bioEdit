@@ -24,7 +24,8 @@ Test files live under `packages/*/test` and `e2e/`; fixtures are synthetic (`fix
 | Input | Result | Evidence |
 | --- | --- | --- |
 | Empty file, whitespace only, no header, control byte, invalid UTF-8 in a header, file above the byte limit | **blocked** with the line and a next step | F01 |
-| FASTQ and ABI trace (`ABIF`) as a *case* | **blocked** as a case (the file is opened in the read-only trace viewer instead, see below); SCF (`.scf`) stays blocked | F01, `trace.e2e.ts` |
+| SCF trace (`.scf`, versions 2.x and 3.x; 1- and 2-byte samples) in the read-only viewer | **hand-verified only: no independent SCF reader or real instrument file was available** | not applicable (never written) | not offered | `packages/adapters/test/scf.test.ts` (10), `packages/application/test/analysis.test.ts`, `e2e/trace.e2e.ts` | small | Built from the public format description. Checked with files made by a separate test writer, a v3 second-difference decoding computed by hand, and 400 random corruptions (only the typed error is ever raised). The quality of a base is the probability value stored for the called base; non-ACGT bases have none and are counted as 0 with a warning. Clip points are shown, never applied. **Not yet compared with real instrument files**: the v3 delta decoding and the base-record layout rest on the format description alone. |
+| FASTQ and ABI trace (`ABIF`) as a *case* | **blocked** as a case (the file is opened in the read-only trace viewer instead, see below); SCF (`.scf`) is also opened in the read-only trace viewer (below) | F01, `trace.e2e.ts` |
 | GenBank, EMBL, GFF, MSF, NBRF/PIR | **blocked**, named by their first lines | F01, `replay.test.ts`, `docs/replay-results.json` |
 | Gap spellings other than `-` (`.`, `~`), `*` in nucleotides | **blocked** with the location; never rewritten | `formats.test.ts` |
 | Protein text opened as DNA | **blocked** (the choice is refused, not guessed) | `formats.test.ts` |
@@ -42,7 +43,7 @@ Test files live under `packages/*/test` and `e2e/`; fixtures are synthetic (`fix
 The alphabet choice `unknown` (any letters) can be selected by the person; only its detection result is tested
 (`ops.test.ts`), so no cell is claimed for opening, editing or exporting with it.
 
-SCF trace parsing, GenBank and other annotated formats, export to formats other than FASTA and
+GenBank and other annotated formats, export to formats other than FASTA and
 TSV, a native case file that can be exchanged between versions (the backup is versioned by schema and validated, but only
 this version's backups have been exercised), and any translation or primer feature. These follow the evidence-led deferrals
 in `docs/evidence.md` (EV-series) and are not claimed.

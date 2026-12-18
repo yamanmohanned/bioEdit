@@ -541,4 +541,22 @@ export interface TraceFastq {
   shown: number;
   truncated: boolean;
 }
-export type TraceOpenResult = TraceAbif | TraceFastq;
+/** An SCF chromatogram. Probabilities are the values the file stores for the called base; the four traces are in the fixed SCF order A, C, G, T. */
+export interface TraceScf {
+  kind: 'scf';
+  fileName: string;
+  size: number;
+  sha256: string;
+  version: string;
+  sampleName: string | null;
+  bases: string;
+  quality: number[] | null;
+  peakPositions: number[];
+  channels: TraceChannel[];
+  sampleCount: number;
+  sampleSize: 1 | 2;
+  comments: { key: string; value: string }[];
+  clip: { left: number; right: number };
+  warnings: string[];
+}
+export type TraceOpenResult = TraceAbif | TraceScf | TraceFastq;

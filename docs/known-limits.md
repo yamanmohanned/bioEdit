@@ -16,7 +16,7 @@ Each item is a limit of this release or something that was **not tested**. Nothi
 - **Screen readers** and other assistive technology were not tested. Keyboard operation, contrast in both themes, 200% text and
   125% scaling were (V01–V05, `design-review.md`, `walkthrough.md`).
 - **Unprivileged Linux users** with Chromium's sandbox, macOS, and installation on a clean machine other than the container.
-- **Real trace files.** The ABI/SCF parser does not exist; the files are recognised and refused. No real trace was tested.
+- **Real trace files.** ABI (AB1) and SCF files open in a read-only viewer. AB1 was compared with Biopython on real instrument files; SCF was not (no independent reader or real SCF file available), so it is verified against the format description only.
 - **AI assistance.** There is no trained model. "Review places in this case" runs deterministic checks (ambiguous symbols,
   repeated names, names with edge spaces, bookmarks that lost their place). A scripted test provider exists only in the test
   build to exercise failure handling (R05); it is not part of the packaged program and is never a model.

@@ -56,8 +56,8 @@ class IssueList {
  * and the safe next step. Bytes, not text, are read so that a bad byte is located exactly.
  */
 function sniffOtherFormat(buf: Buffer, pos: number): { name: string; note: string } | null {
-  if (buf.subarray(pos, pos + 4).toString('latin1') === '.scf') return { name: 'an SCF trace file', note: 'Trace files are not supported in this release, so no trace is shown and no called bases are read from it.' };
-  if (buf.subarray(pos, pos + 4).toString('latin1') === 'ABIF') return { name: 'an ABI trace file (ABIF)', note: 'Trace files are not supported in this release, so no trace is shown and no called bases are read from it.' };
+  if (buf.subarray(pos, pos + 4).toString('latin1') === '.scf') return { name: 'an SCF trace file', note: 'Trace files are viewed, not imported as sequences: use "Open trace or reads" (View).' };
+  if (buf.subarray(pos, pos + 4).toString('latin1') === 'ABIF') return { name: 'an ABI trace file (ABIF)', note: 'Trace files are viewed, not imported as sequences: use "Open trace or reads" (View).' };
   let i = pos;
   while (i < buf.length && (buf[i] === 0x0a || buf[i] === 0x0d || buf[i] === 0x20 || buf[i] === 0x09)) i++;
   const head = buf.subarray(i, i + 12).toString('latin1');

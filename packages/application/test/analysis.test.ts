@@ -152,6 +152,17 @@ describe('trace.open (read-only trace and FASTQ viewer)', () => {
     const f = await h.ok<TraceOpenResult>('trace.open', { grantId: h.openGrant(fq) });
     expect(f).toMatchObject({ kind: 'fastq', reads: 2, bases: 6, shown: 2, truncated: false });
 
+    const { writeScf, scfSpec } = await import('../../adapters/test/support/scf-writer');
+    const scfBytes = writeScf(scfSpec());
+    const scf = join(h.work, 'x.scf');
+    writeFileSync(scf, scfBytes);
+    const sc = await h.ok<TraceOpenResult>('trace.open', { grantId: h.openGrant(scf) });
+    expect(sc).toMatchObject({ kind: 'scf', version: '3.00', bases: 'ACGTNA', sampleName: 'sample-S', sampleCount: 60, size: scfBytes.length });
+    expect(readFileSync(scf).equals(scfBytes)).toBe(true);
+    const badScf = join(h.work, 'bad.scf');
+    writeFileSync(badScf, scfBytes.subarray(0, scfBytes.length - 40));
+    expect(await h.call('trace.open', { grantId: h.openGrant(badScf) })).toMatchObject({ ok: false, error: { code: 'PARSE_ERROR' } });
+
     const bad = join(h.work, 'bad.ab1');
     writeFileSync(bad, bytes.subarray(0, 100));
     expect(await h.call('trace.open', { grantId: h.openGrant(bad) })).toMatchObject({ ok: false, error: { code: 'PARSE_ERROR' } });

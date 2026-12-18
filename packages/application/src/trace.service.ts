@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { readFileSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
-import { AbifError, FastqError, parseAbif, parseFastq, sha256 } from '@seqstudio/adapters';
+import { AbifError, FastqError, ScfError, looksLikeScf, parseAbif, parseFastq, parseScf, sha256 } from '@seqstudio/adapters';
 import type { TraceOpenResult } from '@seqstudio/contracts';
 import { AppFailure } from './errors.js';
 import { GrantService } from './grants.service.js';
@@ -41,6 +41,14 @@ export class TraceService {
           channelKind: c.channelKind, sampleCount: c.sampleCount, warnings: c.warnings, tags: c.tags,
         };
       }
+      if (looksLikeScf(bytes)) {
+        const c = parseScf(bytes);
+        const name = c.comments.find((x) => x.key.toUpperCase() === 'NAME')?.value ?? null;
+        return {
+          kind: 'scf', fileName, size, sha256: digest, version: c.version, sampleName: name, bases: c.bases, quality: c.quality, peakPositions: c.peakPositions,
+          channels: c.channels, sampleCount: c.sampleCount, sampleSize: c.sampleSize, comments: c.comments, clip: c.clip, warnings: c.warnings,
+        };
+      }
       if (bytes.length > 0 && bytes[0] === 0x40 /* @ */) {
         const { reads, summary, truncated } = parseFastq(bytes, { encoding });
         const sample = reads.slice(0, SAMPLE_READS).map((r) => ({ id: r.id, description: r.description, sequence: r.sequence.slice(0, SAMPLE_BASES), quality: r.quality.slice(0, SAMPLE_BASES) }));
@@ -52,9 +60,10 @@ export class TraceService {
       }
     } catch (e) {
       if (e instanceof AbifError) throw new AppFailure('PARSE_ERROR', `This trace file cannot be read: ${e.message}`, 'The file was not changed. Check that it is a complete AB1 file.');
+      if (e instanceof ScfError) throw new AppFailure('PARSE_ERROR', `This SCF trace file cannot be read: ${e.message}`, 'The file was not changed. Check that it is a complete SCF file.');
       if (e instanceof FastqError) throw new AppFailure('PARSE_ERROR', `This FASTQ file cannot be read: ${e.message}`, 'The file was not changed.');
       throw e;
     }
-    throw new AppFailure('UNSUPPORTED', 'This is not a sequencing trace (AB1) or FASTQ file.', 'Sequence files such as FASTA are opened with Open.');
+    throw new AppFailure('UNSUPPORTED', 'This is not a sequencing trace (AB1 or SCF) or FASTQ file.', 'Sequence files such as FASTA are opened with Open.');
   }
 }
