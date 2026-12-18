@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ImportPreview } from '@seqstudio/contracts';
 import {
-  commitImport, openBatch, openExisting, revalidateImport, store, useStore,
+  commitImport, openBatch, openExisting, revalidateImport, setBatchAlphabet, stopBatch, store, useStore,
 } from '../store';
 import { api } from '../api';
 
@@ -123,21 +123,33 @@ export function ImportDialog() {
 
 export function BatchDialog() {
   const b = useStore((s) => s.batch);
+  const running = useStore((s) => s.batchRunning);
+  const alpha = useStore((s) => s.batchAlphabet);
   if (!b) return null;
-  const close = () => store.set({ batch: null });
+  const close = () => { if (!running) store.set({ batch: null }); };
   const ready = b.filter((x) => x.status === 'ready').length;
   const opened = b.some((x) => x.status === 'opened');
   return (
     <Modal title="Open several files" onClose={close} testid="batch-dialog" footer={(
       <>
-        <button type="button" onClick={close}>{opened ? 'Close' : 'Cancel'}</button>
-        {!opened && <button type="button" className="primary" disabled={ready === 0} onClick={() => void openBatch()} data-testid="batch-open">Create {ready} {ready === 1 ? 'case' : 'cases'}</button>}
+        {running
+          ? <button type="button" onClick={stopBatch} data-testid="batch-stop">Stop after this file</button>
+          : <button type="button" onClick={close} data-testid="batch-close">{opened || b.some((x) => x.status === 'skipped' || x.status === 'failed') && !ready ? 'Close' : 'Cancel'}</button>}
+        {!opened && !running && ready > 0 && <button type="button" className="primary" onClick={() => void openBatch()} data-testid="batch-open">Create {ready} {ready === 1 ? 'case' : 'cases'}</button>}
       </>
     )}>
+      {!opened && (
+        <div className="field" style={{ margin: '0 0 .6rem' }}>
+          <label htmlFor="batch-alpha">When a file's sequence kind is unclear, treat it as</label>
+          <select id="batch-alpha" value={alpha} disabled={running} onChange={(e) => void setBatchAlphabet(e.target.value as 'dna' | 'rna' | 'protein' | 'unknown', b.map((x) => x.grantId))} data-testid="batch-alphabet">
+            <option value="unknown">Ask me (skip those files)</option><option value="dna">DNA</option><option value="rna">RNA</option><option value="protein">Protein</option>
+          </select>
+        </div>
+      )}
       <p className="sub">Each file becomes its own case. Files that need a decision (for example an unclear sequence kind) are skipped and listed so you can open them one at a time.</p>
       <table className="t">
         <thead><tr><th>File</th><th>Result</th></tr></thead>
-        <tbody>{b.map((x, i) => <tr key={i}><td><bdi dir="auto">{x.fileName}</bdi></td><td>{x.status}{x.message ? ` — ${x.message}` : ''}</td></tr>)}</tbody>
+        <tbody data-testid="batch-list">{b.map((x, i) => <tr key={i} data-status={x.status}><td><bdi dir="auto">{x.fileName}</bdi></td><td>{x.status}{x.message ? ` — ${x.message}` : ''}</td></tr>)}</tbody>
       </table>
     </Modal>
   );

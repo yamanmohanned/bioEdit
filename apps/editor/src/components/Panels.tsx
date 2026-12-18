@@ -94,9 +94,9 @@ export function SearchPanel({ s }: { s: Session }) {
           <ul className="cmdlist">
             {q.result.hits.slice(0, 200).map((h, i) => (
               <li key={i}>
-                <button type="button" onClick={() => { gotoMark(s.caseId, { recordId: h.recordId, col: h.columns ? h.columns.start : 0 }); }}>
-                  <span><bdi dir="auto">{h.header}</bdi></span>
-                  <span className="sub">{h.sequencePosition}{h.spansGap ? ' · spans a gap' : ''}</span>
+                <button type="button" onClick={() => { gotoMark(s.caseId, { recordId: h.recordId, col: h.columns ? h.columns.start : 0 }); }} data-testid="search-hit">
+                  <span><span className="sub">Record {s.summary.records.findIndex((r) => r.id === h.recordId) + 1} · </span><bdi dir="auto">{h.header}</bdi></span>
+                  <span className="sub">{h.columns ? `columns ${h.columns.start + 1}–${h.columns.end} · ` : ''}{h.sequencePosition}{h.spansGap ? ' · spans a gap' : ''}</span>
                 </button>
               </li>
             ))}

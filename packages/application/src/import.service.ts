@@ -169,7 +169,7 @@ export class ImportService {
   }
 
   /** Several inputs at once. Each is isolated: one damaged file cannot affect another. */
-  async batch(grantIds: string[], commit: boolean): Promise<BatchItem[]> {
+  async batch(grantIds: string[], commit: boolean, assumeAlphabet?: 'dna' | 'rna' | 'protein' | 'unknown'): Promise<BatchItem[]> {
     const out: BatchItem[] = [];
     const seen = new Set<string>();
     for (const g of grantIds) {
@@ -185,16 +185,23 @@ export class ImportService {
           out.push({ grantId: g, fileName, status: 'duplicate', message: 'Identical to a case that is already stored.', ...(v.existingCaseId ? { caseId: v.existingCaseId } : {}) });
           continue;
         }
+        // An unclear sequence kind is the person's decision. One choice made for the whole batch counts, but only for
+        // files whose symbols are valid in that kind; the rest are listed as skipped.
+        let alphabet = v.suggested.alphabet;
         if (!v.detection.unambiguous) {
-          out.push({ grantId: g, fileName, status: 'skipped', message: 'The alphabet is ambiguous. Open this file on its own and choose.' });
-          continue;
+          const chosen = assumeAlphabet && assumeAlphabet !== 'unknown' && (v.detection.candidates as string[]).includes(assumeAlphabet) ? assumeAlphabet : null;
+          if (!chosen) {
+            out.push({ grantId: g, fileName, status: 'skipped', message: assumeAlphabet && assumeAlphabet !== 'unknown' ? `Not valid as ${assumeAlphabet.toUpperCase()}. Open this file on its own and choose.` : 'The sequence kind is unclear. Choose one for the batch, or open this file on its own.' });
+            continue;
+          }
+          alphabet = chosen;
         }
         seen.add(v.digest);
         if (!commit) {
           out.push({ grantId: g, fileName, status: 'ready' });
           continue;
         }
-        const { caseId } = this.create(entry, v.suggested.aligned, v.suggested.alphabet);
+        const { caseId } = this.create(entry, v.suggested.aligned, alphabet);
         out.push({ grantId: g, fileName, status: 'opened', caseId });
       } catch (e) {
         out.push({ grantId: g, fileName, status: 'failed', message: e instanceof AppFailure ? e.message : 'This file could not be processed.' });

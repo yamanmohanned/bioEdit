@@ -99,6 +99,8 @@ export interface State {
   panel: Panel;
   importing: { previews: ImportPreview[]; index: number; aligned: boolean; alphabet: 'dna' | 'rna' | 'protein' | 'unknown'; busy: boolean; error: AppError | null } | null;
   batch: BatchItem[] | null;
+  batchRunning: boolean;
+  batchAlphabet: 'dna' | 'rna' | 'protein' | 'unknown';
   exporting: { result: ExportResult | null; error: AppError | null; busy: boolean; kind: string } | null;
   search: { query: string; scope: 'headers' | 'symbols'; caseSensitive: boolean; result: SearchResult | null; busy: boolean };
   providers: ProviderInfo[];
@@ -126,7 +128,7 @@ function loadSettings(): Settings {
 
 class Store {
   state: State = {
-    info: null, cases: [], tabs: [], active: null, sessions: {}, settings: loadSettings(), panel: null, importing: null, batch: null,
+    info: null, cases: [], tabs: [], active: null, sessions: {}, settings: loadSettings(), panel: null, importing: null, batch: null, batchRunning: false, batchAlphabet: 'unknown',
     exporting: null, search: { query: '', scope: 'symbols', caseSensitive: false, result: null, busy: false }, providers: [], toasts: [],
     focusMode: false, overviewFilter: { changes: true, pending: true, deferred: true, accepted: true, modified: true, reversed: true, bookmarks: true }, inspectorOpen: true, gutterWidth: 184, loading: false, fatal: null,
   };
@@ -252,7 +254,7 @@ export async function previewGrants(grantIds: string[]): Promise<void> {
   if (grantIds.length > 1) {
     store.set({ loading: true });
     try {
-      const items = await api<BatchItem[]>('import.batch', { grantIds, commit: false });
+      const items = await api<BatchItem[]>('import.batch', { grantIds, commit: false, assumeAlphabet: store.state.batchAlphabet });
       store.set({ batch: items, loading: false });
     } catch (e) {
       store.set({ loading: false });
@@ -270,18 +272,40 @@ export async function previewGrants(grantIds: string[]): Promise<void> {
   }
 }
 
+let batchStop = false;
+/** Ask the running batch to stop before the next file. The file being written is finished, never cut in half. */
+export function stopBatch(): void {
+  batchStop = true;
+}
+
+/**
+ * Create the ready files one at a time. Each file is its own atomic request, so a damaged or failing file cannot
+ * affect another case, and stopping leaves an exact list: opened, failed, and the files that were not processed.
+ */
 export async function openBatch(): Promise<void> {
-  const b = store.state.batch;
-  if (!b) return;
-  store.set({ loading: true });
+  const start = store.state.batch;
+  if (!start || store.state.batchRunning) return;
+  batchStop = false;
+  store.set({ batchRunning: true });
+  let list = start;
+  const put = (i: number, item: BatchItem) => { list = list.map((x, k) => (k === i ? item : x)); store.set({ batch: list }); };
   try {
-    const items = await api<BatchItem[]>('import.batch', { grantIds: b.filter((x) => x.status === 'ready').map((x) => x.grantId), commit: true });
-    const merged = b.map((x) => items.find((y) => y.grantId === x.grantId) ?? x);
-    store.set({ batch: merged, loading: false });
+    for (let i = 0; i < list.length; i++) {
+      const cur = list[i] as BatchItem;
+      if (cur.status !== 'ready') continue;
+      if (batchStop) { put(i, { ...cur, status: 'skipped', message: 'Not processed: you stopped the batch.' }); continue; }
+      try {
+        const [one] = await api<BatchItem[]>('import.batch', { grantIds: [cur.grantId], commit: true, assumeAlphabet: store.state.batchAlphabet });
+        put(i, one ?? { ...cur, status: 'failed', message: 'No answer for this file.' });
+      } catch (e) {
+        put(i, { ...cur, status: 'failed', message: errorOf(e).message });
+      }
+    }
     await refreshCases();
-  } catch (e) {
-    store.set({ loading: false });
-    store.toast('error', errorOf(e).message, errorOf(e).action);
+    const n = (k: BatchItem['status']) => list.filter((x) => x.status === k).length;
+    store.toast(n('failed') > 0 ? 'error' : 'info', `${n('opened')} opened, ${n('skipped')} skipped, ${n('failed')} failed, ${n('duplicate')} already stored.`);
+  } finally {
+    store.set({ batchRunning: false });
   }
 }
 
@@ -862,4 +886,14 @@ export async function decideReview(
 
 export function columnsHint(): number {
   return TILE_COLS;
+}
+
+/** Choose one sequence kind for every unclear file of the batch and refresh the list. */
+export async function setBatchAlphabet(a: 'dna' | 'rna' | 'protein' | 'unknown', grantIds: string[]): Promise<void> {
+  store.set({ batchAlphabet: a });
+  try {
+    store.set({ batch: await api<BatchItem[]>('import.batch', { grantIds, commit: false, assumeAlphabet: a }) });
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
 }

@@ -57,6 +57,7 @@ export function App() {
       case 'export': if (cur) void exportCopy('aligned-fasta'); break;
       case 'export-original': if (cur) void exportCopy('original-copy'); break;
       case 'export-report': if (cur) void exportCopy('change-report'); break;
+      case 'export-report-full': if (cur) void exportCopy('change-report', { includeSymbols: true, includeHeaders: true }); break;
       case 'goto': if (cur) setPanel('goto'); break;
       case 'search': if (cur) setPanel('search'); break;
       case 'history': if (cur) setPanel('history'); break;
@@ -96,7 +97,8 @@ export function App() {
     { id: 'redo', label: 'Redo', run: () => runCommand('redo'), enabled: !!s },
     { id: 'export', label: 'Export aligned FASTA…', run: () => runCommand('export'), enabled: !!s },
     { id: 'export-original', label: 'Export a copy of the original…', run: () => runCommand('export-original'), enabled: !!s },
-    { id: 'export-report', label: 'Export a change report…', run: () => runCommand('export-report'), enabled: !!s },
+    { id: 'export-report', label: 'Export a change report (no symbols, no record names)…', run: () => runCommand('export-report'), enabled: !!s },
+    { id: 'export-report-full', label: 'Export a change report including symbols and record names…', run: () => runCommand('export-report-full'), enabled: !!s },
     { id: 'bookmarks', label: 'Bookmarks', run: () => runCommand('bookmarks'), enabled: !!s },
     { id: 'changes', label: 'List changes against the original', run: () => runCommand('changes'), enabled: !!s },
     { id: 'text', label: 'Plain text view', run: () => runCommand('text'), enabled: !!s },
