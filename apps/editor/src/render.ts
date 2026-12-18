@@ -136,6 +136,8 @@ export function drawText(ctx: CanvasRenderingContext2D, f: Frame, o: TextOptions
 
 export interface SelectionOptions {
   rowIndex: number;
+  /** Rows covered, one for an ordinary selection. */
+  rowCount?: number;
   col: number;
   colEnd: number;
   /** The moving end of the range; drawn as a heavier edge so the direction of a selection is visible. */
@@ -150,19 +152,20 @@ export function drawSelection(ctx: CanvasRenderingContext2D, f: Frame, s: Select
   const x = s.col * m.cellW - vp.scrollLeft;
   const w = (s.colEnd - s.col + 1) * m.cellW;
   const y = s.rowIndex * m.cellH - vp.scrollTop;
-  if (x + w < 0 || x > vp.width || y + m.cellH < 0 || y > vp.height) return;
+  const h = (s.rowCount ?? 1) * m.cellH;
+  if (x + w < 0 || x > vp.width || y + h < 0 || y > vp.height) return;
   ctx.fillStyle = pal.selFill;
-  ctx.fillRect(x, y, w, m.cellH);
+  ctx.fillRect(x, y, w, h);
   ctx.strokeStyle = pal.teal;
   ctx.lineWidth = s.focused ? 2.5 : 1.5;
-  ctx.strokeRect(x + 1, y + 1, w - 2, m.cellH - 2);
+  ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
   if (!s.focused) {
     ctx.setLineDash([3, 3]);
     ctx.strokeStyle = pal.paper;
-    ctx.strokeRect(x + 1, y + 1, w - 2, m.cellH - 2);
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
     ctx.setLineDash([]);
   }
-  if (s.focusCol !== undefined && s.colEnd > s.col) {
+  if (s.focusCol !== undefined && s.colEnd > s.col && (s.rowCount ?? 1) === 1) {
     // The focus edge: a heavier bar on the end that Shift+arrow moves.
     const fx = (s.focusCol === s.col ? s.col : s.colEnd + 1) * m.cellW - vp.scrollLeft;
     ctx.fillStyle = pal.teal;

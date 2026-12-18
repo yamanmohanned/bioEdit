@@ -131,6 +131,16 @@ bdi { unicode-bidi: isolate; }
 .statusbar { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--sp-4); padding: .125rem var(--sp-3); min-height: 1.75rem; border-top: 1px solid var(--line); background: var(--bg2); font-size: var(--fs-sm); color: var(--faint); min-width: 0; }
 .st-msg { flex: 1 1 14rem; min-width: 8rem; color: var(--ink); overflow-wrap: anywhere; }
 .st-item { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* Editing mode and the state of the edit in progress. The state is written in words, never by colour alone. */
+.st-modes { flex: none; display: inline-flex; border: 1px solid var(--line); border-radius: .25rem; overflow: hidden; }
+.st-mode { border: 0; border-radius: 0; background: transparent; padding: 0 var(--sp-2); min-height: 1.5rem; font-size: var(--fs-sm); color: var(--ink); }
+.st-mode + .st-mode { border-left: 1px solid var(--line); }
+.st-mode.on { background: var(--teal); color: var(--paper); font-weight: 600; }
+.st-chip { flex: none; white-space: nowrap; padding: 0 var(--sp-2); border: 1px solid var(--line); border-radius: 1rem; color: var(--ink); }
+.st-chip.chip-pending, .st-chip.chip-confirming { border-color: var(--amber); color: var(--amber); font-weight: 600; }
+.st-chip.chip-applying { border-color: var(--teal); }
+.st-chip.chip-saved { border-color: var(--ok); color: var(--ok); }
+.st-chip.chip-failed { border-color: var(--danger); color: var(--danger); font-weight: 700; }
 .st-save { display: inline-flex; align-items: center; gap: var(--sp-1); }
 .st-save.bad { color: var(--danger); font-weight: 600; }
 .st-save .icon { color: var(--ok); }
@@ -143,6 +153,7 @@ bdi { unicode-bidi: isolate; }
 .gutter .gh { height: var(--ruler-h, 26px); display: flex; align-items: center; justify-content: space-between; gap: var(--sp-1); padding: 0 var(--sp-2); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; color: var(--faint); background: var(--bg2); border-bottom: 1px solid var(--grid); flex: none; }
 .gutter .rows { position: relative; flex: 1; overflow: hidden; }
 .glabel { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: var(--sp-1); padding: 0 var(--sp-2); white-space: nowrap; cursor: default; border: 0; background: transparent; text-align: left; border-radius: 0; font-size: var(--fs-ui); min-height: 0; }
+.drop-line { position: absolute; left: 0; right: 0; height: 0; border-top: 3px solid var(--teal); pointer-events: none; z-index: 2; }
 .glabel .name { flex: 1; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .glabel .n { color: var(--faint); font-size: var(--fs-xs); }
 .glabel.active { background: var(--sel-fill); font-weight: 600; box-shadow: inset 3px 0 0 var(--teal); }

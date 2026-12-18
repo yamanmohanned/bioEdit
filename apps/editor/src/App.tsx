@@ -1,6 +1,7 @@
+import { quickKey } from './quick';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  activeSession, beginDraft, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
+  activeSession, beginDraft, copySelection, isBlock, setMode, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
   protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepDifference, stepMark, stepMatch, store,
   toggleMarks, togglePinCase, openCase, useStore, loadProviders, pickAndPreview,
 } from './store';
@@ -13,7 +14,7 @@ import { AnalysisDialog } from './components/AnalysisDialog';
 import { BookmarksPanel, ChecksDialog, CommandPalette, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
 import type { Command } from './components/Panels';
 import { effectiveBindings, eventBinding, lookup } from './keymap';
-import { EmptyState, FatalScreen, NoticeBanner, StatusBar, TabStrip, Toolbar } from './components/Shell';
+import { EditChipView, EmptyState, FatalScreen, ModeSwitch, NoticeBanner, StatusBar, TabStrip, Toolbar } from './components/Shell';
 import { Icon } from './components/Icons';
 import { useRemWidth } from './hooks';
 
@@ -98,6 +99,8 @@ export function App() {
       case 'changes': if (cur) setPanel('review'); break;
       case 'text': if (cur) setPanel('text'); break;
       case 'help': setPanel('help'); break;
+      case 'mode-quick': if (cur) setMode(cur.caseId, cur.mode === 'quick' ? 'navigation' : 'quick'); break;
+      case 'mode-review': if (cur) { setMode(cur.caseId, cur.mode === 'review' ? 'navigation' : 'review'); if (store.state.sessions[cur.caseId]?.mode === 'review') setPanel('review'); } break;
       case 'about': setPanel('about'); break;
       case 'analysis': case 'align-records': if (cur) setPanel('analysis'); break;
       case 'commands': setPanel('commands'); break;
@@ -151,6 +154,8 @@ export function App() {
     { id: 'next-mark', label: 'Next deletion mark', run: () => runCommand('next-mark'), enabled: !!s },
     { id: 'prev-mark', label: 'Previous deletion mark', run: () => runCommand('prev-mark'), enabled: !!s },
     { id: 'history', label: 'Show history', run: () => runCommand('history'), enabled: !!s },
+    { id: 'mode-quick', label: 'Quick edit on or off', run: () => runCommand('mode-quick'), enabled: !!s },
+    { id: 'mode-review', label: 'Review mode on or off', run: () => runCommand('mode-review'), enabled: !!s },
     { id: 'next-diff', label: 'Next difference from the reference row', run: () => runCommand('next-diff'), enabled: !!s },
     { id: 'prev-diff', label: 'Previous difference from the reference row', run: () => runCommand('prev-diff'), enabled: !!s },
     { id: 'next-review', label: 'Next place to review', run: () => runCommand('next-review'), enabled: !!s },
@@ -225,11 +230,13 @@ export function App() {
       const sel = cur.sel;
       const rowOf = sel ? cur.summary.records.findIndex((r) => r.id === sel.recordId) : 0;
       const handled = () => e.preventDefault();
+      // Copy the selected block as it is shown; Shift adds the record names. Nothing is changed.
+      if (mod && !e.altKey && (key === 'c' || key === 'C') && sel) { handled(); void copySelection(id, e.shiftKey); return; }
       switch (key) {
         case 'ArrowLeft': handled(); moveSelection(id, 0, -1, e.shiftKey, mod); break;
         case 'ArrowRight': handled(); moveSelection(id, 0, 1, e.shiftKey, mod); break;
-        case 'ArrowUp': handled(); if (mod) selectRow(cur, 0); else moveSelection(id, -1, 0, false); break;
-        case 'ArrowDown': handled(); if (mod) selectRow(cur, rows - 1); else moveSelection(id, 1, 0, false); break;
+        case 'ArrowUp': handled(); if (mod) selectRow(cur, 0); else moveSelection(id, -1, 0, e.shiftKey); break;
+        case 'ArrowDown': handled(); if (mod) selectRow(cur, rows - 1); else moveSelection(id, 1, 0, e.shiftKey); break;
         case 'PageUp': handled(); moveSelection(id, -8, 0, false); break;
         case 'PageDown': handled(); moveSelection(id, 8, 0, false); break;
         case 'Home': handled(); if (mod) { selectRow(cur, 0, 0); } else select(id, cur.summary.records[Math.max(0, rowOf)]?.id ?? '', 0); requestScroll(id, 'reveal'); break;
@@ -238,10 +245,15 @@ export function App() {
         case 'Insert': handled(); if (e.repeat) break; beginDraft(id, 'insert'); break;
         // A held Delete must not open a new delete edit over and over.
         case 'Delete': case 'Backspace': handled(); if (e.repeat) break; beginDraft(id, 'delete'); break;
-        case 'Escape': if (cur.draft) { handled(); cancelDraft(id); } break;
+        // Escape leaves an unfinished edit first; with none, it leaves Quick edit and returns to safe navigation.
+        case 'Escape': if (cur.draft) { handled(); cancelDraft(id); } else if (isBlock(cur) && sel) { handled(); select(id, sel.recordId, sel.focus); } else if (cur.mode === 'quick') { handled(); setMode(id, 'navigation'); } break;
         default:
           if (!mod && !e.altKey && key.length === 1 && sel && /[A-Za-z*\-]/.test(key)) {
             handled();
+            if (cur.mode === 'quick' && !cur.draft && sel.col === sel.colEnd) {
+              // Held keys repeat on purpose in Quick edit: each press is one symbol along the row.
+              if (quickKey(id, key)) break;
+            }
             if (e.repeat) break;
             beginDraft(id, 'overwrite');
             const fresh = store.state.sessions[id];
@@ -267,7 +279,7 @@ export function App() {
               <div className="editor">
                 <SequenceView key={s.caseId} s={s} ready={ready} />
               </div>
-              <PaneBar open={inspectorOpen} />
+              <PaneBar open={inspectorOpen} s={s} />
               {inspectorOpen && <Inspector s={s} />}
             </>
           ) : <EmptyState />}
@@ -317,9 +329,10 @@ function SwitcherHost() {
  * The strip above the review pane: a handle to resize the pane (drag, or Up and Down arrows when focused), and a button that
  * collapses it. Collapsing leaves this strip, so the pane can always be brought back.
  */
-function PaneBar({ open }: { open: boolean }) {
+function PaneBar({ open, s }: { open: boolean; s: Session | null }) {
   const paneHeight = useStore((x) => x.paneHeight);
   const bar = useRef<HTMLDivElement>(null);
+  const width = useRemWidth(bar);
   const maxH = () => Math.max(120, Math.floor(window.innerHeight * 0.7));
   const current = () => bar.current?.nextElementSibling?.getBoundingClientRect().height ?? paneHeight;
   return (
@@ -344,6 +357,9 @@ function PaneBar({ open }: { open: boolean }) {
         }}
       />
       <span className="pane-title">Selection, edit and review</span>
+      {/* The editing mode and the state of the edit in progress belong with the pane that shows the edit. */}
+      {s && <ModeSwitch s={s} compact={width < 60} />}
+      {s && <EditChipView s={s} compact={width < 60} />}
       <button type="button" className="tb quiet" aria-expanded={open} aria-controls="review-pane" onClick={() => setLayout({ inspectorOpen: !open })} data-testid="pane-toggle" title={open ? 'Collapse the review pane' : 'Show the review pane'} aria-label={open ? 'Collapse the review pane' : 'Show the review pane'}>
         <Icon name={open ? 'chevronDown' : 'chevronUp'} />
       </button>

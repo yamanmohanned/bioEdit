@@ -10,6 +10,8 @@ import { TILE_COLS, TileCache } from './tiles';
 import { sanitize } from './keymap';
 import type { Overrides } from './keymap';
 import { displayName } from './alias';
+import { copyText } from './clipboard';
+import { symbolFor, type EditorMode } from './quick-logic';
 
 export interface Settings {
   theme: 'light' | 'dark';
@@ -55,10 +57,26 @@ export interface Selection {
   anchor: number;
   /** The moving end. Shift+arrow moves this; reversing direction shrinks the range back toward the anchor. */
   focus: number;
+  /** Row index where a rectangular selection began, when it spans more than one row. `recordId` is then the moving (focus) row. */
+  rowAnchor?: number;
 }
 
-export function rangeSelection(recordId: string, anchor: number, focus: number): Selection {
-  return { recordId, col: Math.min(anchor, focus), colEnd: Math.max(anchor, focus), anchor, focus };
+export function rangeSelection(recordId: string, anchor: number, focus: number, rowAnchor?: number): Selection {
+  return { recordId, col: Math.min(anchor, focus), colEnd: Math.max(anchor, focus), anchor, focus, ...(rowAnchor !== undefined ? { rowAnchor } : {}) };
+}
+
+/** First and last row index of the selection, inclusive. A single-row selection returns the same row twice. */
+export function selectionRows(s: Pick<Session, 'sel' | 'summary'>): { first: number; last: number } | null {
+  if (!s.sel) return null;
+  const focus = s.summary.records.findIndex((r) => r.id === s.sel!.recordId);
+  if (focus < 0) return null;
+  const anchor = s.sel.rowAnchor ?? focus;
+  return { first: Math.min(anchor, focus), last: Math.max(anchor, focus) };
+}
+
+export function isBlock(s: Pick<Session, 'sel' | 'summary'>): boolean {
+  const r = selectionRows(s);
+  return !!r && r.last > r.first;
 }
 
 export interface NavEntry {
@@ -106,6 +124,12 @@ export interface Session {
   showMarks: boolean;
   markFocus: string | null;
   protections: ProtectionView[];
+  /** What typing does. Every tab starts in Navigate, also after a restart. */
+  mode: EditorMode;
+  /** Quick edits written or waiting to be written. */
+  quickBusy: number;
+  /** True once a change was written in this tab; drives the edit state chip. */
+  changed: boolean;
 }
 
 export type SearchTarget = 'exact' | 'ungapped' | 'names';
@@ -274,7 +298,7 @@ export function activeSession(s: State): Session | null {
   return s.active ? (s.sessions[s.active] ?? null) : null;
 }
 
-function errorOf(e: unknown): AppError {
+export function errorOf(e: unknown): AppError {
   if (e instanceof ApiError) return e.error;
   return { code: 'INTERNAL', message: 'Something went wrong. Nothing was changed.' };
 }
@@ -573,6 +597,7 @@ function makeSession(summary: CaseSummary): Session {
     sourceTiles: new TileCache(fetchTiles(() => store.state.sessions[caseId]?.summary.sourceRevision ?? summary.sourceRevision), bump, rows, cols),
     tick: 0, reviewSel: null, focusRevision: null, scrollReq: null,
     generation: ++sessionCounter, search: freshSearch(), marks: null, showMarks: view.showMarks ?? true, markFocus: null, protections: [],
+    mode: 'navigation', quickBusy: 0, changed: false,
   };
 }
 let sessionCounter = 0;
@@ -864,10 +889,37 @@ export function select(caseId: string, recordId: string, col: number, extend = f
   void refreshReadout(caseId);
 }
 
+/** Extend the selection to a cell in any row, keeping the cell it began on as one corner: a rectangle of rows and columns. */
+export function extendBlock(caseId: string, recordId: string, col: number): void {
+  const s = store.state.sessions[caseId];
+  if (!s?.sel) return;
+  const row = rowIndexOf(s, recordId);
+  if (row < 0) return;
+  const c = Math.max(0, Math.min(col, s.summary.width - 1));
+  const anchorRow = s.sel.rowAnchor ?? rowIndexOf(s, s.sel.recordId);
+  const sel = rangeSelection(recordId, s.sel.anchor, c, anchorRow === row ? undefined : anchorRow);
+  store.patchSession(caseId, { sel, preview: null, error: null });
+  schedulePersist(caseId);
+  void refreshReadout(caseId);
+}
+
 export function moveSelection(caseId: string, dRow: number, dCol: number, extend: boolean, big = false): void {
   const s = store.state.sessions[caseId];
   if (!s || s.summary.records.length === 0) return;
   const cur = s.sel ?? rangeSelection((s.summary.records[0] as { id: string }).id, 0, 0);
+  if (extend && dRow !== 0) {
+    // Shift+Up / Shift+Down grow or shrink the block by rows; the columns stay as they are.
+    const to = Math.max(0, Math.min(s.summary.records.length - 1, rowIndexOf(s, cur.recordId) + dRow));
+    extendBlock(caseId, (s.summary.records[to] as { id: string }).id, cur.focus);
+    requestScroll(caseId, 'reveal');
+    return;
+  }
+  if (extend && cur.rowAnchor !== undefined && dCol !== 0) {
+    const next = Math.max(0, Math.min(s.summary.width - 1, big ? (dCol < 0 ? 0 : s.summary.width - 1) : cur.focus + dCol));
+    extendBlock(caseId, cur.recordId, next);
+    requestScroll(caseId, 'reveal');
+    return;
+  }
   const row = Math.max(0, Math.min(s.summary.records.length - 1, rowIndexOf(s, cur.recordId) + dRow));
   const rec = s.summary.records[row] as { id: string };
   if (extend && dRow === 0) {
@@ -926,6 +978,34 @@ export function setZoom(caseId: string, zoom: number): void {
   schedulePersist(caseId);
 }
 
+/** Largest block copied in one go, so a mistaken select-all of a huge alignment cannot stall the window. */
+export const COPY_CELL_LIMIT = 4_000_000;
+
+/** The selected block as text: one line per row, symbols exactly as shown (gaps included). With names, each line starts with the record name and a tab. */
+export async function copySelection(caseId: string, withNames: boolean): Promise<void> {
+  const s = store.state.sessions[caseId];
+  const rows = s && selectionRows(s);
+  if (!s || !s.sel || !rows) {
+    store.toast('info', 'Select something to copy first.');
+    return;
+  }
+  const cols = s.sel.colEnd - s.sel.col + 1;
+  const count = rows.last - rows.first + 1;
+  if (cols * count > COPY_CELL_LIMIT) {
+    store.toast('error', `That block is ${(cols * count).toLocaleString('en-US')} cells; at most ${COPY_CELL_LIMIT.toLocaleString('en-US')} can be copied at once.`, 'Select a smaller block, or export the case instead.');
+    return;
+  }
+  try {
+    const w = await api<{ rows: string[] }>('case.window', { caseId, revision: s.summary.revision, rowStart: rows.first, rowEnd: rows.last + 1, colStart: s.sel.col, colEnd: s.sel.colEnd + 1 });
+    const lines = w.rows.map((r, i) => (withNames ? `${displayName((s.summary.records[rows.first + i] as { header: string }).header)}\t${r}` : r));
+    const ok = await copyText(lines.join('\n'));
+    store.toast(ok ? 'info' : 'error', ok ? `Copied ${count} ${count === 1 ? 'row' : 'rows'} × ${cols} ${cols === 1 ? 'column' : 'columns'}${withNames ? ' with names' : ''}.` : 'The clipboard is not available.', ok ? undefined : 'Select the text in the Text view and copy it from there.');
+  } catch (e) {
+    const err = errorOf(e);
+    store.toast('error', err.message, err.action);
+  }
+}
+
 // ---------------------------------------------------------------- editing
 
 /**
@@ -936,13 +1016,21 @@ export function setZoom(caseId: string, zoom: number): void {
  */
 export function typedSymbol(key: string, readout: Readout | null, sel: { recordId: string; col: number } | null): string {
   const here = readout && sel && readout.recordId === sel.recordId && readout.column === sel.col ? readout.symbol : null;
-  if (here && /^[a-z]$/.test(here) && /^[A-Za-z]$/.test(key)) return key.toLowerCase();
-  return key.toUpperCase();
+  return symbolFor(key, here);
 }
 
 export function beginDraft(caseId: string, mode: EditMode): void {
   const s = store.state.sessions[caseId];
   if (!s?.sel) return;
+  if (s.mode === 'review') {
+    store.toast('info', 'Review mode does not edit.', 'Switch to Navigate or Quick edit to change symbols (Ctrl+Alt+E).');
+    return;
+  }
+  if (isBlock(s)) {
+    const r = selectionRows(s) as { first: number; last: number };
+    store.toast('info', `${r.last - r.first + 1} rows are selected, and an edit applies to one row.`, 'Press Escape to select one row, or use Find and replace to change many rows at once.');
+    return;
+  }
   const rec = s.summary.records.find((r) => r.id === s.sel!.recordId);
   const aligned = s.summary.aligned;
   // a move starts at the record's own place; `count` is the one-based row it should end up in
@@ -955,6 +1043,20 @@ export function beginDraft(caseId: string, mode: EditMode): void {
     preview: null, error: null,
   });
   schedulePersist(caseId);
+}
+
+/** Change what typing does in this tab. An unfinished edit is never dropped or applied by a change of mode. */
+export function setMode(caseId: string, mode: EditorMode): void {
+  const s = store.state.sessions[caseId];
+  if (!s || s.mode === mode) return;
+  if (mode === 'review' && s.draft) {
+    store.toast('info', 'Finish or cancel the unfinished edit before reviewing.', 'Press Escape to cancel it, or Enter to apply it.');
+    return;
+  }
+  store.patchSession(caseId, { mode });
+  store.toast('info', mode === 'quick'
+    ? 'Quick edit: a typed symbol replaces the selected symbol at once. Undo (Ctrl+Z) takes back one key press. Changes that need a decision are shown first.'
+    : mode === 'review' ? 'Review: nothing can be edited here. Visit places with F8 and decide in the review list.' : 'Navigate: typing a symbol starts an edit that you confirm.');
 }
 
 export function updateDraft(caseId: string, patch: Partial<Omit<Draft, 'target'>>): void {
@@ -1075,6 +1177,7 @@ export async function confirmPreview(caseId: string): Promise<boolean> {
     await ownWrite(caseId, async () => {
       const r = await api<CommitResult>('edit.commit', { caseId, requestId: requestId(), previewId: s.preview!.previewId, baseRevision: s.summary.revision });
       await applyResult(caseId, r, true);
+      store.patchSession(caseId, { changed: true });
     });
     const now = store.state.sessions[caseId];
     // The change is written. Clear the draft only if it is still the one that was written, not a newer one typed meanwhile.
@@ -1105,6 +1208,7 @@ async function move(caseId: string, channel: 'edit.undo' | 'edit.redo'): Promise
     await ownWrite(caseId, async () => {
       const r = await api<CommitResult>(channel, { caseId, baseRevision: s.summary.revision });
       await applyResult(caseId, r, false);
+      store.patchSession(caseId, { changed: false });
     });
   } catch (e) {
     const err = errorOf(e);
@@ -1200,7 +1304,7 @@ export function marksOf(s: Session): Mark[] {
     }
   }
   for (const b of s.bookmarks) {
-    if (b.column !== null && !b.resolved) marks.push({ kind: 'bookmark', recordId: b.recordId, col: b.column, label: b.note || 'Bookmark', id: `bookmark:${b.bookmarkId}` });
+    if (b.column !== null && b.status !== 'unresolved' && !b.resolved) marks.push({ kind: 'bookmark', recordId: b.recordId, col: b.column, label: b.note || 'Bookmark', id: `bookmark:${b.bookmarkId}` });
   }
   return marks.sort((a, b) => a.col - b.col || (rows.get(a.recordId) ?? 0) - (rows.get(b.recordId) ?? 0));
 }

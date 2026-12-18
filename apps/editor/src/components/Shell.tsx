@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-  closeTab, doRedo, doUndo, moveTab, openCase, openPanel, locateOriginal, pickAndPreview, previewGrants, restoreBackup, setReference, setZoom, store, stepMark,
+  closeTab, doRedo, doUndo, isBlock, moveTab, openCase, openPanel, locateOriginal, pickAndPreview, previewGrants, restoreBackup, selectionRows, setMode, setReference, setZoom, store, stepMark,
   switchTab, toggleMarks, togglePinTab, updateSettings, useStore,
 } from '../store';
 import type { Session, Settings } from '../store';
@@ -12,6 +12,7 @@ import { BrandMark } from './Brand';
 import type { IconName } from './Icons';
 import { displayName, distinctLabels } from '../alias';
 import { useRemWidth } from '../hooks';
+import { MODE_LABEL, editChip, type EditorMode } from '../quick-logic';
 
 // ---------------------------------------------------------------- menus
 
@@ -356,12 +357,48 @@ export function NoticeBanner() {
 }
 
 /** Where the person is, how many places match, the zoom, and the save state. Routine notices appear on its left. */
+export function ModeSwitch({ s, compact }: { s: Session; compact: boolean }) {
+  const modes: { id: EditorMode; hint: string }[] = [
+    { id: 'navigation', hint: 'Navigate: moving and selecting. Typing a symbol starts an edit that you confirm.' },
+    { id: 'quick', hint: 'Quick edit (Ctrl+Alt+E): a typed symbol replaces the selected symbol at once; Undo takes back one key press. Escape returns to Navigate.' },
+    { id: 'review', hint: 'Review (Ctrl+Alt+R): nothing can be edited; visit places with F8 and decide them in the review list.' },
+  ];
+  if (compact) {
+    // In a narrow window the three modes share one button that steps to the next mode.
+    const order: EditorMode[] = ['navigation', 'quick', 'review'];
+    const next = order[(order.indexOf(s.mode) + 1) % order.length] as EditorMode;
+    return (
+      <button type="button" className="st-mode st-mode-one on" title={`${modes.find((m) => m.id === s.mode)?.hint ?? ''} Click for ${MODE_LABEL[next]}.`} aria-label={`Editing mode: ${MODE_LABEL[s.mode]}. Activate for ${MODE_LABEL[next]}.`} data-testid="st-mode-cycle" data-mode={s.mode} onClick={() => setMode(s.caseId, next)}>
+        {MODE_LABEL[s.mode]}
+      </button>
+    );
+  }
+  return (
+    <span className="st-modes" role="group" aria-label="Editing mode" data-testid="mode-switch" data-mode={s.mode}>
+      {modes.map((m) => (
+        <button key={m.id} type="button" className={`st-mode${s.mode === m.id ? ' on' : ''}`} aria-pressed={s.mode === m.id} title={m.hint} data-testid={`st-mode-${m.id}`} onClick={() => setMode(s.caseId, m.id)}>
+          {MODE_LABEL[m.id]}
+        </button>
+      ))}
+    </span>
+  );
+}
+
+export function EditChipView({ s, compact }: { s: Session; compact: boolean }) {
+  const c = editChip({ hasDraft: !!s.draft, hasPreview: !!s.preview, quickBusy: s.quickBusy, status: s.status, changed: s.changed });
+  // Narrow window: only the state word, and nothing while there is nothing to say.
+  if (compact && c.chip === 'ready') return <span className="st-chip-none" data-testid="edit-chip" data-state="ready" />;
+  const label = compact ? (c.label.split(' · ')[0] as string) : c.label;
+  return <span className={`st-chip chip-${c.chip}`} role="status" aria-live="polite" data-testid="edit-chip" data-state={c.chip} title={c.label}>{label}</span>;
+}
+
 export function StatusBar({ s, columns }: { s: Session | null; columns: number }) {
   const info = useStore((x) => x.toasts.filter((t) => t.kind === 'info').slice(-1)[0]);
   const exportingNow = useStore((x) => !!x.exporting?.busy && !x.exporting.result && !x.exporting.error);
   const saveBad = s?.summary.saveStatus === 'save-failed' || s?.status === 'Save failed';
   const rows = s?.summary.records.length ?? 0;
   const rowIndex = s?.sel ? s.summary.records.findIndex((r) => r.id === s.sel!.recordId) : -1;
+  const block = s && isBlock(s) ? selectionRows(s) : null;
   const search = s?.search;
   const current = search?.revision === s?.summary.revision;
   const matches = search && current ? (search.exact ? search.exact.effectiveTotal : search.ungapped ? search.ungapped.hits.length : null) : null;
@@ -383,6 +420,7 @@ export function StatusBar({ s, columns }: { s: Session | null; columns: number }
             {s.sel
               ? (s.sel.colEnd > s.sel.col ? `Columns ${s.sel.col + 1}–${s.sel.colEnd + 1}` : `Column ${(s.sel.col + 1).toLocaleString('en-US')}`)
               : `${s.summary.width.toLocaleString('en-US')} columns`}
+            {block ? ` · ${block.last - block.first + 1} rows × ${s.sel!.colEnd - s.sel!.col + 1} columns` : ''}
             {s.readout && s.sel && s.sel.col === s.sel.colEnd ? (s.readout.sequence !== null ? ` · Sequence ${s.readout.sequence.toLocaleString('en-US')}` : ' · gap') : ''}
           </span>
           {matches !== null && <span className="st-item" data-testid="st-matches">{matches.toLocaleString('en-US')}{moreMatches ? '+' : ''} {matches === 1 && !moreMatches ? 'match' : 'matches'}</span>}

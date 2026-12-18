@@ -2,10 +2,10 @@
  * Regression tests for the editor-side defects B01, B02, B03 and B05, run against the real application core.
  * Each test states the situation that went wrong and checks the outcome from the data, not from the code under test.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaseSummary, CommitResult } from '@seqstudio/contracts';
 import {
-  applyResult, beginDraft, closeTab, confirmPreview, doRedo, doUndo, invalidateTiles, moveSelection, openCase, operationFromDraft, patchSearch,
+  applyResult, beginDraft, closeTab, confirmPreview, copySelection, doRedo, doUndo, extendBlock, invalidateTiles, isBlock, moveSelection, selectionRows, openCase, operationFromDraft, patchSearch,
   rangeSelection, requestPreview, retargetDraft, runFind, searchIsCurrent, select, stepMatch, store, switchTab, updateDraft, type Session,
 } from '../src/store';
 import { TILE_COLS, TileCache } from '../src/tiles';
@@ -13,7 +13,7 @@ import { Env, until } from './env';
 
 let env: Env;
 beforeEach(async () => { env = await Env.start(); });
-afterEach(async () => { await env.close(); });
+afterEach(async () => { vi.unstubAllGlobals(); await env.close(); });
 
 const session = (id: string): Session => store.state.sessions[id] as Session;
 const ids = (id: string): string[] => session(id).summary.records.map((r) => r.id);
@@ -311,5 +311,54 @@ describe('B05 Shift+Arrow keeps an anchor, and an overwrite covers the selected 
     expect(result).toBeNull();
     await applyResult(caseId, { revision: session(caseId).summary.revision, dirty: { all: true, records: [] }, effects: [], saveStatus: 'saved-locally' } as unknown as CommitResult, false);
     expect(session(caseId).sel).toMatchObject({ anchor: 15, focus: 17 });
+  });
+});
+
+describe('rectangular selection', () => {
+  it('Shift+Down and Shift+Up grow and shrink a block by rows, keeping the columns, and a block cannot be edited as one row', async () => {
+    const caseId = await env.importCase('block.fasta', '>a\nACGTACGTAC\n>b\nTTTTTTTTTT\n>c\nGGGGGGGGGG\n>d\nCCCCCCCCCC\n');
+    await openCase(caseId);
+    const [a, b, c] = ids(caseId) as [string, string, string];
+    select(caseId, a, 2);
+    select(caseId, a, 5, true); // columns 3-6 of row 1
+    moveSelection(caseId, 1, 0, true);
+    moveSelection(caseId, 1, 0, true);
+    let sel = session(caseId).sel!;
+    expect(sel).toMatchObject({ recordId: c, col: 2, colEnd: 5, rowAnchor: 0 });
+    expect(selectionRows(session(caseId))).toEqual({ first: 0, last: 2 });
+    moveSelection(caseId, -1, 0, true);
+    expect(selectionRows(session(caseId))).toEqual({ first: 0, last: 1 });
+    // back to one row: the block ends and edits are possible again
+    moveSelection(caseId, -1, 0, true);
+    sel = session(caseId).sel!;
+    expect(sel.rowAnchor).toBeUndefined();
+    expect(isBlock(session(caseId))).toBe(false);
+    // a block refuses to start an edit and says what to do
+    moveSelection(caseId, 1, 0, true);
+    expect(isBlock(session(caseId))).toBe(true);
+    beginDraft(caseId, 'overwrite');
+    expect(session(caseId).draft).toBeNull();
+    expect(store.state.toasts.at(-1)?.message).toContain('2 rows are selected');
+    // dragging to a cell in another row makes the same rectangle from the original corner
+    select(caseId, a, 2);
+    extendBlock(caseId, b, 6);
+    expect(session(caseId).sel).toMatchObject({ recordId: b, anchor: 2, focus: 6, col: 2, colEnd: 6, rowAnchor: 0 });
+    // nothing was written
+    expect(session(caseId).summary.canUndo).toBe(false);
+  });
+
+  it('copies the block as shown, with names on request', async () => {
+    const caseId = await env.importCase('copy.fasta', '>one\nAC-GTACGTAC\n>two\nTTTTTTTTTTT\n>three\nGGGGGGGGGGG\n');
+    await openCase(caseId);
+    const [a, , c] = ids(caseId) as [string, string, string];
+    select(caseId, a, 1);
+    select(caseId, a, 4, true);
+    extendBlock(caseId, c, 4);
+    const written: string[] = [];
+    vi.stubGlobal('navigator', { clipboard: { writeText: async (t: string) => { written.push(t); } } });
+    await copySelection(caseId, false);
+    expect(written.at(-1)).toBe('C-GT\nTTTT\nGGGG');
+    await copySelection(caseId, true);
+    expect(written.at(-1)).toBe('one\tC-GT\ntwo\tTTTT\nthree\tGGGG');
   });
 });

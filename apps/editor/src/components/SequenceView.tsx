@@ -4,8 +4,9 @@ import type { Viewport } from '../geometry';
 import {
   drawDeletionMarks, drawEvidence, drawMatches, drawOverview, drawProtections, drawRuler, drawSelection, drawText, measureCell, readPalette, setup,
 } from '../render';
+import { moveRowTo } from '../quick';
 import type { DeletionMarkDraw, EvidenceMark, Frame, MatchDraw, ProtectionDraw } from '../render';
-import { gotoMark, loadMarks, marksOf, pushNav, rowIndexOf, searchIsCurrent, select, setScroll, store, useStore } from '../store';
+import { extendBlock, gotoMark, loadMarks, marksOf, pushNav, rowIndexOf, searchIsCurrent, select, selectionRows, setScroll, store, useStore } from '../store';
 import type { Session } from '../store';
 import type { DeletionMarkView } from '@seqstudio/contracts';
 import { Name } from './Name';
@@ -37,7 +38,8 @@ function evidenceOf(s: Session): EvidenceMark[] {
     if (row !== undefined) out.push({ row, kind: r.status === 'pending' ? 'review' : 'deferred', c0: r.alignment.start, c1: r.alignment.end });
   }
   for (const b of s.bookmarks) {
-    if (b.column === null || !b.resolved) continue;
+    // An unresolved bookmark has no place in this revision, so nothing is drawn for it; a bookmark marked done is not shown either.
+    if (b.column === null || b.status === 'unresolved' || b.resolved) continue;
     const row = rows.get(b.recordId);
     if (row !== undefined) out.push({ row, kind: 'bookmark', c0: b.column, c1: b.column + 1 });
   }
@@ -69,6 +71,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const cols = s.summary.width;
   const refRow = s.referenceId ? rowIndexOf(s, s.referenceId) : -1;
   const selRow = s.sel ? rowIndexOf(s, s.sel.recordId) : -1;
+  const blockRows = selectionRows(s);
   const evidence = useMemo(() => evidenceOf(s), [s.compare, s.review, s.bookmarks, s.summary.records]);
   const total = { w: Math.max(1, cols * m.cellW), h: Math.max(1, rows * m.cellH) };
   const rowOf = useMemo(() => new Map(s.summary.records.map((r, i) => [r.id, i] as const)), [s.summary.records]);
@@ -190,7 +193,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       const ctx = setup(selCv.current, size.w, size.h, dpr);
       selCv.current.style.width = `${size.w}px`;
       selCv.current.style.height = `${size.h}px`;
-      drawSelection(ctx, frame, s.sel && selRow >= 0 ? { rowIndex: selRow, col: s.sel.col, colEnd: s.sel.colEnd, focusCol: s.sel.focus, focused } : null);
+      drawSelection(ctx, frame, s.sel && selRow >= 0 ? { rowIndex: blockRows?.first ?? selRow, rowCount: blockRows ? blockRows.last - blockRows.first + 1 : 1, col: s.sel.col, colEnd: s.sel.colEnd, focusCol: s.sel.focus, focused } : null);
     }
     if (evCv.current) {
       const ctx = setup(evCv.current, size.w, size.h, dpr);
@@ -240,7 +243,9 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
     if (!hit) return;
     const rec = s.summary.records[hit.row];
     if (!rec) return;
-    select(s.caseId, rec.id, hit.col, e.shiftKey);
+    // Shift+click grows the selection to that cell, across rows if need be.
+    if (e.shiftKey && s.sel && s.sel.recordId !== rec.id) extendBlock(s.caseId, rec.id, hit.col);
+    else select(s.caseId, rec.id, hit.col, e.shiftKey);
     dragging.current = { recordId: rec.id };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     scroller.current?.focus({ preventScroll: true });
@@ -262,7 +267,12 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
     const hit = cellAt(e);
     if (!hit) return;
     const cur = store.state.sessions[s.caseId];
-    if (cur?.sel && cur.sel.recordId === dragging.current.recordId) select(s.caseId, dragging.current.recordId, hit.col, true);
+    if (!cur?.sel) return;
+    const rec = s.summary.records[hit.row];
+    // Dragging into another row makes a rectangle; staying in the row extends the range along it.
+    if (rec && rec.id !== dragging.current.recordId) extendBlock(s.caseId, rec.id, hit.col);
+    else if (cur.sel.rowAnchor !== undefined) extendBlock(s.caseId, dragging.current.recordId, hit.col);
+    else select(s.caseId, dragging.current.recordId, hit.col, true);
   };
   const onPointerUp = (e: React.PointerEvent) => {
     dragging.current = null;
@@ -409,11 +419,44 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
 }
 
 function Gutter({ s, m, top, first, last, width }: { s: Session; m: { cellH: number }; top: number; first: number; last: number; width: number }) {
+  // Drag and drop of a record to another row. A drag only moves rows in Quick edit; in Navigate it explains itself and moves nothing.
+  const [drag, setDrag] = useState<{ recordId: string; from: number; over: number } | null>(null);
+  const press = useRef<{ recordId: string; from: number; y: number; moved: boolean; told: boolean } | null>(null);
+  const rowsEl = useRef<HTMLDivElement>(null);
+  const targetRow = (clientY: number): number => {
+    const r = rowsEl.current?.getBoundingClientRect();
+    if (!r) return 0;
+    return Math.max(0, Math.min(s.summary.records.length - 1, Math.floor((clientY - r.top + top) / m.cellH)));
+  };
+  const onDown = (e: React.PointerEvent, recordId: string, from: number) => {
+    if (e.button !== 0) return;
+    press.current = { recordId, from, y: e.clientY, moved: false, told: false };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const onMove = (e: React.PointerEvent) => {
+    const p = press.current;
+    if (!p || Math.abs(e.clientY - p.y) < 6) return;
+    p.moved = true;
+    if (s.mode !== 'quick') {
+      if (!p.told) { p.told = true; store.toast('info', 'Rows are only moved by dragging in Quick edit.', 'Switch to Quick edit (Ctrl+Alt+E), or use Alt+Shift+Up and Alt+Shift+Down to move the selected record.'); }
+      return;
+    }
+    setDrag({ recordId: p.recordId, from: p.from, over: targetRow(e.clientY) });
+  };
+  const onUp = (e: React.PointerEvent) => {
+    const p = press.current;
+    press.current = null;
+    const d = drag;
+    setDrag(null);
+    try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch { /* not captured */ }
+    if (p?.moved && d && d.over !== d.from) void moveRowTo(s.caseId, d.recordId, d.over);
+  };
   const items = [];
   for (let r = Math.max(0, first - 1); r < Math.min(s.summary.records.length, last + 1); r++) {
     const rec = s.summary.records[r];
     if (!rec) continue;
-    const active = s.sel?.recordId === rec.id;
+    const br = selectionRows(s);
+    const active = s.sel?.recordId === rec.id || (!!br && r >= br.first && r <= br.last);
     const isRef = s.referenceId === rec.id;
     items.push(
       <button
@@ -425,6 +468,10 @@ function Gutter({ s, m, top, first, last, width }: { s: Session; m: { cellH: num
         title={displayName(rec.header)}
         data-record={rec.id}
         onClick={() => select(s.caseId, rec.id, s.sel?.col ?? 0)}
+        onPointerDown={(e) => onDown(e, rec.id, r)}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={() => { press.current = null; setDrag(null); }}
       >
         <span className="name"><Name text={rec.header} /></span>
         {isRef ? <span className="tag">ref</span> : null}
@@ -435,7 +482,10 @@ function Gutter({ s, m, top, first, last, width }: { s: Session; m: { cellH: num
   return (
     <div className="gutter" style={{ width }} data-testid="gutter">
       <div className="gh"><span>Records · {s.summary.records.length}</span><span>length</span></div>
-      <div className="rows">{items}</div>
+      <div className="rows" ref={rowsEl}>
+        {items}
+        {drag && <div className="drop-line" data-testid="drop-line" data-over={drag.over} style={{ top: (drag.over > drag.from ? drag.over + 1 : drag.over) * m.cellH - top }} />}
+      </div>
       <GutterResize />
     </div>
   );

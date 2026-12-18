@@ -500,7 +500,11 @@ export function HelpPanel() {
   }, [capturing, keymap]);
   const fixed: [string, string][] = [
     ['Arrow keys', 'Move the selected cell'],
-    ['Shift + Arrow', 'Extend the selection along the row'],
+    ['Shift + Left / Right', 'Extend the selection along the row'],
+    ['Shift + Up / Down', 'Grow or shrink a block of rows; the columns stay'],
+    ['Ctrl + C / Ctrl + Shift + C', 'Copy the selected block as shown / with record names'],
+    ['Quick edit (Ctrl + Alt + E)', 'A typed symbol replaces the selected one at once and the selection moves on; Undo takes back one key press. Esc returns to Navigate'],
+    ['Review mode (Ctrl + Alt + R)', 'Nothing can be edited; visit places with F8'],
     ['Home / End', 'Start / end of the row'],
     ['Ctrl + Home / End', 'First / last cell'],
     ['Enter, F2 or a letter', 'Start replacing the selected symbol'],

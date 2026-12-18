@@ -121,7 +121,7 @@ export class ViewService {
         else if (it.status === 'reversed') b['reversed'] = (b['reversed'] ?? 0) + 1;
       }
       for (const bm of this.bookmarks(caseId)) {
-        if (bm.column !== null) (out[binOf(Math.min(bm.column, width - 1))] as { bookmarks: number }).bookmarks++;
+        if (bm.column !== null && bm.status !== 'unresolved' && !bm.resolved) (out[binOf(Math.min(bm.column, width - 1))] as { bookmarks: number }).bookmarks++;
       }
     }
     return { revision: rev, width: state.width, bins: out };
