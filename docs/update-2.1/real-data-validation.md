@@ -40,18 +40,18 @@ Result: **pass**.
 
 ## Not covered
 
-SCF and GenBank/EMBL public samples: not chosen, not started. ABIF, FASTQ and alignment-format files are covered by the Biopython section below. No MAST alignment was used.
+SCF and EMBL public samples: not chosen, not started. GenBank: the 48 GenBank test files of the Biopython 1.89 source distribution (real NCBI records and deliberately damaged files; Biopython License) are compared with Biopython in `genbank.test.ts` (see EV-U28). ABIF, FASTQ and alignment-format files are covered by the Biopython section below. No MAST alignment was used.
 
 ## Public test files from Biopython 1.89 (added in session 2)
 
 Source: the Biopython 1.89 source distribution from PyPI, SHA-256 `d1cbe2136e14cab678ae89d4765893dd155a0250dc3bb0b42dda5a3214182820`, Biopython License.
-`Tests/Abi`, `Tests/Quality`, `Tests/Clustalw`, `Tests/Phylip`, `Tests/Stockholm` were extracted into a scratch folder; none of them is committed. The oracle JSON files hold
+`Tests/Abi`, `Tests/Quality`, `Tests/Clustalw`, `Tests/Phylip`, `Tests/Stockholm`, `Tests/GenBank` were extracted into a scratch folder; none of them is committed. The oracle JSON files hold
 file SHA-256 values and Biopython's digests; each test checks the file's SHA-256 first, so a different file fails loudly.
 
 ```
-SEQSTUDIO_ABIF_DIR=<Tests/Abi> SEQSTUDIO_FASTQ_DIR=<Tests/Quality> SEQSTUDIO_ALIGNMENT_DIR=<Tests> \
-  pnpm vitest run packages/adapters/test/abif.test.ts packages/adapters/test/fastq.test.ts packages/adapters/test/alignment-formats.test.ts
+SEQSTUDIO_ABIF_DIR=<Tests/Abi> SEQSTUDIO_FASTQ_DIR=<Tests/Quality> SEQSTUDIO_ALIGNMENT_DIR=<Tests> SEQSTUDIO_GENBANK_DIR=<Tests> \
+  pnpm vitest run packages/adapters/test/abif.test.ts packages/adapters/test/fastq.test.ts packages/adapters/test/alignment-formats.test.ts packages/adapters/test/genbank.test.ts
 ```
 
-Result recorded 2026-12-18 (Linux): 3 files, **132 tests passed** (ABIF 13, FASTQ 64, alignment formats 55). With MAFFT 7.505 installed, `analysis.test.ts` runs its MAFFT case (8 passed); without MAFFT that case is skipped.
+Result recorded 2026-12-18 (Linux): 4 files, **200 tests passed** (ABIF 13, FASTQ 64, alignment formats 64, GenBank 59 including 10 hand-written and location cases that run without the folder; earlier recorded without GenBank and NEXUS: 132). With MAFFT 7.505 installed, `analysis.test.ts` runs its MAFFT case (8 passed); without MAFFT that case is skipped.
 The 9 Nexus test files in the same sdist are compared with Biopython AlignIO in `alignment-formats.test.ts` (see EV-U26).

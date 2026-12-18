@@ -12,3 +12,4 @@ export * from './fastq.js';
 export * from './alignment-formats.js';
 export * from './nexus.js';
 export * from './scf.js';
+export * from './genbank.js';

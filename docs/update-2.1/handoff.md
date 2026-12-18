@@ -15,5 +15,5 @@
 * New channels: `trace.open`, `analysis.run`, `analysis.engines`, `analysis.align`. The engine path is never sent to the page. `lint` exempts only `packages/adapters/src/mafft.ts` for `child_process` (EV-U15).
 * MAFFT is not bundled. It is used when found (`SEQSTUDIO_MAFFT` or PATH). The Windows package will not contain it; the dialog then says it is not available and offers the built-in engine. Licensing for bundling has not been reviewed.
 * Windows: still **BLOCKED** (no Windows host). The owner's Windows visual-update report remains **unverified**; nothing here claims it fixed.
-* Not done: MSF, Stockholm export, comparison of SCF with real instrument files, GenBank/GFF3, trees, BLAST, project workspace, reports, benchmarks re-run, signing.
+* Not done: MSF, Stockholm export, comparison of SCF with real instrument files, EMBL and GFF3, carrying GenBank features into a case (read-only annotation view, remapping on edits), trees, BLAST, project workspace, reports, benchmarks re-run, signing.
 * Commands: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `xvfb-run -a -s "-screen 0 2560x1440x24" pnpm test:e2e`, `pnpm package`, `xvfb-run ... pnpm verify:package`.

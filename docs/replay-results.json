@@ -20,12 +20,6 @@
       "decision": "repair"
     },
     {
-      "test": "T-GB-01, T-GB-02, B-01, B-09",
-      "studyResult": "GenBank round trip lossy (DBLINK dropped, TITLE added); after a one-base deletion the features were not re-mapped and LOCUS length was wrong",
-      "thisProduct": "named as \"This looks like a GenBank record. GenBank is not supported i…\"; refused before any record is created; source bytes unchanged",
-      "decision": "defer"
-    },
-    {
       "test": "T-FM-01, B-10",
       "studyResult": "EMBL fails (16-bit converter)",
       "thisProduct": "named as \"This looks like an EMBL record. EMBL is not supported in thi…\"; refused before any record is created; source bytes unchanged",
@@ -54,6 +48,12 @@
       "studyResult": "SCF 3.00 fails; 2.00 loads with empty error dialogs",
       "thisProduct": "named as \"This looks like an SCF trace file. Trace files are viewed, n…\"; refused before any record is created; source bytes unchanged",
       "decision": "defer"
+    },
+    {
+      "test": "T-GB-01, T-GB-02, B-01, B-09",
+      "studyResult": "GenBank round trip lossy (DBLINK dropped, TITLE added); after a one-base deletion the features were not re-mapped and LOCUS length was wrong",
+      "thisProduct": "opens as the 200-base sequence; the 6 features and header fields are named as not carried; the original file is kept and exported byte for byte",
+      "decision": "implemented (sequence only, read-only annotations not yet)"
     },
     {
       "test": "T-FM-02, T-FM-06",

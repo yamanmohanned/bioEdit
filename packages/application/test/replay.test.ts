@@ -101,7 +101,6 @@ describe.skipIf(!present)('P0 replay of the earlier study', () => {
   });
 
   const unsupported: [string, string, string, RegExp, string][] = [
-    ['formats_features.gb', 'T-GB-01, T-GB-02, B-01, B-09', 'GenBank round trip lossy (DBLINK dropped, TITLE added); after a one-base deletion the features were not re-mapped and LOCUS length was wrong', /GenBank/, 'defer'],
     ['formats_embl.embl', 'T-FM-01, B-10', 'EMBL fails (16-bit converter)', /EMBL/, 'defer'],
     ['formats_nbrf.pir', 'T-FM-03, T-FM-04, B-08', 'NBRF loads; description lines replaced on save', /NBRF/, 'defer'],
     ['formats_msf.msf', 'T-FM-MSF (documented, not tested)', 'MSF expected to fail through ReadSeq', /MSF/, 'defer'],
@@ -121,6 +120,22 @@ describe.skipIf(!present)('P0 replay of the earlier study', () => {
       note(id, study, `named as "${issue!.message.slice(0, 60)}…"; refused before any record is created; source bytes unchanged`, decision);
     });
   }
+
+  it('T-GB-01, T-GB-02, B-01, B-09: the GenBank record opens as its sequence; the annotations that are not carried are named; the source is untouched', async () => {
+    h = await startHarness();
+    const { bytes, preview } = await previewOf(h, 'formats_features.gb');
+    expect(preview).toMatchObject({ format: 'genbank', recordCount: 1, canOpen: true });
+    expect(preview.records[0]).toMatchObject({ header: 'TEST00001.2 Synthetic circular test construct with split features', length: 200 });
+    expect(preview.issues.map((i) => i.code)).toEqual(['GENBANK_ANNOTATIONS']); // the origin-spanning join(190..200,1..8) and the partial ends are valid
+    expect(preview.issues[0]?.message).toMatch(/6 features \(misc_feature 3, CDS 1, gene 1, source 1\)/);
+    expect(preview.issues[0]?.message).toMatch(/not carried into the case/);
+    const { caseId, summary } = await h.ok<{ caseId: string; summary: CaseSummary }>('import.commit', { previewId: preview.previewId, aligned: false, alphabet: 'dna' }).then(async (r) => ({ caseId: r.caseId, summary: await h!.ok<CaseSummary>('cases.open', { caseId: r.caseId }) }));
+    expect(summary.source.fileName).toBe('formats_features.gb');
+    const copy = join(h.work, 'features-copy.gb');
+    await h.ok('export.run', { caseId, requestId: 'gb-1', grantId: h.saveGrant(copy), kind: 'original-copy' });
+    expect(readFileSync(copy).equals(bytes)).toBe(true); // the original, with all its annotations, is still available byte for byte
+    note('T-GB-01, T-GB-02, B-01, B-09', 'GenBank round trip lossy (DBLINK dropped, TITLE added); after a one-base deletion the features were not re-mapped and LOCUS length was wrong', 'opens as the 200-base sequence; the 6 features and header fields are named as not carried; the original file is kept and exported byte for byte', 'implemented (sequence only, read-only annotations not yet)');
+  });
 
   it('T-FM-02, T-FM-06: Clustal and PHYLIP files now open as alignments; names stay whole and the source is untouched', async () => {
     h = await startHarness();

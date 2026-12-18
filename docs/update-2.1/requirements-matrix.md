@@ -15,7 +15,8 @@ Test paths are relative to the repository root.
 | C01 | Alignment formats | **implemented** | Clustal, PHYLIP, Stockholm open as alignments (EV-U12); Clustal and PHYLIP export (EV-U16); NEXUS read and write (EV-U26) | MSF, Stockholm export not started |
 | C02 | FASTQ | **implemented (read-only viewer)** | EV-U11, `e2e/trace.e2e.ts` | not editable as a case, no trimming or QC reports |
 | C03 | AB1 chromatogram viewer | **implemented (read-only)** | EV-U10, `e2e/trace.e2e.ts` | SCF read (EV-U27) but not yet compared with real files; no base-call editing; no export of trace values |
-| C04–C05 | GenBank / GFF3 | not started | | |
+| C04 | GenBank / EMBL / GFF3 | **partial** | GenBank sequence import with an exact loss notice, verified against Biopython (EV-U28) | Features, qualifiers, topology and header fields are not carried into a case; no feature remapping on edits; no GenBank export; EMBL and GFF3 not started |
+| C05 | Format evidence gate | partial | format matrix and EV-U12, U26, U27, U28 | MSF, EMBL, GFF3, real SCF |
 | D01 | Composition, identity, conservation, consensus, translation, ORFs | **implemented** | `analysis.test.ts` (domain 26, application 8), `e2e/analysis.e2e.ts` | codon usage UI, protein substitution matrices |
 | D02 | Pairwise alignment (global/local, affine) | **implemented** | EV-U13 | no linked source-coordinate view in the grid |
 | D03 | Automatic MSA (built-in centre-star, MAFFT) | **implemented, MAFFT optional** | EV-U14 | MUSCLE/Clustal Omega not integrated; protein alignment refused; not packaged with MAFFT |

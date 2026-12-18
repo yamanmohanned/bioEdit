@@ -1,8 +1,10 @@
 import { firstInvalidSymbol, type AlphabetKind } from '@seqstudio/domain';
 import type { ImportIssue } from '@seqstudio/contracts';
+import { featureSummary, looksLikeGenbank, parseGenbank } from './genbank.js';
 import { parseAlignmentLines, sniffAlignmentFormat, type AlignmentFormat } from './alignment-formats.js';
 
 export const FASTA_PARSER_VERSION = 'fasta-1';
+export const GENBANK_PARSER_VERSION = 'genbank-1';
 
 export interface FastaLimits {
   maxBytes: number;
@@ -28,7 +30,7 @@ export interface RawRecord {
 
 export interface ParsedFasta {
   /** The file format that was read. Everything except `fasta` is an alignment written by another program. */
-  format: 'fasta' | AlignmentFormat;
+  format: 'fasta' | AlignmentFormat | 'genbank';
   records: RawRecord[];
   lineEnding: 'LF' | 'CRLF' | 'mixed' | 'none';
   bom: boolean;
@@ -62,7 +64,6 @@ function sniffOtherFormat(buf: Buffer, pos: number): { name: string; note: strin
   while (i < buf.length && (buf[i] === 0x0a || buf[i] === 0x0d || buf[i] === 0x20 || buf[i] === 0x09)) i++;
   const head = buf.subarray(i, i + 12).toString('latin1');
   if (head.startsWith('@')) return { name: 'FASTQ (the first line starts with “@”)', note: 'FASTQ is not supported in this release, because quality scores cannot yet be kept tied to their positions.' };
-  if (head.startsWith('LOCUS')) return { name: 'a GenBank record', note: 'GenBank is not supported in this release; annotations would be lost.' };
   if (head.startsWith('ID   ')) return { name: 'an EMBL record', note: 'EMBL is not supported in this release; annotations would be lost.' };
   if (head.startsWith('PileUp') || head.startsWith('!!NA_MULTI') || head.startsWith('!!AA_MULTI')) return { name: 'an MSF alignment', note: 'MSF is not supported in this release.' };
   if (head.startsWith('##gff')) return { name: 'a GFF file', note: 'GFF holds features, not sequence records, and is not supported in this release.' };
@@ -133,6 +134,32 @@ export function parseFasta(bytes: Uint8Array, limits: FastaLimits = DEFAULT_FAST
       if (parsed.issues.some((i) => i.severity === 'error')) return out;
       out.records = parsed.records.map((r) => ({ header: r.header, seq: r.seq, line: r.line }));
       issues.add({ severity: 'info', code: 'ALIGNMENT_FILE', message: `Read as a ${parsed.label}. ${out.records.length} sequences, ${out.records[0]?.seq.length ?? 0} columns.` });
+      return out;
+    }
+  }
+  // GenBank flat files: sequences are read, annotations are named as not carried.
+  {
+    let text: string | null = null;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf.subarray(pos)); } catch { text = null; }
+    if (text !== null && looksLikeGenbank(text)) {
+      const g = parseGenbank(text);
+      out.format = 'genbank';
+      let lf = 0, crlf = 0;
+      for (let k = 0; k < buf.length; k++) if (buf[k] === 0x0a) { if (k > 0 && buf[k - 1] === 0x0d) crlf++; else lf++; }
+      out.lineEnding = lf > 0 && crlf > 0 ? 'mixed' : crlf > 0 ? 'CRLF' : lf > 0 ? 'LF' : 'none';
+      out.finalNewline = buf.length > 0 && buf[buf.length - 1] === 0x0a;
+      for (const i of g.issues) issues.add(i);
+      if (g.issues.some((i) => i.severity === 'error') || g.records.length === 0) return out;
+      if (g.records.length > limits.maxRecords) {
+        issues.add({ severity: 'error', code: 'TOO_MANY_RECORDS', message: `The file has ${g.records.length} records; the limit is ${limits.maxRecords}.`, action: 'Split the file. It was not changed.' });
+        return out;
+      }
+      out.records = g.records.map((r) => ({ header: r.description ? `${r.id} ${r.description}` : r.id, seq: r.seq, line: r.line }));
+      const parts = g.records.slice(0, 3).map((r) => `${r.locus}: ${r.features.length} feature${r.features.length === 1 ? '' : 's'}${r.features.length ? ` (${featureSummary(r).split(', ').slice(0, 6).join(', ')})` : ''}`);
+      issues.add({
+        severity: 'info', code: 'GENBANK_ANNOTATIONS',
+        message: `Read ${g.records.length} GenBank record${g.records.length === 1 ? '' : 's'}: sequences exactly as written (lower case kept), name from VERSION and the definition line. Annotations are not carried into the case: ${parts.join('; ')}${g.records.length > 3 ? `; and ${g.records.length - 3} more record(s)` : ''}, plus the header fields (references, source organism, comments) and any circular topology. They stay in the original file, which the case keeps unchanged; export from the case writes sequences only.`,
+      });
       return out;
     }
   }
