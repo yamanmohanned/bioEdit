@@ -6,3 +6,4 @@ export * from './index-store.js';
 export * from './profile.js';
 export * from './source-store.js';
 export * from './sqlite.js';
+export * from './mafft.js';

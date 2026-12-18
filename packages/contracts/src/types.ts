@@ -7,7 +7,7 @@ export type ErrorCode =
   | 'BLANK_QUERY' | 'BLANK_REPLACEMENT' | 'LENGTH_POLICY' | 'PROTECTED' | 'EMPTY_RECORD' | 'ACK_REQUIRED'
   | 'BAD_REQUEST' | 'UNKNOWN_CHANNEL' | 'NOT_FOUND' | 'STALE_REVISION' | 'PREVIEW_MISMATCH'
   | 'REQUEST_REUSED' | 'GRANT_INVALID' | 'IO_ERROR' | 'PARSE_ERROR' | 'SOURCE_MISSING'
-  | 'SOURCE_MISMATCH' | 'DESTINATION_EXISTS' | 'DESTINATION_CHANGED' | 'CANCELLED' | 'STORAGE_FAILED'
+  | 'SOURCE_MISMATCH' | 'DESTINATION_EXISTS' | 'DESTINATION_CHANGED' | 'CANCELLED' | 'STORAGE_FAILED' | 'ENGINE_FAILED'
   | 'BACKUP_INVALID' | 'PROVIDER_FAILED' | 'ALREADY_DECIDED' | 'REVIEW_CONFLICT' | 'REVIEW_STALE' | 'INTERNAL';
 
 export interface AppError {
@@ -106,7 +106,7 @@ export interface CaseSummary {
   pendingReviewCount: number;
   changeCount: number;
   /** Set when this case is an unaligned copy of another case. */
-  derivedFrom: { parentCaseId: string; parentAlias: string | null; parentRevision: string; kind: string } | null;
+  derivedFrom: { parentCaseId: string; parentAlias: string | null; parentRevision: string; kind: string; provenance: string | null } | null;
 }
 
 export interface CaseListItem {
@@ -453,4 +453,48 @@ export interface MarkStep {
   /** One-based position among all marks in reading order, or null when none. */
   index: number | null;
   mark: DeletionMarkView | null;
+}
+
+/** A table the analysis panel can show and copy. Cells are text or numbers; null is shown as an em dash. */
+export interface AnalysisTable { columns: string[]; rows: (string | number | null)[][]; truncated: boolean }
+
+export interface AnalysisResult {
+  task: string;
+  caseId: string;
+  revision: string;
+  /** SHA-256 of the exact input rows (headers and text, in order). */
+  inputDigest: string;
+  algorithm: string;
+  parameters: Record<string, string | number | boolean>;
+  elapsedMs: number;
+  /** What the numbers are and what they are not. */
+  definition: string;
+  warnings: string[];
+  table: AnalysisTable | null;
+  /** Monospace blocks (consensus, an alignment, a protein), each with a heading. */
+  blocks: { title: string; text: string }[];
+}
+
+export interface EngineInfo {
+  id: 'centre-star' | 'mafft';
+  name: string;
+  available: boolean;
+  version: string | null;
+  /** Where the executable was found (mafft) or null. */
+  location: string | null;
+  note: string;
+}
+
+export interface AlignResult {
+  caseId: string;
+  alias: string;
+  records: number;
+  columns: number;
+  engine: string;
+  engineVersion: string;
+  elapsedMs: number;
+  parentCaseId: string;
+  parentRevision: string;
+  inputDigest: string;
+  warnings: string[];
 }

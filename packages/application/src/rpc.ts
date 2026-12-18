@@ -1,5 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { channels, isChannel, CONTRACT_VERSION, type AppInfo, type ChannelName, type Result } from '@seqstudio/contracts';
+import { AnalysisService } from './analysis.service.js';
 import { BulkService } from './bulk.service.js';
 import { CaseManager } from './case-manager.service.js';
 import { EditService } from './edit.service.js';
@@ -32,6 +33,7 @@ export class StudioFacade {
     @Inject(ReviewService) private readonly reviews: ReviewService,
     @Inject(BulkService) private readonly bulk: BulkService,
     @Inject(MarksService) private readonly marks: MarksService,
+    @Inject(AnalysisService) private readonly analysis: AnalysisService,
     @Inject(BUILD) private readonly build: BuildInfo,
   ) {
     const h = <C extends ChannelName>(fn: (r: ReqOf<C>) => unknown) => fn as unknown as Handler;
@@ -81,6 +83,9 @@ export class StudioFacade {
       'bookmarks.update': h<'bookmarks.update'>((r) => this.views.updateBookmark(r.caseId, r.bookmarkId, r.note, r.resolved)),
       'bookmarks.relocate': h<'bookmarks.relocate'>((r) => this.views.relocateBookmark(r.caseId, r.revision, r.bookmarkId, r.recordId, r.column)),
       'bookmarks.delete': h<'bookmarks.delete'>((r) => this.views.deleteBookmark(r.caseId, r.bookmarkId)),
+      'analysis.run': h<'analysis.run'>((r) => this.analysis.run(r.caseId, r.revision, r.request)),
+      'analysis.engines': h<'analysis.engines'>(() => this.analysis.engines()),
+      'analysis.align': h<'analysis.align'>((r) => this.analysis.align(r)),
       'export.run': h<'export.run'>((r) => this.exports.run(r)),
       'backup.create': h<'backup.create'>((r) => this.exports.createBackup(r.caseId, r.grantId)),
       'backup.restore': h<'backup.restore'>((r) => this.exports.restoreBackup(r.grantId)),

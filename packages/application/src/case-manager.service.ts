@@ -245,7 +245,7 @@ export class CaseManager {
     const d = oc.store.derivation();
     if (!d) return null;
     const row = this.index.list().find((r) => r.caseId === d.parentCaseId);
-    return { parentCaseId: d.parentCaseId, parentAlias: row?.alias ?? null, parentRevision: d.parentRevision, kind: d.kind };
+    return { parentCaseId: d.parentCaseId, parentAlias: row?.alias ?? null, parentRevision: d.parentRevision, kind: d.kind, provenance: oc.store.provenance() };
   }
 
   /** Keep the case list in step with the case: lengths, review marks, last position, one plain-language state. */

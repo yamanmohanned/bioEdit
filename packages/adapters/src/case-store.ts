@@ -98,8 +98,10 @@ export interface NewCase {
   derivation?: {
     parentCaseId: string;
     parentRevision: string;
-    kind: 'ungapped-copy';
+    kind: 'ungapped-copy' | 'aligned-copy';
     events: InheritedRow[];
+    /** JSON text: engine, version, parameters, input digest. Stored with the case, never edited. */
+    provenance?: string | undefined;
   } | undefined;
 }
 
@@ -169,6 +171,7 @@ export class CaseStore {
       if (c.derivation) {
         const d = c.derivation;
         db.run("INSERT INTO meta(key,value) VALUES('parent_case_id',?),('parent_revision',?),('derivation',?)", d.parentCaseId, d.parentRevision, d.kind);
+        if (d.provenance) db.run("INSERT INTO meta(key,value) VALUES('provenance',?)", d.provenance);
         for (const e of d.events) {
           db.run(
             'INSERT INTO inherited_event(id,record_id,boundary,gaps,parent_case_id,parent_revision,parent_start,parent_end) VALUES(?,?,?,?,?,?,?,?)',
@@ -202,6 +205,11 @@ export class CaseStore {
     const p = m.get('parent_case_id');
     return p ? { parentCaseId: p, parentRevision: m.get('parent_revision') ?? '', kind: m.get('derivation') ?? '' } : null;
   }
+  provenance(): string | null {
+    const r = this.db.all<{ value: string }>("SELECT value FROM meta WHERE key='provenance'")[0];
+    return r ? r.value : null;
+  }
+
   inheritedEvents(): InheritedRow[] {
     return this.db
       .all<{ id: string; record_id: string; boundary: number; gaps: number; parent_case_id: string; parent_revision: string; parent_start: number; parent_end: number }>(

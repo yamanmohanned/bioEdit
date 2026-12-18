@@ -175,6 +175,27 @@ export const channels = {
   'bookmarks.update': z.object({ ...caseRef, bookmarkId: uuidish, note: z.string().max(1000), resolved: z.boolean().optional() }),
   'bookmarks.relocate': z.object({ ...caseRef, revision: uuidish, bookmarkId: uuidish, recordId: id, column: int }),
   'bookmarks.delete': z.object({ ...caseRef, bookmarkId: uuidish }),
+  'analysis.run': z.object({
+    ...caseRef,
+    revision: uuidish,
+    request: z.discriminatedUnion('task', [
+      z.object({ task: z.literal('composition'), recordIds: z.array(id).max(5000).optional() }),
+      z.object({ task: z.literal('identity'), recordIds: z.array(id).max(300).optional(), denominator: z.enum(['compared', 'shorter', 'alignment']), caseSensitive: z.boolean().optional() }),
+      z.object({ task: z.literal('columns'), recordIds: z.array(id).max(5000).optional(), threshold: z.number().min(0.3).max(1).optional(), gapShare: z.number().min(0).max(1).optional() }),
+      z.object({ task: z.literal('translate'), recordId: id, code: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(11)]), frame: z.union([z.literal(1), z.literal(2), z.literal(3)]), strand: z.enum(['+', '-']) }),
+      z.object({ task: z.literal('orfs'), recordId: id, code: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(11)]), minAminoAcids: z.number().int().min(1).max(10000), strands: z.array(z.enum(['+', '-'])).min(1).max(2), allowOpenEnd: z.boolean() }),
+      z.object({ task: z.literal('pairwise'), aRecordId: id, bRecordId: id, mode: z.enum(['global', 'local']), match: z.number().int().min(0).max(100), mismatch: z.number().int().min(-100).max(0), gapOpen: z.number().int().min(0).max(100), gapExtend: z.number().int().min(0).max(100) }),
+    ]),
+  }),
+  'analysis.engines': z.object({}),
+  'analysis.align': z.object({
+    ...caseRef,
+    revision: uuidish,
+    requestId: uuidish,
+    recordIds: z.array(id).min(2).max(2000).optional(),
+    engine: z.enum(['centre-star', 'mafft']),
+    alias: z.string().min(1).max(120).optional(),
+  }),
   'export.run': z.object({
     ...caseRef,
     requestId: uuidish,

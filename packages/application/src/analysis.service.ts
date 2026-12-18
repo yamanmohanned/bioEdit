@@ -1,0 +1,249 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { existsSync, rmSync } from 'node:fs';
+import { CaseStore, SourceStore, findMafft, runMafft, serializeFasta, sha256, FASTA_PARSER_VERSION } from '@seqstudio/adapters';
+import {
+  alignPair, centreStar, columnStats, composition, consensus, findOrfs, identityMatrix, makeState, translate, ungap, type CaseState, type SeqRecord,
+} from '@seqstudio/domain';
+import type { AlignResult, AnalysisResult, AnalysisTable, EngineInfo, Request } from '@seqstudio/contracts';
+import { CaseManager, contentDigest } from './case-manager.service.js';
+import { AppFailure } from './errors.js';
+import { CLOCK, type Clock } from './tokens.js';
+
+const ROW_CAP = 20_000;
+type RunReq = Request<'analysis.run'>['request'];
+
+/**
+ * Read-only analysis of a stored revision, and derived alignments. Results are bound to the exact revision and to a digest
+ * of the input rows, and say what they define. Nothing here writes to the case that was analysed: a new alignment becomes a
+ * new case that remembers its parent, the engine, its version and its parameters.
+ */
+@Injectable()
+export class AnalysisService {
+  constructor(
+    @Inject(CaseManager) private readonly cases: CaseManager,
+    @Inject(CLOCK) private readonly clock: Clock,
+  ) {}
+
+  private pick(state: CaseState, ids: string[] | undefined): SeqRecord[] {
+    if (!ids) return [...state.records];
+    const byId = new Map(state.records.map((r) => [r.id, r] as const));
+    return ids.map((i) => {
+      const r = byId.get(i);
+      if (!r) throw new AppFailure('UNKNOWN_RECORD', 'One of the selected records does not exist in this revision.');
+      return r;
+    });
+  }
+
+  private digest(recs: SeqRecord[]): string {
+    return sha256(recs.map((r) => `${r.header.length}:${r.header}${r.row.length}:${r.row}`).join('\n'));
+  }
+
+  run(caseId: string, revision: string, req: RunReq): AnalysisResult {
+    const t0 = Date.now();
+    const oc = this.cases.load(caseId);
+    const rev = revision === 'head' ? oc.history.head : revision;
+    const state = this.cases.stateOf(oc, rev);
+    const name = (r: SeqRecord) => this.cases.headerOf(oc, state, r.id);
+    const base = { caseId, revision: rev, warnings: [] as string[], blocks: [] as { title: string; text: string }[] };
+    const table = (columns: string[], rows: (string | number | null)[][]): AnalysisTable => ({ columns, rows: rows.slice(0, ROW_CAP), truncated: rows.length > ROW_CAP });
+    const one = (id: string): SeqRecord => this.pick(state, [id])[0] as SeqRecord;
+    const done = (r: Omit<AnalysisResult, 'elapsedMs' | 'caseId' | 'revision' | 'warnings' | 'blocks'> & Partial<Pick<AnalysisResult, 'warnings' | 'blocks'>>): AnalysisResult =>
+      ({ ...base, ...r, warnings: [...base.warnings, ...(r.warnings ?? [])], blocks: [...base.blocks, ...(r.blocks ?? [])], elapsedMs: Date.now() - t0 });
+
+    switch (req.task) {
+      case 'composition': {
+        const recs = this.pick(state, req.recordIds);
+        const rows = recs.map((r) => {
+          const c = composition(r.row);
+          const ac = (k: string) => c.counts[k] ?? 0;
+          return [name(r), c.length, c.gaps, ac('A'), ac('C'), ac('G'), ac('T') + ac('U'), c.gcPercent === null ? null : round(c.gcPercent, 2), c.ambiguousPercent === null ? null : round(c.ambiguousPercent, 2)];
+        });
+        return done({
+          task: 'composition', inputDigest: this.digest(recs), algorithm: 'symbol counts', parameters: { records: recs.length },
+          definition: 'Counts are of symbols as written (case folded), gaps excluded. GC % = (G + C) / (A + C + G + T or U): ambiguity codes and gaps are in neither numerator nor denominator. Ambiguous % = IUPAC codes other than A C G T U as a share of all residues. For protein records the nucleotide columns are not meaningful.',
+          table: table(['Record', 'Residues', 'Gaps', 'A', 'C', 'G', 'T/U', 'GC %', 'Ambiguous %'], rows),
+        });
+      }
+      case 'identity': {
+        if (!state.aligned) throw new AppFailure('UNSUPPORTED', 'Identity needs an alignment.', 'Align the records first (Tools, Align).');
+        const recs = this.pick(state, req.recordIds);
+        if (recs.length < 2) throw new AppFailure('OUT_OF_RANGE', 'Choose at least two records.');
+        const m = identityMatrix(recs.map((r) => r.row), { denominator: req.denominator, caseSensitive: req.caseSensitive ?? false });
+        const denomText = { compared: 'columns where both rows have a residue', shorter: 'residues in the shorter row', alignment: 'columns where at least one row has a residue (a gap against a residue counts as different)' }[req.denominator];
+        return done({
+          task: 'identity', inputDigest: this.digest(recs), algorithm: 'pairwise identity of aligned rows', parameters: { denominator: req.denominator, caseSensitive: req.caseSensitive ?? false },
+          definition: `Percent identity = identical columns / ${denomText}. Empty cells mean the denominator is 0. Identity of an alignment depends on the alignment; it is not a measure of relatedness by itself.`,
+          table: table(['Record', ...recs.map((r) => name(r))], m.map((row, i) => [name(recs[i] as SeqRecord), ...row.map((v) => (v === null ? null : round(v, 2)))])),
+        });
+      }
+      case 'columns': {
+        if (!state.aligned) throw new AppFailure('UNSUPPORTED', 'Column statistics need an alignment.', 'Align the records first (Tools, Align).');
+        const recs = this.pick(state, req.recordIds);
+        const rows = recs.map((r) => r.row);
+        const stats = columnStats(rows);
+        const cons = consensus(rows, { ...(req.threshold !== undefined ? { threshold: req.threshold } : {}), ...(req.gapShare !== undefined ? { gapShare: req.gapShare } : {}) });
+        const lines = stats.map((s, i) => [i + 1, s.residues, s.gaps, s.top, s.tie ? 'tie' : '', s.conservation === null ? null : round(s.conservation, 4), s.entropy === null ? null : round(s.entropy, 4), cons[i] as string]);
+        return done({
+          task: 'columns', inputDigest: this.digest(recs), algorithm: 'column conservation, Shannon entropy, consensus',
+          parameters: { threshold: req.threshold ?? 0.5, gapShare: req.gapShare ?? 0.5, rows: recs.length },
+          definition: 'Conservation = share of residues in the column that are the most frequent symbol (gaps excluded). Entropy = Shannon entropy in bits over the residue frequencies of the column (0 = one symbol). Consensus: a gap where gaps exceed the gap share of the rows; otherwise the most frequent base if its share of voting rows reaches the threshold and it is not tied; otherwise the IUPAC code of every base in the column (IUPAC codes in rows vote for each base they allow, equally). The consensus is a description of the rows, not a corrected sequence, and is never written back.',
+          table: table(['Column', 'Residues', 'Gaps', 'Most frequent', 'Tie', 'Conservation', 'Entropy (bits)', 'Consensus'], lines),
+          blocks: [{ title: 'Consensus', text: cons }],
+        });
+      }
+      case 'translate': {
+        const r = one(req.recordId);
+        const seq = ungap(r.row);
+        if (state.alphabet === 'protein') throw new AppFailure('UNSUPPORTED', 'This record is protein; translation needs nucleotides.');
+        const t = translate(seq, { code: req.code, frame: req.frame, strand: req.strand });
+        const w: string[] = [];
+        if (t.ambiguousCodons) w.push(`${t.ambiguousCodons} codon(s) contain ambiguity codes and gave X.`);
+        if (t.incompleteBases) w.push(`${t.incompleteBases} base(s) at the end do not make a codon and were not translated.`);
+        if (t.stops) w.push(`${t.stops} stop codon(s) (*) are kept in the text.`);
+        return done({
+          task: 'translate', inputDigest: this.digest([r]), algorithm: 'codon translation', parameters: { geneticCode: req.code, frame: req.frame, strand: req.strand },
+          definition: 'The gap-free sequence of the record is read in the chosen frame (1 = first base) on the chosen strand ("-" reads the reverse complement) with the chosen NCBI genetic code. An ambiguous codon is resolved only when all of its expansions give the same amino acid, else X.',
+          warnings: w, table: null, blocks: [{ title: `${name(r)} (frame ${req.frame}, strand ${req.strand}, ${t.protein.length} aa)`, text: t.protein }],
+        });
+      }
+      case 'orfs': {
+        const r = one(req.recordId);
+        const seq = ungap(r.row);
+        const orfs = findOrfs(seq, { code: req.code, minAminoAcids: req.minAminoAcids, allowOpenEnd: req.allowOpenEnd, strands: req.strands });
+        return done({
+          task: 'orfs', inputDigest: this.digest([r]), algorithm: 'ORF scan', parameters: { geneticCode: req.code, minAminoAcids: req.minAminoAcids, strands: req.strands.join(''), allowOpenEnd: req.allowOpenEnd },
+          definition: 'An ORF runs from a start codon of the chosen code to the next stop in the same frame and strand. Positions are one-based, inclusive, on the gap-free forward sequence of the record (a reverse-strand ORF is reported in forward coordinates). An ORF is a feature of the sequence, not evidence of a gene.',
+          table: table(['Strand', 'Frame', 'Start', 'End', 'Amino acids', 'Stop'], orfs.map((o) => [o.strand, o.frame, o.start + 1, o.end, o.length, o.hasStop ? 'yes' : 'no'])),
+          warnings: orfs.length === 0 ? ['No ORF met these settings.'] : [],
+        });
+      }
+      case 'pairwise': {
+        const a = one(req.aRecordId), b = one(req.bRecordId);
+        const sa = ungap(a.row), sb = ungap(b.row);
+        let r;
+        try {
+          r = alignPair(sa, sb, { mode: req.mode, match: req.match, mismatch: req.mismatch, gapOpen: req.gapOpen, gapExtend: req.gapExtend });
+        } catch (e) {
+          throw new AppFailure('OUT_OF_RANGE', e instanceof Error ? e.message : 'The alignment failed.', 'Choose shorter records or a local alignment of a region.');
+        }
+        const pct = r.columns === 0 ? null : round((100 * r.identities) / r.columns, 2);
+        return done({
+          task: 'pairwise', inputDigest: this.digest([a, b]), algorithm: req.mode === 'global' ? 'Needleman-Wunsch, affine gaps (Gotoh)' : 'Smith-Waterman, affine gaps (Gotoh)',
+          parameters: { match: req.match, mismatch: req.mismatch, gapOpen: req.gapOpen, gapExtend: req.gapExtend },
+          definition: 'Score = sum of match/mismatch scores minus gap costs; a gap of length k costs open + (k - 1) x extend. Identity here = identical columns / alignment columns. Positions are one-based, inclusive, on each record\'s gap-free sequence. Several alignments can share the best score; the one shown follows a fixed tie order.',
+          table: table(['', 'Record', 'From', 'To'], [['A', name(a), r.aStart + 1, r.aEnd], ['B', name(b), r.bStart + 1, r.bEnd], ['Score', r.score, null, null], ['Identity %', pct, null, null], ['Columns', r.columns, null, null]]),
+          blocks: [{ title: 'Alignment', text: formatPair(r.alignedA, r.alignedB) }],
+        });
+      }
+    }
+  }
+
+  engines(): EngineInfo[] {
+    const m = findMafft();
+    return [
+      { id: 'centre-star', name: 'Built-in centre-star (basic)', available: true, version: '1', location: null, note: 'A simple heuristic that aligns every sequence to one centre sequence. Good for similar DNA or RNA records; not an optimal or biologically validated alignment.' },
+      { id: 'mafft', name: 'MAFFT', available: m !== null, version: m?.version ?? null, location: m?.path ?? null, note: m ? 'External program found on this computer. Sequence Studio runs it locally with fixed arguments; nothing is sent anywhere.' : 'Not installed. Install MAFFT and restart, or set SEQSTUDIO_MAFFT to its full path.' },
+    ];
+  }
+
+  /** Align selected records into a NEW case. The records are taken gap-free from the chosen revision; the parent is never changed. */
+  async align(args: { caseId: string; revision: string; requestId: string; recordIds?: string[] | undefined; engine: 'centre-star' | 'mafft'; alias?: string | undefined }): Promise<AlignResult> {
+    const oc = this.cases.load(args.caseId);
+    const revision = args.revision === 'head' ? oc.history.head : args.revision;
+    const state = this.cases.stateOf(oc, revision);
+    const recs = this.pick(state, args.recordIds);
+    if (recs.length < 2) throw new AppFailure('OUT_OF_RANGE', 'Choose at least two records to align.');
+    if (state.alphabet === 'protein' || state.alphabet === 'unknown') throw new AppFailure('UNSUPPORTED', 'Automatic alignment is offered for DNA and RNA records in this release.', 'Protein alignment needs a substitution matrix that is not included yet.');
+    const hash = sha256(JSON.stringify(['align', args.caseId, revision, recs.map((r) => r.id), args.engine, args.alias ?? null]));
+    const prior = oc.store.request(args.requestId);
+    if (prior) {
+      if (prior.payloadHash !== hash) throw new AppFailure('REQUEST_REUSED', 'That request ID was already used for a different action.');
+      return prior.result as AlignResult;
+    }
+    const seqs = recs.map((r) => ungap(r.row));
+    if (seqs.reduce((n, s) => n + s.length, 0) > 5_000_000) throw new AppFailure('OUT_OF_RANGE', 'These records are too large to align in one run.', 'Choose fewer records.');
+    const inputDigest = sha256(seqs.map((s, i) => `${recs[i]?.id}:${s}`).join('\n'));
+    const t0 = Date.now();
+    let rows: string[], engineName: string, engineVersion: string, params: Record<string, unknown>;
+    const warnings: string[] = [];
+    if (args.engine === 'mafft') {
+      const loc = findMafft();
+      if (!loc) throw new AppFailure('UNSUPPORTED', 'MAFFT is not installed on this computer.', 'Install MAFFT, or choose the built-in aligner.');
+      try {
+        const run = await runMafft(loc, seqs);
+        rows = run.rows; engineName = 'MAFFT'; engineVersion = run.version; params = { argv: run.argv };
+      } catch (e) {
+        throw new AppFailure('ENGINE_FAILED', e instanceof Error ? e.message : 'MAFFT failed.', 'Nothing was created. Try the built-in aligner or fewer records.');
+      }
+    } else {
+      try {
+        const r = centreStar(seqs);
+        rows = r.rows; engineName = 'centre-star (built in)'; engineVersion = '1'; params = { ...r.params, centreRecord: recs[r.centre]?.id };
+      } catch (e) {
+        throw new AppFailure('OUT_OF_RANGE', e instanceof Error ? e.message : 'The alignment failed.', 'Choose shorter records.');
+      }
+      warnings.push('Basic heuristic alignment: check it by eye before relying on it.');
+    }
+    // fail closed: the engine must return every input sequence unchanged, in order, in one rectangle
+    const width = rows[0]?.length ?? -1;
+    const ok = rows.length === seqs.length && width > 0 && rows.every((r, i) => r.length === width && ungap(r) === seqs[i]);
+    if (!ok) throw new AppFailure('ENGINE_FAILED', 'The alignment engine returned rows that do not match the input sequences. Nothing was created.', 'Try the other engine.');
+    const out: SeqRecord[] = recs.map((r, i) => ({ id: r.id, header: this.cases.headerOf(oc, state, r.id), row: rows[i] as string }));
+    const derived = makeState(state.alphabet, true, out);
+    const childId = `c-${sha256(`${args.caseId}\u0000${args.requestId}`).slice(0, 16)}`;
+    const dir = this.cases.paths.caseDir(childId);
+    const alias = args.alias?.trim() || `${oc.store.meta().alias} (aligned, ${engineName.split(' ')[0]})`;
+    const result: AlignResult = {
+      caseId: childId, alias, records: out.length, columns: derived.width, engine: engineName, engineVersion, elapsedMs: Date.now() - t0,
+      parentCaseId: args.caseId, parentRevision: revision, inputDigest, warnings,
+    };
+    if (existsSync(dir)) {
+      try {
+        if (this.cases.load(childId).store.derivation()?.parentCaseId === args.caseId) { oc.store.logRequest(args.requestId, hash, result, this.clock.now()); return result; }
+      } catch { this.cases.deleteCaseFiles(childId); }
+    }
+    const bytes = serializeFasta(derived.records, { wrap: 0 });
+    const digest = sha256(bytes);
+    const now = this.clock.now();
+    const rootId = `v-${sha256(`${childId}\u0000root`).slice(0, 12)}`;
+    const provenance = JSON.stringify({ engine: engineName, engineVersion, parameters: params, inputDigest, outputDigest: digest, records: out.map((r) => r.id), parentCaseId: args.caseId, parentRevision: revision, createdAt: now });
+    try {
+      new SourceStore(dir).put(bytes, digest);
+      CaseStore.create(dir, this.cases.paths.backupsDir, {
+        caseId: childId, alias, rootRevisionId: rootId, rootDigest: contentDigest(derived), rootState: derived,
+        source: { digest, size: bytes.length, fileName: `${alias}.fasta`, format: 'fasta', parserVersion: FASTA_PARSER_VERSION, aligned: true, alphabet: derived.alphabet, issues: [], originPath: null, originIdentity: null, createdAt: now },
+        originalHeaders: derived.records.map((r) => ({ id: r.id, header: r.header })),
+        now,
+        derivation: { parentCaseId: args.caseId, parentRevision: revision, kind: 'aligned-copy', events: [], provenance },
+      }).close();
+    } catch (e) {
+      rmSync(dir, { recursive: true, force: true });
+      if (e instanceof AppFailure) throw e;
+      throw new AppFailure('STORAGE_FAILED', 'The alignment could not be saved locally. Nothing was created.', 'Check free disk space and try again.');
+    }
+    try {
+      this.cases.touchIndex(this.cases.load(childId));
+      oc.store.logRequest(args.requestId, hash, result, this.clock.now());
+    } catch (e) {
+      this.cases.deleteCaseFiles(childId);
+      throw e instanceof AppFailure ? e : new AppFailure('STORAGE_FAILED', 'The alignment could not be saved locally. Nothing was created.');
+    }
+    return result;
+  }
+}
+
+function round(v: number, digits: number): number {
+  const f = 10 ** digits;
+  return Math.round(v * f) / f;
+}
+
+function formatPair(a: string, b: string, width = 60): string {
+  const lines: string[] = [];
+  for (let i = 0; i < a.length; i += width) {
+    const x = a.slice(i, i + width), y = b.slice(i, i + width);
+    let mid = '';
+    for (let k = 0; k < x.length; k++) mid += x[k] !== '-' && y[k] !== '-' && (x[k] as string).toUpperCase() === (y[k] as string).toUpperCase() ? '|' : ' ';
+    lines.push(`A ${x}\n  ${mid}\nB ${y}`, '');
+  }
+  return lines.join('\n').trimEnd();
+}
