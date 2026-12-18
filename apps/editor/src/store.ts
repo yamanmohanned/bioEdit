@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
 import type {
-  AppError, AppInfo, BackupResult, BatchItem, BookmarkView, CaseListItem, CaseSummary, CommitResult, ComparisonView, ExportResult, HistoryEntry,
-  ImportPreview, LaunchFiles, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, Readout, ReviewItemView,
-  ProviderInfo, ReviewDecisionResult, SearchResult, SourceCheck, ViewStateInput,
+  AppError, AppInfo, BackupResult, BatchItem, BookmarkView, BulkPreviewView, CaseListItem, CaseSummary, CommitResult, ComparisonView, CopyResult, ExportResult,
+  HistoryEntry, ImportPreview, LaunchFiles, MarkStep, MarkWindow, MatchPage, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, ProtectionView,
+  Readout, ReviewItemView, ProviderInfo, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, ViewStateInput,
 } from '@seqstudio/contracts';
 import { ApiError, api, bridge } from './api';
 import { TILE_COLS, TileCache } from './tiles';
@@ -24,8 +24,17 @@ export interface Settings {
 const DEFAULT_SETTINGS: Settings = { theme: 'light', zoom: 1, density: 'comfortable', contrast: 'normal', privacy: false, autoAdvance: false, textScale: 1, keymap: {} };
 
 export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename';
+/** The one place an unfinished edit applies to. It is fixed when the edit begins and never follows the selection. */
+export interface DraftTarget {
+  recordId: string;
+  col: number;
+  /** Inclusive end column. */
+  colEnd: number;
+}
 export interface Draft {
   mode: EditMode;
+  /** Where this edit applies. Moving the selection afterwards does not move the edit. */
+  target: DraftTarget;
   text: string;
   /** insert / gaps / delete strategy for aligned rows */
   strategy: 'consume-gaps' | 'add-columns' | 'leave-gaps' | 'remove-columns' | '';
@@ -36,9 +45,18 @@ export interface Draft {
 
 export interface Selection {
   recordId: string;
+  /** First column of the range (the smaller of anchor and focus). */
   col: number;
-  /** Inclusive end column; equals `col` for a single cell. */
+  /** Inclusive last column of the range; equals `col` for a single cell. */
   colEnd: number;
+  /** The column the selection started from. It does not move while the range is extended or shrunk. */
+  anchor: number;
+  /** The moving end. Shift+arrow moves this; reversing direction shrinks the range back toward the anchor. */
+  focus: number;
+}
+
+export function rangeSelection(recordId: string, anchor: number, focus: number): Selection {
+  return { recordId, col: Math.min(anchor, focus), colEnd: Math.max(anchor, focus), anchor, focus };
 }
 
 export interface NavEntry {
@@ -77,6 +95,50 @@ export interface Session {
   focusRevision: string | null;
   /** One-shot request for the sequence view to move its scroll position. */
   scrollReq: { kind: 'reveal' | 'center' | 'exact'; left?: number; top?: number; n: number } | null;
+  /** Unique per opened tab. A closed and reopened case gets a new one, so answers meant for the old tab are discarded. */
+  generation: number;
+  /** Find, replace and delete. Each tab has its own query, hits, preview and busy state. */
+  search: SearchState;
+  /** Deletion marks near the viewport, and whether they are drawn. */
+  marks: MarkWindow | null;
+  showMarks: boolean;
+  markFocus: string | null;
+  protections: ProtectionView[];
+}
+
+export type SearchTarget = 'exact' | 'ungapped' | 'names';
+export type SearchScopeKind = 'selection' | 'record' | 'records' | 'file';
+export interface SearchState {
+  target: SearchTarget;
+  query: string;
+  replacement: string;
+  caseSensitive: boolean;
+  scope: SearchScopeKind;
+  /** The range captured when "Selection" was chosen, so later selection changes do not silently change the search. */
+  scopeSelection: { recordId: string; start: number; end: number } | null;
+  scopeRecords: string[];
+  action: 'replace' | 'delete';
+  busy: boolean;
+  error: AppError | null;
+  /** Revision the results below were computed for. Results of another revision are stale and cannot be used to navigate. */
+  revision: string | null;
+  exact: MatchPage | null;
+  ungapped: SearchResult | null;
+  /** Index of the current match among the loaded ones. */
+  current: number;
+  /** Matches the person unchecked, as `recordId:start`. */
+  excluded: string[];
+  bulk: BulkPreviewView | null;
+  acknowledged: string[];
+  /** Increases with every request; only the answer to the newest one is used. */
+  requestGen: number;
+}
+
+export function freshSearch(): SearchState {
+  return {
+    target: 'exact', query: '', replacement: '', caseSensitive: true, scope: 'file', scopeSelection: null, scopeRecords: [], action: 'replace',
+    busy: false, error: null, revision: null, exact: null, ungapped: null, current: 0, excluded: [], bulk: null, acknowledged: [], requestGen: 0,
+  };
 }
 
 export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'commands' | 'text' | 'review' | 'bookmarks' | 'help' | 'checks';
@@ -102,7 +164,6 @@ export interface State {
   batchRunning: boolean;
   batchAlphabet: 'dna' | 'rna' | 'protein' | 'unknown';
   exporting: { result: ExportResult | null; error: AppError | null; busy: boolean; kind: string } | null;
-  search: { query: string; scope: 'headers' | 'symbols'; caseSensitive: boolean; result: SearchResult | null; busy: boolean };
   providers: ProviderInfo[];
   toasts: Toast[];
   focusMode: boolean;
@@ -129,7 +190,7 @@ function loadSettings(): Settings {
 class Store {
   state: State = {
     info: null, cases: [], tabs: [], active: null, sessions: {}, settings: loadSettings(), panel: null, importing: null, batch: null, batchRunning: false, batchAlphabet: 'unknown',
-    exporting: null, search: { query: '', scope: 'symbols', caseSensitive: false, result: null, busy: false }, providers: [], toasts: [],
+    exporting: null, providers: [], toasts: [],
     focusMode: false, overviewFilter: { changes: true, pending: true, deferred: true, accepted: true, modified: true, reversed: true, bookmarks: true }, inspectorOpen: true, gutterWidth: 184, loading: false, fatal: null,
   };
   private listeners = new Set<() => void>();
@@ -372,11 +433,13 @@ function makeSession(summary: CaseSummary): Session {
     return w.rows;
   };
   const view = summary.view ?? DEFAULT_VIEW;
-  const sel = view.recordId && view.column != null && summary.records.some((r) => r.id === view.recordId)
-    ? { recordId: view.recordId, col: Math.min(view.column, summary.width - 1), colEnd: Math.min(view.columnEnd ?? view.column, summary.width - 1) }
+  const sel: Selection | null = view.recordId && view.column != null && summary.records.some((r) => r.id === view.recordId)
+    ? rangeSelection(view.recordId, Math.min(view.column, summary.width - 1), Math.min(view.columnEnd ?? view.column, summary.width - 1))
     : null;
   // An unfinished edit from the last visit comes back as a draft only (never applied) and only where it still has a target.
-  const recovered: Draft | null = sel && view.draft ? { ...view.draft } : null;
+  const recovered: Draft | null = sel && view.draft
+    ? { ...view.draft, target: view.draft.target && summary.records.some((r) => r.id === view.draft!.target!.recordId) ? { ...view.draft.target } : { recordId: sel.recordId, col: sel.col, colEnd: sel.colEnd } }
+    : null;
   return {
     caseId, summary, sel, scroll: { left: 0, top: 0 }, zoom: view.zoom, pinned: view.pinnedRecordIds, referenceId: view.referenceId ?? null,
     dim: view.dimMatching ?? false, pinSource: false, compare: null, overview: null, bookmarks: [], review: [], history: null, readout: null,
@@ -386,8 +449,10 @@ function makeSession(summary: CaseSummary): Session {
     tiles: new TileCache(fetchTiles(() => store.state.sessions[caseId]?.summary.revision ?? summary.revision), bump, rows, cols),
     sourceTiles: new TileCache(fetchTiles(() => store.state.sessions[caseId]?.summary.sourceRevision ?? summary.sourceRevision), bump, rows, cols),
     tick: 0, reviewSel: null, focusRevision: null, scrollReq: null,
+    generation: ++sessionCounter, search: freshSearch(), marks: null, showMarks: view.showMarks ?? true, markFocus: null, protections: [],
   };
 }
+let sessionCounter = 0;
 
 export async function openCase(caseId: string): Promise<void> {
   const existing = store.state.sessions[caseId];
@@ -423,6 +488,8 @@ export async function refreshSide(caseId: string): Promise<void> {
       api<ReviewItemView[]>('review.list', { caseId }).catch(() => [] as ReviewItemView[]),
     ]);
     store.patchSession(caseId, { compare, bookmarks, review });
+    void loadProtections(caseId);
+    void loadMarks(caseId);
     await refreshOverview(caseId);
     if (s.referenceId) await refreshReference(caseId);
   } catch {
@@ -508,7 +575,7 @@ export function persistView(caseId: string | null): Promise<unknown> {
   const view: ViewStateInput = {
     recordId: s.sel?.recordId ?? null, column: s.sel?.col ?? null, columnEnd: s.sel?.colEnd ?? null,
     scrollRow: Math.round(s.scroll.top), scrollColumn: Math.round(s.scroll.left), zoom: s.zoom, pinnedRecordIds: s.pinned.slice(0, 50),
-    referenceId: s.referenceId, dimMatching: s.dim,
+    referenceId: s.referenceId, dimMatching: s.dim, showMarks: s.showMarks,
     draft: s.sel && isWorthKeeping(s) ? s.draft : null,
   };
   return api('view.save', { caseId, view }).catch((e) => console.error('view.save failed', e instanceof ApiError ? e.error.code : 'unknown'));
@@ -524,9 +591,10 @@ export function select(caseId: string, recordId: string, col: number, extend = f
   const s = store.state.sessions[caseId];
   if (!s) return;
   const c = Math.max(0, Math.min(col, s.summary.width - 1));
+  // Extending keeps the anchor where the selection began and moves only the focus end.
   const sel: Selection = extend && s.sel && s.sel.recordId === recordId
-    ? { recordId, col: Math.min(s.sel.col, c), colEnd: Math.max(s.sel.colEnd, c) }
-    : { recordId, col: c, colEnd: c };
+    ? rangeSelection(recordId, s.sel.anchor, c)
+    : rangeSelection(recordId, c, c);
   store.patchSession(caseId, { sel, preview: null, error: null });
   schedulePersist(caseId);
   void refreshReadout(caseId);
@@ -535,15 +603,13 @@ export function select(caseId: string, recordId: string, col: number, extend = f
 export function moveSelection(caseId: string, dRow: number, dCol: number, extend: boolean, big = false): void {
   const s = store.state.sessions[caseId];
   if (!s || s.summary.records.length === 0) return;
-  const cur = s.sel ?? { recordId: (s.summary.records[0] as { id: string }).id, col: 0, colEnd: 0 };
+  const cur = s.sel ?? rangeSelection((s.summary.records[0] as { id: string }).id, 0, 0);
   const row = Math.max(0, Math.min(s.summary.records.length - 1, rowIndexOf(s, cur.recordId) + dRow));
   const rec = s.summary.records[row] as { id: string };
   if (extend && dRow === 0) {
-    // grow or shrink the selection at the moving edge
-    const edge = dCol < 0 ? cur.col : cur.colEnd;
-    const next = Math.max(0, Math.min(s.summary.width - 1, edge + dCol));
-    const sel = dCol < 0 ? { ...cur, col: Math.min(next, cur.colEnd) } : { ...cur, colEnd: Math.max(next, cur.col) };
-    if (dCol < 0 && next > cur.col) return;
+    // The anchor stays; the focus moves. Moving back toward the anchor shrinks the range, past it flips the range.
+    const next = Math.max(0, Math.min(s.summary.width - 1, (big ? (dCol < 0 ? 0 : s.summary.width - 1) : cur.focus + dCol)));
+    const sel = rangeSelection(cur.recordId, cur.anchor, next);
     store.patchSession(caseId, { sel, preview: null });
     schedulePersist(caseId);
     requestScroll(caseId, 'reveal');
@@ -582,7 +648,7 @@ export function navBack(caseId: string): NavEntry | null {
   const entry = s.nav[s.nav.length - 1] as NavEntry;
   store.patchSession(caseId, {
     nav: s.nav.slice(0, -1),
-    sel: entry.recordId && entry.col != null ? { recordId: entry.recordId, col: entry.col, colEnd: entry.col } : null,
+    sel: entry.recordId && entry.col != null ? rangeSelection(entry.recordId, entry.col, entry.col) : null,
   });
   requestScroll(caseId, 'exact', entry.scrollLeft, entry.scrollTop);
   void refreshReadout(caseId);
@@ -604,7 +670,7 @@ export function beginDraft(caseId: string, mode: EditMode): void {
   const aligned = s.summary.aligned;
   store.patchSession(caseId, {
     draft: {
-      mode, text: '', count: 1, delta: 1, header: rec?.header ?? '',
+      mode, target: { recordId: s.sel.recordId, col: s.sel.col, colEnd: s.sel.colEnd }, text: '', count: 1, delta: 1, header: rec?.header ?? '',
       strategy: mode === 'insert' || mode === 'gaps' ? (aligned ? 'consume-gaps' : '') : mode === 'delete' ? (aligned ? 'leave-gaps' : '') : '',
     },
     preview: null, error: null,
@@ -612,10 +678,18 @@ export function beginDraft(caseId: string, mode: EditMode): void {
   schedulePersist(caseId);
 }
 
-export function updateDraft(caseId: string, patch: Partial<Draft>): void {
+export function updateDraft(caseId: string, patch: Partial<Omit<Draft, 'target'>>): void {
   const s = store.state.sessions[caseId];
   if (!s?.draft) return;
-  store.patchSession(caseId, { draft: { ...s.draft, ...patch }, preview: null, error: null });
+  store.patchSession(caseId, { draft: { ...s.draft, ...patch, target: s.draft.target }, preview: null, error: null });
+  schedulePersist(caseId);
+}
+
+/** Move an unfinished edit to the current selection. This is the only way a draft changes where it applies. */
+export function retargetDraft(caseId: string): void {
+  const s = store.state.sessions[caseId];
+  if (!s?.draft || !s.sel) return;
+  store.patchSession(caseId, { draft: { ...s.draft, target: { recordId: s.sel.recordId, col: s.sel.col, colEnd: s.sel.colEnd } }, preview: null, error: null });
   schedulePersist(caseId);
 }
 
@@ -624,36 +698,71 @@ export function cancelDraft(caseId: string): void {
   schedulePersist(caseId);
 }
 
-function operationFromDraft(s: Session): OperationInput | null {
+/**
+ * The operation an unfinished edit stands for, computed only from the edit's own fixed target. The current selection plays no
+ * part, so moving around cannot send an edit to another record or range. `error` explains a draft that cannot be a valid edit.
+ */
+export function operationFromDraft(s: Pick<Session, 'draft'>): { op: OperationInput | null; error: string | null } {
   const d = s.draft;
-  const sel = s.sel;
-  if (!d || !sel) return null;
+  if (!d) return { op: null, error: null };
+  const t = d.target;
   const strategy = d.strategy || undefined;
+  const span = t.colEnd - t.col + 1;
   switch (d.mode) {
-    case 'overwrite':
-      return { kind: 'overwrite', recordId: sel.recordId, start: sel.col, text: d.text, ...(d.text.includes('-') ? { policy: 'allow-gaps' as const } : {}) };
+    case 'overwrite': {
+      if (d.text.length === 0) return { op: null, error: null };
+      let text = d.text;
+      if (span > 1) {
+        // A range was selected: the edit covers exactly that range. One symbol fills it; otherwise the lengths must agree.
+        if (text.length === 1) text = text.repeat(span);
+        else if (text.length !== span) {
+          return { op: null, error: `${span} columns are selected. Enter ${span} symbols, or one symbol to fill them all (you entered ${text.length}).` };
+        }
+      }
+      return { op: { kind: 'overwrite', recordId: t.recordId, start: t.col, text, ...(text.includes('-') ? { policy: 'allow-gaps' as const } : {}) }, error: null };
+    }
     case 'insert':
-      return { kind: 'insertSymbols', recordId: sel.recordId, at: sel.col, text: d.text, ...(strategy ? { strategy: strategy as 'consume-gaps' | 'add-columns' } : {}) };
+      return { op: { kind: 'insertSymbols', recordId: t.recordId, at: t.col, text: d.text, ...(strategy ? { strategy: strategy as 'consume-gaps' | 'add-columns' } : {}) }, error: null };
     case 'delete':
-      return { kind: 'deleteSymbols', recordId: sel.recordId, start: sel.col, end: sel.colEnd + 1, ...(strategy ? { strategy: strategy as 'leave-gaps' | 'remove-columns' } : {}) };
+      return { op: { kind: 'deleteSymbols', recordId: t.recordId, start: t.col, end: t.colEnd + 1, ...(strategy ? { strategy: strategy as 'leave-gaps' | 'remove-columns' } : {}) }, error: null };
     case 'gaps':
-      return { kind: 'insertGaps', recordId: sel.recordId, at: sel.col, count: d.count, ...(strategy ? { strategy: strategy as 'consume-gaps' | 'add-columns' } : {}) };
+      return { op: { kind: 'insertGaps', recordId: t.recordId, at: t.col, count: d.count, ...(strategy ? { strategy: strategy as 'consume-gaps' | 'add-columns' } : {}) }, error: null };
     case 'slide':
-      return { kind: 'slide', recordId: sel.recordId, start: sel.col, end: sel.colEnd + 1, delta: d.delta };
+      return { op: { kind: 'slide', recordId: t.recordId, start: t.col, end: t.colEnd + 1, delta: d.delta }, error: null };
     case 'rename':
-      return { kind: 'renameRecord', recordId: sel.recordId, header: d.header };
+      return { op: { kind: 'renameRecord', recordId: t.recordId, header: d.header }, error: null };
   }
 }
+
+/** What a preview or an answer is valid for: the revision, the target and the operation. Anything else is another edit. */
+function fingerprint(s: Session): string {
+  return JSON.stringify([s.generation, s.summary.revision, s.draft?.target ?? null, operationFromDraft(s).op]);
+}
+
+let previewCounter = 0;
+const previewLatest = new Map<string, number>();
 
 export async function requestPreview(caseId: string): Promise<void> {
   const s = store.state.sessions[caseId];
   if (!s) return;
-  const op = operationFromDraft(s);
+  const { op, error } = operationFromDraft(s);
+  if (error) {
+    store.patchSession(caseId, { preview: null, error: { code: 'OUT_OF_RANGE', message: error } });
+    return;
+  }
   if (!op) return;
+  const mine = ++previewCounter;
+  previewLatest.set(caseId, mine);
+  const asked = fingerprint(s);
   try {
     const preview = await api<PreviewResult>('edit.preview', { caseId, baseRevision: s.summary.revision, operation: op });
+    const now = store.state.sessions[caseId];
+    // A slow answer for an edit that has since changed, moved or been replaced must not appear as the preview of the new one.
+    if (!now || previewLatest.get(caseId) !== mine || fingerprint(now) !== asked) return;
     store.patchSession(caseId, { preview, error: null });
   } catch (e) {
+    const now = store.state.sessions[caseId];
+    if (!now || previewLatest.get(caseId) !== mine || fingerprint(now) !== asked) return;
     store.patchSession(caseId, { preview: null, error: errorOf(e) });
   }
 }
@@ -667,11 +776,23 @@ function requestId(): string {
 export async function confirmPreview(caseId: string): Promise<boolean> {
   const s = store.state.sessions[caseId];
   if (!s?.preview) return false;
+  // The preview must belong to exactly the edit on screen: same revision, same target, same operation.
+  const current = operationFromDraft(s).op;
+  if (!current || s.preview.baseRevision !== s.summary.revision || JSON.stringify(s.preview.operation) !== JSON.stringify(current)) {
+    store.patchSession(caseId, { preview: null, error: { code: 'PREVIEW_MISMATCH', message: 'The preview no longer matches your edit. Nothing was changed.', action: 'Preview the edit again.' } });
+    return false;
+  }
+  const generation = s.generation;
+  const asked = fingerprint(s);
   store.patchSession(caseId, { status: 'Saving…' });
   try {
     const r = await api<CommitResult>('edit.commit', { caseId, requestId: requestId(), previewId: s.preview.previewId, baseRevision: s.summary.revision });
     await applyResult(caseId, r, true);
-    store.patchSession(caseId, { draft: null, preview: null, error: null });
+    const now = store.state.sessions[caseId];
+    // The change is written. Clear the draft only if it is still the one that was written, not a newer one typed meanwhile.
+    if (now && now.generation === generation && (now.draft === null || JSON.stringify(operationFromDraft(now).op) === JSON.stringify(s.preview.operation) || fingerprint(now) === asked)) {
+      store.patchSession(caseId, { draft: null, preview: null, error: null });
+    }
     schedulePersist(caseId);
     return true;
   } catch (e) {
@@ -718,33 +839,49 @@ export async function restoreRevision(caseId: string, toRevision: string): Promi
 export async function applyResult(caseId: string, r: CommitResult, selectChange: boolean, full = false): Promise<void> {
   const s = store.state.sessions[caseId];
   if (!s) return;
+  const generation = s.generation;
   const summary = await api<CaseSummary>('cases.open', { caseId });
+  // The tab may have been closed or reopened while the answer was on its way.
+  if (store.state.sessions[caseId]?.generation !== generation) return;
   const widthChanged = summary.width !== s.summary.width;
   const orderChanged = r.order !== undefined;
-  const everything = full || widthChanged || orderChanged;
-  const patch: Partial<Session> = { summary, status: r.saveStatus === 'saved-locally' ? 'Saved locally' : 'Save failed', history: null };
+  const everything = full || widthChanged || orderChanged || r.dirty.all;
+  const patch: Partial<Session> = { summary, status: r.saveStatus === 'saved-locally' ? 'Saved locally' : 'Save failed', history: null, preview: null, marks: null };
   store.patchSession(caseId, patch);
   const now = store.state.sessions[caseId] as Session;
-  if (everything) {
-    now.tiles.reset();
-    now.sourceTiles.reset();
-  } else {
-    for (const e of r.effects) {
-      const row = summary.records.findIndex((x) => x.id === e.recordId);
-      if (row >= 0) now.tiles.invalidate(row, row + 1, e.alignment.start, Math.max(e.alignment.end, e.alignment.start + 1) + 0);
-    }
-    if (r.effects.length === 0) now.tiles.reset();
-  }
+  invalidateTiles(now, summary, r, everything);
   // keep the selection on the changed symbol after a commit; clamp otherwise
   if (selectChange && r.effects[0]) {
     const e = r.effects[0];
-    store.patchSession(caseId, { sel: { recordId: e.recordId, col: e.alignment.start, colEnd: Math.max(e.alignment.start, e.alignment.start + (e.after.length || 1) - 1) } });
+    store.patchSession(caseId, { sel: rangeSelection(e.recordId, e.alignment.start, Math.max(e.alignment.start, e.alignment.start + (e.after.length || 1) - 1)) });
   } else if (now.sel) {
-    const col = Math.min(now.sel.col, summary.width - 1);
-    store.patchSession(caseId, { sel: { ...now.sel, col, colEnd: Math.min(now.sel.colEnd, summary.width - 1) } });
+    const last = Math.max(0, summary.width - 1);
+    store.patchSession(caseId, { sel: rangeSelection(now.sel.recordId, Math.min(now.sel.anchor, last), Math.min(now.sel.focus, last)) });
   }
   await Promise.all([refreshSide(caseId), refreshReadout(caseId)]);
   void refreshCases();
+}
+
+/**
+ * Drop the cached text a change may have altered. A change of length moves every symbol behind it in that row, so the whole
+ * suffix is dropped even when the case width stayed the same (a shorter row next to a longer one).
+ */
+export function invalidateTiles(now: Pick<Session, 'tiles' | 'sourceTiles'>, summary: CaseSummary, r: Pick<CommitResult, 'dirty' | 'effects'>, everything: boolean): void {
+  if (everything) {
+    now.tiles.reset();
+    now.sourceTiles.reset();
+    return;
+  }
+  if (!r.dirty || (r.dirty.records.length === 0 && r.effects.length === 0)) {
+    now.tiles.reset();
+    return;
+  }
+  const rows = new Map(summary.records.map((x, i) => [x.id, i] as const));
+  for (const d of r.dirty.records) {
+    const row = rows.get(d.recordId);
+    if (row === undefined) continue;
+    now.tiles.invalidate(row, row + 1, d.start, d.end === null ? Math.max(summary.width, d.start + 1) : Math.max(d.end, d.start + 1));
+  }
 }
 
 // ---------------------------------------------------------------- navigation to marks
@@ -789,7 +926,7 @@ export function nextMark(caseId: string, dir: 1 | -1): Mark | null {
 
 export function gotoMark(caseId: string, m: { recordId: string; col: number }, recordNav = true): void {
   if (recordNav) pushNav(caseId);
-  store.patchSession(caseId, { sel: { recordId: m.recordId, col: m.col, colEnd: m.col }, focusRevision: null });
+  store.patchSession(caseId, { sel: rangeSelection(m.recordId, m.col, m.col), focusRevision: null });
   requestScroll(caseId, 'center');
   void refreshReadout(caseId);
 }
@@ -805,17 +942,344 @@ export async function loadHistory(caseId: string): Promise<void> {
   store.patchSession(caseId, { history });
 }
 
-export async function runSearch(): Promise<void> {
-  const st = store.state;
-  const s = activeSession(st);
-  if (!s || !st.search.query) return;
-  store.set({ search: { ...st.search, busy: true } });
+// ---------------------------------------------------------------- find, replace and delete (one state per tab)
+
+/** The tab's search state changes only through here. Anything that makes the last preview untrue discards it. */
+export function patchSearch(caseId: string, patch: Partial<SearchState>, keepPreview = false): void {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  const stale = !keepPreview && ('query' in patch || 'caseSensitive' in patch || 'scope' in patch || 'scopeSelection' in patch || 'scopeRecords' in patch || 'action' in patch || 'replacement' in patch || 'target' in patch);
+  store.patchSession(caseId, { search: { ...s.search, ...patch, ...(stale ? { bulk: null, acknowledged: [] } : {}) } });
+}
+
+/** The scope as the server understands it, or the reason it cannot be built. "Selection" uses the range captured for the search. */
+export function scopeInputOf(s: Session): { scope: ScopeInput | null; error: string | null } {
+  const st = s.search;
+  switch (st.scope) {
+    case 'file':
+      return { scope: { kind: 'file' }, error: null };
+    case 'record': {
+      const id = s.sel?.recordId ?? s.summary.records[0]?.id;
+      return id ? { scope: { kind: 'record', recordId: id }, error: null } : { scope: null, error: 'There is no record to search.' };
+    }
+    case 'records':
+      return st.scopeRecords.length > 0 ? { scope: { kind: 'records', recordIds: st.scopeRecords }, error: null } : { scope: null, error: 'Choose at least one record.' };
+    case 'selection': {
+      const sel = st.scopeSelection;
+      return sel ? { scope: { kind: 'selection', recordId: sel.recordId, start: sel.start, end: sel.end }, error: null } : { scope: null, error: 'Select a range in the sequence first, then choose "Selection".' };
+    }
+  }
+}
+
+export function captureSelectionScope(caseId: string): void {
+  const s = store.state.sessions[caseId];
+  if (!s?.sel) return;
+  patchSearch(caseId, { scope: 'selection', scopeSelection: { recordId: s.sel.recordId, start: s.sel.col, end: s.sel.colEnd + 1 } });
+}
+
+const matchKey = (recordId: string, start: number): string => `${recordId}:${start}`;
+
+/**
+ * Run the search for one tab. The answer is used only if the same tab (same generation) is still open on the same revision and
+ * no newer request for it was made; a late answer for another query, tab or revision is dropped, success or failure.
+ */
+export async function runFind(caseId: string, opts: { offset?: number; keepCurrent?: boolean } = {}): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  const st = s.search;
+  if (!st.query) return;
+  const gen = st.requestGen + 1;
+  const generation = s.generation;
+  const revision = s.summary.revision;
+  const stillMine = () => {
+    const now = store.state.sessions[caseId];
+    return !!now && now.generation === generation && now.search.requestGen === gen && now.summary.revision === revision;
+  };
+  const scope = st.target === 'exact' ? scopeInputOf(s) : { scope: null, error: null };
+  if (st.target === 'exact' && scope.error) {
+    patchSearch(caseId, { error: { code: 'BAD_REQUEST', message: scope.error }, exact: null }, true);
+    return;
+  }
+  patchSearch(caseId, { busy: true, error: null, requestGen: gen }, true);
   try {
-    const result = await api<SearchResult>('search.run', { caseId: s.caseId, revision: s.summary.revision, query: st.search.query, scope: st.search.scope, caseSensitive: st.search.caseSensitive });
-    store.set({ search: { ...store.state.search, result, busy: false } });
+    if (st.target === 'exact') {
+      const page = await api<MatchPage>('match.find', {
+        caseId, revision, query: st.query, caseSensitive: st.caseSensitive, scope: scope.scope, offset: opts.offset ?? 0, limit: 500,
+      });
+      if (!stillMine()) return;
+      const prev = store.state.sessions[caseId]!.search;
+      const merged = opts.offset && prev.exact && prev.exact.query === page.query && prev.exact.revision === page.revision
+        ? { ...page, page: [...prev.exact.page, ...page.page], offset: 0 }
+        : page;
+      patchSearch(caseId, { busy: false, exact: merged, ungapped: null, revision, current: opts.keepCurrent ? Math.min(prev.current, Math.max(0, merged.page.length - 1)) : 0, excluded: opts.offset ? prev.excluded : [], bulk: null, acknowledged: [] }, true);
+    } else {
+      const result = await api<SearchResult>('search.run', { caseId, revision, query: st.query, scope: st.target === 'names' ? 'headers' : 'symbols', caseSensitive: st.caseSensitive });
+      if (!stillMine()) return;
+      patchSearch(caseId, { busy: false, ungapped: result, exact: null, revision, current: 0 }, true);
+    }
   } catch (e) {
-    store.set({ search: { ...store.state.search, busy: false, result: null } });
-    store.toast('error', errorOf(e).message);
+    if (!stillMine()) return;
+    patchSearch(caseId, { busy: false, error: errorOf(e), exact: null, ungapped: null }, true);
+  }
+}
+
+/** True when the hits on screen belong to the revision on screen. After Undo, Redo or any edit they do not, and are not navigated. */
+export function searchIsCurrent(s: Session): boolean {
+  return s.search.revision !== null && s.search.revision === s.summary.revision;
+}
+
+/** Move to the next or previous match, loading more of the complete result when the loaded part runs out. */
+export async function stepMatch(caseId: string, dir: 1 | -1): Promise<void> {
+  let s = store.state.sessions[caseId];
+  if (!s) return;
+  if (!searchIsCurrent(s)) {
+    await runFind(caseId);
+    s = store.state.sessions[caseId];
+    if (!s) return;
+  }
+  const st = s.search;
+  const count = st.target === 'exact' ? (st.exact?.page.length ?? 0) : (st.ungapped?.hits.length ?? 0);
+  if (count === 0) return;
+  let next = st.current + dir;
+  if (st.target === 'exact' && st.exact && next >= count && st.exact.hasMore) {
+    await runFind(caseId, { offset: st.exact.page.length, keepCurrent: true });
+    s = store.state.sessions[caseId];
+    if (!s) return;
+  }
+  const total = st.target === 'exact' ? (s.search.exact?.page.length ?? 0) : count;
+  next = ((next % total) + total) % total;
+  patchSearch(caseId, { current: next }, true);
+  const fresh = store.state.sessions[caseId]!;
+  if (st.target === 'exact' && fresh.search.exact) {
+    const m = fresh.search.exact.page[next];
+    if (m) {
+      pushNav(caseId);
+      store.patchSession(caseId, { sel: rangeSelection(m.recordId, m.start, m.start + Math.max(0, fresh.search.exact.length - 1)), focusRevision: null });
+      requestScroll(caseId, 'center');
+      void refreshReadout(caseId);
+    }
+  } else if (fresh.search.ungapped) {
+    const h = fresh.search.ungapped.hits[next];
+    if (h) gotoMark(caseId, { recordId: h.recordId, col: h.columns ? h.columns.start : 0 });
+  }
+}
+
+export function toggleExcluded(caseId: string, recordId: string, start: number): void {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  const key = matchKey(recordId, start);
+  const has = s.search.excluded.includes(key);
+  patchSearch(caseId, { excluded: has ? s.search.excluded.filter((k) => k !== key) : [...s.search.excluded, key], bulk: null, acknowledged: [] }, true);
+}
+
+/** Ask what the action would do, for all eligible matches or for the current one only. Nothing is written. */
+export async function previewBulkAction(caseId: string, which: 'all' | 'current' = 'all'): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s || !s.search.query) return;
+  if (!searchIsCurrent(s)) {
+    await runFind(caseId);
+  }
+  const now = store.state.sessions[caseId];
+  if (!now) return;
+  const st = now.search;
+  const { scope, error } = scopeInputOf(now);
+  if (!scope || error) {
+    patchSearch(caseId, { error: { code: 'BAD_REQUEST', message: error ?? 'Choose where to look.' } }, true);
+    return;
+  }
+  const gen = st.requestGen + 1;
+  const generation = now.generation;
+  const revision = now.summary.revision;
+  const only = which === 'current' && st.exact ? [st.exact.page[st.current]].filter(Boolean).map((m) => ({ recordId: (m as { recordId: string }).recordId, start: (m as { start: number }).start })) : null;
+  const excluded = st.excluded.map((k) => { const i = k.lastIndexOf(':'); return { recordId: k.slice(0, i), start: Number(k.slice(i + 1)) }; });
+  patchSearch(caseId, { busy: true, error: null, requestGen: gen, bulk: null, acknowledged: [] }, true);
+  try {
+    const bulk = await api<BulkPreviewView>('bulk.preview', {
+      caseId, baseRevision: revision, query: st.query, caseSensitive: st.caseSensitive, scope,
+      action: st.action === 'delete' ? { kind: 'delete' } : { kind: 'replace', replacement: st.replacement },
+      excluded, ...(only ? { only } : {}),
+    });
+    const cur = store.state.sessions[caseId];
+    if (!cur || cur.generation !== generation || cur.search.requestGen !== gen || cur.summary.revision !== revision) return;
+    patchSearch(caseId, { busy: false, bulk, acknowledged: [] }, true);
+  } catch (e) {
+    const cur = store.state.sessions[caseId];
+    if (!cur || cur.generation !== generation || cur.search.requestGen !== gen) return;
+    patchSearch(caseId, { busy: false, error: errorOf(e), bulk: null }, true);
+  }
+}
+
+export async function previewGapColumns(caseId: string): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  const { scope, error } = scopeInputOf(s);
+  if (!scope || error) {
+    patchSearch(caseId, { error: { code: 'BAD_REQUEST', message: error ?? 'Choose where to look.' } }, true);
+    return;
+  }
+  const gen = s.search.requestGen + 1;
+  const generation = s.generation;
+  const revision = s.summary.revision;
+  patchSearch(caseId, { busy: true, error: null, requestGen: gen, bulk: null, acknowledged: [] }, true);
+  try {
+    const bulk = await api<BulkPreviewView>('gaps.preview', { caseId, baseRevision: revision, scope });
+    const cur = store.state.sessions[caseId];
+    if (!cur || cur.generation !== generation || cur.search.requestGen !== gen || cur.summary.revision !== revision) return;
+    patchSearch(caseId, { busy: false, bulk, acknowledged: [] }, true);
+  } catch (e) {
+    const cur = store.state.sessions[caseId];
+    if (!cur || cur.generation !== generation || cur.search.requestGen !== gen) return;
+    patchSearch(caseId, { busy: false, error: errorOf(e), bulk: null }, true);
+  }
+}
+
+export function setAcknowledged(caseId: string, code: string, on: boolean): void {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  const set = new Set(s.search.acknowledged);
+  if (on) set.add(code); else set.delete(code);
+  patchSearch(caseId, { acknowledged: [...set] }, true);
+}
+
+/** Apply the previewed bulk change as one revision. One request id covers every retry of this confirmation. */
+let pendingBulk: { previewId: string; requestId: string } | null = null;
+export async function commitBulkAction(caseId: string): Promise<boolean> {
+  const s = store.state.sessions[caseId];
+  const bulk = s?.search.bulk;
+  if (!s || !bulk || !bulk.canApply || s.search.busy) return false;
+  if (bulk.baseRevision !== s.summary.revision) {
+    patchSearch(caseId, { bulk: null, error: { code: 'STALE_REVISION', message: 'The content changed since this preview. Nothing was changed.', action: 'Preview again.' } }, true);
+    return false;
+  }
+  const missing = bulk.acknowledgments.filter((a) => !s.search.acknowledged.includes(a.code));
+  if (missing.length > 0) return false;
+  if (!pendingBulk || pendingBulk.previewId !== bulk.previewId) pendingBulk = { previewId: bulk.previewId, requestId: requestId() };
+  const gen = s.search.requestGen + 1;
+  patchSearch(caseId, { busy: true, error: null, requestGen: gen }, true);
+  store.patchSession(caseId, { status: 'Saving…' });
+  try {
+    const r = await api<CommitResult>('bulk.commit', {
+      caseId, baseRevision: bulk.baseRevision, previewId: bulk.previewId, requestId: pendingBulk.requestId, acknowledged: s.search.acknowledged,
+    });
+    pendingBulk = null;
+    patchSearch(caseId, { busy: false, bulk: null, acknowledged: [], excluded: [] }, true);
+    await applyResult(caseId, r, false);
+    store.toast('info', `${r.summary}. Undo restores it in one step.`);
+    if (store.state.sessions[caseId]?.search.query && store.state.sessions[caseId]?.search.exact) void runFind(caseId);
+    return true;
+  } catch (e) {
+    const err = errorOf(e);
+    patchSearch(caseId, { busy: false, error: err, ...(err.code === 'PREVIEW_MISMATCH' || err.code === 'STALE_REVISION' ? { bulk: null } : {}) }, true);
+    store.patchSession(caseId, { status: err.code === 'STORAGE_FAILED' ? 'Save failed' : 'Not saved' });
+    return false;
+  }
+}
+
+/** Make an unaligned copy of some records: a new case, linked to this one, opened in its own tab. This case is not changed. */
+export async function makeUnalignedCopy(caseId: string): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  const { scope, error } = scopeInputOf(s);
+  if (!scope || error) {
+    patchSearch(caseId, { error: { code: 'BAD_REQUEST', message: error ?? 'Choose where to look.' } }, true);
+    return;
+  }
+  try {
+    const r = await api<CopyResult>('copy.removeGaps', { caseId, revision: s.summary.revision, requestId: requestId(), scope });
+    await refreshCases();
+    await openCase(r.caseId);
+    store.toast('info', `Unaligned copy opened: ${r.records} record${r.records === 1 ? '' : 's'}, ${r.gapCellsRemoved.toLocaleString('en-US')} gaps removed. The original case is unchanged.`);
+  } catch (e) {
+    patchSearch(caseId, { error: errorOf(e) }, true);
+  }
+}
+
+// ---------------------------------------------------------------- protected ranges and deletion marks
+
+export async function loadProtections(caseId: string): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  try {
+    const protections = await api<ProtectionView[]>('protect.list', { caseId, revision: s.summary.revision });
+    if (store.state.sessions[caseId]?.generation === s.generation) store.patchSession(caseId, { protections });
+  } catch {
+    /* protection is shown when available */
+  }
+}
+
+export async function protectSelection(caseId: string, level: 'lock' | 'caution'): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s?.sel) return;
+  try {
+    await api('protect.add', { caseId, revision: s.summary.revision, recordId: s.sel.recordId, start: s.sel.col, end: s.sel.colEnd + 1, level });
+    await loadProtections(caseId);
+    store.toast('info', level === 'lock' ? 'Range locked. Bulk edits will not touch it.' : 'Range marked as needing care. Bulk edits will ask first.');
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
+}
+
+export async function removeProtection(caseId: string, protectionId: string): Promise<void> {
+  try {
+    await api('protect.remove', { caseId, protectionId });
+    await loadProtections(caseId);
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
+}
+
+let marksLatest = 0;
+/** Marks near the viewport. The answer is dropped if the tab, the revision or a newer request moved on. */
+export async function loadMarks(caseId: string, view?: { rowStart: number; rowEnd: number; colStart: number; colEnd: number }): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  const mine = ++marksLatest;
+  const generation = s.generation;
+  const revision = s.summary.revision;
+  try {
+    const marks = await api<MarkWindow>('marks.window', { caseId, revision, ...(view ?? {}), limit: 4000 });
+    const now = store.state.sessions[caseId];
+    if (!now || now.generation !== generation || now.summary.revision !== revision || marksLatest !== mine) return;
+    store.patchSession(caseId, { marks });
+  } catch {
+    /* marks are a visual aid; the sequence stays correct without them */
+  }
+}
+
+export function toggleMarks(caseId: string): void {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  store.patchSession(caseId, { showMarks: !s.showMarks });
+  schedulePersist(caseId);
+}
+
+/** Visit the next or previous deletion mark in reading order. Works even when the marks are hidden. */
+export async function stepMark(caseId: string, direction: 'next' | 'previous'): Promise<MarkStep | null> {
+  const s = store.state.sessions[caseId];
+  if (!s) return null;
+  try {
+    // A mark sits on the left edge of a column. Stepping from a selection must not skip a mark on its own first column, unless
+    // that mark is the one the person just arrived at.
+    const here = s.sel ? { recordId: s.sel.recordId, col: s.sel.col, onFocused: s.markFocus === `${s.sel.recordId}:${s.sel.col}` } : null;
+    const from = here ? { recordId: here.recordId, boundary: direction === 'next' && !here.onFocused ? here.col - 1 : here.col } : null;
+    const step = await api<MarkStep>('marks.step', { caseId, revision: s.summary.revision, direction, from: from && from.boundary >= 0 ? from : (direction === 'next' ? null : from) });
+    const now = store.state.sessions[caseId];
+    if (!now || now.generation !== s.generation || now.summary.revision !== s.summary.revision) return null;
+    if (!step.mark) {
+      store.toast('info', 'No deletion marks in this case.');
+      return step;
+    }
+    pushNav(caseId);
+    const col = Math.min(step.mark.boundary, Math.max(0, now.summary.width - 1));
+    store.patchSession(caseId, { sel: rangeSelection(step.mark.recordId, col, col), markFocus: step.mark.markId });
+    requestScroll(caseId, 'center');
+    void refreshReadout(caseId);
+    void loadMarks(caseId);
+    store.patchSession(caseId, { status: `Deletion mark ${step.index} of ${step.total}${step.wrapped ? ' (continued from the other end)' : ''}` });
+    return step;
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+    return null;
   }
 }
 

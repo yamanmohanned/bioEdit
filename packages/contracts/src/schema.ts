@@ -60,6 +60,7 @@ const viewState = z.object({
   pinnedRecordIds: z.array(id).max(50),
   referenceId: id.nullable().optional(),
   dimMatching: z.boolean().optional(),
+  showMarks: z.boolean().optional(),
   filters: z.array(z.string().max(40)).max(10).optional(),
   /**
    * An unfinished edit. It is never a revision: it is kept beside the view so that a restart or a crash returns the
@@ -67,6 +68,8 @@ const viewState = z.object({
    */
   draft: z.object({
     mode: z.enum(['overwrite', 'insert', 'delete', 'gaps', 'slide', 'rename']),
+    /** Where the unfinished edit applies. Stored with it so a restart cannot attach it to a different place. */
+    target: z.object({ recordId: id, col: int, colEnd: int }).optional(),
     text: z.string().max(100_000),
     strategy: z.enum(['consume-gaps', 'add-columns', 'leave-gaps', 'remove-columns', '']),
     count: z.number().finite().min(-1_000_000).max(1_000_000),
