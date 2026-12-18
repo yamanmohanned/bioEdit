@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, it } from 'vitest';
 import { activeCaseId, activeRows, cleanup, invoke, launch, makeWork, openAligned, settled, writeText } from './launch.js';
 import type { Session } from './launch.js';
 
-const ROWS = 53, COLS = 4343, T = 11, TC = 1324, GC = 1300;
+const ROWS = 53, COLS = 4343, T = 11, TC = 1324;
 const REAL_GAPS = [78, 121, 201, 202, 776, 777, 817, 1105, 1106, 1107, 1108, 1109, 1110, 1111, 1112, 1113, 1300];
 const WINDOW = 'gtcttcgccgatgggacggg'; // real columns 1316-1335
 function build(): string[] {

@@ -40,6 +40,11 @@ const TEST_SUPPORT_IMPORT = /@seqstudio\/test-support/;
 const ELECTRON_IMPORT = /from\s+['"]electron['"]|require\(\s*['"]electron['"]\s*\)|import\s+electron\s*=/;
 const WINDOW_OPEN = /\bwindow\.open\s*\(/;
 
+// The one place that may start a child process: the fixed-argument adapter for an external alignment engine (spec: "approved
+// external engine adapters with fixed executable resolution and safe argument arrays"). It may import child_process only; the
+// network and dynamic-code rules still apply to it. Its use of spawn without a shell is asserted below.
+const ENGINE_ADAPTERS = new Set(['packages/adapters/src/mafft.ts']);
+
 const rules = [
   { id: 'no-network-api', re: NETWORK_API, areas: ['package', 'renderer', 'desktop'], why: 'the program makes no network requests' },
   { id: 'no-network-module', re: NETWORK_MODULE, areas: ['package', 'renderer', 'desktop', 'e2e-entry'], why: 'no sockets, child processes or inspectors' },
@@ -71,6 +76,7 @@ for (const g of groups) {
       if (/^\s*(\*|\/\*)/.test(line)) return;
       for (const r of rules) {
         if (!r.areas.includes(g.area)) continue;
+        if (r.id === 'no-network-module' && ENGINE_ADAPTERS.has(rel) && /child_process/.test(code) && !/(?:http|https|net|tls|dgram|dns|cluster|vm|inspector)['"]/.test(code)) continue;
         // The page may log an error code (never a message or a payload) to the console.
         if (r.id === 'no-log-output' && /console\.error/.test(code)) continue;
         if (r.re.test(code)) problems.push(`${rel}:${i + 1}  ${r.id}  (${r.why})`);
@@ -81,6 +87,11 @@ for (const g of groups) {
       }
     });
   }
+}
+
+for (const rel of ENGINE_ADAPTERS) {
+  const text = readFileSync(join(root, rel), 'utf8');
+  if (/(?<![.\w])exec(?:Sync)?\s*\(|shell\s*:\s*true|\bexecFile(?:Sync)?\s*\(/.test(text)) problems.push(`${rel}  engine-adapter  (spawn with an argument array and no shell only)`);
 }
 
 // The production entry point may not name the test entry or the test provider, and the page may not name a channel
