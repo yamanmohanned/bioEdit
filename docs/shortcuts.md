@@ -50,6 +50,7 @@ Mark the selected range as caution · Show or hide the review pane · Locate the
 | Enter (in the editor) | Review the change, then confirm it |
 | Esc | Cancel the draft and return to the grid |
 | Space (Quick edit) | Put one gap before the selected symbol: written at once when gap space follows in the row, otherwise shown first because it adds a column to every row |
+| Ctrl+V / Ctrl+Shift+V | Paste rows of symbols at the selected cell, shown first and written with Enter; Ctrl+V replaces the symbols under the block, Ctrl+Shift+V inserts one row (needs gap space or adds columns, as chosen in the form) |
 | Delete / Backspace (Quick edit) | Show the effect of deleting the selected symbols; Enter applies, Esc drops |
 | Tab / Shift+Tab | Move between controls; the keyboard is never trapped |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |

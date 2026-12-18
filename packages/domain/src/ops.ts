@@ -13,6 +13,7 @@ import { findRecordIndex, getRecord, ungap, type CaseState } from './state.js';
 
 export type Operation =
   | { kind: 'overwrite'; recordId: string; start: number; text: string; policy?: 'symbols-only' | 'allow-gaps' }
+  | { kind: 'overwriteBlock'; recordId: string; start: number; rows: readonly string[]; policy?: 'symbols-only' | 'allow-gaps' }
   | { kind: 'insertSymbols'; recordId: string; at: number; text: string; strategy?: 'consume-gaps' | 'add-columns' }
   | { kind: 'deleteSymbols'; recordId: string; start: number; end: number; strategy?: 'leave-gaps' | 'remove-columns' }
   | { kind: 'insertGaps'; recordId: string; at: number; count: number; strategy?: 'consume-gaps' | 'add-columns' }
@@ -86,6 +87,8 @@ export function planOperation(state: CaseState, op: Operation): Plan {
   switch (op.kind) {
     case 'overwrite':
       return planOverwrite(state, op);
+    case 'overwriteBlock':
+      return planOverwriteBlock(state, op);
     case 'insertSymbols':
       return planInsertSymbols(state, op);
     case 'deleteSymbols':
@@ -164,6 +167,60 @@ function planOverwrite(state: CaseState, op: Extract<Operation, { kind: 'overwri
   const detail = removed.length === 1 && se ? `, ${toGap === 1 ? `${removed} → gap` : fromGap === 1 ? `gap → ${op.text}` : `${removed} → ${op.text}`},` : '';
   const summary = parts.length === 0 ? 'Gap placement changed' : `${parts.join(', ')}${detail} ${where}`;
   return { kind: 'overwrite', summary, patches: [patch], seqEdits: se ? [se] : [], effects: [eff], warnings, widthDelta: 0 };
+}
+
+/** The most rows one pasted block may cover. */
+export const MAX_BLOCK_ROWS = 1000;
+
+/**
+ * Replace the symbols under a rectangular block: `rows[i]` goes into the i-th record from `recordId` on, starting at column
+ * `start`. Every row is planned exactly as a single overwrite would be, so a row that cannot be written (an invalid symbol,
+ * running past the last column) refuses the whole block and names the row. Rows whose text already equals the content are left
+ * out; if every row does, nothing changes and the block is refused as a no-op.
+ */
+function planOverwriteBlock(state: CaseState, op: Extract<Operation, { kind: 'overwriteBlock' }>): Plan {
+  const first = findRecordIndex(state, op.recordId);
+  if (op.rows.length === 0) throw new DomainError('NOOP', 'Nothing to enter.');
+  if (op.rows.length > MAX_BLOCK_ROWS) throw new DomainError('TOO_LARGE', `A block can cover at most ${MAX_BLOCK_ROWS} rows; this one has ${op.rows.length}.`, { rows: op.rows.length });
+  if (first + op.rows.length > state.records.length) {
+    throw new DomainError('OUT_OF_RANGE', `The block has ${op.rows.length} rows but only ${state.records.length - first} ${state.records.length - first === 1 ? 'record follows' : 'records follow'} from here. Nothing was changed.`, { rows: op.rows.length, available: state.records.length - first });
+  }
+  const total = op.rows.reduce((n, r) => n + r.length, 0);
+  if (total > MAX_OPERATION_TEXT) throw new DomainError('TOO_LARGE', `Text is longer than ${MAX_OPERATION_TEXT} symbols.`, { length: total });
+  const patches: Patch[] = [];
+  const seqEdits: SeqEdit[] = [];
+  const effects: Effect[] = [];
+  const warnings: string[] = [];
+  let changedRows = 0;
+  let cells = 0;
+  op.rows.forEach((text, i) => {
+    const rec = state.records[first + i] as { id: string; row: string };
+    if (text.length > 0 && rec.row.slice(op.start, op.start + text.length) === text) return;
+    let p: Plan;
+    try {
+      p = planOverwrite(state, { kind: 'overwrite', recordId: rec.id, start: op.start, text, ...(op.policy ? { policy: op.policy } : {}) });
+    } catch (e) {
+      if (e instanceof DomainError) throw new DomainError(e.code, `Row ${i + 1} of the block: ${e.message}`, { ...e.detail, blockRow: i + 1 });
+      throw e;
+    }
+    patches.push(...p.patches);
+    seqEdits.push(...p.seqEdits);
+    effects.push(...p.effects);
+    for (const w of p.warnings) warnings.push(op.rows.length > 1 ? `Row ${i + 1}: ${w}` : w);
+    changedRows++;
+    cells += text.length;
+  });
+  if (changedRows === 0) throw new DomainError('NOOP', 'The pasted block equals the current content.');
+  const width = Math.max(...op.rows.map((r) => r.length));
+  return {
+    kind: 'overwriteBlock',
+    summary: `Paste ${describeSeq(op.rows.length, 'row')} × ${describeSeq(width, 'column')} over columns ${op.start + 1}–${op.start + width} (${changedRows === op.rows.length ? 'every row changes' : `${changedRows} of ${op.rows.length} rows change`})`,
+    patches,
+    seqEdits,
+    effects,
+    warnings,
+    widthDelta: 0,
+  };
 }
 
 /** Insert `text` at column boundary `at`, consuming the same number of gaps found at or after `at` in the same row. */

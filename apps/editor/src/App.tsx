@@ -1,3 +1,4 @@
+import { pasteText } from './paste';
 import { quickDelete, quickGap, quickKey, slideSelection } from './quick';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -278,8 +279,20 @@ export function App() {
           }
       }
     };
+    // Ctrl+Shift+V pastes as an insert. The paste event does not say which keys were held, so the key press is remembered.
+    let insertPaste = false;
+    const onPasteKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'v' || e.key === 'V')) insertPaste = e.shiftKey; };
+    const onPaste = (e: ClipboardEvent) => {
+      const cur = activeSession(store.state);
+      if (!cur || isTyping(e.target) || !inGrid(e.target) || store.state.panel === 'goto') return;
+      e.preventDefault();
+      pasteText(cur.caseId, e.clipboardData?.getData('text/plain') ?? '', insertPaste);
+      insertPaste = false;
+    };
+    window.addEventListener('keydown', onPasteKey, true);
+    window.addEventListener('paste', onPaste);
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); window.removeEventListener('keydown', onPasteKey, true); window.removeEventListener('paste', onPaste); };
   }, [runCommand]);
 
   if (fatal) return <FatalScreen />;

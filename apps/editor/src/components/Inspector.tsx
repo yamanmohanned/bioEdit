@@ -5,6 +5,7 @@ import {
 } from '../store';
 import type { Draft, EditMode, Session } from '../store';
 import { Name } from './Name';
+import { describeBlock } from '../paste-logic';
 
 export function focusGrid(): void {
   document.querySelector<HTMLElement>('[data-testid="sequence-grid"]')?.focus();
@@ -81,7 +82,7 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
   return (
     <div className="stack" onKeyDown={onKey}>
       <div className="draft-target" data-testid="draft-target">
-        {d.mode === 'move' ? 'Moving' : 'Editing'} record {targetRow + 1}{targetRecord ? <> (<Name text={targetRecord.header} />)</> : null}{d.mode === 'move' ? '' : `, ${range}`}. Nothing changes until you confirm.
+        {d.mode === 'move' ? 'Moving' : d.mode === 'paste' ? 'Pasting at' : 'Editing'} record {targetRow + 1}{targetRecord ? <> (<Name text={targetRecord.header} />)</> : null}{d.mode === 'move' ? '' : `, ${range}`}. Nothing changes until you confirm.
       </div>
       {moved && (
         <div className="row">
@@ -93,6 +94,13 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
         <div className="field">
           <label htmlFor="draft-text">{d.mode === 'overwrite' ? 'Replace with' : 'Insert'}</label>
           <input id="draft-text" ref={input} type="text" className="mono" autoComplete="off" spellCheck={false} value={d.text} onChange={(e) => upd({ text: e.target.value })} data-testid="draft-text" />
+        </div>
+      )}
+      {d.mode === 'paste' && (
+        <div className="field" data-testid="paste-info">
+          <span className="lbl">Pasted from the clipboard</span>
+          <span className="mono">{d.text.split('\n').slice(0, 3).map((r) => (r.length > 60 ? `${r.slice(0, 60)}…` : r)).join('\n')}{d.text.split('\n').length > 3 ? '\n…' : ''}</span>
+          <span className="sub">{describeBlock(d.text.split('\n'))}. It replaces the symbols under it from the selected cell; nothing is inserted and no column is added.</span>
         </div>
       )}
       {d.mode === 'rename' && (
@@ -144,6 +152,9 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
   );
 }
 
+/** How many rows of a block change the preview card draws; the rest are counted. */
+const PREVIEW_ROWS = 6;
+
 function PreviewCard({ s }: { s: Session }) {
   const p = s.preview;
   if (!p) return null;
@@ -151,10 +162,12 @@ function PreviewCard({ s }: { s: Session }) {
     <div className="card preview" data-testid="preview-card" role="region" aria-label="Change preview">
       <div style={{ fontWeight: 600 }}>{p.summary}</div>
       <div className="stack">
-        {p.effects.map((e, i) => <EffectLine key={i} e={e} />)}
+        {p.effects.slice(0, PREVIEW_ROWS).map((e, i) => <EffectLine key={i} e={e} />)}
+        {p.effects.length > PREVIEW_ROWS && <div className="sub" data-testid="effects-more">… and {p.effects.length - PREVIEW_ROWS} more {p.effects.length - PREVIEW_ROWS === 1 ? 'row' : 'rows'}, changed the same way. All of them are applied or none.</div>}
       </div>
       {p.widthDelta !== 0 && <div className="sub" style={{ marginTop: '.4rem' }}>Alignment width changes by {p.widthDelta > 0 ? '+' : ''}{p.widthDelta} columns.</div>}
-      {p.warnings.map((w, i) => <div key={i} className="sub" style={{ marginTop: '.3rem' }}>⚠ {w}</div>)}
+      {p.warnings.slice(0, PREVIEW_ROWS).map((w, i) => <div key={i} className="sub" style={{ marginTop: '.3rem' }}>⚠ {w}</div>)}
+      {p.warnings.length > PREVIEW_ROWS && <div className="sub" style={{ marginTop: '.3rem' }}>⚠ {p.warnings.length - PREVIEW_ROWS} more notes of the same kind.</div>}
       {p.anchors.total > 0 && (p.anchors.unresolved > 0 || p.anchors.contentChanged > 0) && (
         <div className="sub" style={{ marginTop: '.3rem' }}>Bookmarks: {p.anchors.unresolved} will need to be placed again, {p.anchors.contentChanged} point at changed content.</div>
       )}

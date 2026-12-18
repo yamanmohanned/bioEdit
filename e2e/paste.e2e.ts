@@ -1,0 +1,108 @@
+/**
+ * Paste with preview through the real window. The clipboard is filled by the main process; expected rows are written out by
+ * hand from the fixture text, and what was written is read back from the core.
+ */
+import { join } from 'node:path';
+import { expect } from '@playwright/test';
+import { afterAll, beforeAll, describe, it } from 'vitest';
+import { activeRows, cleanup, clickCell, launch, makeWork, openAligned, writeText } from './launch.js';
+import type { Session } from './launch.js';
+
+const FASTA = '>a\nACGT-ACGT\n>b\nACGTTACGT\n>c\nTTTTTTTTT\n';
+
+describe('Paste with preview', () => {
+  const work = makeWork();
+  let s: Session;
+  beforeAll(async () => { s = await launch({ profile: join(work, 'profile'), work }); await openAligned(s, writeText(join(work, 'in', 'p.fasta'), FASTA)); });
+  afterAll(async () => { await s?.close(); cleanup(work); });
+  const chip = () => s.page.getByTestId('edit-chip');
+  const rows = () => activeRows(s);
+  const clip = (text: string) => s.app.evaluate(({ clipboard }, t) => clipboard.writeText(t), text);
+  const undoAll = async () => {
+    while (await s.page.getByTestId('undo').isEnabled()) { await s.page.keyboard.press('Control+z'); await s.page.waitForTimeout(80); }
+  };
+
+  it('a block is shown first, not written; Enter writes it as one revision and Undo takes all of it back', async () => {
+    await clip('GG\nCC');
+    await clickCell(s.page, 0, 1);
+    await s.page.keyboard.press('Control+v');
+    await expect(chip()).toHaveAttribute('data-state', 'confirming');
+    await expect(s.page.getByTestId('paste-info')).toContainText('2 rows × 2 columns');
+    await expect(s.page.getByTestId('preview-card')).toContainText('Paste 2 rows × 2 columns');
+    expect(await rows()).toEqual(['ACGT-ACGT', 'ACGTTACGT', 'TTTTTTTTT']);
+    await s.page.keyboard.press('Enter');
+    await expect.poll(rows).toEqual(['AGGT-ACGT', 'ACCTTACGT', 'TTTTTTTTT']);
+    await s.page.keyboard.press('Control+z');
+    await expect.poll(rows).toEqual(['ACGT-ACGT', 'ACGTTACGT', 'TTTTTTTTT']); // one Undo, both rows
+    await expect(s.page.getByTestId('undo')).toBeDisabled();
+  });
+
+  it('Escape drops a pasted block without writing it', async () => {
+    await clip('GGG');
+    await clickCell(s.page, 2, 0);
+    await s.page.keyboard.press('Control+v');
+    await expect(chip()).toHaveAttribute('data-state', 'confirming');
+    await s.page.keyboard.press('Escape');
+    await expect(chip()).not.toHaveAttribute('data-state', 'confirming');
+    expect(await rows()).toEqual(['ACGT-ACGT', 'ACGTTACGT', 'TTTTTTTTT']);
+  });
+
+  it('copied text with spaces is accepted; a block over a gap says that the sequence length changes', async () => {
+    await clip('TA CG');
+    await clickCell(s.page, 0, 3);
+    await s.page.keyboard.press('Control+v');
+    await expect(chip()).toHaveAttribute('data-state', 'confirming');
+    await expect(s.page.getByTestId('preview-card')).toContainText('Sequence length changes by +1');
+    await s.page.keyboard.press('Enter');
+    await expect.poll(rows).toEqual(['ACGTACGGT', 'ACGTTACGT', 'TTTTTTTTT']);
+    await undoAll();
+  });
+
+  it('refuses text that is not rows of symbols, and a block that does not fit, with the reason', async () => {
+    const notices = s.page.getByTestId('notices');
+    await clickCell(s.page, 0, 1);
+    for (const [text, said] of [['>name\nACGT', 'FASTA name line'], ['a\tACGT', 'record names'], ['AC\n\nGT', 'Line 2'], ['', 'nothing to paste']] as const) {
+      await clip(text);
+      await s.page.keyboard.press('Control+v');
+      await expect(notices).toContainText(said);
+      await s.page.getByTestId('notice-dismiss').first().click();
+      await clickCell(s.page, 0, 1);
+    }
+    await clip('AAAA\nAAAA\nAAAA\nAAAA'); // four rows, three records
+    await s.page.keyboard.press('Control+v');
+    await expect(s.page.getByTestId('edit-error')).toContainText('4 rows but only 3 records follow');
+    expect(await rows()).toEqual(['ACGT-ACGT', 'ACGTTACGT', 'TTTTTTTTT']);
+    await s.page.keyboard.press('Escape');
+  });
+
+  it('Ctrl+Shift+V inserts one row of symbols using gap space; a block cannot be inserted', async () => {
+    await clip('G');
+    await clickCell(s.page, 0, 2);
+    await s.page.keyboard.press('Control+Shift+v');
+    await expect(chip()).toHaveAttribute('data-state', 'confirming');
+    await s.page.keyboard.press('Enter');
+    await expect.poll(rows).toEqual(['ACGGTACGT', 'ACGTTACGT', 'TTTTTTTTT']);
+    await undoAll();
+    await clip('GG\nCC');
+    await clickCell(s.page, 0, 2);
+    await s.page.keyboard.press('Control+Shift+v');
+    await expect(s.page.getByTestId('status-bar')).toContainText('Insert pastes one row');
+    expect(await rows()).toEqual(['ACGT-ACGT', 'ACGTTACGT', 'TTTTTTTTT']);
+  });
+
+  it('Review mode and an unfinished edit both refuse a paste and say what to do', async () => {
+    await clip('GG');
+    await s.page.keyboard.press('Control+Alt+r');
+    await clickCell(s.page, 0, 1);
+    await s.page.keyboard.press('Control+v');
+    await expect(s.page.getByTestId('status-bar')).toContainText('Review mode does not edit');
+    await s.page.keyboard.press('Control+Alt+r');
+    await s.page.keyboard.press('T'); // an unfinished edit
+    await expect(chip()).toHaveAttribute('data-state', 'pending');
+    await s.page.getByTestId('sequence-grid').focus();
+    await s.page.keyboard.press('Control+v');
+    await expect(s.page.getByTestId('status-bar')).toContainText('An edit is unfinished');
+    await s.page.keyboard.press('Escape');
+    expect(await rows()).toEqual(['ACGT-ACGT', 'ACGTTACGT', 'TTTTTTTTT']);
+  });
+});

@@ -16,6 +16,13 @@ export const operationSchema = z.discriminatedUnion('kind', [
     policy: z.enum(['symbols-only', 'allow-gaps']).optional(),
   }),
   z.object({
+    kind: z.literal('overwriteBlock'),
+    recordId: id,
+    start: int,
+    rows: z.array(z.string().min(1).max(1_000_000)).min(1).max(1000),
+    policy: z.enum(['symbols-only', 'allow-gaps']).optional(),
+  }),
+  z.object({
     kind: z.literal('insertSymbols'),
     recordId: id,
     at: int,
@@ -67,7 +74,7 @@ const viewState = z.object({
    * person to what they were typing. An invalid draft is dropped instead of failing the whole save.
    */
   draft: z.object({
-    mode: z.enum(['overwrite', 'insert', 'delete', 'gaps', 'slide', 'rename', 'move']),
+    mode: z.enum(['overwrite', 'insert', 'delete', 'gaps', 'slide', 'rename', 'move', 'paste']),
     /** Where the unfinished edit applies. Stored with it so a restart cannot attach it to a different place. */
     target: z.object({ recordId: id, col: int, colEnd: int }).optional(),
     text: z.string().max(100_000),

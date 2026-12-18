@@ -1,0 +1,56 @@
+/**
+ * Paste with preview. The clipboard text is turned into rows of symbols (`parsePaste`) and staged as an unfinished edit at the
+ * top-left cell of the selection; its effect is checked and shown at once, and one Enter writes it as one revision that Undo
+ * takes back whole. Nothing is written by the paste itself, in any mode. Ctrl+V replaces the symbols under the pasted block;
+ * Ctrl+Shift+V inserts one row of symbols before the selected column.
+ */
+import { requestPreview, schedulePersist, selectionRows, store } from './store';
+import { describeBlock, parsePaste } from './paste-logic';
+
+/** Stage the pasted text. Returns true when the key press was taken (even when it was refused with an explanation). */
+export function pasteText(caseId: string, raw: string, insert: boolean): boolean {
+  const s = store.state.sessions[caseId];
+  if (!s) return false;
+  if (s.mode === 'review') {
+    store.toast('info', 'Review mode does not edit.', 'Switch to Navigate or Quick edit to paste (Ctrl+Alt+E).');
+    return true;
+  }
+  if (s.draft) {
+    store.toast('info', 'An edit is unfinished, so nothing was pasted.', 'Press Enter to apply it or Escape to cancel it, then paste again.');
+    return true;
+  }
+  const rows = s.sel ? selectionRows(s) : null;
+  if (!s.sel || !rows) {
+    store.toast('info', 'Select the cell where the pasted block should start.', 'Click a cell, then paste.');
+    return true;
+  }
+  const parsed = parsePaste(raw);
+  if (!parsed.ok) {
+    store.toast('error', parsed.message, parsed.action);
+    return true;
+  }
+  const top = s.summary.records[rows.first];
+  if (!top) return true;
+  const col = s.sel.col;
+  const width = Math.max(...parsed.rows.map((r) => r.length));
+  if (insert) {
+    if (parsed.rows.length > 1) {
+      store.toast('info', `Insert pastes one row of symbols, and the clipboard has ${parsed.rows.length}.`, 'Use Ctrl+V to replace the symbols under a block, or copy a single row.');
+      return true;
+    }
+    store.patchSession(caseId, {
+      draft: { mode: 'insert', target: { recordId: top.id, col, colEnd: col }, text: parsed.rows[0] as string, strategy: s.summary.aligned ? 'consume-gaps' : '', count: 1, delta: 1, header: '' },
+      preview: null, error: null,
+    });
+  } else {
+    store.patchSession(caseId, {
+      draft: { mode: 'paste', target: { recordId: top.id, col, colEnd: col + width - 1 }, text: parsed.rows.join('\n'), strategy: '', count: 1, delta: 1, header: '' },
+      preview: null, error: null,
+    });
+  }
+  const left = parsed.spacesRemoved > 0 ? ` ${parsed.spacesRemoved} ${parsed.spacesRemoved === 1 ? 'space was' : 'spaces were'} left out.` : '';
+  store.toast('info', `Pasted ${describeBlock(parsed.rows)} to ${insert ? 'insert' : 'replace'}; check the effect and press Enter.${left}`);
+  schedulePersist(caseId);
+  void requestPreview(caseId);
+  return true;
+}

@@ -27,7 +27,7 @@ export interface Settings {
 
 const DEFAULT_SETTINGS: Settings = { theme: 'light', zoom: 1, density: 'comfortable', contrast: 'normal', privacy: false, autoAdvance: false, textScale: 1, keymap: {} };
 
-export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename' | 'move';
+export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename' | 'move' | 'paste';
 /** The one place an unfinished edit applies to. It is fixed when the edit begins and never follows the selection. */
 export interface DraftTarget {
   recordId: string;
@@ -1101,6 +1101,13 @@ export function operationFromDraft(s: Pick<Session, 'draft' | 'summary'>): { op:
         }
       }
       return { op: { kind: 'overwrite', recordId: t.recordId, start: t.col, text, ...(text.includes('-') ? { policy: 'allow-gaps' as const } : {}) }, error: null };
+    }
+    case 'paste': {
+      // The clipboard rows, one per line, replace the symbols under them from the top-left cell of the selection.
+      const rows = d.text.split('\n');
+      const policy = s.summary.aligned ? ({ policy: 'allow-gaps' } as const) : {};
+      if (rows.length === 1) return { op: { kind: 'overwrite', recordId: t.recordId, start: t.col, text: rows[0] as string, ...policy }, error: null };
+      return { op: { kind: 'overwriteBlock', recordId: t.recordId, start: t.col, rows, ...policy }, error: null };
     }
     case 'insert':
       return { op: { kind: 'insertSymbols', recordId: t.recordId, at: t.col, text: d.text, ...(strategy ? { strategy: strategy as 'consume-gaps' | 'add-columns' } : {}) }, error: null };
