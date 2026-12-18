@@ -1,0 +1,1795 @@
+{
+ "files": {
+  "101ma_no_coords.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "MOLECULE:MYOGLOBIN; MISC:; ENGINEERED:YES; CHAIN:A; MUTATION:YES;",
+     "features": [],
+     "id": "101MA",
+     "length": 154,
+     "molecule": "unspecified",
+     "name": "101MA",
+     "seqUpper": "d252e12ea80505784e26ecbf68408f4356c36b8189de7dc5ee761cb0781f4b86",
+     "topology": null
+    }
+   ],
+   "sha256": "d58885c71d57f05769479f11b726b011b856b8b06f9c6b19f3e561bf3201b0ee"
+  },
+  "A04195.imgt": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Artificial Ig lambda-chain mRNA ; RNA; rearranged configuration; Ig-Light-Lambda; regular.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         9,
+         51,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "L-REGION"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         9,
+         12,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "INIT-CODON"
+      }
+     ],
+     "id": "A04195",
+     "length": 51,
+     "molecule": "RNA",
+     "name": "A04195",
+     "seqUpper": "22342d21bb528f21b1dfe6071d20ede3c6c41613fc8a7ecc2c898a94e68845c2",
+     "topology": null
+    }
+   ],
+   "sha256": "2a307bb2c759effa687537a7f68aa229036b8f53949520734b7e0dea6fa848f2"
+  },
+  "AAA03323.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Anopheles merus alpha-amylase",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1545,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1211,
+         2756,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      }
+     ],
+     "id": "AAA03323.1",
+     "length": 1545,
+     "molecule": "unassigned DNA",
+     "name": "AAA03323",
+     "seqUpper": "68838e0a10f7c1bbc746bb7e17c41a6f0238ad9f93a9770408d8b8be7d546546",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "918724c5ef2af1de546340b96362e55c1603a2f4d710b0ac6de23c5382252a0b"
+  },
+  "AE017046.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Yersinia pestis biovar Microtus str. 91001 plasmid pPCP1, complete sequence.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         9609,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1954,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "repeat_region"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         86,
+         1109,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         86,
+         1109,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1105,
+         1888,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1105,
+         1888,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2924,
+         3119,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2924,
+         3119,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3485,
+         3857,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3485,
+         3857,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3497,
+         3626,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4342,
+         4780,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4342,
+         4780,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4814,
+         5888,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4814,
+         5888,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         5909,
+         5911,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "variation"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         5933,
+         5933,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "variation"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         5933,
+         5933,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "variation"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         5947,
+         5948,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "variation"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6004,
+         6421,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6004,
+         6421,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6524,
+         6525,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "variation"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6663,
+         7602,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6663,
+         7602,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         7788,
+         8088,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         7788,
+         8088,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         8087,
+         8360,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         8087,
+         8360,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         8529,
+         8529,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "variation"
+      }
+     ],
+     "id": "AE017046.1",
+     "length": 9609,
+     "molecule": "genomic DNA",
+     "name": "AE017046",
+     "seqUpper": "583303fb96a073c0ed01bac582e661bdf2f166adf4ad5f68dfa7aa87dd8bcb4e",
+     "topology": "circular"
+    }
+   ],
+   "sha256": "6ba9d5ec91f5c05a2559f0c99e2433972806b8c64ce0ca181de0167d94140e6a"
+  },
+  "DD231055_edited.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "RSV PROTEINS, ANTIBODIES, COMPOSITIONS, METHODS AND USES.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         315,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         315,
+         315,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      }
+     ],
+     "id": "DD231055.1",
+     "length": 315,
+     "molecule": "unassigned DNA",
+     "name": "DD231055",
+     "seqUpper": "82d5c476759fcd9c966973f607cce4f61283e73b20f6a53c06b8ff276fadf69a",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "8f3d80c2c01dc6f199786d7d62362d929a58cd6fa6d28b00b9d10c78f2c11096"
+  },
+  "DD231055_edited2.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "RSV PROTEINS, ANTIBODIES, COMPOSITIONS, METHODS AND USES.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         315,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         315,
+         315,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      }
+     ],
+     "id": "DD231055.1",
+     "length": 315,
+     "molecule": null,
+     "name": "DD231055",
+     "seqUpper": "82d5c476759fcd9c966973f607cce4f61283e73b20f6a53c06b8ff276fadf69a",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "6e8621acac0b1df543575dced49d035672a0b55630bb647316eff56e64f7615a"
+  },
+  "DS830848.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Ixodes scapularis 1108462666300 genomic scaffold, whole genome shotgun sequence.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1311,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DS830848.1",
+     "length": 1311,
+     "molecule": "genomic DNA",
+     "name": "DS830848",
+     "seqUpper": null,
+     "topology": "linear"
+    }
+   ],
+   "sha256": "beb40b00102696070f04074f0d37d19cc2abd86977ec644399f07b8b437f33c8"
+  },
+  "Human_contigs.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Homo sapiens 959 kb contig between AML1 and CBR1 on chromosome 21q22",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         958952,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "AJ229040.1",
+     "length": 958952,
+     "molecule": "genomic DNA",
+     "name": "AJ229040",
+     "seqUpper": null,
+     "topology": "linear"
+    },
+    {
+     "description": "Human chromosome 14 complete sequence",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         87191216,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "AL954800.2",
+     "length": 87191216,
+     "molecule": "genomic DNA",
+     "name": "AL954800",
+     "seqUpper": null,
+     "topology": "linear"
+    }
+   ],
+   "sha256": "a0282ef1daba578609c72ddb132fb7fb0117c633cbf17e563e47c972f4b95e57"
+  },
+  "RepBase23.02.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "DNA transposon - consensus.",
+     "features": [],
+     "id": ".",
+     "length": 799,
+     "molecule": "DNA",
+     "name": "MuDR-N273_OS",
+     "seqUpper": "e720b987c78af6fb282129f37b5eb6cc1186ee549db2a41a3758e86272da86a0",
+     "topology": null
+    }
+   ],
+   "sha256": "63a1b6e7ce6cd6d99a2e0281c9c0fe81d0d3bb8bb49dcbd6b9ddbbedfb16c63d"
+  },
+  "SC10H5.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Streptomyces coelicolor cosmid 10H5.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         4870,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         327,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         349,
+         805,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         811,
+         815,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "RBS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         836,
+         1301,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1307,
+         1312,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "RBS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1426,
+         1735,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1737,
+         1741,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "RBS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1800,
+         1800,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1932,
+         2022,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2018,
+         2642,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2626,
+         2631,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "RBS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2638,
+         4048,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4099,
+         4297,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4313,
+         4319,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "RBS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4438,
+         4870,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4768,
+         4870,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      }
+     ],
+     "id": "AL031232",
+     "length": 4870,
+     "molecule": "DNA",
+     "name": "SC10H5",
+     "seqUpper": "f9c761255226b2af8b7906453d2b412494978d4a6bfd7075e1eb0673a75f0aa1",
+     "topology": null
+    }
+   ],
+   "sha256": "2678a5a997c344c4370f5af0ce9f75b33adc9f578c5f1a6a3eae74e5203aadc8"
+  },
+  "TRBG361.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Trifolium repens mRNA for non-cyanogenic beta-glucosidase",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1859,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         13,
+         1495,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1859,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "mRNA"
+      }
+     ],
+     "id": "X56734.1",
+     "length": 1859,
+     "molecule": "mRNA",
+     "name": "X56734",
+     "seqUpper": "b652d9149e042938d3328b5bf2d5ffcc59cdba7a411602a14ce1a07caccb48d9",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "ba8a00320b1048fdd3622e806ca61a0949054772076c69df892192128bbcf036"
+  },
+  "U87107.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Cloning vector pAL-F insertion sequence IS1 galactokinase (galK), aminoglycoside 3'-phosphotransferase (kn), beta-galactosidase (lacZ), small ribosomal protein and beta-lactamase (Ap) genes, complete cds.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         8840,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         932,
+         2081,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2874,
+         3669,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3977,
+         4442,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4554,
+         4929,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         7086,
+         7947,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      }
+     ],
+     "id": "U87107.1",
+     "length": 8840,
+     "molecule": "DNA",
+     "name": "U87107",
+     "seqUpper": "43c88f42dc1dc00eedf730fa060f67295e0727fd3002039b80ab703184321dc7",
+     "topology": null
+    }
+   ],
+   "sha256": "294dbff0118f8a099b1725ed2992418def093f16a4577dfde3574d30855d0e22"
+  },
+  "embl_with_0_line.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "RepbaseID: TIR43YW1_CE",
+     "features": [],
+     "id": "TIR43YW1_CE",
+     "length": 1740,
+     "molecule": "DNA",
+     "name": "TIR43YW1_CE",
+     "seqUpper": "4c32bbc5272e7eee0ea78a78b76dc589a5f5a3445af1b6b2b54b6ae8ddd4d671",
+     "topology": null
+    }
+   ],
+   "sha256": "f44c6c03c95af1d23a47095d69ff62278501f9e07f429d3f4db908a68d392da2"
+  },
+  "epo_prt_selection.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Artificial protein Sequence of the Beta-EA2-Block Leu-15",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         14,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      }
+     ],
+     "id": "A00022.1",
+     "length": 14,
+     "molecule": "protein",
+     "name": "A00022",
+     "seqUpper": "b626cebbe368ba97d10a078a0f1f08cc8e3c95585071082cfbd0933f259857cf",
+     "topology": "linear"
+    },
+    {
+     "description": "Artificial protein Sequence of the Beta-EA5-Block Ile-15",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         14,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      }
+     ],
+     "id": "A00028.1",
+     "length": 14,
+     "molecule": "protein",
+     "name": "A00028",
+     "seqUpper": "f6f0744f54e162e4a01ece2c64b5bc9a32fbe4ed97293dd9f5a37eee3dda969a",
+     "topology": "linear"
+    },
+    {
+     "description": "Protein Sequence of synthetic Glu-52 aprotinin",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         58,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      }
+     ],
+     "id": "A00031.1",
+     "length": 58,
+     "molecule": "protein",
+     "name": "A00031",
+     "seqUpper": "1a48b88fff7d22a284dee7739fdce3e9e866ff394171dc4b3e20da3a12d64740",
+     "topology": "linear"
+    },
+    {
+     "description": "B.subtilis xylR protein",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         384,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      }
+     ],
+     "id": "A00034.1",
+     "length": 384,
+     "molecule": "protein",
+     "name": "A00034",
+     "seqUpper": "6d495c38f5db0cc0ca3a1a2ef23d1b349567a065664f5ece4a849a9dd82577dc",
+     "topology": "linear"
+    },
+    {
+     "description": "Artificial sequence of bFGF",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         163,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      }
+     ],
+     "id": "A00060.1",
+     "length": 163,
+     "molecule": "protein",
+     "name": "A00060",
+     "seqUpper": "e061b680d7efa0cf32ce81ff5fdbc015a5e720765b0d6ce336a5da8b7ed0f6d9",
+     "topology": "linear"
+    },
+    {
+     "description": "Artificial human aFGF",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         149,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      }
+     ],
+     "id": "A00071.1",
+     "length": 149,
+     "molecule": "protein",
+     "name": "A00071",
+     "seqUpper": "8684fb2b0cac19daa09c509dc8aa7f82628fa5e7c57d3285daed6476b41c6663",
+     "topology": "linear"
+    },
+    {
+     "description": "Protein sequence 9 from patent number GB2223496",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         4,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      }
+     ],
+     "id": "A00072.1",
+     "length": 4,
+     "molecule": "protein",
+     "name": "A00072",
+     "seqUpper": "b7800a88d84ff9a2a2878998a55c464cbb43cbedabf25f72b336aa76830dbf6f",
+     "topology": "linear"
+    },
+    {
+     "description": "Synthetic IL4",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         153,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      }
+     ],
+     "id": "A00078.1",
+     "length": 153,
+     "molecule": "protein",
+     "name": "A00078",
+     "seqUpper": "aaeb8cf7fddcda22e6ae17eda53418fa7713e84f73ee90a47a706d654d4132de",
+     "topology": "linear"
+    },
+    {
+     "description": "Sequence 2 from Patent WO2004029250.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         496,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      }
+     ],
+     "id": "CQ797900.1",
+     "length": 496,
+     "molecule": "protein",
+     "name": "CQ797900",
+     "seqUpper": "e322912929329459f46e428371084659ae89109fc964b3fd8ec427a45575773f",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "5e90a5bb730b02ca274aadf4649839828befcc1c520a8339a72c99a7753e46f0"
+  },
+  "hla_3260_sample.imgt": {
+   "ok": false,
+   "sha256": "2bf56b13134d8d657d4ba949075ceb8032693c97813e94ec3d72ec7bb12d3463",
+   "why": "ValueError: Did not recognise the ID line layout:\nID   HLA00001; SV 1; standard; DNA; HUM; 3503 BP.\n"
+  },
+  "kipo_prt_sample.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "KR 1020047013665-A/4: INTERNALIZING ANTI-CD-74 ANTIBODIES AND METHODS OF USE.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         111,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500001",
+     "length": 111,
+     "molecule": null,
+     "name": "DI500001",
+     "seqUpper": "bbad242bb93f0ddfc872e8e85ead9b524cd5d9154daa1e3f9f222a2c0d4787cc",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013597-A/36: Conjugates of Therapeutic or Cytotoxic Agents and Biologically Active Peptides.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         27,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500002",
+     "length": 27,
+     "molecule": null,
+     "name": "DI500002",
+     "seqUpper": "b916cb09f47166b857da95b935b6d39e9e46b3d40ad4e2c480347cc67b6f6aba",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013038-A/161: Anti A-beta antibodies and their use.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         7,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500003",
+     "length": 7,
+     "molecule": null,
+     "name": "DI500003",
+     "seqUpper": "3075076991f0feff85132377a0cc031cfea1508f842ddfc59d0c7b3f951932e4",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013224-A/144: METHOD FOR THE RECOMBINATION OF GENETIC ELEMENTS.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         141,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500004",
+     "length": 141,
+     "molecule": null,
+     "name": "DI500004",
+     "seqUpper": "8da40d0cd692f46d0a613e88c0637611c4998e2f4f5b7797eca159522711cbbb",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047012920-A/1: METHOD FOR ADMINISTERING GLP-1 MOLECULES.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         31,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500005",
+     "length": 31,
+     "molecule": null,
+     "name": "DI500005",
+     "seqUpper": "e1bd6686d93ab7d242e665055de77010374308e7789ac2c892fedf85aec5929c",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013038-A/181: Anti A-beta antibodies and their use.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         17,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500006",
+     "length": 17,
+     "molecule": null,
+     "name": "DI500006",
+     "seqUpper": "5547fdebbb9032dc014f8e5e9f6ff3110b96ad7df281d756758ba575b413d13f",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013597-A/31: Conjugates of Therapeutic or Cytotoxic Agents and Biologically Active Peptides.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         22,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500007",
+     "length": 22,
+     "molecule": null,
+     "name": "DI500007",
+     "seqUpper": "692e4e5a3786b88e879cfe5a8d4c6f5fbbafc58826634702d3ff84730688a4a5",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013597-A/12: Conjugates of Therapeutic or Cytotoxic Agents and Biologically Active Peptides.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         3,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500008",
+     "length": 3,
+     "molecule": null,
+     "name": "DI500008",
+     "seqUpper": "ca95bb1202f047d113135ebeb3860011c405598ee9154e4edda3b54e22f17888",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013038-A/379: Anti A-beta antibodies and their use.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         17,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500009",
+     "length": 17,
+     "molecule": null,
+     "name": "DI500009",
+     "seqUpper": "0b3139f76de7caccf0544a325dc5e8f976dcfa0bd001d9d183f11b6f0a82700c",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013038-A/107: Anti A-beta antibodies and their use.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         8,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500010",
+     "length": 8,
+     "molecule": null,
+     "name": "DI500010",
+     "seqUpper": "3a1d3b96ff20deadcf210c1f90b0f638c7cdf5570c2554fca5eb6d9f6ce91ffc",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013224-A/14: METHOD FOR THE RECOMBINATION OF GENETIC ELEMENTS.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         716,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500011",
+     "length": 716,
+     "molecule": null,
+     "name": "DI500011",
+     "seqUpper": "f413605937750406cf5913de0319439394a11a967662b2962d4e45eefed71dfd",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013038-A/105: Anti A-beta antibodies and their use.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         8,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500012",
+     "length": 8,
+     "molecule": null,
+     "name": "DI500012",
+     "seqUpper": "ffc7745742b58313a724279fd6e0bedf1827eff6155bc81984ea70d63142d45d",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013038-A/229: Anti A-beta antibodies and their use.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         111,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500013",
+     "length": 111,
+     "molecule": null,
+     "name": "DI500013",
+     "seqUpper": "f00039854201d25c1bb49cb5fb87c58a58f19cc6738b54ac92fbf71bb1cad3b0",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013224-A/90: METHOD FOR THE RECOMBINATION OF GENETIC ELEMENTS.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         141,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500014",
+     "length": 141,
+     "molecule": null,
+     "name": "DI500014",
+     "seqUpper": "8da40d0cd692f46d0a613e88c0637611c4998e2f4f5b7797eca159522711cbbb",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047015479-A/4: GENES ENCODING ACETOLACTATE SYNTHASE.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         644,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500015",
+     "length": 644,
+     "molecule": null,
+     "name": "DI500015",
+     "seqUpper": "1ec6ad9a8535571399384a6b90c82e17c2c19b0884291442ba74781b5f39358f",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013038-A/116: Anti A-beta antibodies and their use.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         17,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500016",
+     "length": 17,
+     "molecule": null,
+     "name": "DI500016",
+     "seqUpper": "76091648499ad3cdd761d490dee6bb22c486b339cf5a52bff090b32de5b82de7",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013597-A/13: Conjugates of Therapeutic or Cytotoxic Agents and Biologically Active Peptides.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         3,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500017",
+     "length": 3,
+     "molecule": null,
+     "name": "DI500017",
+     "seqUpper": "48e5eccdad0787fcac3339a7666cb973a119641838a9c938c0d594d0519818f7",
+     "topology": null
+    },
+    {
+     "description": "KR 1020030021065-A/6: Agent for inhibiting angiogenesis, containing peptides which comprise YH motif as effective component.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         131,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500018",
+     "length": 131,
+     "molecule": null,
+     "name": "DI500018",
+     "seqUpper": "84060d92446f4ed82a3d61c0ffbeb0fdc0ede4cb479c355ae5a03f23aba3d86c",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013038-A/39: Anti A-beta antibodies and their use.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         124,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500019",
+     "length": 124,
+     "molecule": null,
+     "name": "DI500019",
+     "seqUpper": "da25b76fd2a11df200686601bd0eea8741593f4d71e6b55acd46f1042c22eedb",
+     "topology": null
+    },
+    {
+     "description": "KR 1020047013224-A/164: METHOD FOR THE RECOMBINATION OF GENETIC ELEMENTS.",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         754,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DI500020",
+     "length": 754,
+     "molecule": null,
+     "name": "DI500020",
+     "seqUpper": "970d2543d765ebf12331b4b935cfee61139b7b0622be7dadf6ad27974e397adb",
+     "topology": null
+    }
+   ],
+   "sha256": "2e6e29955d1b8ca28da5ad9574d2763f1c27638819d3d142c413498a1b3b94b4"
+  },
+  "location_wrap.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "",
+     "features": [
+      {
+       "op": "join",
+       "parts": [
+        [
+         0,
+         100,
+         1
+        ],
+        [
+         100,
+         110,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      }
+     ],
+     "id": "Test",
+     "length": 120,
+     "molecule": "unspecified",
+     "name": "Tester",
+     "seqUpper": "edde38ea550720df3ae3e6a28e023351093346d7bac64785e2576eb2f4fa46f8",
+     "topology": null
+    }
+   ],
+   "sha256": "be94e8e7175d098d8428e902f37d1699a99483d9885fed97e8cc54e41562f753"
+  },
+  "patents.embl": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Sequence 74 from Patent WO9954462.",
+     "features": [],
+     "id": "NRP00000001",
+     "length": 358,
+     "molecule": "protein",
+     "name": "NRP00000001",
+     "seqUpper": null,
+     "topology": null
+    },
+    {
+     "description": "Sequence 5006 from Patent WO0190366.",
+     "features": [],
+     "id": "NRP00000002",
+     "length": 65,
+     "molecule": "protein",
+     "name": "NRP00000002",
+     "seqUpper": null,
+     "topology": null
+    },
+    {
+     "description": "Sequence 1 from Patent WO03020945. Sequence 1 from patent US 7294486.",
+     "features": [],
+     "id": "NRP00210944",
+     "length": 25,
+     "molecule": "protein",
+     "name": "NRP00210944",
+     "seqUpper": null,
+     "topology": null
+    },
+    {
+     "description": "Sequence 7 from Patent WO2004078914.",
+     "features": [],
+     "id": "NRP00210945",
+     "length": 25,
+     "molecule": "protein",
+     "name": "NRP00210945",
+     "seqUpper": null,
+     "topology": null
+    }
+   ],
+   "sha256": "43aa9355788c8e91815a70b507a113e67b1b584a023af4c289f84c2724772f9d"
+  },
+  "xx_after_co.embl": {
+   "ok": false,
+   "sha256": "2dc766a18095f3f5815fa94142ff5d54e06b45f29c30a7ad44a9306f6de08df5",
+   "why": "ValueError: Unexpected content after SQ or CO line: 'XX'"
+  }
+ },
+ "tool": "Biopython 1.89 SeqIO embl"
+}

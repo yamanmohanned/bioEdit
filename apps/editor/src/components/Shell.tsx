@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   closeTab, doRedo, doUndo, isBlock, moveTab, openCase, openPanel, locateOriginal, pickAndPreview, previewGrants, restoreBackup, selectionRows, setMode, setReference, setZoom, store, stepMark,
-  switchTab, toggleMarks, togglePinTab, updateSettings, useStore,
+  switchTab, toggleMarks, togglePinTab, updateSettings, useStore, isAnnotated,
 } from '../store';
 import type { Session, Settings } from '../store';
 import { bridge } from '../api';
@@ -280,7 +280,7 @@ export function Toolbar({ s, onCommand }: { s: Session | null; onCommand: (id: s
               <MenuItem icon="edit" disabled={!s} onClick={() => { close(); onCommand('rename-case'); }}>Rename this case…</MenuItem>
               <MenuItem icon="edit" disabled={!hasSel} hint={!hasSel ? 'Select a cell first' : undefined} onClick={() => { close(); onCommand('move-row'); }}>Move the selected record to another row…</MenuItem>
               <MenuItem icon="bookmark" disabled={!s} onClick={() => { close(); onCommand('bookmarks'); }}>Bookmarks</MenuItem>
-              <MenuItem icon="text" disabled={s?.summary.source.format !== 'genbank'} hint={s && s.summary.source.format !== 'genbank' ? 'Needs a case opened from GenBank' : undefined} onClick={() => { close(); onCommand('features'); }}>Annotated features</MenuItem>
+              <MenuItem icon="text" disabled={!s || !isAnnotated(s.summary.source.format)} hint={s && !isAnnotated(s.summary.source.format) ? 'Needs a case opened from GenBank or EMBL' : undefined} onClick={() => { close(); onCommand('features'); }}>Annotated features</MenuItem>
               <MenuItem icon="text" disabled={!s} onClick={() => { close(); onCommand('text'); }}>Plain text view</MenuItem>
               <MenuItem icon="find" onClick={() => { close(); onCommand('commands'); }}>Command search</MenuItem>
               <MenuItem icon="keyboard" onClick={() => { close(); onCommand('help'); }}>Keyboard shortcuts</MenuItem>

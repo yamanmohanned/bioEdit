@@ -13,3 +13,4 @@ export * from './alignment-formats.js';
 export * from './nexus.js';
 export * from './scf.js';
 export * from './genbank.js';
+export * from './embl.js';

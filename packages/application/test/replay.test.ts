@@ -101,7 +101,6 @@ describe.skipIf(!present)('P0 replay of the earlier study', () => {
   });
 
   const unsupported: [string, string, string, RegExp, string][] = [
-    ['formats_embl.embl', 'T-FM-01, B-10', 'EMBL fails (16-bit converter)', /EMBL/, 'defer'],
     ['formats_nbrf.pir', 'T-FM-03, T-FM-04, B-08', 'NBRF loads; description lines replaced on save', /NBRF/, 'defer'],
     ['formats_msf.msf', 'T-FM-MSF (documented, not tested)', 'MSF expected to fail through ReadSeq', /MSF/, 'defer'],
     ['trace_synth.ab1', 'T-ABI-01..05, B-03, B-04', 'base calls shown; trace-value export crashes; editing and saving overwrites the instrument file', /ABI/, 'defer (evidence-led, read-only first)'],
@@ -120,6 +119,20 @@ describe.skipIf(!present)('P0 replay of the earlier study', () => {
       note(id, study, `named as "${issue!.message.slice(0, 60)}…"; refused before any record is created; source bytes unchanged`, decision);
     });
   }
+
+  it('T-FM-01, B-10: the EMBL record opens as its sequence; the features not carried are named; the source is untouched', async () => {
+    h = await startHarness();
+    const { bytes, preview } = await previewOf(h, 'formats_embl.embl');
+    expect(preview).toMatchObject({ format: 'embl', recordCount: 1, canOpen: true });
+    expect(preview.records[0]).toMatchObject({ length: 60 });
+    expect(preview.issues.map((i) => i.code)).toEqual(['EMBL_ANNOTATIONS']);
+    expect(preview.issues[0]?.message).toMatch(/not carried into the case/);
+    const { caseId } = await h.ok<{ caseId: string }>('import.commit', { previewId: preview.previewId, aligned: false, alphabet: 'dna' });
+    const copy = join(h.work, 'embl-copy.embl');
+    await h.ok('export.run', { caseId, requestId: 'em-1', grantId: h.saveGrant(copy), kind: 'original-copy' });
+    expect(readFileSync(copy).equals(bytes)).toBe(true);
+    note('T-FM-01, B-10', 'EMBL fails (16-bit converter)', 'opens as the 60-base sequence; features named as not carried; the original file is kept and exported byte for byte', 'implemented (sequence plus read-only feature view)');
+  });
 
   it('T-GB-01, T-GB-02, B-01, B-09: the GenBank record opens as its sequence; the annotations that are not carried are named; the source is untouched', async () => {
     h = await startHarness();

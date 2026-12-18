@@ -20,12 +20,6 @@
       "decision": "repair"
     },
     {
-      "test": "T-FM-01, B-10",
-      "studyResult": "EMBL fails (16-bit converter)",
-      "thisProduct": "named as \"This looks like an EMBL record. EMBL is not supported in thi…\"; refused before any record is created; source bytes unchanged",
-      "decision": "defer"
-    },
-    {
       "test": "T-FM-03, T-FM-04, B-08",
       "studyResult": "NBRF loads; description lines replaced on save",
       "thisProduct": "named as \"This looks like an NBRF/PIR file. NBRF/PIR is not supported …\"; refused before any record is created; source bytes unchanged",
@@ -48,6 +42,12 @@
       "studyResult": "SCF 3.00 fails; 2.00 loads with empty error dialogs",
       "thisProduct": "named as \"This looks like an SCF trace file. Trace files are viewed, n…\"; refused before any record is created; source bytes unchanged",
       "decision": "defer"
+    },
+    {
+      "test": "T-FM-01, B-10",
+      "studyResult": "EMBL fails (16-bit converter)",
+      "thisProduct": "opens as the 60-base sequence; features named as not carried; the original file is kept and exported byte for byte",
+      "decision": "implemented (sequence plus read-only feature view)"
     },
     {
       "test": "T-GB-01, T-GB-02, B-01, B-09",

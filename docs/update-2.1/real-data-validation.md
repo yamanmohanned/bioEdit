@@ -49,9 +49,10 @@ Source: the Biopython 1.89 source distribution from PyPI, SHA-256 `d1cbe2136e14c
 file SHA-256 values and Biopython's digests; each test checks the file's SHA-256 first, so a different file fails loudly.
 
 ```
-SEQSTUDIO_ABIF_DIR=<Tests/Abi> SEQSTUDIO_FASTQ_DIR=<Tests/Quality> SEQSTUDIO_ALIGNMENT_DIR=<Tests> SEQSTUDIO_GENBANK_DIR=<Tests> \
-  pnpm vitest run packages/adapters/test/abif.test.ts packages/adapters/test/fastq.test.ts packages/adapters/test/alignment-formats.test.ts packages/adapters/test/genbank.test.ts
+SEQSTUDIO_ABIF_DIR=<Tests/Abi> SEQSTUDIO_FASTQ_DIR=<Tests/Quality> SEQSTUDIO_ALIGNMENT_DIR=<Tests> SEQSTUDIO_GENBANK_DIR=<Tests> SEQSTUDIO_EMBL_DIR=<Tests> \
+  pnpm vitest run packages/adapters packages/application/test/features.test.ts
 ```
 
 Result recorded 2026-12-18 (Linux): 4 files, **200 tests passed** (ABIF 13, FASTQ 64, alignment formats 64, GenBank 59 including 10 hand-written and location cases that run without the folder; earlier recorded without GenBank and NEXUS: 132). With MAFFT 7.505 installed, `analysis.test.ts` runs its MAFFT case (8 passed); without MAFFT that case is skipped.
+Added later (EMBL, EV-U30): with `SEQSTUDIO_EMBL_DIR` also set, `packages/adapters` and `features.test.ts` run **273 tests, all passed** (11 files; `embl.test.ts` 25, of which 17 compare Biopython's results on its EMBL test files).
 The 9 Nexus test files in the same sdist are compared with Biopython AlignIO in `alignment-formats.test.ts` (see EV-U26).

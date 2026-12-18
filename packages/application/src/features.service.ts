@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { SourceMissingError, SourceMismatchError, parseGenbank, type GenbankParse } from '@seqstudio/adapters';
+import { SourceMissingError, SourceMismatchError, parseEmbl, parseGenbank, type GenbankParse } from '@seqstudio/adapters';
 import { mapInterval, pathBetween, ungap, type RevisionNode } from '@seqstudio/domain';
 import type { FeatureEntry, FeatureList, FeaturePart, FeatureRecord, FeatureStatus } from '@seqstudio/contracts';
 import { CaseManager } from './case-manager.service.js';
@@ -27,20 +27,21 @@ export class FeatureService {
   list(caseId: string, revision: string): FeatureList {
     const oc = this.cases.load(caseId);
     const src = oc.store.source();
-    if (src.format !== 'genbank') return none(revision, 'This case was not opened from a GenBank file, so it has no annotation to show.', src.fileName);
+    if (src.format !== 'genbank' && src.format !== 'embl') return none(revision, 'This case was not opened from a GenBank or EMBL file, so it has no annotation to show.', src.fileName);
     const state = this.cases.stateOf(oc, revision);
     let g = this.parsed.get(src.digest);
     if (!g) {
       let bytes: Buffer;
       try { bytes = oc.sources.read(src.digest); } catch (e) {
-        if (e instanceof SourceMissingError || e instanceof SourceMismatchError) return none(revision, 'The case\'s copy of the original GenBank file is missing or does not match its fingerprint, so the annotation is not shown.', src.fileName);
+        if (e instanceof SourceMissingError || e instanceof SourceMismatchError) return none(revision, 'The case\'s copy of the original annotated file is missing or does not match its fingerprint, so the annotation is not shown.', src.fileName);
         throw e;
       }
-      g = parseGenbank(new TextDecoder('utf-8').decode(bytes));
+      const text = new TextDecoder('utf-8').decode(bytes);
+      g = src.format === 'embl' ? parseEmbl(text) : parseGenbank(text);
       if (this.parsed.size >= 4) this.parsed.delete(this.parsed.keys().next().value as string);
       this.parsed.set(src.digest, g);
     }
-    if (g.issues.some((i) => i.severity === 'error')) return none(revision, 'The original GenBank file cannot be read again.', src.fileName);
+    if (g.issues.some((i) => i.severity === 'error')) return none(revision, 'The original annotated file cannot be read again.', src.fileName);
 
     const rootState = this.cases.stateOf(oc, oc.history.rootId);
     const chains = new Map<string, readonly RevisionNode[]>();
@@ -88,7 +89,7 @@ export class FeatureService {
       }
       records.push({ recordId, header: rec.header, locus: gr.locus, topology: gr.topology, features });
     });
-    if (records.length === 0) return none(revision, 'No record of this case matches a record of its original GenBank file, so no annotation is shown.', src.fileName);
+    if (records.length === 0) return none(revision, 'No record of this case matches a record of its original file, so no annotation is shown.', src.fileName);
     return { available: true, reason: null, revision, sourceFileName: src.fileName, records, truncated, counts };
   }
 }

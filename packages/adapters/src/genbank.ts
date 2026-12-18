@@ -43,10 +43,10 @@ export interface GenbankRecord {
 
 export interface GenbankParse { records: GenbankRecord[]; issues: ImportIssue[] }
 
-const err = (issues: ImportIssue[], code: string, message: string, line?: number, action = 'Check the file or export it again from the program that wrote it. The file was not changed.'): void => {
+export const err = (issues: ImportIssue[], code: string, message: string, line?: number, action = 'Check the file or export it again from the program that wrote it. The file was not changed.'): void => {
   issues.push({ severity: 'error', code, message, ...(line !== undefined ? { line } : {}), action });
 };
-const warn = (issues: ImportIssue[], code: string, message: string, line?: number): void => {
+export const warn = (issues: ImportIssue[], code: string, message: string, line?: number): void => {
   issues.push({ severity: 'warning', code, message, ...(line !== undefined ? { line } : {}) });
 };
 
@@ -165,7 +165,7 @@ export function parseLocation(text: string, length: number | null, topology: 'li
 
 interface Section { keyword: string; line: number; lines: { text: string; no: number }[] }
 
-function splitFeatureTable(sec: Section, length: number | null, topology: 'linear' | 'circular' | null, issues: ImportIssue[]): GenbankFeature[] {
+export function splitFeatureTable(sec: { lines: { text: string; no: number }[] }, length: number | null, topology: 'linear' | 'circular' | null, issues: ImportIssue[]): GenbankFeature[] {
   const out: GenbankFeature[] = [];
   type Building = { key: string; loc: string; line: number; quals: { name: string; value: string | null; open: boolean; raw: string }[] };
   let cur: Building | null = null;

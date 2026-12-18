@@ -1353,6 +1353,9 @@ export function setPanel(panel: Panel): void {
   store.set({ panel: store.state.panel === panel ? null : panel });
 }
 
+/** True for cases opened from a file that carries annotation (GenBank, EMBL). */
+export const isAnnotated = (format: string): boolean => format === 'genbank' || format === 'embl';
+
 /** Select a range of columns of one record (an annotated feature, say) and bring it into view. */
 export function gotoRange(caseId: string, m: { recordId: string; col: number; colEnd: number }): void {
   pushNav(caseId);

@@ -25,7 +25,7 @@ export const BINDABLE: Bindable[] = [
   { id: 'next-diff', label: 'Next difference from the reference row', key: 'F7' },
   { id: 'prev-diff', label: 'Previous difference from the reference row', key: 'Shift+F7' },
   { id: 'analysis', label: 'Analyse and align…', key: 'Ctrl+Alt+A' },
-  { id: 'features', label: 'Annotated features (GenBank)', key: 'Ctrl+Alt+G' },
+  { id: 'features', label: 'Annotated features (GenBank, EMBL)', key: 'Ctrl+Alt+G' },
   { id: 'mode-quick', label: 'Quick edit on or off', key: 'Ctrl+Alt+E' },
   { id: 'mode-review', label: 'Review mode on or off', key: 'Ctrl+Alt+R' },
   { id: 'undo', label: 'Undo', key: 'Ctrl+Z' },

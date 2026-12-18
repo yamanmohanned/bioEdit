@@ -63,4 +63,24 @@ describe('GenBank files', () => {
     await expect(s.page.getByTestId('feature-item')).toHaveCount(1);
     await expect(s.page.getByTestId('feature-item').first()).toHaveAttribute('data-key', 'CDS');
   });
+
+  it('opens an EMBL record the same way: sequence as written, features named, feature panel available', async () => {
+    const seq = 'acgtacgtacgtacgtacgtacgtacgtacgtacgtacgt';
+    const text = `ID   EMBLTEST; SV 1; linear; genomic DNA; STD; SYN; 40 BP.\nAC   E00001;\nDE   Synthetic EMBL record.\nFT   source          1..40\nFT   gene            5..20\nFT                   /gene="bbb"\nFT   CDS             complement(25..40)\nFT                   /product="rev product"\nSQ   Sequence 40 BP;\n     ${seq.slice(0, 10)} ${seq.slice(10, 20)} ${seq.slice(20, 30)} ${seq.slice(30, 40)}        40\n//\n`;
+    const path = writeText(join(work, 'in', 'e.embl'), text);
+    await queueOpen(s, [path]);
+    await s.page.getByTestId('open-file').click();
+    const dlg = s.page.getByTestId('import-dialog');
+    await expect(dlg).toContainText('EMBL record');
+    await expect(s.page.getByTestId('import-issues')).toContainText('Annotations are not carried into the case: EMBLTEST: 3 features (CDS 1, gene 1, source 1)');
+    await s.page.getByTestId('alpha-dna').check();
+    await s.page.getByTestId('import-confirm').click();
+    await s.page.getByTestId('sequence-grid').waitFor();
+    expect(await activeRows(s)).toEqual([seq]);
+    await s.page.keyboard.press('Control+Alt+g');
+    await expect(s.page.getByTestId('features-panel')).toBeVisible();
+    await expect(s.page.getByTestId('features-counts')).toContainText('3 in place');
+    await expect(s.page.getByTestId('feature-item').nth(1)).toContainText('complement(25..40)');
+    expect(readFileSync(path, 'utf8')).toBe(text);
+  });
 });

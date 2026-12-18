@@ -113,7 +113,7 @@ describe('features.list', () => {
   it('says why there is nothing to show for a case that did not come from GenBank, and ignores a record that does not match', async () => {
     h = await startHarness();
     const fa = await importText(h, 'plain.fasta', '>a\nACGT\n>b\nACGT\n');
-    expect(await h.ok<FeatureList>('features.list', { caseId: fa.caseId, revision: fa.summary.revision })).toMatchObject({ available: false, reason: expect.stringMatching(/not opened from a GenBank file/), records: [] });
+    expect(await h.ok<FeatureList>('features.list', { caseId: fa.caseId, revision: fa.summary.revision })).toMatchObject({ available: false, reason: expect.stringMatching(/not opened from a GenBank or EMBL file/), records: [] });
   });
 });
 
@@ -141,6 +141,42 @@ describe.skipIf(!gbDir || !existsSync(oracleFile))('features.list on real GenBan
           expect(feat.status === 'unchanged' || feat.status === 'unreadable').toBe(true);
           if (feat.status !== 'unchanged' || !o.parts || feat.parts.some((p) => p.betweenBases || p.remote)) return;
           if (feat.parts.length !== o.parts.length) return; // fuzzy ends are compared in the adapter test
+          feat.parts.forEach((p, j) => {
+            const op = o.parts![j] as [number, number, number | null];
+            expect([p.start, p.end, p.strand]).toEqual([op[0], op[1], op[2] ?? p.strand]);
+          });
+          compared++;
+        });
+      });
+      expect(compared).toBeGreaterThan(0);
+    });
+  }
+});
+
+// The same check for EMBL records.
+const emblDir = process.env['SEQSTUDIO_EMBL_DIR'];
+const emblOracle = join(dirname(fileURLToPath(import.meta.url)), '../../adapters/test/oracle/embl_oracle.json');
+describe.skipIf(!emblDir || !existsSync(emblOracle))('features.list on real EMBL records against Biopython', () => {
+  const oracle = JSON.parse(readFileSync(emblOracle, 'utf8')) as { files: Record<string, { ok: boolean; records: { features: { type: string; parts: [number, number, number | null][] | null }[] }[] }> };
+  for (const name of ['AE017046.embl', 'SC10H5.embl', 'TRBG361.embl', 'U87107.embl', 'location_wrap.embl']) {
+    it(name, async () => {
+      h = await startHarness();
+      const text = readFileSync(join(emblDir as string, 'EMBL', name));
+      const { caseId, summary } = await importText(h, name, text, { aligned: false, alphabet: 'dna' });
+      expect(summary.source.format).toBe('embl');
+      const f = await h.ok<FeatureList>('features.list', { caseId, revision: summary.revision });
+      const exp = oracle.files[name]!.records;
+      expect(f.available).toBe(true);
+      expect(f.records.length).toBe(exp.length);
+      let compared = 0;
+      f.records.forEach((r, i) => {
+        const e = exp[i] as (typeof exp)[number];
+        expect(r.features.length).toBe(e.features.length);
+        r.features.forEach((feat, k) => {
+          const o = e.features[k]!;
+          expect(feat.key).toBe(o.type);
+          if (feat.status !== 'unchanged' || !o.parts || feat.parts.some((p) => p.betweenBases || p.remote)) return;
+          if (feat.parts.length !== o.parts.length) return;
           feat.parts.forEach((p, j) => {
             const op = o.parts![j] as [number, number, number | null];
             expect([p.start, p.end, p.strand]).toEqual([op[0], op[1], op[2] ?? p.strand]);
