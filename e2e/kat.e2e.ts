@@ -10,16 +10,19 @@ import { afterAll, beforeAll, describe, it } from 'vitest';
 import { activeCaseId, activeRows, cleanup, invoke, launch, makeWork, openAligned, settled, writeText } from './launch.js';
 import type { Session } from './launch.js';
 
-const ROWS = 53, COLS = 4343, T = 11, TC = 1324, GC = 1320;
+const ROWS = 53, COLS = 4343, T = 11, TC = 1324, GC = 1300;
+const REAL_GAPS = [78, 121, 201, 202, 776, 777, 817, 1105, 1106, 1107, 1108, 1109, 1110, 1111, 1112, 1113, 1300];
+const WINDOW = 'gtcttcgccgatgggacggg'; // real columns 1316-1335
 function build(): string[] {
   let seed = 4343;
   const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed >> 16; };
   const rows: string[] = [];
-  for (let r = 0; r < ROWS; r++) rows.push(Array.from({ length: COLS }, (_, c) => (c > 4000 || rnd() % 11 === 0 ? '-' : 'ACGT'[rnd() % 4] as string)).join(''));
-  const t = Array.from({ length: COLS }, (_, c) => (c < TC ? 'ACGT'[(c * 7 + 3) % 4] as string : '-'));
-  for (const g of [10, 55, 90, 140, 200, 333, 410, 500, 640, 777, 800, 900, 1000, 1100, 1200, 1300, GC]) t[g] = '-';
+  for (let r = 0; r < ROWS; r++) rows.push(Array.from({ length: COLS }, (_, c) => (c > 4000 || rnd() % 11 === 0 ? '-' : 'acgt'[rnd() % 4] as string)).join(''));
+  const t = Array.from({ length: COLS }, (_, c) => (c < TC ? 'acgt'[(c * 7 + 3) % 4] as string : '-'));
+  for (const g of REAL_GAPS) t[g] = '-'; // 0-based gap columns of row 12 in the real file (17 before column 1325)
   t[TC] = 'g';
-  for (let c = TC + 1; c < COLS; c++) t[c] = c % 5 === 0 ? '-' : 'ACGT'[c % 4] as string;
+  for (let c = TC + 1; c < COLS; c++) t[c] = c % 5 === 0 ? '-' : 'acgt'[c % 4] as string;
+  for (let i = 0; i < WINDOW.length; i++) t[1315 + i] = WINDOW[i] as string;
   rows[T] = t.join('');
   return rows;
 }

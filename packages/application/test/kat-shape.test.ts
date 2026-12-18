@@ -1,6 +1,6 @@
 /**
  * A01 owner report, reproduced on a synthetic equivalent of the public KAT alignment (53 rows x 4,343 columns). The real bytes
- * are not used here. Row 12 carries a lower-case g at alignment column 1325 (ungapped position 1308) and a gap at column 1321.
+ * are not used here. Row 12 carries a lower-case g at alignment column 1325 (ungapped position 1308) and real gaps elsewhere (column 1321 is a base `c`, as in the real file).
  * Every base outside the edited cell is generated, not measured. The edit below is a synthetic test operation on a working copy,
  * never a scientific correction.
  */
@@ -11,7 +11,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { CaseSummary, CommitResult, ExportResult, ImportPreview, PreviewResult, Readout } from '@seqstudio/contracts';
 import { startHarness, writeFixture, type Harness } from './harness.js';
 
-const ROWS = 53, COLS = 4343, TARGET_ROW = 11, TARGET_COL = 1324 /* zero-based; column 1325 */, GAP_COL = 1320 /* column 1321 */;
+const ROWS = 53, COLS = 4343, TARGET_ROW = 11, TARGET_COL = 1324 /* zero-based; column 1325 */, GAP_COL = 1300 /* column 1301: a real gap of row 12; column 1321 is a base (c) in the real file */;
+const REAL_GAPS = [78, 121, 201, 202, 776, 777, 817, 1105, 1106, 1107, 1108, 1109, 1110, 1111, 1112, 1113, 1300];
+const WINDOW = 'gtcttcgccgatgggacggg'; // real columns 1316-1335
 const sha = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
 let h: Harness | undefined;
 afterEach(async () => { await h?.close(); h = undefined; });
@@ -24,15 +26,16 @@ function build(): { text: string; rows: string[] } {
     const cells: string[] = [];
     for (let c = 0; c < COLS; c++) {
       const gap = c > 4000 || rnd() % 11 === 0;
-      cells.push(gap ? '-' : 'ACGT'[rnd() % 4] as string);
+      cells.push(gap ? '-' : 'acgt'[rnd() % 4] as string);
     }
     rows.push(cells.join(''));
   }
-  // Row 12: exactly 17 gaps before column 1325 (so ungapped position 1308), one of them at column 1321, then a lower-case g.
-  const t = Array.from({ length: COLS }, (_, c) => (c < TARGET_COL ? 'ACGT'[(c * 7 + 3) % 4] as string : '-'));
-  for (const g of [10, 55, 90, 140, 200, 333, 410, 500, 640, 777, 800, 900, 1000, 1100, 1200, 1300, GAP_COL]) t[g] = '-';
+  // Row 12: exactly 17 gaps before column 1325 (so ungapped position 1308), none at column 1321, then a lower-case g.
+  const t = Array.from({ length: COLS }, (_, c) => (c < TARGET_COL ? 'acgt'[(c * 7 + 3) % 4] as string : '-'));
+  for (const g of REAL_GAPS) t[g] = '-'; // 0-based gap columns of row 12 in the real file (17 before column 1325)
   t[TARGET_COL] = 'g';
-  for (let c = TARGET_COL + 1; c < COLS; c++) t[c] = c % 5 === 0 ? '-' : 'ACGT'[c % 4] as string;
+  for (let c = TARGET_COL + 1; c < COLS; c++) t[c] = c % 5 === 0 ? '-' : 'acgt'[c % 4] as string;
+  for (let i = 0; i < WINDOW.length; i++) t[1315 + i] = WINDOW[i] as string;
   rows[TARGET_ROW] = t.join('');
   return { text: rows.map((s, i) => `>ASV${String(i + 1).padStart(5, '0')}; row ${i + 1}\n${s}\n`).join(''), rows };
 }
@@ -55,6 +58,8 @@ describe('A01 KAT-shaped substitution: trace of preview, commit, row, source, un
     expect(rows.every((r) => r.length === COLS)).toBe(true);
     expect(t[TARGET_COL]).toBe('g');
     expect(t[GAP_COL]).toBe('-');
+    expect(t[1320]).toBe('c'); // column 1321 is a base in the real file
+    expect(t.slice(1315, 1335)).toBe(WINDOW);
     expect(t.slice(0, TARGET_COL + 1).replace(/-/g, '').length).toBe(1308);
   });
 
@@ -117,10 +122,10 @@ describe('A01 KAT-shaped substitution: trace of preview, commit, row, source, un
     expect(sha(readFileSync(path))).toBe(sha(originalBytes));
   });
 
-  it('upper-case target works the same and keeps case of the neighbours', async () => {
+  it('an explicitly typed upper-case A is stored as given and the lower-case neighbours are untouched', async () => {
     const { text, rows } = build();
     h = await startHarness();
-    const { caseId, summary } = await open(h, text.replace(/g(?=[ACGT-]{10})/, 'g'));
+    const { caseId, summary } = await open(h, text);
     const target = summary.records[TARGET_ROW]!;
     const pv = await h.ok<PreviewResult>('edit.preview', { caseId, baseRevision: summary.revision, operation: { kind: 'overwrite', recordId: target.id, start: TARGET_COL, text: 'A' } });
     const c = await h.ok<CommitResult>('edit.commit', { caseId, baseRevision: summary.revision, requestId: 'kat-u', previewId: pv.previewId });

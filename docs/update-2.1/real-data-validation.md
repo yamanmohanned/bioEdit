@@ -21,7 +21,7 @@ Retrieved 2026-12-18 (UTC) from `zenodo.org` (record API, files downloaded to an
 * Row 12 is `ASV05781; Kathablepharidida` (rows 1 to 3 are GenBank references, rows 4 to 12 are `ASV...; Kathablepharidida`).
 * Column 1325 is lower-case **`g`**, ungapped position **1308**. Confirmed. Neighbours: columns 1321 to 1326 are `c g g c g a`; the 20 cells at columns 1316 to 1335 read `gtcttcgccgatgggacggg`.
 * Column 1321 is **`c`, not a gap** (ungapped position 1304). The task text (and the synthetic fixture) expected a gap at 1321; the real file has none there. Row 12 has 145 gaps; the nearest are at columns 1301 and 1340 (the first ones are at 79, 122, 202, 203, 777, 778, 818, 1106 to 1114, 1301).
-* The synthetic fixture matches the real file in shape, row, column, ungapped position and lower-case `g`; it differs in that (a) the real file is entirely lower-case, (b) there is no gap at 1321.
+* The synthetic fixtures were corrected (EV-U08) and now match the real file in shape, case, the gap columns of row 12, the window around column 1325 and the lower-case `g`. Other rows are generated.
 
 ## Replay of `kat-shape.test.ts` and `e2e/kat.e2e.ts` on the real bytes
 
