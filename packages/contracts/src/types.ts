@@ -231,7 +231,11 @@ export interface ComparisonView {
     headerChanged: boolean;
     gapsChanged: boolean;
     edits: {
-      type: 'substitution' | 'insertion' | 'deletion';
+      type: 'substitution' | 'insertion' | 'deletion' | 'gap-removal' | 'gap-insertion' | 'gap-shift';
+      /** The committed change this comes from. Empty for an approximate comparison. */
+      eventId: string;
+      /** For a gap change: the hyphens in this one run. */
+      gaps: number;
       source: Range;
       working: Range;
       sourceColumns: Range;
@@ -241,6 +245,11 @@ export interface ComparisonView {
     }[];
   }[];
   truncated: boolean;
+  /**
+   * False when every change was read from the operations that were committed. True only when the two revisions are on
+   * different branches, where a text comparison is all that exists and equal neighbouring symbols can be placed ambiguously.
+   */
+  approximate: boolean;
 }
 
 export interface SearchResult {

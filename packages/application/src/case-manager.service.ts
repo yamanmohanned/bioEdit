@@ -4,8 +4,8 @@ import {
   CaseStore, IndexStore, ProfilePaths, SourceStore, SourceMissingError, sha256,
 } from '@seqstudio/adapters';
 import {
-  History, buildRowIndex, canonicalize, compareStates, mapAnchors, sequenceToColumn, ungap,
-  type CaseState, type DeletionMark, type InheritedEvent, type RowIndex, type RecordComparison, type SeqEdit,
+  History, buildRowIndex, canonicalize, compareByLedger, mapAnchors, sequenceToColumn, ungap,
+  type CaseState, type DeletionMark, type InheritedEvent, type RowIndex, type ProvenanceComparison, type SeqEdit,
 } from '@seqstudio/domain';
 import type { CaseSummary, EffectView, RecordMeta } from '@seqstudio/contracts';
 import { AppFailure } from './errors.js';
@@ -21,7 +21,7 @@ export interface OpenCase {
   originals: Map<string, string>;
   indexCache: Map<string, { row: string; idx: RowIndex }>;
   stateCache: Map<string, CaseState>;
-  compareCache: { revision: string; value: RecordComparison[] } | null;
+  compareCache: { revision: string; value: ProvenanceComparison[] } | null;
   seenHead: string;
   seenCount: number;
   /** Gap runs taken out to make this case, when it is an unaligned copy of another. */
@@ -172,10 +172,11 @@ export class CaseManager {
     return idx;
   }
 
-  compare(oc: OpenCase): RecordComparison[] {
+  /** What changed from the original to the current content, read from the committed operations. */
+  compare(oc: OpenCase): ProvenanceComparison[] {
     const head = oc.history.head;
     if (oc.compareCache?.revision === head) return oc.compareCache.value;
-    const value = compareStates(oc.rootState, oc.history.state);
+    const value = compareByLedger(oc.history.chain(head), oc.rootState, oc.history.state);
     oc.compareCache = { revision: head, value };
     return value;
   }

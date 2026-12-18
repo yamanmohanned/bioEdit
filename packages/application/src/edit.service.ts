@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sha256 } from '@seqstudio/adapters';
 import { CHECKPOINT_EVERY } from '@seqstudio/adapters';
 import {
-  DomainError, compareStates, mapAnchors, planOperation, type Operation, type Patch, type Plan, type RevisionNode, type SpanEdit,
+  DomainError, compareByLedger, compareStates, mapAnchors, planOperation, type Operation, type Patch, type Plan, type RevisionNode, type SpanEdit,
 } from '@seqstudio/domain';
 import type {
   CommitResult, ComparisonView, DirtyRegion, HistoryEntry, OperationInput, PreviewResult,
@@ -329,23 +329,42 @@ export class EditService {
     const base = against ?? oc.history.rootId;
     const a = this.cases.stateOf(oc, base);
     const b = this.cases.stateOf(oc, revision);
-    const cmp = base === oc.history.rootId && revision === oc.history.head ? this.cases.compare(oc) : compareStates(a, b);
+    const path = oc.history.chain(revision);
+    const at = path.findIndex((n) => n.id === base);
+    let approximate = false;
+    let cmp: readonly import('@seqstudio/domain').ProvenanceComparison[];
+    if (base === oc.history.rootId && revision === oc.history.head) {
+      cmp = this.cases.compare(oc);
+    } else if (at >= 0) {
+      // The base is an ancestor: every change on the way is in the operation log.
+      cmp = compareByLedger(path.slice(at), a, b);
+    } else {
+      // Different branches: only the text is left to compare, so equal neighbouring symbols can be placed ambiguously.
+      approximate = true;
+      cmp = compareStates(a, b).map((c) => ({
+        recordId: c.recordId, headerChanged: c.headerChanged, gapsChanged: c.gapsChanged,
+        edits: c.sequenceEdits.map((e) => ({
+          type: e.type, eventId: '', revisionId: '', source: e.source, working: e.working, before: e.before, after: e.after,
+          sourceColumns: e.sourceColumns, workingColumns: e.workingColumns, gaps: 0, status: 'ok' as const,
+        })),
+      }));
+    }
     let total = 0;
     let truncated = false;
     const records: ComparisonView['records'] = [];
     for (const c of cmp) {
-      if (!c.headerChanged && !c.gapsChanged && c.sequenceEdits.length === 0) continue;
-      const edits = c.sequenceEdits.slice(0, Math.max(0, MAX_COMPARE_EDITS - total));
-      if (edits.length < c.sequenceEdits.length) truncated = true;
+      if (!c.headerChanged && !c.gapsChanged && c.edits.length === 0) continue;
+      const edits = c.edits.slice(0, Math.max(0, MAX_COMPARE_EDITS - total));
+      if (edits.length < c.edits.length) truncated = true;
       total += edits.length;
       records.push({
         recordId: c.recordId, header: this.cases.headerOf(oc, b, c.recordId), headerChanged: c.headerChanged, gapsChanged: c.gapsChanged,
         edits: edits.map((e) => ({
-          type: e.type, source: { ...e.source }, working: { ...e.working }, sourceColumns: { ...e.sourceColumns },
+          type: e.type, eventId: e.eventId, gaps: e.gaps, source: { ...e.source }, working: { ...e.working }, sourceColumns: { ...e.sourceColumns },
           workingColumns: { ...e.workingColumns }, before: e.before.slice(0, 200), after: e.after.slice(0, 200),
         })),
       });
     }
-    return { revision, against: base, records, truncated };
+    return { revision, against: base, records, truncated, approximate };
   }
 }

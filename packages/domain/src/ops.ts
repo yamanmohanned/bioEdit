@@ -66,6 +66,17 @@ function textChecks(state: CaseState, text: string, allowGap: boolean): void {
   }
 }
 
+function newRowOf(row: string, start: number, text: string): string {
+  return row.slice(0, start) + text + row.slice(start + text.length);
+}
+
+/** Width of an unaligned case once one record has `newLen` symbols: the longest record sets it. */
+function unalignedWidthAfter(state: CaseState, recordId: string, newLen: number): number {
+  let m = newLen;
+  for (const r of state.records) if (r.id !== recordId && r.row.length > m) m = r.row.length;
+  return m;
+}
+
 function describeSeq(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
@@ -118,19 +129,40 @@ function planOverwrite(state: CaseState, op: Extract<Operation, { kind: 'overwri
   const se = seqEdit(rec.id, rec.row, op.start, removed, op.text);
   const newRow = rec.row.slice(0, op.start) + op.text + rec.row.slice(op.start + op.text.length);
   const eff = rowEffect(rec.id, rec.row, newRow, op.start, op.start + op.text.length, op.start + op.text.length, 'Replace');
-  const subs = [...removed].filter((c, i) => c !== op.text[i]).length;
+  // Classify each changed cell by what it really is: a symbol replaced by another symbol, a symbol taken out (it becomes a
+  // gap), or a gap that now holds a symbol. A symbol that becomes a gap is a removal, not a substitution.
+  let subs = 0;
+  let toGap = 0;
+  let fromGap = 0;
+  for (let i = 0; i < removed.length; i++) {
+    const was = removed[i];
+    const now = op.text[i];
+    if (was === now) continue;
+    if (now === GAP) toGap++;
+    else if (was === GAP) fromGap++;
+    else subs++;
+  }
   const warnings: string[] = [];
-  if (se && se.before.length !== se.after.length) {
-    warnings.push(
-      `Sequence length changes by ${se.after.length - se.before.length}; alignment width stays ${state.width}. Later symbols keep their columns.`,
+  if (ungap(newRowOf(rec.row, op.start, op.text)).length === 0) {
+    throw new DomainError(
+      'EMPTY_RECORD',
+      `This would turn every symbol of ${rec.id} into a gap and leave it with no sequence. Nothing was changed.`,
+      { recordId: rec.id },
     );
   }
-  const summary =
-    removed.length === 1 && !se
-      ? 'Gap placement changed'
-      : removed.length === 1
-        ? `1 substitution, ${removed} → ${op.text}, at ${rec.id} sequence position ${eff.sequenceBefore.start + 1}`
-        : `${describeSeq(subs, 'substitution')} in ${rec.id}, columns ${op.start + 1}–${op.start + op.text.length}`;
+  if (se && se.before.length !== se.after.length) {
+    const d = se.after.length - se.before.length;
+    warnings.push(
+      `Sequence length changes by ${d > 0 ? '+' : ''}${d}; alignment width stays ${state.width}. Later symbols keep their columns.`,
+    );
+  }
+  const parts: string[] = [];
+  if (subs > 0) parts.push(describeSeq(subs, 'substitution'));
+  if (toGap > 0) parts.push(`${describeSeq(toGap, 'symbol')} removed`);
+  if (fromGap > 0) parts.push(`${describeSeq(fromGap, 'gap')} filled with ${fromGap === 1 ? 'a symbol' : 'symbols'}`);
+  const where = removed.length === 1 && se ? `at ${rec.id} sequence position ${eff.sequenceBefore.start + 1}` : `in ${rec.id}, columns ${op.start + 1}–${op.start + op.text.length}`;
+  const detail = removed.length === 1 && se ? `, ${toGap === 1 ? `${removed} → gap` : fromGap === 1 ? `gap → ${op.text}` : `${removed} → ${op.text}`},` : '';
+  const summary = parts.length === 0 ? 'Gap placement changed' : `${parts.join(', ')}${detail} ${where}`;
   return { kind: 'overwrite', summary, patches: [patch], seqEdits: se ? [se] : [], effects: [eff], warnings, widthDelta: 0 };
 }
 
@@ -204,12 +236,33 @@ function planDeleteSymbols(state: CaseState, op: Extract<Operation, { kind: 'del
   intIn('End column', op.end, op.start, rec.row.length);
   const removed = rec.row.slice(op.start, op.end);
   const n = ungap(removed).length;
-  if (n === 0) throw new DomainError('NOOP', 'The selection holds no symbols to delete.');
+  if (n === 0) {
+    throw new DomainError(
+      'NOOP',
+      removed.length > 0
+        ? 'The selection holds only gaps, so there is no symbol to delete. To remove columns that are gaps in every record use Remove All-Gap Columns; to drop gaps from a sequence make an unaligned copy.'
+        : 'The selection holds no symbols to delete.',
+      { gapOnly: removed.length > 0 },
+    );
+  }
   const warnings: string[] = [];
   const patches: Patch[] = [];
   let widthDelta = 0;
+  const remaining = ungap(rec.row.slice(0, op.start)).length + ungap(rec.row.slice(op.end)).length;
+  if (remaining === 0) {
+    throw new DomainError(
+      'EMPTY_RECORD',
+      `This would delete every symbol of ${rec.id}. A record cannot be left without a sequence, so nothing was changed.`,
+      { recordId: rec.id },
+    );
+  }
+  if (ungap(rec.row.slice(op.end)).length === 0) {
+    warnings.push(`This removes the last ${n === 1 ? 'symbol' : `${n} symbols`} of ${rec.id}; its sequence will end at position ${remaining}.`);
+  }
   if (!state.aligned) {
     patches.push({ t: 'row', recordId: rec.id, start: op.start, removed, inserted: '' });
+    widthDelta = unalignedWidthAfter(state, rec.id, rec.row.length - removed.length) - state.width;
+    if (widthDelta !== 0) warnings.push(`The longest sequence gets shorter, so the case width changes by ${widthDelta}.`);
   } else if (op.strategy === 'leave-gaps') {
     patches.push({ t: 'row', recordId: rec.id, start: op.start, removed, inserted: GAP.repeat(removed.length) });
     warnings.push('Columns stay in place; the deleted symbols become gaps.');
