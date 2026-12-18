@@ -1,0 +1,71 @@
+# Windows portable build. Prepared, NOT yet run: no Windows machine was available when this was written, so nothing in this
+# file has been validated on Windows. A person starts it by hand (Actions > Windows portable build > Run workflow).
+#
+# What it does: install with the frozen lockfile, build, run the checks, assemble the portable folder with scripts/package.mjs,
+# verify the packaged folder, run the end-to-end tests against the source build, zip the folder and record its SHA-256.
+# What it never does: sign anything (there is no certificate and none is invented), publish a release, upload anywhere except
+# the workflow's own artifact store, or contact a service other than the package registry during install.
+name: Windows portable build
+
+on:
+  workflow_dispatch:
+    inputs:
+      run-e2e:
+        description: 'Run the Electron end-to-end tests (slow; needs the interactive desktop of the runner)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Lint, type check and unit tests
+        run: pnpm check
+
+      - name: Assemble the portable folder
+        run: pnpm package
+
+      - name: Verify the packaged folder and run the tests against it
+        run: pnpm verify:package
+
+      - name: End-to-end tests
+        if: ${{ inputs.run-e2e }}
+        run: pnpm test:e2e
+
+      - name: Zip and checksum (unsigned)
+        shell: pwsh
+        run: |
+          $dir = Get-ChildItem release -Directory | Select-Object -First 1
+          Compress-Archive -Path $dir.FullName -DestinationPath "release/$($dir.Name).zip"
+          $hash = Get-FileHash "release/$($dir.Name).zip" -Algorithm SHA256
+          "$($hash.Hash.ToLower())  $($dir.Name).zip" | Out-File -Encoding ascii "release/$($dir.Name).zip.sha256"
+          Get-Content "release/$($dir.Name).zip.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sequence-studio-windows-portable-UNSIGNED
+          path: |
+            release/*.zip
+            release/*.zip.sha256
+          if-no-files-found: error

@@ -2,11 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { clampScroll, fullyVisibleColumns, hitTest, scrollToCenter, scrollToReveal, visibleRange } from '../geometry';
 import type { Viewport } from '../geometry';
 import {
-  drawEvidence, drawOverview, drawRuler, drawSelection, drawText, measureCell, readPalette, setup,
+  drawDeletionMarks, drawEvidence, drawMatches, drawOverview, drawProtections, drawRuler, drawSelection, drawText, measureCell, readPalette, setup,
 } from '../render';
-import type { EvidenceMark, Frame } from '../render';
-import { gotoMark, marksOf, pushNav, rowIndexOf, select, setScroll, store, useStore } from '../store';
+import type { DeletionMarkDraw, EvidenceMark, Frame, MatchDraw, ProtectionDraw } from '../render';
+import { gotoMark, loadMarks, marksOf, pushNav, rowIndexOf, searchIsCurrent, select, setScroll, store, useStore } from '../store';
 import type { Session } from '../store';
+import type { DeletionMarkView } from '@seqstudio/contracts';
+import { Name } from './Name';
+import { describedName, displayName } from '../alias';
 
 const RULER_BASE = 26;
 const OVERVIEW_H = 28;
@@ -21,7 +24,12 @@ function evidenceOf(s: Session): EvidenceMark[] {
   for (const rec of s.compare?.records ?? []) {
     const row = rows.get(rec.recordId);
     if (row === undefined) continue;
-    for (const e of rec.edits) out.push({ row, kind: e.type, c0: e.workingColumns.start, c1: e.workingColumns.end });
+    for (const e of rec.edits) {
+      // A deletion is drawn by the deletion-mark layer. Gap changes keep their own marker: a dashed tick where a run was removed.
+      if (e.type === 'deletion') continue;
+      const kind: EvidenceMark['kind'] = e.type === 'gap-removal' ? 'gapcut' : e.type === 'gap-insertion' || e.type === 'gap-shift' ? 'gaps' : e.type;
+      out.push({ row, kind, c0: e.workingColumns.start, c1: e.workingColumns.end });
+    }
   }
   for (const r of s.review) {
     if ((r.status !== 'pending' && r.status !== 'deferred') || !r.alignment || r.stale) continue;
@@ -63,6 +71,45 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const selRow = s.sel ? rowIndexOf(s, s.sel.recordId) : -1;
   const evidence = useMemo(() => evidenceOf(s), [s.compare, s.review, s.bookmarks, s.summary.records]);
   const total = { w: Math.max(1, cols * m.cellW), h: Math.max(1, rows * m.cellH) };
+  const rowOf = useMemo(() => new Map(s.summary.records.map((r, i) => [r.id, i] as const)), [s.summary.records]);
+  const deletionMarks = useMemo<DeletionMarkDraw[]>(() => {
+    if (!s.showMarks || !s.marks || s.marks.revision !== s.summary.revision) return [];
+    const out: DeletionMarkDraw[] = [];
+    for (const k of s.marks.marks) {
+      const row = rowOf.get(k.recordId);
+      if (row !== undefined) out.push({ row, boundary: k.boundary, symbols: k.removedSymbols, gaps: k.removedGaps, focused: s.markFocus === k.markId });
+    }
+    return out;
+  }, [s.marks, s.showMarks, s.markFocus, s.summary.revision, rowOf]);
+  const matchDraws = useMemo<MatchDraw[]>(() => {
+    const st = s.search;
+    if (!searchIsCurrent(s)) return [];
+    const out: MatchDraw[] = [];
+    if (st.target === 'exact' && st.exact) {
+      const len = st.exact.length;
+      st.exact.page.forEach((mt, i) => {
+        const row = rowOf.get(mt.recordId);
+        if (row === undefined) return;
+        const excluded = st.excluded.includes(`${mt.recordId}:${mt.start}`);
+        out.push({ row, c0: mt.start, c1: mt.start + len, kind: excluded ? 'excluded' : i === st.current ? 'current' : 'match' });
+      });
+    } else if (st.ungapped) {
+      st.ungapped.hits.slice(0, 2000).forEach((h, i) => {
+        const row = rowOf.get(h.recordId);
+        if (row !== undefined && h.columns) out.push({ row, c0: h.columns.start, c1: h.columns.end, kind: i === st.current ? 'current' : 'match' });
+      });
+    }
+    return out;
+  }, [s.search, s.summary.revision, rowOf]);
+  const protectionDraws = useMemo<ProtectionDraw[]>(() => {
+    const out: ProtectionDraw[] = [];
+    for (const p of s.protections) {
+      const row = rowOf.get(p.recordId);
+      if (row !== undefined && p.status !== 'collapsed') out.push({ row, c0: p.start, c1: p.end, level: p.level });
+    }
+    return out;
+  }, [s.protections, rowOf]);
+  const [hoverMark, setHoverMark] = useState<{ x: number; y: number; mark: DeletionMarkView } | null>(null);
 
   const vp: Viewport = { scrollLeft: vpPos.left, scrollTop: vpPos.top, width: size.w, height: size.h };
   const frame: Frame = { m, vp, rows, cols, fontPx, dpr, pal, alphabet: s.summary.alphabet };
@@ -143,12 +190,15 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       const ctx = setup(selCv.current, size.w, size.h, dpr);
       selCv.current.style.width = `${size.w}px`;
       selCv.current.style.height = `${size.h}px`;
-      drawSelection(ctx, frame, s.sel && selRow >= 0 ? { rowIndex: selRow, col: s.sel.col, colEnd: s.sel.colEnd, focused } : null);
+      drawSelection(ctx, frame, s.sel && selRow >= 0 ? { rowIndex: selRow, col: s.sel.col, colEnd: s.sel.colEnd, focusCol: s.sel.focus, focused } : null);
     }
     if (evCv.current) {
       const ctx = setup(evCv.current, size.w, size.h, dpr);
       evCv.current.style.width = `${size.w}px`;
       evCv.current.style.height = `${size.h}px`;
+      drawProtections(ctx, frame, protectionDraws);
+      drawMatches(ctx, frame, matchDraws);
+      drawDeletionMarks(ctx, frame, deletionMarks);
       drawEvidence(ctx, frame, evidence);
     }
     if (rulerCv.current) {
@@ -196,6 +246,18 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
     scroller.current?.focus({ preventScroll: true });
   };
   const onPointerMove = (e: React.PointerEvent) => {
+    if (!dragging.current && s.showMarks && s.marks) {
+      const hit = cellAt(e);
+      const el = scroller.current;
+      if (hit && el) {
+        const rec = s.summary.records[hit.row];
+        const r = el.getBoundingClientRect();
+        const px = e.clientX - r.left - el.clientLeft;
+        const near = rec ? s.marks.marks.find((k) => k.recordId === rec.id && Math.abs(k.boundary * m.cellW - el.scrollLeft - px) <= Math.max(4, m.cellW * 0.45)) : undefined;
+        if (near) setHoverMark({ x: px, y: e.clientY - r.top, mark: near });
+        else if (hoverMark) setHoverMark(null);
+      }
+    }
     if (!dragging.current || !(e.buttons & 1)) return;
     const hit = cellAt(e);
     if (!hit) return;
@@ -232,6 +294,15 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   };
 
   const v = visibleRange(m, vp, rows, cols);
+  // Marks for the part of the alignment on screen, fetched shortly after scrolling stops. The answer is checked against the
+  // tab, the revision and the newest request before it is used.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void loadMarks(s.caseId, { rowStart: Math.max(0, v.r0 - 4), rowEnd: v.r1 + 4, colStart: Math.max(0, v.c0 - 40), colEnd: v.c1 + 40 });
+    }, 140);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.caseId, s.summary.revision, v.r0, v.r1, v.c0, v.c1]);
   const sel = s.sel;
   const marks = marksOf(s);
   const readText = s.readout?.text ?? '';
@@ -239,7 +310,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const activeCellText = (() => {
     if (!sel || selRow < 0) return '';
     const rec = s.summary.records[selRow];
-    const parts = [`Record ${selRow + 1} of ${rows}, ${rec?.header ?? ''}`, readText];
+    const parts = [`Record ${selRow + 1} of ${rows}, ${describedName(rec?.header ?? '')}`, readText];
     if (sel.colEnd > sel.col) parts.push(`Selection covers alignment columns ${sel.col + 1} to ${sel.colEnd + 1}`);
     if (s.readout?.ambiguous) parts.push('Ambiguous symbol, kept as it is');
     for (const it of s.review) {
@@ -278,7 +349,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       </div>
       {s.pinSource && selRow >= 0 ? (
         <div className="srcrow" data-testid="source-strip">
-          <div className="ov-label" style={{ width: gutterWidth }} title={s.summary.records[selRow]?.header}>Original · <bdi dir="auto">{s.summary.records[selRow]?.header}</bdi></div>
+          <div className="ov-label" style={{ width: gutterWidth }} title={displayName(s.summary.records[selRow]?.header ?? '')}>Original · <Name text={s.summary.records[selRow]?.header ?? ''} /></div>
           <div className="srcpin"><canvas ref={srcCv} /></div>
         </div>
       ) : null}
@@ -304,6 +375,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
+            onPointerLeave={() => setHoverMark(null)}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
           >
@@ -313,6 +385,15 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
               <canvas ref={evCv} data-layer="evidence" style={{ pointerEvents: 'none' }} />
             </div>
             <div style={{ width: total.w, height: total.h }} />
+            {hoverMark ? (
+              <div className="mark-tip" role="tooltip" data-testid="mark-tip" style={{ left: Math.min(Math.max(0, hoverMark.x + 12), Math.max(0, size.w - 280)), top: Math.max(0, hoverMark.y + 14) + (scroller.current?.scrollTop ?? 0) }}>
+                <strong>{hoverMark.mark.removedSymbols + hoverMark.mark.removedGaps} removed here</strong>
+                <div className="sub">{hoverMark.mark.removedSymbols} symbol{hoverMark.mark.removedSymbols === 1 ? '' : 's'}, {hoverMark.mark.removedGaps} gap{hoverMark.mark.removedGaps === 1 ? '' : 's'} · left edge of column {hoverMark.mark.boundary + 1}</div>
+                {hoverMark.mark.events.slice(0, 3).map((ev) => (
+                  <div key={ev.eventId} className="sub">{ev.inherited ? 'Made unaligned' : `Revision ${ev.revisionNumber}`}: {ev.summary}</div>
+                ))}
+              </div>
+            ) : null}
             {/* The focused cell, exposed to assistive technology without mirroring the whole grid. */}
             {sel && selRow >= 0 ? (
               <div role="row" aria-rowindex={selRow + 1} className="sr">
@@ -341,11 +422,11 @@ function Gutter({ s, m, top, first, last, width }: { s: Session; m: { cellH: num
         tabIndex={-1}
         className={`glabel${active ? ' active' : ''}`}
         style={{ top: r * m.cellH - top, height: m.cellH }}
-        title={rec.header}
+        title={displayName(rec.header)}
         data-record={rec.id}
         onClick={() => select(s.caseId, rec.id, s.sel?.col ?? 0)}
       >
-        <span className="name"><bdi dir="auto">{rec.header}</bdi></span>
+        <span className="name"><Name text={rec.header} /></span>
         {isRef ? <span className="tag">ref</span> : null}
         <span className="n mono">{rec.symbols}</span>
       </button>,

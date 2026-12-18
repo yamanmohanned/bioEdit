@@ -9,6 +9,7 @@ import { afterEach, describe, it } from 'vitest';
 import type { CaseListItem, CaseSummary, ExportResult, HistoryEntry, PickSaveResult, PreviewResult } from '@seqstudio/contracts';
 import { cleanup, clickCell, fixture, invoke, launch, makeWork, openAligned, parseFastaForTest, queueOpen, queueSave, writeText } from './launch.js';
 import type { Session } from './launch.js';
+import { arabicWord } from '../packages/test-support/src/unicode.js';
 
 const A01 = fixture('a01.fasta');
 const truth = parseFastaForTest(A01);
@@ -36,11 +37,11 @@ async function rowsOf(s: Session, caseId: string): Promise<string[]> {
 
 describe('backup and restore', () => {
   it('a backup made in one profile restores into an empty profile with the same content, history and original', async () => {
-    const work = makeWork('sstudio-ريكفري-');
+    const work = makeWork(`sstudio-${arabicWord(0)}-`);
     dirs.push(work);
-    const folder = join(work, 'نسخ احتياطية with spaces');
+    const folder = join(work, `${arabicWord(1)} ${arabicWord(2)} with spaces`);
     mkdirSync(folder, { recursive: true });
-    const backupPath = join(folder, 'عينة.ssbackup');
+    const backupPath = join(folder, `${arabicWord(0)}.ssbackup`);
 
     const s1 = await start(work, 'p1');
     await openAligned(s1, writeText(join(work, 'in', 'a.fasta'), A01));
@@ -54,7 +55,7 @@ describe('backup and restore', () => {
 
     await queueSave(s1, backupPath);
     await runCommand(s1, 'Save a backup');
-    await expect(s1.page.getByTestId('toasts')).toContainText('Backup saved and checked');
+    await expect(s1.page.getByTestId('status-message')).toContainText('Backup saved and checked');
     expect(statSync(backupPath).size).toBeGreaterThan(1000);
     await s1.close();
 
@@ -64,7 +65,7 @@ describe('backup and restore', () => {
     await queueOpen(s2, [backupPath]);
     await s2.page.getByTestId('empty-restore').click();
     await expect(s2.page.getByTestId('sequence-grid')).toBeVisible();
-    await expect(s2.page.getByTestId('toasts')).toContainText('Restored from backup with 2 revisions');
+    await expect(s2.page.getByTestId('status-message')).toContainText('Restored from backup with 2 revisions');
     const [restored] = await invoke<CaseListItem[]>(s2, 'cases.list');
     const restoredId = (restored as CaseListItem).caseId;
     expect(await rowsOf(s2, restoredId)).toEqual(expected);
@@ -84,12 +85,12 @@ describe('backup and restore', () => {
   it('a damaged backup is refused with a reason, and nothing is added', async () => {
     const work = makeWork();
     dirs.push(work);
-    const bad = writeText(join(work, 'bad backups', 'ليس نسخة.ssbackup'), 'this is not a database');
+    const bad = writeText(join(work, 'bad backups', `${arabicWord(3)} ${arabicWord(4)}.ssbackup`), 'this is not a database');
     const s = await start(work, 'p');
     await openAligned(s, writeText(join(work, 'in', 'a.fasta'), A01));
     await queueOpen(s, [bad]);
     await runCommand(s, 'Restore a case from a backup');
-    await expect(s.page.getByTestId('toasts')).toContainText('Nothing was restored');
+    await expect(s.page.getByTestId('notices')).toContainText('Nothing was restored');
     expect(await invoke<CaseListItem[]>(s, 'cases.list')).toHaveLength(1);
     expect(existsSync(bad)).toBe(true);
     expect(readFileSync(bad, 'utf8')).toBe('this is not a database');
@@ -98,14 +99,14 @@ describe('backup and restore', () => {
 
 describe('files named when the program starts', () => {
   it('a path with spaces and Arabic letters opens as an import preview, never silently, and the original stays unchanged', async () => {
-    const work = makeWork('sstudio-بدء-');
+    const work = makeWork(`sstudio-${arabicWord(5)}-`);
     dirs.push(work);
-    const path = writeText(join(work, 'مجلد عربي with spaces', 'عينة 1.fasta'), A01);
+    const path = writeText(join(work, `${arabicWord(2)} ${arabicWord(3)} with spaces`, `${arabicWord(0)} 1.fasta`), A01);
     const before = readFileSync(path);
     const s = await start(work, 'p');
     await s.app.evaluate((_e, p) => { (globalThis as unknown as { __e2e: { shell: { openPaths(p: string[]): void } } }).__e2e.shell.openPaths([p]); }, path);
     await expect(s.page.getByTestId('import-confirm')).toBeVisible();
-    await expect(s.page.getByTestId('toasts')).not.toContainText('error');
+    await expect(s.page.getByTestId('notices')).not.toContainText('error');
     await s.page.getByTestId('alpha-dna').check();
     await s.page.getByTestId('import-confirm').click();
     await expect(s.page.getByTestId('sequence-grid')).toBeVisible();
@@ -153,8 +154,8 @@ describe('the stored snapshot of an original goes missing', () => {
   it('Locate refuses a file that is not the original and reconnects the real one, checked by digest', async () => {
     const work = makeWork();
     dirs.push(work);
-    const original = writeText(join(work, 'in', 'مصدر.fasta'), A01);
-    const impostor = writeText(join(work, 'in', 'same-name', 'مصدر.fasta'), A01.replace('ACTGTCA', 'ACTGTCG'));
+    const original = writeText(join(work, 'in', `${arabicWord(1)}.fasta`), A01);
+    const impostor = writeText(join(work, 'in', 'same-name', `${arabicWord(1)}.fasta`), A01.replace('ACTGTCA', 'ACTGTCG'));
     const s1 = await start(work, 'p');
     await openAligned(s1, original);
     const [item] = await invoke<CaseListItem[]>(s1, 'cases.list');
@@ -168,7 +169,7 @@ describe('the stored snapshot of an original goes missing', () => {
     // a file with the same name but other content is refused and nothing is reconnected
     await queueOpen(s2, [impostor]);
     await s2.page.getByTestId('locate-original').click();
-    await expect(s2.page.getByTestId('toasts')).toContainText('digest does not match');
+    await expect(s2.page.getByTestId('notices')).toContainText('digest does not match');
     await expect(s2.page.getByTestId('locate-original')).toBeVisible();
     // the real original is accepted
     await queueOpen(s2, [original]);

@@ -11,8 +11,14 @@ the table below has no duplicate binding and that the refusal rules hold. The ke
 | --- | --- |
 | Ctrl+O | Open a file |
 | Ctrl+G | Go to a position |
-| Ctrl+F | Search |
+| Ctrl+F | Find |
+| Ctrl+Alt+H | Find and replace |
+| F3 / Shift+F3 | Next / previous match |
 | Ctrl+H | Show history |
+| Ctrl+Alt+M | Show or hide deletion marks |
+| Alt+Down / Alt+Up | Next / previous deletion mark |
+| Ctrl+Alt+L | Lock the selected range |
+| Alt+Shift+Up / Alt+Shift+Down | Move the selected record up / down one row |
 | Ctrl+B | Bookmarks |
 | F8 / Shift+F8 | Next / previous place to review |
 | Ctrl+Z / Ctrl+Y (also Ctrl+Shift+Z) | Undo / redo |
@@ -26,7 +32,9 @@ the table below has no duplicate binding and that the refusal rules hold. The ke
 
 Review places in this case… · Export a copy of the original… · Export a change report (no symbols, no record names)… ·
 Export a change report including symbols and record names… · List changes against the original · Plain text view ·
-Switch case · Pin / unpin this case · Locate the original file… (offered when the stored snapshot is missing) ·
+Switch case · Pin / unpin this case · Pin / unpin this tab · Rename this case… · Move the selected record to another row… ·
+Find all gaps · Remove all-gap columns… · Make an unaligned copy without gaps… · Insert gaps at the selection… ·
+Mark the selected range as caution · Show or hide the review pane · Locate the original file… (offered when the stored snapshot is missing) ·
 **Save a backup of this case…** · **Restore a case from a backup…** · Keyboard shortcuts.
 
 ## Keys inside the grid (fixed so typing a symbol is never taken over)
@@ -41,7 +49,8 @@ Switch case · Pin / unpin this case · Locate the original file… (offered whe
 | Enter (in the editor) | Review the change, then confirm it |
 | Esc | Cancel the draft and return to the grid |
 | Tab / Shift+Tab | Move between controls; the keyboard is never trapped |
-| Ctrl+Tab | Next tab |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
+| Ctrl+Shift+PageUp / PageDown | Move the focused tab left / right |
 
 Rebinding rules (enforced and tested): a binding needs Ctrl or Alt, or is a function key; Esc, Tab and Enter keep their
 fixed jobs; Ctrl+C/V/X/A stay with text fields; a key already in use is refused with the name of its owner and nothing is

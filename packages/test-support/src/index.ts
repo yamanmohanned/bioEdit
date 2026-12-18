@@ -63,3 +63,4 @@ export function createFixtureProvider(script: FixtureScript = 'a01-substitution'
   };
 }
 export * from './synthetic.js';
+export * from './unicode.js';

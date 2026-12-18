@@ -4,8 +4,8 @@ import {
   CaseStore, IndexStore, ProfilePaths, SourceStore, SourceMissingError, sha256,
 } from '@seqstudio/adapters';
 import {
-  History, buildRowIndex, canonicalize, compareStates, mapAnchors, sequenceToColumn, ungap,
-  type CaseState, type RowIndex, type RecordComparison, type SeqEdit,
+  History, buildRowIndex, canonicalize, compareByLedger, mapAnchors, sequenceToColumn, ungap,
+  type CaseState, type DeletionMark, type InheritedEvent, type RowIndex, type ProvenanceComparison, type SeqEdit,
 } from '@seqstudio/domain';
 import type { CaseSummary, EffectView, RecordMeta } from '@seqstudio/contracts';
 import { AppFailure } from './errors.js';
@@ -21,9 +21,13 @@ export interface OpenCase {
   originals: Map<string, string>;
   indexCache: Map<string, { row: string; idx: RowIndex }>;
   stateCache: Map<string, CaseState>;
-  compareCache: { revision: string; value: RecordComparison[] } | null;
+  compareCache: { revision: string; value: ProvenanceComparison[] } | null;
   seenHead: string;
   seenCount: number;
+  /** Gap runs taken out to make this case, when it is an unaligned copy of another. */
+  inherited: InheritedEvent[];
+  /** Deletion marks per revision, newest few only. They are derived, never stored. */
+  markCache: Map<string, DeletionMark[]>;
 }
 
 export function contentDigest(state: CaseState): string {
@@ -105,6 +109,11 @@ export class CaseManager {
     return {
       caseId, dir, store, sources, history, rootState, originals: store.originalHeaders(),
       indexCache: new Map(), stateCache: new Map(), compareCache: null, seenHead: head, seenCount: nodes.length,
+      inherited: store.inheritedEvents().map((e) => ({
+        eventId: e.id, recordId: e.recordId, boundary: e.boundary, gaps: e.gaps, parentCaseId: e.parentCaseId,
+        parentRevisionId: e.parentRevision, parentColumns: { start: e.parentStart, end: e.parentEnd },
+      })),
+      markCache: new Map(),
     };
   }
 
@@ -114,7 +123,7 @@ export class CaseManager {
     const count = oc.store.nodes().length;
     if (head === oc.seenHead && count === oc.seenCount && head === oc.history.head) return oc;
     const fresh = this.build(oc.caseId, oc.dir, oc.store);
-    Object.assign(oc, { history: fresh.history, indexCache: new Map(), stateCache: new Map(), compareCache: null, seenHead: head, seenCount: count });
+    Object.assign(oc, { history: fresh.history, indexCache: new Map(), stateCache: new Map(), compareCache: null, markCache: new Map(), seenHead: head, seenCount: count });
     return oc;
   }
 
@@ -123,6 +132,7 @@ export class CaseManager {
     oc.seenCount = oc.history.all().length;
     oc.compareCache = null;
     oc.stateCache.clear();
+    oc.markCache.clear();
   }
 
   evict(caseId: string): void {
@@ -162,10 +172,11 @@ export class CaseManager {
     return idx;
   }
 
-  compare(oc: OpenCase): RecordComparison[] {
+  /** What changed from the original to the current content, read from the committed operations. */
+  compare(oc: OpenCase): ProvenanceComparison[] {
     const head = oc.history.head;
     if (oc.compareCache?.revision === head) return oc.compareCache.value;
-    const value = compareStates(oc.rootState, oc.history.state);
+    const value = compareByLedger(oc.history.chain(head), oc.rootState, oc.history.state);
     oc.compareCache = { revision: head, value };
     return value;
   }
@@ -225,7 +236,16 @@ export class CaseManager {
       view: oc.store.viewState(),
       pendingReviewCount: counts.pending + counts.deferred,
       changeCount: this.changeCount(oc),
+      derivedFrom: this.derivedFrom(oc),
     };
+  }
+
+  /** The case this one was copied from, when it is an unaligned copy. */
+  derivedFrom(oc: OpenCase): CaseSummary['derivedFrom'] {
+    const d = oc.store.derivation();
+    if (!d) return null;
+    const row = this.index.list().find((r) => r.caseId === d.parentCaseId);
+    return { parentCaseId: d.parentCaseId, parentAlias: row?.alias ?? null, parentRevision: d.parentRevision, kind: d.kind };
   }
 
   /** Keep the case list in step with the case: lengths, review marks, last position, one plain-language state. */

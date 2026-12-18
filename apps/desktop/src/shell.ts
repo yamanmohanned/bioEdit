@@ -13,6 +13,8 @@ const here = dirname(fileURLToPath(import.meta.url));
  * background features are switched off before the application starts.
  */
 export function hardenChromium(): void {
+  // The interface is English only: Chromium's own strings (file pickers, context menus, spell check) use one explicit locale.
+  app.commandLine.appendSwitch('lang', 'en-US');
   app.commandLine.appendSwitch('disable-background-networking');
   app.commandLine.appendSwitch('disable-component-update');
   app.commandLine.appendSwitch('disable-sync');

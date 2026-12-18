@@ -1,5 +1,5 @@
 import {
-  closeSync, fsyncSync, linkSync, lstatSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
+  closeSync, copyFileSync, fsyncSync, linkSync, lstatSync, openSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -22,6 +22,10 @@ export interface WriteOps {
   linkExclusive(temp: string, dest: string): void;
   replace(temp: string, dest: string): void;
   remove(path: string): void;
+  /** Keep the file that is about to be replaced under another name, so it can be put back. Defaults to a hard link, else a copy. */
+  keepPrior?(dest: string, backup: string): void;
+  /** Put the kept file back in its place. Defaults to a rename. */
+  restorePrior?(backup: string, dest: string): void;
 }
 
 export const realWriteOps: WriteOps = {
@@ -38,6 +42,15 @@ export const realWriteOps: WriteOps = {
   linkExclusive: (t, d) => linkSync(t, d),
   replace: (t, d) => renameSync(t, d),
   remove: (p) => rmSync(p, { force: true }),
+  keepPrior(dest, backup) {
+    try {
+      linkSync(dest, backup);
+    } catch {
+      // some drives (exFAT, network shares) have no hard links
+      copyFileSync(dest, backup);
+    }
+  },
+  restorePrior: (backup, dest) => renameSync(backup, dest),
 };
 
 function identity(path: string): string | null {
@@ -121,6 +134,7 @@ export function writeAtomic(
   }
   const digest = sha256(data);
   const temp = join(dirname(resolve(dest)), `.${basename(dest)}.${randomUUID().slice(0, 8)}.part`);
+  let priorKept: string | null = null;
   try {
     try {
       ops.writeTemp(temp, data);
@@ -132,13 +146,27 @@ export function writeAtomic(
       }
       throw new ExportError('IO_ERROR', `Writing failed (${code ?? 'unknown'}). Nothing was written.`, 'Try again or choose another location.');
     }
-    if (sha256(ops.readBack(temp)) !== digest) {
-      throw new ExportError('IO_ERROR', 'The written data did not verify. Nothing was kept.', 'Try again or choose another location.');
-    }
+    verifyWritten(ops.readBack(temp), data, digest, 'Nothing was kept.');
     const now = fingerprint(dest);
     if (opts.overwrite) {
       if (now !== before) throw new ExportError('DESTINATION_CHANGED', 'The destination changed while exporting. Nothing was replaced.', 'Run the export again.');
+      if (before) {
+        // the old file stays reachable under another name until the new one has been read back from its final place
+        priorKept = join(dirname(resolve(dest)), `.${basename(dest)}.${randomUUID().slice(0, 8)}.prior`);
+        try {
+          (ops.keepPrior ?? realWriteOps.keepPrior)?.(dest, priorKept);
+        } catch {
+          priorKept = null;
+          throw new ExportError('STORAGE_FAILED', 'The existing file could not be set aside safely. Nothing was replaced.', 'Free some space or choose another name.');
+        }
+      }
       ops.replace(temp, dest);
+      try {
+        verifyWritten(ops.readBack(dest), data, digest, 'The previous file was put back.');
+      } catch (e) {
+        if (priorKept) (ops.restorePrior ?? realWriteOps.restorePrior)?.(priorKept, dest);
+        throw e;
+      }
     } else {
       try {
         ops.linkExclusive(temp, dest);
@@ -150,11 +178,31 @@ export function writeAtomic(
       }
       ops.remove(temp);
     }
-    if (sha256(ops.readBack(dest)) !== digest) {
-      throw new ExportError('IO_ERROR', 'The saved file does not match what was written.', 'Export again to another location.');
+    if (!opts.overwrite) {
+      try {
+        verifyWritten(ops.readBack(dest), data, digest, 'The new file was not kept.');
+      } catch (e) {
+        ops.remove(dest); // it was created by this export alone, so nothing else is lost
+        throw e;
+      }
     }
     return { bytes: data.length, digest };
   } finally {
     ops.remove(temp);
+    if (priorKept) ops.remove(priorKept);
+  }
+}
+
+/** Compare what was read back with what was meant to be written; a short read is reported as truncation, not as a mismatch. */
+function verifyWritten(read: Uint8Array, data: Uint8Array, digest: string, outcome: string): void {
+  if (read.length < data.length) {
+    throw new ExportError(
+      'IO_ERROR',
+      `The file was cut short: ${read.length.toLocaleString('en-US')} of ${data.length.toLocaleString('en-US')} bytes reached the disk. ${outcome}`,
+      'Check free space and try again, or choose another location.',
+    );
+  }
+  if (sha256(read) !== digest) {
+    throw new ExportError('IO_ERROR', `The written data did not verify. ${outcome}`, 'Try again or choose another location.');
   }
 }

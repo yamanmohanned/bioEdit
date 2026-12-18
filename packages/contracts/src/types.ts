@@ -4,6 +4,7 @@ export type ErrorCode =
   | 'UNKNOWN_RECORD' | 'OUT_OF_RANGE' | 'INVALID_SYMBOL' | 'GAP_TARGET' | 'SYMBOL_TARGET' | 'NOOP'
   | 'NO_GAP_SPACE' | 'STRATEGY_REQUIRED' | 'COLUMN_NOT_EMPTY' | 'STALE_CONTENT' | 'INVARIANT'
   | 'UNSUPPORTED' | 'TOO_LARGE' | 'HISTORY'
+  | 'BLANK_QUERY' | 'BLANK_REPLACEMENT' | 'LENGTH_POLICY' | 'PROTECTED' | 'EMPTY_RECORD' | 'ACK_REQUIRED'
   | 'BAD_REQUEST' | 'UNKNOWN_CHANNEL' | 'NOT_FOUND' | 'STALE_REVISION' | 'PREVIEW_MISMATCH'
   | 'REQUEST_REUSED' | 'GRANT_INVALID' | 'IO_ERROR' | 'PARSE_ERROR' | 'SOURCE_MISSING'
   | 'SOURCE_MISMATCH' | 'DESTINATION_EXISTS' | 'DESTINATION_CHANGED' | 'CANCELLED' | 'STORAGE_FAILED'
@@ -104,6 +105,8 @@ export interface CaseSummary {
   view: ViewStateInput | null;
   pendingReviewCount: number;
   changeCount: number;
+  /** Set when this case is an unaligned copy of another case. */
+  derivedFrom: { parentCaseId: string; parentAlias: string | null; parentRevision: string; kind: string } | null;
 }
 
 export interface CaseListItem {
@@ -188,7 +191,18 @@ export interface CommitResult {
   changedRecords: RecordMeta[];
   /** Present when the row order changed. */
   order?: string[];
+  /** Where displayed text may differ from what a screen cached before this change. */
+  dirty: DirtyRegion;
   saveStatus: 'saved-locally' | 'save-failed';
+}
+
+/**
+ * The part of the alignment a change touched. A record entry covers columns [start, end); `end: null` means every column
+ * from `start` to the end of the row, which is what a change of length does to the text behind it.
+ */
+export interface DirtyRegion {
+  all: boolean;
+  records: { recordId: string; start: number; end: number | null }[];
 }
 
 export interface HistoryEntry {
@@ -217,7 +231,11 @@ export interface ComparisonView {
     headerChanged: boolean;
     gapsChanged: boolean;
     edits: {
-      type: 'substitution' | 'insertion' | 'deletion';
+      type: 'substitution' | 'insertion' | 'deletion' | 'gap-removal' | 'gap-insertion' | 'gap-shift';
+      /** The committed change this comes from. Empty for an approximate comparison. */
+      eventId: string;
+      /** For a gap change: the hyphens in this one run. */
+      gaps: number;
       source: Range;
       working: Range;
       sourceColumns: Range;
@@ -227,6 +245,11 @@ export interface ComparisonView {
     }[];
   }[];
   truncated: boolean;
+  /**
+   * False when every change was read from the operations that were committed. True only when the two revisions are on
+   * different branches, where a text comparison is all that exists and equal neighbouring symbols can be placed ambiguously.
+   */
+  approximate: boolean;
 }
 
 export interface SearchResult {
@@ -315,4 +338,119 @@ export interface SourceCheck {
   originalFile: 'unchanged' | 'changed' | 'missing' | 'unknown';
   message: string;
   action?: string;
+}
+
+// ---- literal search, bulk edits, protection, copies and deletion marks ----
+
+export type ScopeInput =
+  | { kind: 'selection'; recordId: string; start: number; end: number }
+  | { kind: 'record'; recordId: string }
+  | { kind: 'records'; recordIds: string[] }
+  | { kind: 'file' };
+
+export interface MatchPage {
+  revision: string;
+  query: string;
+  caseSensitive: boolean;
+  /** Length of every match in columns. */
+  length: number;
+  /** Matches counting overlaps, and the leftmost non-overlapping matches an edit would act on. Both are exact. */
+  rawTotal: number;
+  effectiveTotal: number;
+  records: { recordId: string; header: string; recordIndex: number; raw: number; effective: number }[];
+  page: { recordId: string; recordIndex: number; start: number }[];
+  offset: number;
+  hasMore: boolean;
+}
+
+export interface BulkPreviewView {
+  previewId: string;
+  baseRevision: string;
+  kind: 'bulkDelete' | 'bulkReplace' | 'removeAllGapColumns';
+  /** The sentence the confirm button repeats, for example "Delete 18 matches in 3 records". */
+  actionLabel: string;
+  summary: string;
+  canApply: boolean;
+  /** Why nothing can be applied yet, when canApply is false. */
+  blockedReason: string | null;
+  warnings: string[];
+  acknowledgments: { code: string; message: string; count: number }[];
+  widthDelta: number;
+  counts: {
+    rawMatches: number; effectiveMatches: number; eligible: number; excluded: number; blocked: number; unchanged: number;
+    applied: number; caution: number; affectedRecords: number; lengthDelta: number; symbolsRemoved: number; symbolsAdded: number;
+    gapsToSymbols: number; symbolsToGaps: number;
+  } | null;
+  perRecord: { recordId: string; header: string; matches: number; applied: number; blocked: number; lengthDelta: number }[];
+  blockedMatches: { recordId: string; start: number; end: number; reason: string }[];
+  gapReport: {
+    candidateColumns: number; gapCells: number; eligibleColumns: number; eligibleCells: number; mixedColumns: number;
+    remainingGapCells: number; runs: Range[]; mixed: { column: number; gapRecords: number; symbolRecords: number }[];
+  } | null;
+  effectsTruncated: boolean;
+}
+
+export interface ProtectionView {
+  protectionId: string;
+  recordId: string;
+  header: string;
+  start: number;
+  end: number;
+  level: 'lock' | 'caution';
+  /** `collapsed`: everything inside was deleted. `unresolved`: the text inside was replaced by text of another length. */
+  status: 'ok' | 'collapsed' | 'unresolved';
+  createdRevision: string;
+}
+
+export interface CopyPreview {
+  records: number;
+  gapCellsRemoved: number;
+  runs: number;
+  perRecord: { recordId: string; header: string; symbols: number; gapsRemoved: number; runs: number }[];
+}
+
+export interface CopyResult {
+  caseId: string;
+  alias: string;
+  records: number;
+  gapCellsRemoved: number;
+  parentCaseId: string;
+  parentRevision: string;
+}
+
+export interface DeletionMarkEvent {
+  eventId: string;
+  revision: string;
+  revisionNumber: number;
+  operation: string;
+  removedText: string;
+  removedSymbols: number;
+  removedGaps: number;
+  inherited: boolean;
+  summary: string;
+}
+export interface DeletionMarkView {
+  markId: string;
+  recordId: string;
+  /** The mark sits on the left edge of this column. */
+  boundary: number;
+  removedSymbols: number;
+  removedGaps: number;
+  events: DeletionMarkEvent[];
+}
+export interface MarkWindow {
+  revision: string;
+  total: number;
+  marks: DeletionMarkView[];
+  /** Per-record mark counts for the whole case, keyed by record id; used by the overview. */
+  perRecord: Record<string, number>;
+}
+export interface MarkStep {
+  revision: string;
+  total: number;
+  /** True when the search ran off the end and continued from the other end. */
+  wrapped: boolean;
+  /** One-based position among all marks in reading order, or null when none. */
+  index: number | null;
+  mark: DeletionMarkView | null;
 }

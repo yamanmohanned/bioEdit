@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ImportPreview } from '@seqstudio/contracts';
 import {
-  commitImport, openBatch, openExisting, revalidateImport, setBatchAlphabet, stopBatch, store, useStore,
+  cancelClosing, closeTab, commitImport, openBatch, openExisting, renameCase, revalidateImport, setBatchAlphabet, stopBatch, store, useStore,
 } from '../store';
 import { api } from '../api';
+import { Name } from './Name';
+import { displayName } from '../alias';
 
 function useTrap(active: boolean) {
   const ref = useRef<HTMLDivElement>(null);
@@ -113,7 +115,7 @@ export function ImportDialog() {
       <table className="t" aria-label="Records in the file">
         <thead><tr><th>#</th><th>Name</th><th>Length</th></tr></thead>
         <tbody>
-          {p.records.slice(0, 8).map((r, i) => <tr key={i}><td>{i + 1}</td><td><bdi dir="auto">{r.header || '(no name)'}</bdi></td><td>{r.length}</td></tr>)}
+          {p.records.slice(0, 8).map((r, i) => <tr key={i}><td>{i + 1}</td><td><Name text={r.header} /></td><td>{r.length}</td></tr>)}
           {p.records.length > 8 && <tr><td colSpan={3} className="sub">…and {p.records.length - 8} more records</td></tr>}
         </tbody>
       </table>
@@ -149,7 +151,7 @@ export function BatchDialog() {
       <p className="sub">Each file becomes its own case. Files that need a decision (for example an unclear sequence kind) are skipped and listed so you can open them one at a time.</p>
       <table className="t">
         <thead><tr><th>File</th><th>Result</th></tr></thead>
-        <tbody data-testid="batch-list">{b.map((x, i) => <tr key={i} data-status={x.status}><td><bdi dir="auto">{x.fileName}</bdi></td><td>{x.status}{x.message ? ` — ${x.message}` : ''}</td></tr>)}</tbody>
+        <tbody data-testid="batch-list">{b.map((x, i) => <tr key={i} data-status={x.status}><td><Name text={x.fileName} /></td><td>{x.status}{x.message ? ` — ${x.message}` : ''}</td></tr>)}</tbody>
       </table>
     </Modal>
   );
@@ -157,25 +159,55 @@ export function BatchDialog() {
 
 export function ExportDialog() {
   const ex = useStore((s) => s.exporting);
-  if (!ex || (ex.busy && !ex.result && !ex.error)) return ex?.busy ? <div className="toasts"><div className="toast">Writing and checking the file…</div></div> : null;
+  // While the file is being written the status bar says so; nothing floats over the page.
+  if (!ex || (ex.busy && !ex.result && !ex.error)) return null;
   const close = () => store.set({ exporting: null });
   return (
     <Modal title={ex.error ? 'Export did not finish' : 'Export finished and checked'} onClose={close} testid="export-dialog" footer={<button type="button" className="primary" onClick={close} data-testid="export-close">Close</button>}>
       {ex.error && (
         <div className="card err" role="alert" data-testid="export-error">
-          <div style={{ fontWeight: 700 }}>{ex.error.message}</div>
+          <div style={{ fontWeight: 600 }}>{ex.error.message}</div>
           {ex.error.action && <div className="sub">{ex.error.action}</div>}
           <div className="sub">No file was left half-written, and your working revision is unchanged.</div>
         </div>
       )}
       {ex.result && (
         <>
-          <div className="sub"><bdi>{ex.result.fileName}</bdi> · {fmtBytes(ex.result.bytes)} · revision {ex.result.revision.slice(0, 8)}</div>
+          <div className="sub"><Name text={ex.result.fileName} /> · {fmtBytes(ex.result.bytes)} · revision {ex.result.revision.slice(0, 8)}</div>
           <ul className="issues" data-testid="export-checks">
             {ex.result.checks.map((c, i) => <li key={i} className={c.passed ? '' : 'error'}><span className="sev">{c.passed ? 'Passed' : 'Failed'}</span>{c.name}<div className="sub">{c.detail}</div></li>)}
           </ul>
         </>
       )}
+    </Modal>
+  );
+}
+
+/** Change the display name of a case. The name labels the tab and the case list; it never touches the sequences or the history. */
+export function RenameCaseDialog({ caseId, onClose }: { caseId: string; onClose: () => void }) {
+  const s = useStore((x) => x.sessions[caseId]);
+  const [name, setName] = useState(s ? displayName(s.summary.alias) : '');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  if (!s) return null;
+  const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    const problem = await renameCase(caseId, name);
+    setBusy(false);
+    if (problem) setErr(problem);
+    else onClose();
+  };
+  return (
+    <Modal title="Rename this case" onClose={onClose} testid="rename-case-dialog" footer={<><button type="button" onClick={onClose}>Cancel</button><button type="button" className="primary" disabled={busy} onClick={() => void save()} data-testid="rename-case-save">Rename</button></>}>
+      <div className="stack" onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void save(); } }}>
+        <div className="field">
+          <label htmlFor="rename-case">Case name</label>
+          <input id="rename-case" type="text" autoComplete="off" autoFocus maxLength={120} value={name} onChange={(e) => { setName(e.target.value); setErr(''); }} data-testid="rename-case-input" />
+          <span className="sub">This name labels the tab and the case list. The original file, the sequences and the history are not changed.</span>
+        </div>
+        {err && <div className="note error" role="alert" data-testid="rename-case-error">{err}</div>}
+      </div>
     </Modal>
   );
 }
@@ -216,7 +248,7 @@ export function GotoDialog({ caseId, onClose, onGo }: { caseId: string; onClose:
         {coord === 'sequence' && (
           <div className="field">
             <label htmlFor="goto-rec">Record</label>
-            <select id="goto-rec" value={rec} onChange={(e) => setRec(e.target.value)}>{s.summary.records.map((r) => <option key={r.id} value={r.id}>{r.header}</option>)}</select>
+            <select id="goto-rec" value={rec} onChange={(e) => setRec(e.target.value)}>{s.summary.records.map((r) => <option key={r.id} value={r.id}>{displayName(r.header)}</option>)}</select>
           </div>
         )}
         <div className="field">
@@ -225,6 +257,27 @@ export function GotoDialog({ caseId, onClose, onGo }: { caseId: string; onClose:
         </div>
         {err && <div className="card err" role="alert">{err}</div>}
       </div>
+    </Modal>
+  );
+}
+
+/** Closing a tab that holds an unfinished edit: keep the draft for next time, throw it away, or stay. */
+export function CloseDraftDialog() {
+  const closing = useStore((s) => s.closing);
+  const session = useStore((s) => (s.closing ? s.sessions[s.closing.caseId] : undefined));
+  if (!closing || !session) return null;
+  const d = session.draft;
+  return (
+    <Modal title="This tab has an unfinished edit" onClose={cancelClosing} testid="close-draft-dialog" footer={(
+      <>
+        <button type="button" onClick={cancelClosing} disabled={closing.busy} data-testid="close-cancel">Cancel</button>
+        <button type="button" className="danger" onClick={() => void closeTab(closing.caseId, 'discard')} disabled={closing.busy} data-testid="close-discard">Discard Draft</button>
+        <button type="button" className="primary" data-autofocus onClick={() => void closeTab(closing.caseId, 'keep')} disabled={closing.busy} data-testid="close-keep">Keep Draft</button>
+      </>
+    )}>
+      <p style={{ marginTop: 0 }}><Name text={session.summary.alias} /> has an edit that is not applied yet{d ? <> (<strong>{d.mode === 'overwrite' ? 'replace' : d.mode}</strong> at column {d.target.col + 1})</> : null}.</p>
+      <p className="sub">Keep Draft saves it with the case, so it is waiting at the same place the next time you open the case. Discard Draft removes it. Nothing has been written to the sequence either way.</p>
+      {closing.error && <div className="card err" role="alert" data-testid="close-error"><div style={{ fontWeight: 600 }}>{closing.error.message}</div>{closing.error.action && <div className="sub">{closing.error.action}</div>}</div>}
     </Modal>
   );
 }

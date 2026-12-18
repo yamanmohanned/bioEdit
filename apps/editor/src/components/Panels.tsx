@@ -1,22 +1,54 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import {
-  addBookmark, gotoMark, loadHistory, loadProviders, OVERVIEW_KEYS, restoreRevision, runReview, runSearch, setPanel, store, updateSettings, useStore, refreshSide,
+  addBookmark, commitBulkAction, gotoMark, loadHistory, loadProviders, makeUnalignedCopy, OVERVIEW_KEYS, previewUnalignedCopy, patchSearch, previewBulkAction, previewGapColumns,
+  protectSelection, removeProtection, restoreRevision, runFind, runReview, searchIsCurrent, setAcknowledged, setPanel, stepMatch, store, toggleExcluded,
+  updateSettings, captureSelectionScope, useStore, refreshSide, setLayout,
 } from '../store';
-import type { OverviewKey, Session } from '../store';
+import type { OverviewKey, SearchScopeKind, SearchState, Session } from '../store';
 import { Modal, GotoDialog } from './Dialogs';
 import { BINDABLE, assign, effectiveBindings, eventBinding, refusal } from '../keymap';
 import { CaseRow } from './Shell';
 import { EffectLine, focusGrid } from './Inspector';
+import { Name } from './Name';
+import { Icon } from './Icons';
+import { displayName } from '../alias';
 
 function Side({ title, onClose, children, testid }: { title: string; onClose: () => void; children: React.ReactNode; testid: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const dockWidth = useStore((x) => x.dockWidth);
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>('[data-autofocus], button, input')?.focus();
   }, []);
+  const MIN = 280;
+  const maxWidth = () => Math.max(MIN, Math.floor(window.innerWidth * 0.6));
+  const width = dockWidth > 0 ? Math.max(MIN, Math.min(maxWidth(), dockWidth)) : undefined;
   return (
-    <div className="sidepanel" role="complementary" aria-label={title} data-testid={testid} ref={ref} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); focusGrid(); } }}>
-      <header><span>{title}</span><button type="button" className="quiet" onClick={() => { onClose(); focusGrid(); }} aria-label={`Close ${title}`}>✕</button></header>
+    <div
+      className="sidepanel" role="complementary" aria-label={title} data-testid={testid} ref={ref}
+      style={width ? { width } : undefined}
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); focusGrid(); } }}
+    >
+      <div
+        className="dock-resize" role="separator" aria-orientation="vertical" aria-label="Resize this panel" tabIndex={0}
+        aria-valuenow={width ?? Math.round(ref.current?.offsetWidth ?? 0)} aria-valuemin={MIN} aria-valuemax={maxWidth()}
+        data-testid="dock-resize"
+        onKeyDown={(e) => {
+          const cur = ref.current?.offsetWidth ?? MIN;
+          if (e.key === 'ArrowLeft') { e.preventDefault(); setLayout({ dockWidth: Math.min(maxWidth(), cur + 24) }); }
+          if (e.key === 'ArrowRight') { e.preventDefault(); setLayout({ dockWidth: Math.max(MIN, cur - 24) }); }
+        }}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          const startX = e.clientX;
+          const start = ref.current?.offsetWidth ?? MIN;
+          const move = (ev: PointerEvent) => setLayout({ dockWidth: Math.max(MIN, Math.min(maxWidth(), start + (startX - ev.clientX))) });
+          const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+          window.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', up);
+        }}
+      />
+      <header><span>{title}</span><button type="button" className="quiet" onClick={() => { onClose(); focusGrid(); }} aria-label={`Close ${title}`}><Icon name="close" size={14} /></button></header>
       <div className="content">{children}</div>
     </div>
   );
@@ -24,7 +56,7 @@ function Side({ title, onClose, children, testid }: { title: string; onClose: ()
 
 function when(iso: string): string {
   try {
-    return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    return new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
   } catch {
     return iso;
   }
@@ -55,7 +87,7 @@ export function HistoryPanel({ s }: { s: Session }) {
               <div className="sub">{when(e.createdAt)}{!e.onHeadPath ? ' · not on the current line (undone)' : ''}</div>
               {e.label && <div className="sub">Name: <strong>{e.label}</strong></div>}
               {e.decision && <div className="sub">Decision: {e.decision.decision}{e.decision.differsFromProposal ? ' (differs from the suggestion)' : ''}</div>}
-              {e.effects.slice(0, 2).map((x, i) => <div key={i} className="sub">{x.header}: {x.label}</div>)}
+              {e.effects.slice(0, 2).map((x, i) => <div key={i} className="sub">{displayName(x.header)}: {x.label}</div>)}
               <div className="row" style={{ marginTop: '.3rem' }}>
                 {!e.isHead && <button type="button" onClick={() => void restoreRevision(s.caseId, e.revision)} data-testid="restore">Restore as new revision</button>}
               </div>
@@ -71,38 +103,225 @@ export function HistoryPanel({ s }: { s: Session }) {
   );
 }
 
+const SCOPE_LABEL: Record<SearchScopeKind, string> = {
+  selection: 'Selection', record: 'Current record', records: 'Selected records', file: 'Entire current file',
+};
+
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+}
+
+/** Find, replace and delete in one place. Every query, hit list and preview belongs to this tab alone. */
 export function SearchPanel({ s }: { s: Session }) {
-  const q = useStore((x) => x.search);
-  const set = (p: Partial<typeof q>) => store.set({ search: { ...store.state.search, ...p } });
+  const st = s.search;
+  const id = s.caseId;
+  const set = (p: Partial<SearchState>) => patchSearch(id, p);
+  const exact = st.target === 'exact';
+  const current = searchIsCurrent(s);
+  const hits = exact ? (st.exact?.page.length ?? 0) : (st.ungapped?.hits.length ?? 0);
+  const total = exact ? (st.exact?.effectiveTotal ?? 0) : (st.ungapped?.hits.length ?? 0);
+  const b = st.bulk;
+  const needAck = b ? b.acknowledgments.filter((a) => !st.acknowledged.includes(a.code)).length : 0;
+  const [recordFilter, setRecordFilter] = useState('');
+  const records = useMemo(() => {
+    const f = recordFilter.trim().toLowerCase();
+    return s.summary.records.map((r, i) => ({ r, i })).filter(({ r, i }) => !f || r.header.toLowerCase().includes(f) || displayName(r.header).toLowerCase().includes(f) || String(i + 1) === f).slice(0, 120);
+  }, [s.summary.records, recordFilter]);
+  const selText = st.scopeSelection
+    ? `Record ${s.summary.records.findIndex((r) => r.id === st.scopeSelection!.recordId) + 1}, columns ${st.scopeSelection.start + 1}–${st.scopeSelection.end}`
+    : 'nothing chosen yet';
+  const go = () => { void (current && hits > 0 ? stepMatch(id, 1) : runFind(id)); };
+  // A command such as "Remove all-gap columns" opens this panel and brings its own section into view.
+  const wanted = useStore((x) => x.panelFocus);
+  useEffect(() => {
+    if (!wanted) return;
+    if (wanted === 'find') {
+      const q = document.getElementById('sq') as HTMLInputElement | null;
+      q?.focus();
+      q?.select();
+      store.set({ panelFocus: null });
+      return;
+    }
+    const el = document.getElementById(`sec-${wanted}`) ?? (wanted === 'replace' ? document.getElementById('rp') : null);
+    el?.scrollIntoView({ block: 'start' });
+    (wanted === 'replace' ? document.getElementById('rp') ?? document.getElementById('sq') : el?.parentElement?.querySelector<HTMLElement>('button:not(:disabled), input'))?.focus();
+    store.set({ panelFocus: null });
+  }, [wanted]);
   return (
-    <Side title="Search" onClose={() => setPanel(null)} testid="search-panel">
-      <form onSubmit={(e) => { e.preventDefault(); void runSearch(); }} className="stack">
+    <Side title="Find and replace" onClose={() => setPanel(null)} testid="search-panel">
+      <form onSubmit={(e) => { e.preventDefault(); go(); }} className="stack">
         <div className="field">
           <label htmlFor="sq">Find</label>
-          <input id="sq" data-autofocus type="search" value={q.query} onChange={(e) => set({ query: e.target.value })} data-testid="search-input" />
+          <input id="sq" data-autofocus type="search" value={st.query} onChange={(e) => set({ query: e.target.value })} data-testid="search-input" spellCheck={false} autoComplete="off" />
         </div>
+        <fieldset className="opts">
+          <legend>Look in</legend>
+          <label className="row"><input type="radio" name="tg" checked={st.target === 'exact'} onChange={() => set({ target: 'exact' })} /> Sequence, exact columns</label>
+          <label className="row"><input type="radio" name="tg" checked={st.target === 'ungapped'} onChange={() => set({ target: 'ungapped' })} /> Sequence, ignoring gaps (navigation only)</label>
+          <label className="row"><input type="radio" name="tg" checked={st.target === 'names'} onChange={() => set({ target: 'names' })} /> Record names</label>
+        </fieldset>
+        <label className="row"><input type="checkbox" checked={st.caseSensitive} onChange={(e) => set({ caseSensitive: e.target.checked })} /> Match case</label>
+        {exact && (
+          <div className="field">
+            <label htmlFor="scope">Where</label>
+            <select id="scope" value={st.scope} onChange={(e) => { const v = e.target.value as SearchScopeKind; set({ scope: v }); if (v === 'selection') captureSelectionScope(id); }} data-testid="search-scope">
+              {(Object.keys(SCOPE_LABEL) as SearchScopeKind[]).map((k) => <option key={k} value={k}>{SCOPE_LABEL[k]}</option>)}
+            </select>
+            {st.scope === 'selection' && (
+              <div className="sub">Range: {selText}. <button type="button" className="quiet" onClick={() => captureSelectionScope(id)} disabled={!s.sel}>Use the current selection</button></div>
+            )}
+            {st.scope === 'record' && <div className="sub">Record: {s.sel ? `${s.summary.records.findIndex((r) => r.id === s.sel!.recordId) + 1}` : '1'} (the record that has the cursor)</div>}
+            {st.scope === 'records' && (
+              <div className="reclist" data-testid="record-picker">
+                <input type="search" placeholder="Filter by name or number" value={recordFilter} onChange={(e) => setRecordFilter(e.target.value)} aria-label="Filter records" />
+                <div className="sub">{plural(st.scopeRecords.length, 'record')} chosen</div>
+                <ul>
+                  {records.map(({ r, i }) => (
+                    <li key={r.id}><label className="row"><input type="checkbox" checked={st.scopeRecords.includes(r.id)} onChange={(e) => set({ scopeRecords: e.target.checked ? [...st.scopeRecords, r.id] : st.scopeRecords.filter((x) => x !== r.id) })} /> <span className="sub">{i + 1}</span> <Name text={r.header} /></label></li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
         <div className="row">
-          <label className="row"><input type="radio" name="sc" checked={q.scope === 'symbols'} onChange={() => set({ scope: 'symbols' })} /> Sequence</label>
-          <label className="row"><input type="radio" name="sc" checked={q.scope === 'headers'} onChange={() => set({ scope: 'headers' })} /> Names</label>
-          <label className="row"><input type="checkbox" checked={q.caseSensitive} onChange={(e) => set({ caseSensitive: e.target.checked })} /> Match case</label>
+          <button type="submit" className="primary" disabled={!st.query || st.busy} data-testid="search-run">{current && hits > 0 ? 'Next match' : 'Find'}</button>
+          <button type="button" onClick={() => void stepMatch(id, -1)} disabled={!current || hits === 0}>Previous</button>
+          <button type="button" onClick={() => void runFind(id)} disabled={!st.query || st.busy}>Find all</button>
         </div>
-        <button type="submit" className="primary" disabled={!q.query || q.busy}>Search</button>
       </form>
-      {q.result && (
+      {st.error && <div className="note error" role="alert" data-testid="search-error">{st.error.message}{st.error.action ? ` ${st.error.action}` : ''}</div>}
+      {st.busy && <div className="sub" role="status">Working…</div>}
+      {(st.exact || st.ungapped) && (
         <div style={{ marginTop: '.6rem' }} data-testid="search-results">
-          <div className="sub">{q.result.hits.length}{q.result.truncated ? '+' : ''} {q.result.hits.length === 1 ? 'match' : 'matches'}. Matches that cross a gap are marked.</div>
-          <ul className="cmdlist">
-            {q.result.hits.slice(0, 200).map((h, i) => (
-              <li key={i}>
-                <button type="button" onClick={() => { gotoMark(s.caseId, { recordId: h.recordId, col: h.columns ? h.columns.start : 0 }); }} data-testid="search-hit">
-                  <span><span className="sub">Record {s.summary.records.findIndex((r) => r.id === h.recordId) + 1} · </span><bdi dir="auto">{h.header}</bdi></span>
-                  <span className="sub">{h.columns ? `columns ${h.columns.start + 1}–${h.columns.end} · ` : ''}{h.sequencePosition}{h.spansGap ? ' · spans a gap' : ''}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          {!current && <div className="note" role="status" data-testid="search-stale">These results are from an earlier revision. <button type="button" onClick={() => void runFind(id)}>Search again</button></div>}
+          {exact && st.exact ? (
+            <div className="sub" data-testid="search-count">
+              {plural(st.exact.effectiveTotal, 'match', 'matches')} in {plural(st.exact.records.length, 'record')}
+              {st.exact.rawTotal !== st.exact.effectiveTotal ? ` · ${plural(st.exact.rawTotal, 'overlapping position')}; edits use the leftmost ${plural(st.exact.effectiveTotal, 'match', 'matches')}` : ''}
+              {st.exact.hasMore ? ` · showing the first ${st.exact.page.length}` : ''}
+            </div>
+          ) : (
+            <div className="sub" data-testid="search-count">{plural(st.ungapped?.hits.length ?? 0, 'match', 'matches')}{st.ungapped?.truncated ? ' (list capped)' : ''}. Matches that cross a gap are marked.</div>
+          )}
+          {exact && st.exact && st.exact.page.length > 0 && (
+            <ul className="cmdlist matches" data-testid="match-list">
+              {st.exact.page.slice(0, 300).map((mt, i) => {
+                const key = `${mt.recordId}:${mt.start}`;
+                const off = st.excluded.includes(key);
+                return (
+                  <li key={key} className={i === st.current ? 'cur' : ''}>
+                    <label className="inc"><input type="checkbox" checked={!off} onChange={() => toggleExcluded(id, mt.recordId, mt.start)} aria-label={`Include match ${i + 1}`} /></label>
+                    <button type="button" onClick={() => { patchSearch(id, { current: i }, true); gotoMark(id, { recordId: mt.recordId, col: mt.start }); }} data-testid="search-hit">
+                      <span><span className="sub">Record {mt.recordIndex + 1} · </span><Name text={s.summary.records[mt.recordIndex]?.header ?? ''} /></span>
+                      <span className="sub">columns {mt.start + 1}–{mt.start + (st.exact?.length ?? 1)}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {!exact && st.ungapped && (
+            <ul className="cmdlist">
+              {st.ungapped.hits.slice(0, 200).map((h, i) => (
+                <li key={i} className={i === st.current ? 'cur' : ''}>
+                  <button type="button" onClick={() => { patchSearch(id, { current: i }, true); gotoMark(id, { recordId: h.recordId, col: h.columns ? h.columns.start : 0 }); }} data-testid="search-hit">
+                    <span><span className="sub">Record {s.summary.records.findIndex((r) => r.id === h.recordId) + 1} · </span><Name text={h.header} /></span>
+                    <span className="sub">{h.columns ? `columns ${h.columns.start + 1}–${h.columns.end} · ` : ''}{h.sequencePosition}{h.spansGap ? ' · spans a gap' : ''}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {total === 0 && current && <div className="sub" data-testid="search-none">No matches.</div>}
         </div>
       )}
+      {exact && (
+        <section className="act" aria-label="Replace or delete matches" data-testid="bulk-section">
+          <h3 id="sec-replace" tabIndex={-1}>Change matches</h3>
+          <div className="row">
+            <label className="row"><input type="radio" name="act" checked={st.action === 'replace'} onChange={() => set({ action: 'replace' })} /> Replace with</label>
+            <label className="row"><input type="radio" name="act" checked={st.action === 'delete'} onChange={() => set({ action: 'delete' })} /> Delete</label>
+          </div>
+          {st.action === 'replace' && (
+            <div className="field">
+              <label htmlFor="rp">Replacement (required; blank is not a deletion)</label>
+              <input id="rp" type="text" value={st.replacement} onChange={(e) => set({ replacement: e.target.value })} spellCheck={false} autoComplete="off" data-testid="replace-input" />
+            </div>
+          )}
+          <div className="row">
+            <button type="button" onClick={() => void previewBulkAction(id, 'all')} disabled={!st.query || st.busy} data-testid="bulk-preview">Preview all</button>
+            <button type="button" onClick={() => void previewBulkAction(id, 'current')} disabled={!st.exact || st.exact.page.length === 0 || st.busy} data-testid="bulk-preview-one">Preview this match</button>
+          </div>
+          {b && (
+            <div className="bulk" data-testid="bulk-preview-card" role="region" aria-label="Preview of the change">
+              <strong>{b.actionLabel}</strong>
+              {b.counts && (
+                <div className="sub">
+                  {plural(b.counts.eligible, 'eligible match', 'eligible matches')}
+                  {b.counts.excluded > 0 ? ` · ${b.counts.excluded} left out` : ''}
+                  {b.counts.unchanged > 0 ? ` · ${b.counts.unchanged} already equal` : ''}
+                  {b.counts.caution > 0 ? ` · ${b.counts.caution} in caution ranges` : ''}
+                  {b.counts.blocked > 0 ? ` · ${b.counts.blocked} blocked` : ''}
+                  {b.counts.lengthDelta === 0 ? ' · sequence length stays the same' : ` · sequence length ${b.counts.lengthDelta > 0 ? 'grows' : 'shrinks'} by ${Math.abs(b.counts.lengthDelta)}`}
+                </div>
+              )}
+              {b.gapReport && (
+                <div className="sub" data-testid="gap-report">
+                  {plural(b.gapReport.eligibleColumns, 'column')} to remove ({plural(b.gapReport.eligibleCells, 'gap cell')}); {plural(b.gapReport.mixedColumns, 'column')} stay because some record has a symbol there
+                  {b.gapReport.remainingGapCells > 0 ? ` (${plural(b.gapReport.remainingGapCells, 'gap cell')} remain)` : ''}.
+                </div>
+              )}
+              {b.blockedReason && <div className="note error" role="alert">{b.blockedReason}</div>}
+              {b.warnings.map((w, i) => <div key={i} className="sub">{w}</div>)}
+              {b.acknowledgments.map((a) => (
+                <label key={a.code} className="row ack"><input type="checkbox" checked={st.acknowledged.includes(a.code)} onChange={(e) => setAcknowledged(id, a.code, e.target.checked)} data-testid={`ack-${a.code}`} /> <span>{a.message}</span></label>
+              ))}
+              <div className="row">
+                <button type="button" className="primary" disabled={!b.canApply || needAck > 0 || st.busy} onClick={() => void commitBulkAction(id)} data-testid="bulk-confirm">{b.actionLabel}</button>
+                <button type="button" onClick={() => patchSearch(id, { bulk: null, acknowledged: [] }, true)}>Cancel</button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
+      <section className="act" aria-label="Gaps and protection">
+        <h3 id="sec-gaps" tabIndex={-1}>Gaps</h3>
+        <div className="row">
+          <button type="button" disabled={!s.summary.aligned} title={s.summary.aligned ? '' : 'This case has no gaps'} onClick={() => { patchSearch(id, { target: 'exact', query: '-', caseSensitive: true }); void runFind(id); }} data-testid="select-gaps">Find all gaps</button>
+          <button type="button" disabled={!s.summary.aligned} onClick={() => void previewGapColumns(id)} data-testid="remove-gap-columns">Remove all-gap columns…</button>
+          <button type="button" disabled={!s.summary.aligned} onClick={() => void previewUnalignedCopy(id)} data-testid="unaligned-copy">Preview an unaligned copy…</button>
+        </div>
+        {st.copy && (
+          <div className="card preview stack" data-testid="copy-preview" role="region" aria-label="Unaligned copy preview">
+            <div style={{ fontWeight: 600 }}>{st.copy.gapCellsRemoved.toLocaleString('en-US')} gap {st.copy.gapCellsRemoved === 1 ? 'cell' : 'cells'} would be removed from {st.copy.records.toLocaleString('en-US')} {st.copy.records === 1 ? 'record' : 'records'}</div>
+            <div className="sub">The copy is a new case in its own tab, linked to this one. Names and order stay the same. This case is not changed.</div>
+            <div className="sub">{st.copy.runs.toLocaleString('en-US')} gap runs are recorded in the copy as deletion marks.</div>
+            <div className="row">
+              <button type="button" className="primary" onClick={() => void makeUnalignedCopy(id)} data-testid="copy-confirm">Create the copy</button>
+              <button type="button" onClick={() => patchSearch(id, { copy: null }, true)} data-testid="copy-cancel">Cancel</button>
+            </div>
+          </div>
+        )}
+        <div className="sub">Removing gaps from sequences is only done in a separate unaligned copy, which opens in its own tab. This case is not changed.</div>
+        <h3 id="sec-protect" tabIndex={-1}>Protection</h3>
+        <div className="row">
+          <button type="button" disabled={!s.sel} onClick={() => void protectSelection(id, 'lock')} data-testid="protect-lock">Lock selection</button>
+          <button type="button" disabled={!s.sel} onClick={() => void protectSelection(id, 'caution')} data-testid="protect-caution">Mark as caution</button>
+        </div>
+        <ul className="cmdlist" data-testid="protection-list">
+          {s.protections.map((p) => (
+            <li key={p.protectionId}>
+              <button type="button" onClick={() => gotoMark(id, { recordId: p.recordId, col: p.start })}>
+                <span>{p.level === 'lock' ? 'Locked' : 'Caution'} · Record {s.summary.records.findIndex((r) => r.id === p.recordId) + 1}</span>
+                <span className="sub">columns {p.start + 1}–{p.end}{p.status !== 'ok' ? ` · ${p.status === 'collapsed' ? 'text removed' : 'needs a new place'}` : ''}</span>
+              </button>
+              <button type="button" className="quiet" onClick={() => void removeProtection(id, p.protectionId)}>Remove</button>
+            </li>
+          ))}
+          {s.protections.length === 0 && <li className="sub">No protected ranges.</li>}
+        </ul>
+      </section>
     </Side>
   );
 }
@@ -120,7 +339,7 @@ export function BookmarksPanel({ s }: { s: Session }) {
         {s.bookmarks.map((b) => (
           <li key={b.bookmarkId}>
             <button type="button" disabled={b.column === null} onClick={() => b.column !== null && gotoMark(s.caseId, { recordId: b.recordId, col: b.column })}>
-              <span><bdi dir="auto">{b.note || 'Bookmark'}</bdi> · <bdi dir="auto">{b.header}</bdi></span>
+              <span><Name text={b.note || 'Bookmark'} /> · <Name text={b.header} /></span>
               <span className="sub">{b.status === 'unresolved' ? 'needs a new place' : b.status === 'content-changed' ? 'symbol changed' : `column ${(b.column ?? 0) + 1}`}</span>
             </button>
             <div className="row" style={{ padding: '0 .5rem' }}>
@@ -161,7 +380,7 @@ export function ReviewPanel({ s }: { s: Session }) {
             {items.map((r) => (
               <li key={r.reviewId} className={r.status === 'reversed' ? 'off' : ''} data-status={r.status}>
                 <button type="button" className="quiet" style={{ width: '100%', textAlign: 'left' }} disabled={!r.alignment} onClick={() => r.alignment && gotoMark(s.caseId, { recordId: r.recordId, col: r.alignment.start })}>
-                  <strong>{STATUS_TEXT[r.status] ?? r.status}</strong>{r.stale ? ' · outdated' : ''} · <bdi dir="auto">{r.header}</bdi>
+                  <strong>{STATUS_TEXT[r.status] ?? r.status}</strong>{r.stale ? ' · outdated' : ''} · <Name text={r.header} />
                   <div>{r.title}</div>
                   <div className="sub">{r.providerKind === 'test-fixture' ? 'Test fixture' : 'Local check'}{r.decision ? ` · decision: ${r.decision.decision}${r.decision.differsFromProposal ? ' (differs from the suggestion)' : ''}` : ''}</div>
                 </button>
@@ -176,7 +395,7 @@ export function ReviewPanel({ s }: { s: Session }) {
           {s.compare.records.flatMap((r) => r.edits.map((e, i) => (
             <li key={`${r.recordId}-${i}`}>
               <button type="button" className="quiet" style={{ width: '100%', textAlign: 'left' }} onClick={() => gotoMark(s.caseId, { recordId: r.recordId, col: e.workingColumns.start })}>
-                <strong>{e.type}</strong> · <bdi dir="auto">{r.header}</bdi>
+                <strong>{e.type}</strong> · <Name text={r.header} />
                 <div className="diff"><span className="k">original</span><span className={e.before ? 'del' : 'sub'}>{e.before || '(nothing)'}</span><span className="k">now</span><span className={e.after ? 'ins' : 'sub'}>{e.after || '(nothing)'}</span></div>
               </button>
             </li>
@@ -234,7 +453,7 @@ export function TextView({ s }: { s: Session }) {
     void api<{ rows: string[] }>('case.window', { caseId: s.caseId, revision: s.summary.revision, rowStart: Math.max(0, row - 3), rowEnd: Math.min(s.summary.records.length, row + 4), colStart: c0, colEnd: c1 })
       .then((w) => {
         const base = Math.max(0, row - 3);
-        setText(w.rows.map((r, i) => `${(s.summary.records[base + i]?.header ?? '').slice(0, 24).padEnd(24)} ${r}`).join('\n'));
+        setText(w.rows.map((r, i) => `${displayName(s.summary.records[base + i]?.header ?? '').slice(0, 24).padEnd(24)} ${r}`).join('\n'));
       });
     if (sel && row >= 0) {
       void api<{ rows: string[] }>('case.window', { caseId: s.caseId, revision: s.summary.revision, rowStart: row, rowEnd: row + 1, colStart: sel.col, colEnd: Math.min(sel.colEnd + 1, sel.col + SELECTION_LIMIT, s.summary.width) })
@@ -246,7 +465,7 @@ export function TextView({ s }: { s: Session }) {
     <Side title="Plain text around the selection" onClose={() => setPanel(null)} testid="text-panel">
       <p className="sub">The same symbols as plain text, for reading with a screen reader or copying.</p>
       <h3 className="sub" style={{ margin: '.2rem 0' }}>
-        {sel ? `Selection: ${s.summary.records.find((r) => r.id === sel.recordId)?.header ?? ''}, alignment columns ${sel.col + 1} to ${sel.colEnd + 1} (${span} ${span === 1 ? 'column' : 'columns'})${span > SELECTION_LIMIT ? `, first ${SELECTION_LIMIT} shown` : ''}` : 'Nothing is selected.'}
+        {sel ? `Selection: ${displayName(s.summary.records.find((r) => r.id === sel.recordId)?.header ?? '')}, alignment columns ${sel.col + 1} to ${sel.colEnd + 1} (${span} ${span === 1 ? 'column' : 'columns'})${span > SELECTION_LIMIT ? `, first ${SELECTION_LIMIT} shown` : ''}` : 'Nothing is selected.'}
       </h3>
       <pre className="mono" tabIndex={0} aria-label="Selected symbols" data-testid="selection-text" style={{ overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{picked}</pre>
       <h3 className="sub" style={{ margin: '.6rem 0 .2rem' }}>Around the selection</h3>
@@ -288,7 +507,11 @@ export function HelpPanel() {
     ['Enter (in the editor)', 'Review the change, then confirm it'],
     ['Esc', 'Cancel the draft and return to the grid'],
     ['Tab / Shift + Tab', 'Move between controls; the keyboard is never trapped'],
-    ['Ctrl + Tab', 'Next tab'],
+    ['Ctrl + Tab / Ctrl + Shift + Tab', 'Next / previous tab'],
+    ['Ctrl + W', 'Close the tab (asks first when an edit is unfinished)'],
+    ['Ctrl + Shift + PageUp / PageDown', 'Move the focused tab left / right'],
+    ['Alt + Up / Down', 'Previous / next deletion mark'],
+    ['F3 / Shift + F3', 'Next / previous match'],
   ];
   return (
     <Side title="Keyboard" onClose={() => setPanel(null)} testid="help-panel">
@@ -352,7 +575,7 @@ export function Switcher({ onClose, onOpen }: { onClose: () => void; onOpen: (ca
   const cases = useStore((x) => x.cases);
   const privacy = useStore((x) => x.settings.privacy);
   const [q, setQ] = useState('');
-  const list = cases.filter((c) => c.alias.toLowerCase().includes(q.toLowerCase()));
+  const list = cases.filter((c) => (c.alias.toLowerCase().includes(q.toLowerCase()) || displayName(c.alias).toLowerCase().includes(q.toLowerCase())));
   return (
     <Modal title="Cases" onClose={onClose} testid="switcher">
       <input data-autofocus type="search" style={{ width: '100%' }} aria-label="Find a case" value={q} onChange={(e) => setQ(e.target.value)} />

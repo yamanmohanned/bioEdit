@@ -13,7 +13,13 @@ export type DomainErrorCode =
   | 'INVARIANT'
   | 'UNSUPPORTED'
   | 'TOO_LARGE'
-  | 'HISTORY';
+  | 'HISTORY'
+  | 'BLANK_QUERY'
+  | 'BLANK_REPLACEMENT'
+  | 'LENGTH_POLICY'
+  | 'PROTECTED'
+  | 'EMPTY_RECORD'
+  | 'ACK_REQUIRED';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

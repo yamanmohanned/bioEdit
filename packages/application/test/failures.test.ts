@@ -2,13 +2,14 @@
  * F01-F05: format failures, atomic export, cancellation and interruption, second writers, independent round trips.
  * Expected outputs are written out here by hand; the product's reader and writer never certify each other.
  */
-import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CaseSummary, CommitResult, ExportResult, ImportPreview, PreviewResult } from '@seqstudio/contracts';
 import { parseFasta } from '@seqstudio/adapters';
 import type { WriteOps } from '@seqstudio/adapters';
 import { importText, startHarness, writeFixture, type Harness } from './harness.js';
+import { arabicWord } from '@seqstudio/test-support';
 
 let h: Harness | undefined;
 afterEach(async () => { await h?.close(); h = undefined; });
@@ -82,7 +83,7 @@ describe('F02 export is atomic, verified and refuses to overwrite or alias the o
   it('writes a verified temporary file in the destination directory, then the file; never replaces without confirmation', async () => {
     h = await startHarness();
     const { caseId } = await importText(h, 'in.fasta', '>a\nACGU\n>b\nACGU\n', { aligned: true, alphabet: 'rna' });
-    const dir = join(h.work, 'out dir ✓ مجلد');
+    const dir = join(h.work, `out dir ✓ ${arabicWord(2)}`);
     mkdirSync(dir, { recursive: true });
     const dest = join(dir, 'result.fasta');
     const r = await h.ok<ExportResult>('export.run', { caseId, requestId: 'f02-a', grantId: h.saveGrant(dest), kind: 'aligned-fasta' });
@@ -180,6 +181,32 @@ describe('F03 cancellation, unwritable destinations, a full disk, interruption a
     const { r, dest } = await exportWith({ readBack: () => Buffer.from('corrupted') });
     expect(r.ok).toBe(false);
     expect(existsSync(dest)).toBe(false);
+  });
+
+  it('a file cut short after the swap is detected, named as truncation, and the old destination comes back', async () => {
+    const { r, dest, dir } = await exportWith({ replace: (t, d) => { renameSync(t, d); truncateSync(d, 3); } }, 'prior contents\n');
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r)).toMatch(/cut short: 3 of \d+ bytes/);
+    expect(JSON.stringify(r)).toMatch(/previous file was put back/);
+    expect(readFileSync(dest, 'utf8')).toBe('prior contents\n');
+    expect(readdirSync(dir)).toEqual(['out.fasta']); // no temporary or rollback file is left
+  });
+
+  it('a short temporary file is reported as truncation and nothing reaches the destination', async () => {
+    const { r, dest, dir } = await exportWith({ readBack: (p) => readFileSync(p).subarray(0, 2) }, 'prior contents\n');
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r)).toMatch(/cut short: 2 of \d+ bytes/);
+    expect(readFileSync(dest, 'utf8')).toBe('prior contents\n');
+    expect(readdirSync(dir)).toEqual(['out.fasta']);
+  });
+
+  it('a new file that reads back short is removed instead of being left as a damaged export', async () => {
+    let reads = 0;
+    const { r, dest, dir } = await exportWith({ readBack: (p) => (++reads === 1 ? readFileSync(p) : readFileSync(p).subarray(0, 1)) });
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r)).toMatch(/cut short: 1 of \d+ bytes/);
+    expect(existsSync(dest)).toBe(false);
+    expect(readdirSync(dir)).toEqual([]);
   });
 
   it('a destination that changed while exporting is not replaced', async () => {

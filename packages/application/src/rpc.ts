@@ -1,11 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { channels, isChannel, CONTRACT_VERSION, type AppInfo, type ChannelName, type Result } from '@seqstudio/contracts';
+import { BulkService } from './bulk.service.js';
 import { CaseManager } from './case-manager.service.js';
 import { EditService } from './edit.service.js';
 import { toAppError } from './errors.js';
 import { ExportService } from './export.service.js';
 import { GrantService } from './grants.service.js';
 import { ImportService } from './import.service.js';
+import { MarksService } from './marks.service.js';
 import { ReviewService } from './review.service.js';
 import { BUILD, type BuildInfo } from './tokens.js';
 import { ViewService } from './view.service.js';
@@ -28,6 +30,8 @@ export class StudioFacade {
     @Inject(EditService) private readonly edits: EditService,
     @Inject(ExportService) private readonly exports: ExportService,
     @Inject(ReviewService) private readonly reviews: ReviewService,
+    @Inject(BulkService) private readonly bulk: BulkService,
+    @Inject(MarksService) private readonly marks: MarksService,
     @Inject(BUILD) private readonly build: BuildInfo,
   ) {
     const h = <C extends ChannelName>(fn: (r: ReqOf<C>) => unknown) => fn as unknown as Handler;
@@ -60,6 +64,17 @@ export class StudioFacade {
       'history.compare': h<'history.compare'>((r) => this.edits.compare(r.caseId, r.revision, r.against)),
       'view.save': h<'view.save'>((r) => this.views.saveView(r.caseId, r.view)),
       'search.run': h<'search.run'>((r) => this.views.search(r.caseId, r.revision, r.query, r.scope, r.caseSensitive)),
+      'match.find': h<'match.find'>((r) => this.bulk.find(r)),
+      'bulk.preview': h<'bulk.preview'>((r) => this.bulk.preview(r)),
+      'gaps.preview': h<'gaps.preview'>((r) => this.bulk.previewGaps(r)),
+      'bulk.commit': h<'bulk.commit'>((r) => this.bulk.commit(r)),
+      'copy.preview': h<'copy.preview'>((r) => this.marks.previewCopy(r.caseId, r.revision, r.scope)),
+      'copy.removeGaps': h<'copy.removeGaps'>((r) => this.marks.removeGapsInCopy(r)),
+      'protect.list': h<'protect.list'>((r) => this.bulk.listProtections(r.caseId, r.revision)),
+      'protect.add': h<'protect.add'>((r) => this.bulk.addProtection(r)),
+      'protect.remove': h<'protect.remove'>((r) => this.bulk.removeProtection(r.caseId, r.protectionId)),
+      'marks.window': h<'marks.window'>((r) => this.marks.window(r)),
+      'marks.step': h<'marks.step'>((r) => this.marks.step(r)),
       'reference.differences': h<'reference.differences'>((r) => this.views.referenceDifferences(r.caseId, r.revision, r.referenceId)),
       'bookmarks.list': h<'bookmarks.list'>((r) => this.views.bookmarks(r.caseId)),
       'bookmarks.add': h<'bookmarks.add'>((r) => this.views.addBookmark(r.caseId, r.revision, r.recordId, r.column, r.note)),

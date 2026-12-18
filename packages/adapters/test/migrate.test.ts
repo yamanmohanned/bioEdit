@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Db, migrate, schemaVersion, type Migration } from '../src/sqlite.js';
+import { arabicWord } from '@seqstudio/test-support';
 
 const V1: Migration = { version: 1, sql: 'CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE note(id INTEGER PRIMARY KEY, body TEXT NOT NULL);' };
 const V2: Migration = { version: 2, sql: "ALTER TABLE note ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0; UPDATE note SET body = body || ' (v2)';" };
@@ -37,17 +38,17 @@ describe('migrate', () => {
     const s = scratch();
     const db = s.open();
     migrate(db, [V1], s.backups);
-    db.run('INSERT INTO note(body) VALUES (?), (?)', 'alpha', 'عينة');
+    db.run('INSERT INTO note(body) VALUES (?), (?)', 'alpha', arabicWord(0));
     expect(migrate(db, [V1, V2], s.backups)).toEqual({ from: 1, to: 2 });
     expect(db.all<{ body: string; pinned: number }>('SELECT body, pinned FROM note ORDER BY id')).toEqual([
-      { body: 'alpha (v2)', pinned: 0 }, { body: 'عينة (v2)', pinned: 0 },
+      { body: 'alpha (v2)', pinned: 0 }, { body: `${arabicWord(0)} (v2)`, pinned: 0 },
     ]);
     const copies = readdirSync(s.backups);
     expect(copies).toHaveLength(1);
     expect(copies[0]).toMatch(/^pre-upgrade-v1-to-v2-\d+\.db$/);
     const copy = s.open(join('backups', copies[0]!));
     expect(schemaVersion(copy)).toBe(1);
-    expect(copy.all<{ body: string }>('SELECT body FROM note ORDER BY id').map((r) => r.body)).toEqual(['alpha', 'عينة']);
+    expect(copy.all<{ body: string }>('SELECT body FROM note ORDER BY id').map((r) => r.body)).toEqual(['alpha', arabicWord(0)]);
     expect(copy.integrity()).toBe('ok');
   });
 

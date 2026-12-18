@@ -4,7 +4,7 @@ import { basename, join } from 'node:path';
 import {
   CaseStore, Db, ExportError, SourceStore, parseFasta, serializeFasta, sha256, writeAtomic, type WriteOps,
 } from '@seqstudio/adapters';
-import { History, ungap, type CaseState } from '@seqstudio/domain';
+import { History, applyPatches, buildRowIndex, eventsOfNode, ungap, type CaseState, type ChangeEvent } from '@seqstudio/domain';
 import type { BackupResult, ExportCheck, ExportResult } from '@seqstudio/contracts';
 import { CaseManager, contentDigest } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
@@ -55,7 +55,7 @@ export class ExportService {
       state = this.cases.stateOf(oc, revision);
       data = serializeFasta(state.records, { wrap: 0 });
     } else {
-      data = this.report(oc, args.includeSymbols ?? false, args.includeHeaders ?? false);
+      data = this.report(oc, revision, args.includeSymbols ?? false, args.includeHeaders ?? false);
     }
     const w = writeAtomic(dest, data, writeOpts);
     const written = readFileSync(dest);
@@ -104,32 +104,88 @@ export class ExportService {
     return result;
   }
 
-  /** Local change report: one row per committed change on the head path. Raw symbols and names are opt-in. */
-  private report(oc: ReturnType<CaseManager['load']>, includeSymbols: boolean, includeHeaders: boolean): Buffer {
-    const lines = ['revision\ttime\tkind\tauthor\trecord\talignment_start\talignment_end\tsequence_start\tsequence_end\told\tnew\tdecision\treason\tsummary'];
-    const state = oc.history.state;
+  /**
+   * Local change report for one revision: one row per committed change on the path to it, read from the operations that were
+   * recorded. Every field is built from counts and safe labels; raw symbols, record names and free text appear only when the
+   * matching option is on. A zero-width change (an insertion) has blank interval columns and says which boundary it sits on.
+   */
+  private report(oc: ReturnType<CaseManager['load']>, revision: string, includeSymbols: boolean, includeHeaders: boolean): Buffer {
+    const lines = [[
+      'revision', 'time', 'kind', 'author', 'record', 'alignment_start', 'alignment_end', 'sequence_start', 'sequence_end', 'old', 'new',
+      'decision', 'reason', 'summary', 'insert_before_column', 'symbols_before_change', 'symbols_removed', 'symbols_added', 'gaps_removed', 'gaps_added',
+    ].join('\t')];
+    const at = this.cases.stateOf(oc, revision);
+    const full = includeSymbols && includeHeaders;
     const decisions = new Map(
       oc.store.db
         .all<{ resulting_revision: string; decision: string; reason: string | null }>('SELECT resulting_revision,decision,reason FROM decision WHERE resulting_revision IS NOT NULL')
         .map((d) => [d.resulting_revision, d] as const),
     );
-    for (const n of oc.history.chain(oc.history.head)) {
+    const alias = (id: string) => {
+      const i = at.records.findIndex((r) => r.id === id);
+      return includeHeaders ? tsv(this.cases.headerOf(oc, at, id)) : i >= 0 ? `Record ${i + 1}` : 'Record';
+    };
+    const count = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+    const show = (text: string) => {
+      if (includeSymbols) return tsv(text.slice(0, 500));
+      const syms = ungap(text).length;
+      const gaps = text.length - syms;
+      return [syms > 0 || gaps === 0 ? count(syms, 'symbol') : '', gaps > 0 ? count(gaps, 'gap') : ''].filter(Boolean).join(', ');
+    };
+    const label: Record<string, string> = {
+      overwrite: 'Overwrite', insertSymbols: 'Insert symbols', deleteSymbols: 'Delete symbols', insertGaps: 'Insert gaps', slide: 'Slide',
+      removeGapColumns: 'Remove gap columns', renameRecord: 'Rename record', moveRecord: 'Move record', bulkDelete: 'Delete matches',
+      bulkReplace: 'Replace matches', removeAllGapColumns: 'Remove all-gap columns', restore: 'Restore revision', review: 'Review decision',
+    };
+    let before = oc.rootState;
+    const chain = oc.history.chain(revision);
+    for (const n of chain) {
       if (n.parent === null) continue;
+      const parentState = before;
+      before = applyPatches(parentState, n.patches);
       const num = oc.store.numberOf(n.id);
       const d = decisions.get(n.id);
-      const alias = (id: string) => {
-        const i = state.records.findIndex((r) => r.id === id);
-        return includeHeaders ? tsv(this.cases.headerOf(oc, state, id)) : `Record ${i + 1}`;
+      const events = eventsOfNode(n);
+      const common = (e: ChangeEvent | null) => {
+        const safe = `${label[n.kind] ?? 'Change'}${e ? `: ${[
+          e.removedSymbols > 0 ? `${count(e.removedSymbols, 'symbol')} removed` : '',
+          e.insertedSymbols > 0 ? `${count(e.insertedSymbols, 'symbol')} added` : '',
+          e.removedGaps > 0 ? `${count(e.removedGaps, 'gap')} removed` : '',
+          e.insertedGaps > 0 ? `${count(e.insertedGaps, 'gap')} added` : '',
+        ].filter(Boolean).join(', ')}` : ''}`;
+        return [d?.decision ?? '', full ? tsv(d?.reason ?? n.reason ?? '') : (d?.reason ?? n.reason) ? '(omitted)' : '', full ? tsv(n.summary) : safe];
       };
-      const show = (s: string) => (includeSymbols ? tsv(s.slice(0, 500)) : `${ungap(s).length} symbol${ungap(s).length === 1 ? '' : 's'}`);
-      const effects = n.effects.length > 0 ? n.effects : [null];
-      for (const e of effects) {
-        lines.push([
-          num, n.createdAt, n.kind, n.author, e ? alias(e.recordId) : '', e ? e.alignment.start + 1 : '', e ? e.alignment.end : '',
-          e ? e.sequenceBefore.start + 1 : '', e ? e.sequenceBefore.end : '', e ? show(e.before) : '', e ? show(e.after) : '',
-          d?.decision ?? '', tsv(d?.reason ?? n.reason ?? ''), includeSymbols && includeHeaders ? tsv(n.summary) : tsv(n.summary.replace(/[A-Za-z0-9_.|:-]+ sequence position/, 'record sequence position')),
-        ].join('\t'));
+      if (events.length > 0) {
+        const rows = new Map<string, ReturnType<typeof buildRowIndex>>();
+        for (const e of events) {
+          const rec = parentState.records.find((r) => r.id === e.recordId);
+          let idx = rows.get(e.recordId);
+          if (!idx && rec) rows.set(e.recordId, (idx = buildRowIndex(rec.row)));
+          const seqBefore = idx ? (idx.before[Math.min(e.removed.start, idx.width)] as number) : 0;
+          const seqEnd = seqBefore + e.removedSymbols;
+          const emptyInterval = e.removed.end === e.removed.start;
+          lines.push([
+            num, n.createdAt, n.kind, n.author, alias(e.recordId),
+            emptyInterval ? '' : e.removed.start + 1, emptyInterval ? '' : e.removed.end,
+            e.removedSymbols > 0 ? seqBefore + 1 : '', e.removedSymbols > 0 ? seqEnd : '',
+            show(e.removedText), show(e.insertedText), ...common(e),
+            emptyInterval ? e.removed.start + 1 : '', seqBefore, e.removedSymbols, e.insertedSymbols, e.removedGaps, e.insertedGaps,
+          ].join('\t'));
+        }
+        continue;
       }
+      const headerPatches = n.patches.filter((p) => p.t === 'header');
+      if (headerPatches.length > 0) {
+        for (const p of headerPatches) {
+          if (p.t !== 'header') continue;
+          lines.push([
+            num, n.createdAt, n.kind, n.author, alias(p.recordId), '', '', '', '', includeHeaders ? tsv(p.before) : '1 header', includeHeaders ? tsv(p.after) : '1 header',
+            ...common(null), '', '', 0, 0, 0, 0,
+          ].join('\t'));
+        }
+        continue;
+      }
+      lines.push([num, n.createdAt, n.kind, n.author, '', '', '', '', '', '', '', ...common(null), '', '', 0, 0, 0, 0].join('\t'));
     }
     return Buffer.from(lines.join('\n') + '\n', 'utf8');
   }

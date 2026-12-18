@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CommitResult, ImportPreview, PreviewResult } from '@seqstudio/contracts';
 import { importText, startHarness, writeFixture, type Harness } from './harness.js';
+import { arabicWord } from '@seqstudio/test-support';
 
 let h: Harness | null = null;
 afterEach(async () => { await h?.close(); h = null; });
@@ -76,7 +77,7 @@ describe('nucleotides', () => {
 describe('text details', () => {
   it('an Arabic header with spaces and punctuation is written back byte for byte, and the sequence stays left to right', async () => {
     h = await startHarness();
-    const header = 'عينة 1 | الطول=7 (اختبار)';
+    const header = `${arabicWord(0)} 1 | ${arabicWord(1)}=7 (${arabicWord(5)})`;
     const { caseId, summary } = await importText(h, 'ar.fasta', `>${header}\nACGTACG\n`, { aligned: false });
     expect(summary.records[0]!.header).toBe(header);
     expect((await exportBytes(h, caseId, 'ar-out.fasta')).equals(Buffer.from(`>${header}\nACGTACG\n`, 'utf8'))).toBe(true);

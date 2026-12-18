@@ -105,7 +105,7 @@ export class ViewService {
     const binOf = (col: number) => Math.min(n - 1, Math.floor((col * n) / width));
     if (rev === oc.history.head) {
       for (const c of this.cases.compare(oc)) {
-        for (const e of c.sequenceEdits) {
+        for (const e of c.edits) {
           const a = binOf(Math.min(e.workingColumns.start, width - 1));
           const b = binOf(Math.min(Math.max(e.workingColumns.end - 1, e.workingColumns.start), width - 1));
           for (let i = a; i <= b; i++) (out[i] as { changes: number }).changes++;

@@ -1,16 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  activeSession, beginDraft, cancelDraft, closeTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, pushNav,
-  backupCase, locateOriginal, openCase, togglePinCase, requestScroll, restoreBackup, select, setPanel, setZoom, store, switchTab, useStore, loadProviders, pickAndPreview,
+  activeSession, beginDraft, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
+  protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepMark, stepMatch, store,
+  toggleMarks, togglePinCase, openCase, useStore, loadProviders, pickAndPreview,
 } from './store';
 import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
 import { Inspector, focusGrid } from './components/Inspector';
-import { BatchDialog, ExportDialog, GotoDialog, ImportDialog } from './components/Dialogs';
+import { BatchDialog, CloseDraftDialog, ExportDialog, GotoDialog, ImportDialog, RenameCaseDialog } from './components/Dialogs';
 import { BookmarksPanel, ChecksDialog, CommandPalette, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
 import type { Command } from './components/Panels';
 import { effectiveBindings, eventBinding, lookup } from './keymap';
-import { EmptyState, FatalScreen, Toasts, TopStrip } from './components/Shell';
+import { EmptyState, FatalScreen, NoticeBanner, StatusBar, TabStrip, Toolbar } from './components/Shell';
+import { Icon } from './components/Icons';
+import { useRemWidth } from './hooks';
 
 function isTyping(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
@@ -21,6 +24,9 @@ function isTyping(t: EventTarget | null): boolean {
 function inGrid(t: EventTarget | null): boolean {
   return !!(t as HTMLElement | null)?.closest?.('[data-testid="sequence-grid"]');
 }
+
+/** Commands whose repeat (a held key) must not run again: each press is one decision. */
+const NO_REPEAT = new Set(['undo', 'redo', 'close-tab', 'export', 'protect-lock', 'open', 'backup-create', 'backup-restore']);
 
 export function App() {
   const s = useStore(activeSession);
@@ -33,6 +39,7 @@ export function App() {
   const exporting = useStore((x) => x.exporting);
   const keymap = useStore((x) => x.settings.keymap);
   const casePinned = useStore((x) => x.cases.find((c) => c.caseId === x.active)?.pinned ?? false);
+  const tabPinned = useStore((x) => (x.active ? x.pinnedTabs.includes(x.active) : false));
   const bindings = useMemo(() => effectiveBindings(keymap), [keymap]);
   const lookupRef = useRef(lookup(keymap));
   lookupRef.current = lookup(keymap);
@@ -60,7 +67,28 @@ export function App() {
       case 'export-report': if (cur) void exportCopy('change-report'); break;
       case 'export-report-full': if (cur) void exportCopy('change-report', { includeSymbols: true, includeHeaders: true }); break;
       case 'goto': if (cur) setPanel('goto'); break;
-      case 'search': if (cur) setPanel('search'); break;
+      // Find always opens the panel and puts the cursor in the Find box; it never closes it.
+      case 'search': if (cur) openPanel('search', 'find'); break;
+      case 'replace': if (cur) openPanel('search', 'replace'); break;
+      case 'find-next': case 'find-prev': {
+        if (!cur) break;
+        if (!cur.search.query) { openPanel('search', 'find'); break; }
+        void stepMatch(cur.caseId, id === 'find-next' ? 1 : -1);
+        break;
+      }
+      case 'gaps-find': if (cur) { patchSearch(cur.caseId, { target: 'exact', query: '-', caseSensitive: true }); openPanel('search', 'gaps'); void runFind(cur.caseId); } break;
+      case 'gaps-remove-columns': if (cur) { openPanel('search', 'gaps'); void previewGapColumns(cur.caseId); } break;
+      case 'gaps-copy': if (cur) openPanel('search', 'gaps'); break;
+      case 'insert-gaps': if (cur?.sel) { beginDraft(cur.caseId, 'gaps'); } break;
+      case 'move-row-up': case 'move-row-down': if (cur?.sel) startMoveRow(cur.caseId, id === 'move-row-up' ? -1 : 1); break;
+      case 'move-row': if (cur?.sel) beginDraft(cur.caseId, 'move'); break;
+      case 'rename-case': if (cur) setPanel('rename-case'); break;
+      case 'protect-lock': if (cur?.sel) void protectSelection(cur.caseId, 'lock'); break;
+      case 'protect-caution': if (cur?.sel) void protectSelection(cur.caseId, 'caution'); break;
+      case 'retarget-draft': if (cur?.draft) retargetDraft(cur.caseId); break;
+      case 'toggle-marks': if (cur) toggleMarks(cur.caseId); break;
+      case 'next-mark': if (cur) void stepMark(cur.caseId, 'next'); break;
+      case 'prev-mark': if (cur) void stepMark(cur.caseId, 'previous'); break;
       case 'history': if (cur) setPanel('history'); break;
       case 'bookmarks': if (cur) setPanel('bookmarks'); break;
       case 'changes': if (cur) setPanel('review'); break;
@@ -80,10 +108,14 @@ export function App() {
       }
       case 'run-checks': if (cur) { void loadProviders(); setPanel('checks'); } break;
       case 'pin-case': if (cur) void togglePinCase(cur.caseId); break;
+      case 'pin-tab': if (cur) togglePinTab(cur.caseId); break;
       case 'locate-original': if (cur) void locateOriginal(cur.caseId); break;
       case 'backup-create': if (cur) void backupCase(); break;
       case 'backup-restore': void restoreBackup(); break;
       case 'close-tab': if (cur) void closeTab(cur.caseId); break;
+      case 'next-tab': cycleTab(1); break;
+      case 'prev-tab': cycleTab(-1); break;
+      case 'toggle-pane': setLayout({ inspectorOpen: !store.state.inspectorOpen }); break;
       case 'zoom-in': if (cur) setZoom(cur.caseId, cur.zoom * 1.1); break;
       case 'zoom-out': if (cur) setZoom(cur.caseId, cur.zoom / 1.1); break;
       case 'zoom-reset': if (cur) setZoom(cur.caseId, 1); break;
@@ -93,18 +125,36 @@ export function App() {
   const commands: Command[] = useMemo(() => [
     { id: 'open', label: 'Open a file', run: () => runCommand('open') },
     { id: 'goto', label: 'Go to a position', run: () => runCommand('goto'), enabled: !!s },
-    { id: 'search', label: 'Search', run: () => runCommand('search'), enabled: !!s },
+    { id: 'search', label: 'Find', run: () => runCommand('search'), enabled: !!s },
+    { id: 'replace', label: 'Find and replace', run: () => runCommand('replace'), enabled: !!s },
+    { id: 'find-next', label: 'Next match', run: () => runCommand('find-next'), enabled: !!s },
+    { id: 'find-prev', label: 'Previous match', run: () => runCommand('find-prev'), enabled: !!s },
+    { id: 'gaps-find', label: 'Find all gaps', run: () => runCommand('gaps-find'), enabled: !!s },
+    { id: 'gaps-remove-columns', label: 'Remove all-gap columns…', run: () => runCommand('gaps-remove-columns'), enabled: !!s?.summary.aligned },
+    { id: 'gaps-copy', label: 'Make an unaligned copy without gaps…', run: () => runCommand('gaps-copy'), enabled: !!s?.summary.aligned },
+    { id: 'insert-gaps', label: 'Insert gaps at the selection…', run: () => runCommand('insert-gaps'), enabled: !!s?.sel },
+    { id: 'move-row', label: 'Move the selected record to another row…', run: () => runCommand('move-row'), enabled: !!s?.sel },
+    { id: 'move-row-up', label: 'Move the selected record up one row', run: () => runCommand('move-row-up'), enabled: !!s?.sel },
+    { id: 'move-row-down', label: 'Move the selected record down one row', run: () => runCommand('move-row-down'), enabled: !!s?.sel },
+    { id: 'rename-case', label: 'Rename this case…', run: () => runCommand('rename-case'), enabled: !!s },
+    { id: 'protect-lock', label: 'Lock the selected range', run: () => runCommand('protect-lock'), enabled: !!s?.sel },
+    { id: 'protect-caution', label: 'Mark the selected range as caution', run: () => runCommand('protect-caution'), enabled: !!s?.sel },
+    { id: 'retarget-draft', label: 'Move the unfinished edit to the selection', run: () => runCommand('retarget-draft'), enabled: !!s?.draft && !!s.sel },
+    { id: 'toggle-marks', label: 'Show or hide deletion marks', run: () => runCommand('toggle-marks'), enabled: !!s },
+    { id: 'next-mark', label: 'Next deletion mark', run: () => runCommand('next-mark'), enabled: !!s },
+    { id: 'prev-mark', label: 'Previous deletion mark', run: () => runCommand('prev-mark'), enabled: !!s },
     { id: 'history', label: 'Show history', run: () => runCommand('history'), enabled: !!s },
     { id: 'next-review', label: 'Next place to review', run: () => runCommand('next-review'), enabled: !!s },
     { id: 'prev-review', label: 'Previous place to review', run: () => runCommand('prev-review'), enabled: !!s },
     { id: 'run-checks', label: 'Review places in this case…', run: () => runCommand('run-checks'), enabled: !!s },
-    { id: 'undo', label: 'Undo', run: () => runCommand('undo'), enabled: !!s },
-    { id: 'redo', label: 'Redo', run: () => runCommand('redo'), enabled: !!s },
+    { id: 'undo', label: 'Undo', run: () => runCommand('undo'), enabled: !!s?.summary.canUndo },
+    { id: 'redo', label: 'Redo', run: () => runCommand('redo'), enabled: !!s?.summary.canRedo },
     { id: 'export', label: 'Export aligned FASTA…', run: () => runCommand('export'), enabled: !!s },
     { id: 'export-original', label: 'Export a copy of the original…', run: () => runCommand('export-original'), enabled: !!s },
     { id: 'export-report', label: 'Export a change report (no symbols, no record names)…', run: () => runCommand('export-report'), enabled: !!s },
     { id: 'export-report-full', label: 'Export a change report including symbols and record names…', run: () => runCommand('export-report-full'), enabled: !!s },
-    { id: 'pin-case', label: casePinned ? 'Unpin this case' : 'Pin this case to the top of the list', run: () => runCommand('pin-case'), enabled: !!s },
+    { id: 'pin-case', label: casePinned ? 'Unpin this case from the top of the list' : 'Pin this case to the top of the list', run: () => runCommand('pin-case'), enabled: !!s },
+    { id: 'pin-tab', label: tabPinned ? 'Unpin this tab' : 'Pin this tab', run: () => runCommand('pin-tab'), enabled: !!s },
     { id: 'locate-original', label: 'Locate the original file…', run: () => runCommand('locate-original'), enabled: !!s && !s.summary.source.verified },
     { id: 'backup-create', label: 'Save a backup of this case…', run: () => runCommand('backup-create'), enabled: !!s },
     { id: 'backup-restore', label: 'Restore a case from a backup…', run: () => runCommand('backup-restore') },
@@ -113,15 +163,20 @@ export function App() {
     { id: 'text', label: 'Plain text view', run: () => runCommand('text'), enabled: !!s },
     { id: 'back', label: 'Back to the previous location', run: () => runCommand('back'), enabled: !!s },
     { id: 'switcher', label: 'Switch case', run: () => runCommand('switcher') },
+    { id: 'next-tab', label: 'Next tab', run: () => runCommand('next-tab'), keysText: 'Ctrl+Tab' },
+    { id: 'prev-tab', label: 'Previous tab', run: () => runCommand('prev-tab'), keysText: 'Ctrl+Shift+Tab' },
     { id: 'close-tab', label: 'Close the tab', run: () => runCommand('close-tab'), enabled: !!s },
+    { id: 'toggle-pane', label: 'Show or hide the review pane', run: () => runCommand('toggle-pane') },
     { id: 'zoom-in', label: 'Zoom in', run: () => runCommand('zoom-in'), enabled: !!s },
     { id: 'zoom-out', label: 'Zoom out', run: () => runCommand('zoom-out'), enabled: !!s },
     { id: 'zoom-reset', label: 'Zoom to 100%', run: () => runCommand('zoom-reset'), enabled: !!s },
     { id: 'help', label: 'Keyboard shortcuts', run: () => runCommand('help') },
-  ].map((c) => ({ ...c, keys: bindings[c.id] })), [s, runCommand, bindings, casePinned]);
+  ].map(({ keysText, ...c }) => ({ ...c, keys: keysText ?? bindings[c.id] })), [s, runCommand, bindings, casePinned, tabPinned]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Text being composed (an input method) is never a command.
+      if (e.isComposing || e.keyCode === 229) return;
       const cur = activeSession(store.state);
       const mod = e.ctrlKey || e.metaKey;
       const typing = isTyping(e.target);
@@ -129,6 +184,8 @@ export function App() {
       const binding = eventBinding(e);
       const found = binding ? lookupRef.current.get(binding) : undefined;
       if (found) {
+        // Ctrl+Alt is how some keyboards type letters (AltGr). In a text field those keys belong to the field.
+        if (typing && binding?.includes('Ctrl+Alt+')) return;
         // Ctrl+Shift+Z has always meant redo when Ctrl+Z is undo.
         const cmd = found === 'undo' && e.shiftKey && binding === 'Ctrl+Z' ? 'redo' : found;
         // In a text field Ctrl+Z belongs to the field: it takes back the draft text first. Only when focus is back in
@@ -136,15 +193,13 @@ export function App() {
         if ((cmd === 'undo' || cmd === 'redo') && typing) return;
         if (!cur && !['open', 'commands', 'help', 'switcher'].includes(cmd)) return;
         e.preventDefault();
+        if (e.repeat && NO_REPEAT.has(cmd)) return;
         runCommand(cmd);
         return;
       }
       if (mod && !e.altKey && key === 'Tab' && cur) {
         e.preventDefault();
-        const tabs = store.state.tabs;
-        const i = tabs.indexOf(cur.caseId);
-        const n = tabs[(i + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length];
-        if (n) switchTab(n);
+        cycleTab(e.shiftKey ? -1 : 1);
         return;
       }
       if (!cur || typing || !inGrid(e.target) || store.state.panel === 'goto') return;
@@ -163,15 +218,18 @@ export function App() {
         case 'PageDown': handled(); moveSelection(id, 8, 0, false); break;
         case 'Home': handled(); if (mod) { selectRow(cur, 0, 0); } else select(id, cur.summary.records[Math.max(0, rowOf)]?.id ?? '', 0); requestScroll(id, 'reveal'); break;
         case 'End': handled(); if (mod) { selectRow(cur, rows - 1, width - 1); } else select(id, cur.summary.records[Math.max(0, rowOf)]?.id ?? '', width - 1); requestScroll(id, 'reveal'); break;
-        case 'Enter': case 'F2': handled(); if (!sel) select(id, cur.summary.records[0]?.id ?? '', 0); beginDraft(id, 'overwrite'); break;
-        case 'Insert': handled(); beginDraft(id, 'insert'); break;
-        case 'Delete': case 'Backspace': handled(); beginDraft(id, 'delete'); break;
+        case 'Enter': case 'F2': handled(); if (e.repeat) break; if (!sel) select(id, cur.summary.records[0]?.id ?? '', 0); beginDraft(id, 'overwrite'); break;
+        case 'Insert': handled(); if (e.repeat) break; beginDraft(id, 'insert'); break;
+        // A held Delete must not open a new delete edit over and over.
+        case 'Delete': case 'Backspace': handled(); if (e.repeat) break; beginDraft(id, 'delete'); break;
         case 'Escape': if (cur.draft) { handled(); cancelDraft(id); } break;
         default:
           if (!mod && !e.altKey && key.length === 1 && sel && /[A-Za-z*\-]/.test(key)) {
             handled();
+            if (e.repeat) break;
             beginDraft(id, 'overwrite');
-            store.patchSession(id, { draft: { ...(store.state.sessions[id]?.draft as NonNullable<Session['draft']>), text: key.toUpperCase() } });
+            const fresh = store.state.sessions[id];
+            if (fresh?.draft) store.patchSession(id, { draft: { ...fresh.draft, text: key.toUpperCase() } });
           }
       }
     };
@@ -180,33 +238,96 @@ export function App() {
   }, [runCommand]);
 
   if (fatal) return <FatalScreen />;
+  const docked = panel === 'history' || panel === 'search' || panel === 'bookmarks' || panel === 'review' || panel === 'text' || panel === 'help';
   return (
     <div className="app" data-testid="app" data-build={info?.buildKind ?? ''} data-columns={columns}>
-      <TopStrip s={s} onCommand={runCommand} />
-      {s ? (
-        <div className="body">
-          <div className="editor">
-            <SequenceView key={s.caseId} s={s} ready={ready} />
-            {panel === 'history' && <HistoryPanel s={s} />}
-            {panel === 'search' && <SearchPanel s={s} />}
-            {panel === 'bookmarks' && <BookmarksPanel s={s} />}
-            {panel === 'review' && <ReviewPanel s={s} />}
-            {panel === 'text' && <TextView s={s} />}
-            {panel === 'help' && <HelpPanel />}
-          </div>
-          {inspectorOpen && <Inspector s={s} />}
-        </div>
-      ) : (
-        <div className="body">{panel === 'help' ? <HelpPanel /> : null}<EmptyState /></div>
-      )}
+      <TabStrip />
+      <Toolbar s={s} onCommand={runCommand} />
+      <NoticeBanner />
+      <div className="work">
+        <DocArea>
+          {s ? (
+            <>
+              <div className="editor">
+                <SequenceView key={s.caseId} s={s} ready={ready} />
+              </div>
+              <PaneBar open={inspectorOpen} />
+              {inspectorOpen && <Inspector s={s} />}
+            </>
+          ) : <EmptyState />}
+        </DocArea>
+        {docked && (
+          s ? (
+            <>
+              {panel === 'history' && <HistoryPanel s={s} />}
+              {panel === 'search' && <SearchPanel s={s} />}
+              {panel === 'bookmarks' && <BookmarksPanel s={s} />}
+              {panel === 'review' && <ReviewPanel s={s} />}
+              {panel === 'text' && <TextView s={s} />}
+              {panel === 'help' && <HelpPanel />}
+            </>
+          ) : (panel === 'help' ? <HelpPanel /> : null)
+        )}
+      </div>
+      <StatusBar s={s} columns={columns} />
+      {panel === 'rename-case' && s && <RenameCaseDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'goto' && s && <GotoDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} onGo={(rec, col) => { pushNav(s.caseId); gotoMark(s.caseId, { recordId: rec, col }, false); setPanel(null); setTimeout(focusGrid, 0); }} />}
       {panel === 'checks' && s && <ChecksDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'commands' && <CommandPalette commands={commands} onClose={() => { setPanel(null); focusGrid(); }} />}
-      {panel === 'switcher' && <Switcher onClose={() => setPanel(null)} onOpen={(id) => void openCase(id)} />}
+      {panel === 'switcher' && <SwitcherHost />}
       {importing && <ImportDialog />}
       {batch && <BatchDialog />}
       {exporting && <ExportDialog />}
-      <Toasts />
+      <CloseDraftDialog />
+    </div>
+  );
+}
+
+/** The document area. Its width in text-size units decides whether the review pane lays out in columns or stacks. */
+function DocArea({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const w = useRemWidth(ref);
+  return <div className="doc" ref={ref} data-layout={w < 44 ? 'stacked' : w < 64 ? 'medium' : 'wide'}>{children}</div>;
+}
+
+function SwitcherHost() {
+  return <Switcher onClose={() => setPanel(null)} onOpen={(id) => void openCase(id)} />;
+}
+
+/**
+ * The strip above the review pane: a handle to resize the pane (drag, or Up and Down arrows when focused), and a button that
+ * collapses it. Collapsing leaves this strip, so the pane can always be brought back.
+ */
+function PaneBar({ open }: { open: boolean }) {
+  const paneHeight = useStore((x) => x.paneHeight);
+  const bar = useRef<HTMLDivElement>(null);
+  const maxH = () => Math.max(120, Math.floor(window.innerHeight * 0.7));
+  const current = () => bar.current?.nextElementSibling?.getBoundingClientRect().height ?? paneHeight;
+  return (
+    <div className="panebar" ref={bar}>
+      <div
+        className="pane-resize" role="separator" aria-orientation="horizontal" aria-label="Resize the review pane" tabIndex={open ? 0 : -1}
+        aria-valuenow={Math.round(paneHeight || current())} aria-valuemin={96} aria-valuemax={maxH()} data-testid="pane-resize"
+        onDoubleClick={() => setLayout({ paneHeight: 0 })}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowUp') { e.preventDefault(); setLayout({ paneHeight: Math.min(maxH(), current() + 24) }); }
+          if (e.key === 'ArrowDown') { e.preventDefault(); setLayout({ paneHeight: Math.max(96, current() - 24) }); }
+        }}
+        onPointerDown={(e) => {
+          if (!open) return;
+          e.preventDefault();
+          const startY = e.clientY;
+          const start = current();
+          const move = (ev: PointerEvent) => setLayout({ paneHeight: Math.max(96, Math.min(maxH(), start + (startY - ev.clientY))) });
+          const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+          window.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', up);
+        }}
+      />
+      <span className="pane-title">Selection, edit and review</span>
+      <button type="button" className="tb quiet" aria-expanded={open} aria-controls="review-pane" onClick={() => setLayout({ inspectorOpen: !open })} data-testid="pane-toggle" title={open ? 'Collapse the review pane' : 'Show the review pane'} aria-label={open ? 'Collapse the review pane' : 'Show the review pane'}>
+        <Icon name={open ? 'chevronDown' : 'chevronUp'} />
+      </button>
     </div>
   );
 }

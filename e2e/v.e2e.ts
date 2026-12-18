@@ -106,7 +106,7 @@ describe('V01 keyboard', () => {
     // a key already in use is refused and nothing moves
     await s.page.getByTestId('change-goto').click();
     await s.page.keyboard.press('Control+f');
-    await expect(msg).toContainText('already runs "Search"');
+    await expect(msg).toContainText('already runs "Find"');
     await expect(s.page.getByTestId('key-goto')).toHaveText('Ctrl+G');
     // a bare letter would take over typing symbols
     await s.page.keyboard.press('g');
@@ -414,12 +414,10 @@ describe('V05 populated views, themes, scaling, contrast', () => {
       overview: getComputedStyle(document.querySelector('.overview')!).direction,
     }));
     expect(dirs2).toEqual({ grid: 'ltr', ruler: 'ltr', overview: 'ltr' });
-    // the Arabic and mixed names are in the record list as isolated text
+    // the bundled example names are English, and the record list is plain left-to-right text
     const labels = await s.page.getByTestId('gutter').innerText();
-    expect(labels).toContain('عينة');
-    // the dom keeps the record list isolated from the left-to-right cells
-    const bidi = await s.page.evaluate(() => [...document.querySelectorAll('[data-testid=gutter] bdi')].every((b) => b.getAttribute('dir') === 'auto'));
-    expect(bidi).toBe(true);
+    expect(labels).toContain('sample-008');
+    expect(/\p{Script=Arabic}/u.test(labels)).toBe(false);
     // visible focus on a button and in the grid
     await s.page.getByTestId('sequence-grid').focus();
     await s.page.keyboard.press('Tab');
@@ -430,7 +428,7 @@ describe('V05 populated views, themes, scaling, contrast', () => {
     expect(gridRing.style).not.toBe('none');
     expect(gridRing.width).toBeGreaterThanOrEqual(2);
     // reduced motion: nothing animates or transitions
-    const motion = await s.page.evaluate(() => [...document.querySelectorAll('button, .toast, .sidepanel, .modal')].every((e) => { const cs = getComputedStyle(e); return (cs.transitionDuration === '0s' || cs.transitionDuration === '') && (cs.animationName === 'none'); }));
+    const motion = await s.page.evaluate(() => [...document.querySelectorAll('button, .notice, .sidepanel, .modal, .menu')].every((e) => { const cs = getComputedStyle(e); return (cs.transitionDuration === '0s' || cs.transitionDuration === '') && (cs.animationName === 'none'); }));
     expect(motion).toBe(true);
   });
 
@@ -459,7 +457,7 @@ describe('V05 populated views, themes, scaling, contrast', () => {
       await expect(s.page.getByTestId('review-card')).toBeVisible();
       await settled(s.page);
       // no horizontal page scroll, no control outside the window
-      const over = await s.page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, off: [...document.querySelectorAll('.strip button, .strip select')].filter((b) => { const r = b.getBoundingClientRect(); return r.right > window.innerWidth + 1; }).length }));
+      const over = await s.page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth, off: [...document.querySelectorAll('.toolbar button, .tabstrip button, .toolbar select')].filter((b) => { const r = b.getBoundingClientRect(); return r.right > window.innerWidth + 1; }).length }));
       expect(over.sw).toBeLessThanOrEqual(over.cw);
       expect(over.off).toBe(0);
       await s.page.screenshot({ path: join(shots, `v05-${name}.png`) });

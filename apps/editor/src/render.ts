@@ -138,6 +138,8 @@ export interface SelectionOptions {
   rowIndex: number;
   col: number;
   colEnd: number;
+  /** The moving end of the range; drawn as a heavier edge so the direction of a selection is visible. */
+  focusCol?: number;
   focused: boolean;
 }
 
@@ -160,11 +162,17 @@ export function drawSelection(ctx: CanvasRenderingContext2D, f: Frame, s: Select
     ctx.strokeRect(x + 1, y + 1, w - 2, m.cellH - 2);
     ctx.setLineDash([]);
   }
+  if (s.focusCol !== undefined && s.colEnd > s.col) {
+    // The focus edge: a heavier bar on the end that Shift+arrow moves.
+    const fx = (s.focusCol === s.col ? s.col : s.colEnd + 1) * m.cellW - vp.scrollLeft;
+    ctx.fillStyle = pal.teal;
+    ctx.fillRect(Math.round(fx) - (s.focusCol === s.col ? 0 : 3), y, 3, m.cellH);
+  }
 }
 
 export interface EvidenceMark {
   row: number;
-  kind: 'substitution' | 'insertion' | 'deletion' | 'review' | 'deferred' | 'bookmark' | 'gaps';
+  kind: 'substitution' | 'insertion' | 'deletion' | 'review' | 'deferred' | 'bookmark' | 'gaps' | 'gapcut';
   c0: number;
   c1: number;
 }
@@ -203,6 +211,18 @@ export function drawEvidence(ctx: CanvasRenderingContext2D, f: Frame, marks: Evi
         ctx.fillStyle = pal.teal;
         ctx.fillRect(x0 + 1, y + m.cellH - 2, x1 - x0 - 2, 1);
         break;
+      case 'gapcut': {
+        // A run of gaps that was taken out of this row: a dashed tick on the boundary where it used to be.
+        ctx.strokeStyle = pal.teal;
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([2, 2]);
+        ctx.beginPath();
+        ctx.moveTo(Math.round(x0) + 0.5, y + 2);
+        ctx.lineTo(Math.round(x0) + 0.5, y + m.cellH - 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        break;
+      }
       case 'review':
       case 'deferred': {
         const cx = (x0 + x1) / 2;
@@ -325,4 +345,139 @@ export function drawOverview(
   ctx.strokeStyle = pal.ink;
   ctx.lineWidth = 1.5;
   ctx.strokeRect(vx + 0.75, 0.75, Math.min(vw, w - vx) - 1.5, h - 2.5);
+}
+
+export interface DeletionMarkDraw {
+  row: number;
+  /** Column boundary: the mark sits on the left edge of this column. */
+  boundary: number;
+  /** Symbols and gaps removed here, over every change that collapsed onto this boundary. */
+  symbols: number;
+  gaps: number;
+  focused: boolean;
+}
+
+/**
+ * Deletion shadows. A faint translucent bar and a notch on the boundary where text was taken out. It never covers a symbol
+ * (the bar is narrower than a cell and sits between columns), carries a solid outline so it does not depend on colour or
+ * opacity alone, and is drawn on its own layer, so it cannot reach the clipboard or an export.
+ */
+export function drawDeletionMarks(ctx: CanvasRenderingContext2D, f: Frame, marks: readonly DeletionMarkDraw[]): void {
+  const { m, vp, pal } = f;
+  const barW = Math.max(3, Math.round(m.cellW * 0.28));
+  for (const k of marks) {
+    const y = k.row * m.cellH - vp.scrollTop;
+    if (y + m.cellH < 0 || y > vp.height) continue;
+    const x = Math.round(k.boundary * m.cellW - vp.scrollLeft);
+    if (x < -barW || x > vp.width + barW) continue;
+    ctx.globalAlpha = k.focused ? 0.34 : 0.16;
+    ctx.fillStyle = pal.danger;
+    ctx.fillRect(x - Math.floor(barW / 2), y, barW, m.cellH);
+    ctx.globalAlpha = 1;
+    // notch: a small downward triangle at the top edge, outlined for contrast
+    const n = Math.max(3, Math.round(m.cellW * 0.32));
+    ctx.beginPath();
+    ctx.moveTo(x - n, y);
+    ctx.lineTo(x + n, y);
+    ctx.lineTo(x, y + n + 1);
+    ctx.closePath();
+    ctx.fillStyle = pal.danger;
+    ctx.fill();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = pal.ink;
+    ctx.stroke();
+    // a thin solid line down the boundary so the position is exact
+    ctx.fillStyle = pal.danger;
+    ctx.fillRect(x, y + n + 1, 1, m.cellH - n - 1);
+    if (k.focused) {
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = pal.ink;
+      ctx.strokeRect(x - Math.floor(barW / 2) - 1, y + 0.5, barW + 2, m.cellH - 1);
+    }
+    const count = k.symbols + k.gaps;
+    if (count > 1 && m.cellH >= 18 && m.cellW >= 9) {
+      ctx.font = `${Math.max(8, Math.round(f.fontPx * 0.55))}px ${MONO}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = pal.ink;
+      ctx.fillText(count > 99 ? '99+' : String(count), x + n + 2, y + Math.round(f.fontPx * 0.6));
+    }
+  }
+}
+
+export interface MatchDraw {
+  row: number;
+  c0: number;
+  c1: number;
+  kind: 'match' | 'current' | 'excluded';
+}
+
+/** Highlights for search matches: a tint, plus an outline on the current one and a strike through those left out. */
+export function drawMatches(ctx: CanvasRenderingContext2D, f: Frame, matches: readonly MatchDraw[]): void {
+  const { m, vp, pal } = f;
+  for (const k of matches) {
+    const y = k.row * m.cellH - vp.scrollTop;
+    if (y + m.cellH < 0 || y > vp.height) continue;
+    const x0 = k.c0 * m.cellW - vp.scrollLeft;
+    const x1 = Math.max(k.c1, k.c0 + 1) * m.cellW - vp.scrollLeft;
+    if (x1 < 0 || x0 > vp.width) continue;
+    ctx.globalAlpha = k.kind === 'excluded' ? 0.1 : k.kind === 'current' ? 0.38 : 0.24;
+    ctx.fillStyle = pal.amber;
+    ctx.fillRect(x0, y, x1 - x0, m.cellH);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = pal.amber;
+    ctx.lineWidth = k.kind === 'current' ? 2.5 : 1;
+    if (k.kind === 'excluded') ctx.setLineDash([3, 3]);
+    ctx.strokeRect(x0 + 0.5, y + 0.5, x1 - x0 - 1, m.cellH - 1);
+    ctx.setLineDash([]);
+    if (k.kind === 'excluded') {
+      ctx.strokeStyle = pal.ink;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(x0 + 2, y + m.cellH / 2);
+      ctx.lineTo(x1 - 2, y + m.cellH / 2);
+      ctx.stroke();
+    }
+  }
+}
+
+export interface ProtectionDraw {
+  row: number;
+  c0: number;
+  c1: number;
+  level: 'lock' | 'caution';
+}
+
+/** Protected ranges: locks are outlined solid with a hatched fill, cautions are outlined dashed. */
+export function drawProtections(ctx: CanvasRenderingContext2D, f: Frame, items: readonly ProtectionDraw[]): void {
+  const { m, vp, pal } = f;
+  for (const k of items) {
+    const y = k.row * m.cellH - vp.scrollTop;
+    if (y + m.cellH < 0 || y > vp.height) continue;
+    const x0 = k.c0 * m.cellW - vp.scrollLeft;
+    const x1 = Math.max(k.c1, k.c0 + 1) * m.cellW - vp.scrollLeft;
+    if (x1 < 0 || x0 > vp.width) continue;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x0, y, x1 - x0, m.cellH);
+    ctx.clip();
+    ctx.strokeStyle = pal.ink;
+    ctx.globalAlpha = 0.22;
+    ctx.lineWidth = 1;
+    if (k.level === 'lock') {
+      for (let hx = x0 - m.cellH; hx < x1; hx += 6) {
+        ctx.beginPath();
+        ctx.moveTo(hx, y + m.cellH);
+        ctx.lineTo(hx + m.cellH, y);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = pal.ink;
+    ctx.lineWidth = 1.5;
+    if (k.level === 'caution') ctx.setLineDash([5, 3]);
+    ctx.strokeRect(x0 + 0.5, y + 0.5, x1 - x0 - 1, m.cellH - 1);
+    ctx.setLineDash([]);
+  }
 }

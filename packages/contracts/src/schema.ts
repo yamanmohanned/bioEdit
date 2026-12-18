@@ -60,13 +60,16 @@ const viewState = z.object({
   pinnedRecordIds: z.array(id).max(50),
   referenceId: id.nullable().optional(),
   dimMatching: z.boolean().optional(),
+  showMarks: z.boolean().optional(),
   filters: z.array(z.string().max(40)).max(10).optional(),
   /**
    * An unfinished edit. It is never a revision: it is kept beside the view so that a restart or a crash returns the
    * person to what they were typing. An invalid draft is dropped instead of failing the whole save.
    */
   draft: z.object({
-    mode: z.enum(['overwrite', 'insert', 'delete', 'gaps', 'slide', 'rename']),
+    mode: z.enum(['overwrite', 'insert', 'delete', 'gaps', 'slide', 'rename', 'move']),
+    /** Where the unfinished edit applies. Stored with it so a restart cannot attach it to a different place. */
+    target: z.object({ recordId: id, col: int, colEnd: int }).optional(),
     text: z.string().max(100_000),
     strategy: z.enum(['consume-gaps', 'add-columns', 'leave-gaps', 'remove-columns', '']),
     count: z.number().finite().min(-1_000_000).max(1_000_000),
@@ -75,6 +78,19 @@ const viewState = z.object({
   }).nullable().optional().catch(null),
 });
 export type ViewStateInput = z.infer<typeof viewState>;
+
+const scope = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('selection'), recordId: id, start: int, end: int }),
+  z.object({ kind: z.literal('record'), recordId: id }),
+  z.object({ kind: z.literal('records'), recordIds: z.array(id).min(1).max(100_000) }),
+  z.object({ kind: z.literal('file') }),
+]);
+const matchRef = z.object({ recordId: id, start: int });
+const bulkAction = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('delete') }),
+  z.object({ kind: z.literal('replace'), replacement: z.string().max(500) }),
+]);
+const literalQuery = z.string().max(500);
 
 const caseRef = { caseId: uuidish };
 const edit = { ...caseRef, baseRevision: uuidish };
@@ -126,6 +142,32 @@ export const channels = {
     query: z.string().min(1).max(500),
     scope: z.enum(['headers', 'symbols']),
     caseSensitive: z.boolean(),
+  }),
+  'match.find': z.object({
+    ...caseRef, revision: uuidish, query: literalQuery, caseSensitive: z.boolean(), scope,
+    offset: int.optional(), limit: z.number().int().min(1).max(2000).optional(),
+  }),
+  'bulk.preview': z.object({
+    ...edit, query: literalQuery, caseSensitive: z.boolean(), scope, action: bulkAction,
+    excluded: z.array(matchRef).max(500_000).optional(), only: z.array(matchRef).max(500_000).nullable().optional(),
+  }),
+  'gaps.preview': z.object({ ...edit, scope }),
+  'bulk.commit': z.object({
+    ...edit, requestId: uuidish, previewId: uuidish, acknowledged: z.array(z.string().max(40)).max(20),
+    reason: z.string().max(500).optional(),
+  }),
+  'copy.preview': z.object({ ...caseRef, revision: uuidish, scope }),
+  'copy.removeGaps': z.object({ ...caseRef, revision: uuidish, requestId: uuidish, scope, alias: z.string().min(1).max(120).optional() }),
+  'protect.list': z.object({ ...caseRef, revision: uuidish }),
+  'protect.add': z.object({ ...caseRef, revision: uuidish, recordId: id, start: int, end: int, level: z.enum(['lock', 'caution']) }),
+  'protect.remove': z.object({ ...caseRef, protectionId: uuidish }),
+  'marks.window': z.object({
+    ...caseRef, revision: uuidish, rowStart: int.optional(), rowEnd: int.optional(), colStart: int.optional(), colEnd: int.optional(),
+    limit: z.number().int().min(1).max(5000).optional(),
+  }),
+  'marks.step': z.object({
+    ...caseRef, revision: uuidish, direction: z.enum(['next', 'previous']),
+    from: z.object({ recordId: id, boundary: int }).nullable(),
   }),
   'reference.differences': z.object({ ...caseRef, revision: uuidish, referenceId: id }),
   'bookmarks.list': z.object({ ...caseRef }),

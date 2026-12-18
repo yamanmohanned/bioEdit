@@ -15,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, describe, it } from 'vitest';
 import type { AppInfo, CaseListItem, CaseSummary, ProviderInfo } from '@seqstudio/contracts';
 import { networkAttempts, parseFastaForTest, writeText } from '../launch.js';
+import { arabicWord } from '../../packages/test-support/src/unicode.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const folder = join(root, 'release', `SequenceStudio-${process.platform}-${process.arch}`);
@@ -23,7 +24,7 @@ const A01 = readFileSync(join(root, 'fixtures', 'a01.fasta'), 'utf8');
 const B = readFileSync(join(root, 'fixtures', 'synthetic-24x600.fasta'), 'utf8');
 const truthA = parseFastaForTest(A01);
 
-const work = mkdtempSync(join(tmpdir(), 'sstudio-بيئة مغلقة-'));
+const work = mkdtempSync(join(tmpdir(), `sstudio-${arabicWord(0)} ${arabicWord(1)}-`));
 const profile = join(work, 'user data');
 afterAll(() => rmSync(work, { recursive: true, force: true }));
 
@@ -50,7 +51,7 @@ describe('packaged program', () => {
   });
 
   it('opens a file named at start, keeps the original, isolates the page, refuses debug channels, makes no network attempt', async () => {
-    const file = writeText(join(work, 'مجلد عربي with spaces', 'عينة 1.fasta'), A01);
+    const file = writeText(join(work, `${arabicWord(2)} ${arabicWord(3)} with spaces`, `${arabicWord(0)} 1.fasta`), A01);
     const before = readFileSync(file);
     const netlog = join(work, 'net.json');
     const { app, page } = await start([file], netlog);
@@ -91,7 +92,7 @@ describe('packaged program', () => {
         expect(r.ok, c).toBe(false);
       }
       // a file path cannot be passed where a grant is expected
-      const forged = await call(page, 'import.preview', { grantId: join(work, 'مجلد عربي with spaces', 'عينة 1.fasta') });
+      const forged = await call(page, 'import.preview', { grantId: join(work, `${arabicWord(2)} ${arabicWord(3)} with spaces`, `${arabicWord(0)} 1.fasta`) });
       expect(forged.ok).toBe(false);
 
       // main process: no test hook, hardened window
@@ -105,7 +106,7 @@ describe('packaged program', () => {
       expect(main).toEqual({ e2e: 'undefined', defaultApp: false, devTools: false, windows: 1, title: 'Sequence Studio' });
 
       // a second start with another file hands it to this program instead of opening a second copy
-      const second = writeText(join(work, 'second start', 'ثاني.fasta'), B);
+      const second = writeText(join(work, 'second start', `${arabicWord(5)}.fasta`), B);
       await new Promise<void>((resolve, reject) => {
         execFile(exe, [...flags, `--user-data-dir=${profile}`, second], { timeout: 30000 }, (err) => (err && (err as NodeJS.ErrnoException).code === 'ETIMEDOUT' ? reject(err) : resolve()));
       });
@@ -125,7 +126,7 @@ describe('packaged program', () => {
     try {
       const list = (await call<CaseListItem[]>(page, 'cases.list')).data ?? [];
       expect(list).toHaveLength(2);
-      const first = list.find((c) => c.alias.includes('عينة'))!;
+      const first = list.find((c) => c.alias.includes(arabicWord(0)))!;
       const sum = (await call<CaseSummary>(page, 'cases.open', { caseId: first.caseId })).data!;
       const w = (await call<{ rows: string[] }>(page, 'case.window', { caseId: first.caseId, revision: sum.revision, rowStart: 0, rowEnd: sum.records.length, colStart: 0, colEnd: sum.width })).data!;
       expect(w.rows).toEqual(truthA.rows);
@@ -135,10 +136,10 @@ describe('packaged program', () => {
   });
 
   it('runs from a copy in a folder with spaces and Arabic letters (portable use, clean profile)', async () => {
-    const copy = join(work, 'برنامج محمول with spaces');
+    const copy = join(work, `${arabicWord(1)} ${arabicWord(2)} with spaces`);
     cpSync(folder, copy, { recursive: true });
     const portableExe = join(copy, process.platform === 'win32' ? 'SequenceStudio.exe' : 'SequenceStudio');
-    const file = writeText(join(work, 'clean run', 'ملف.fasta'), A01);
+    const file = writeText(join(work, 'clean run', `${arabicWord(4)}.fasta`), A01);
     const { app, page } = await start([file], undefined, portableExe, join(work, 'clean profile'));
     try {
       await expect(page.getByTestId('import-confirm')).toBeVisible();

@@ -88,8 +88,30 @@ for (const g of groups) {
 const main = readFileSync(join(root, 'apps/desktop/src/main.ts'), 'utf8');
 if (/kind:\s*'test'/.test(main) || /e2e/.test(main)) problems.push('apps/desktop/src/main.ts  production-entry  (the production entry must not reference test mode)');
 
+// Language audit: the product is English only. No file the repository tracks as text (sources, tests, fixtures, documents,
+// styles, markup) may contain Arabic-script text. Tests that must prove other scripts survive unchanged build those strings from
+// code points (packages/test-support/src/unicode.ts). Third-party legacy material under sandbox/ is not ours and is skipped.
+const TEXT_EXT = /\.(ts|tsx|cts|mts|mjs|js|json|md|html|css|fasta|fa|txt|yml|yaml)$/i;
+const AUDIT_SKIP = new Set(['node_modules', 'dist', '.git', 'sandbox', 'release', 'out']);
+const ARABIC = /\p{Script=Arabic}/u;
+let audited = 0;
+function audit(dir) {
+  for (const name of readdirSync(dir)) {
+    if (AUDIT_SKIP.has(name)) continue;
+    const p = join(dir, name);
+    const st = statSync(p);
+    if (st.isDirectory()) { audit(p); continue; }
+    if (!TEXT_EXT.test(name) || st.size > 8_000_000) continue;
+    audited++;
+    readFileSync(p, 'utf8').split('\n').forEach((line, i) => {
+      if (ARABIC.test(line)) problems.push(`${relative(root, p).split(sep).join('/')}:${i + 1}  english-only  (Arabic-script text; build test strings from code points)`);
+    });
+  }
+}
+audit(root);
+
 if (problems.length) {
   console.error(`${problems.length} project rule violation(s) in ${files} files:\n${problems.join('\n')}`);
   process.exit(1);
 }
-console.log(`lint: ${files} source files checked against ${rules.length + 2} project rules, no violations.`);
+console.log(`lint: ${files} source files checked against ${rules.length + 3} project rules, and ${audited} text files audited for non-English script, no violations.`);
