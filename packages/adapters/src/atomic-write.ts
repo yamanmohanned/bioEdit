@@ -49,6 +49,16 @@ function identity(path: string): string | null {
   }
 }
 
+/** Detects a replaced or rewritten file: inode numbers are reused at once, so size and change times are included. */
+function fingerprint(path: string): string | null {
+  try {
+    const s = statSync(path, { bigint: true });
+    return `${s.dev}:${s.ino}:${s.size}:${s.mtimeNs}:${s.ctimeNs}`;
+  } catch {
+    return null;
+  }
+}
+
 function canonical(path: string): string {
   const abs = resolve(path);
   try {
@@ -101,7 +111,7 @@ export function writeAtomic(
       'Choose a different file name or folder.',
     );
   }
-  const before = identity(dest);
+  const before = fingerprint(dest);
   if (before && !opts.overwrite) {
     throw new ExportError('DESTINATION_EXISTS', 'A file with that name already exists. Nothing was written.', 'Choose another name, or confirm replacing it.');
   }
@@ -125,7 +135,7 @@ export function writeAtomic(
     if (sha256(ops.readBack(temp)) !== digest) {
       throw new ExportError('IO_ERROR', 'The written data did not verify. Nothing was kept.', 'Try again or choose another location.');
     }
-    const now = identity(dest);
+    const now = fingerprint(dest);
     if (opts.overwrite) {
       if (now !== before) throw new ExportError('DESTINATION_CHANGED', 'The destination changed while exporting. Nothing was replaced.', 'Run the export again.');
       ops.replace(temp, dest);

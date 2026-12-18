@@ -80,7 +80,14 @@ export class ImportService {
     const rectangular = widths.size <= 1;
     const hasGapsAny = recs.some((r) => r.seq.includes('-'));
     const suggestedAligned = rectangular && recs.length > 0 && (hasGapsAny || recs.length > 1);
-    const suggestedAlphabet: AlphabetKind = det.unambiguous ? (det.candidates[0] as AlphabetKind) : det.nucleotideShare >= 0.9 ? 'dna' : 'protein';
+    // A suggestion only. When several alphabets fit, choose among those that fit; never suggest one the text cannot be.
+    const fitting = det.candidates as AlphabetKind[];
+    const nucleotide = fitting.find((k) => k === 'dna' || k === 'rna');
+    const suggestedAlphabet: AlphabetKind = det.unambiguous
+      ? (fitting[0] as AlphabetKind)
+      : det.nucleotideShare >= 0.9 && nucleotide
+        ? nucleotide
+        : fitting.includes('protein') ? 'protein' : (fitting[0] as AlphabetKind);
     const useAligned = aligned ?? suggestedAligned;
     const useAlphabet = alphabet ?? suggestedAlphabet;
     const issues: ImportIssue[] = [...e.parsed.issues];

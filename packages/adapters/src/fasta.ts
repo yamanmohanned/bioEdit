@@ -52,6 +52,18 @@ class IssueList {
  * Strict FASTA reader. It never repairs or drops content: anything unexpected is reported with a location
  * and the safe next step. Bytes, not text, are read so that a bad byte is located exactly.
  */
+function sniffOtherFormat(buf: Buffer, pos: number): { name: string; note: string } | null {
+  if (buf.subarray(pos, pos + 4).toString('latin1') === 'ABIF') return { name: 'an ABI trace file (ABIF)', note: 'Trace files are not supported in this release, so no trace is shown and no called bases are read from it.' };
+  let i = pos;
+  while (i < buf.length && (buf[i] === 0x0a || buf[i] === 0x0d || buf[i] === 0x20 || buf[i] === 0x09)) i++;
+  const head = buf.subarray(i, i + 12).toString('latin1');
+  if (head.startsWith('@')) return { name: 'FASTQ (the first line starts with “@”)', note: 'FASTQ is not supported in this release, because quality scores cannot yet be kept tied to their positions.' };
+  if (head.startsWith('LOCUS')) return { name: 'a GenBank record', note: 'GenBank is not supported in this release; annotations would be lost.' };
+  if (head.toUpperCase().startsWith('#NEXUS')) return { name: 'a NEXUS file', note: 'NEXUS is not supported in this release.' };
+  if (head.toUpperCase().startsWith('CLUSTAL')) return { name: 'a Clustal alignment', note: 'Clustal is not supported in this release.' };
+  return null;
+}
+
 export function parseFasta(bytes: Uint8Array, limits: FastaLimits = DEFAULT_FASTA_LIMITS): ParsedFasta {
   const issues = new IssueList(limits.maxIssues);
   const out: ParsedFasta = {
@@ -90,6 +102,17 @@ export function parseFasta(bytes: Uint8Array, limits: FastaLimits = DEFAULT_FAST
       code: 'BOM',
       message: 'The file starts with a UTF-8 byte-order mark. It is ignored for display and kept in the source snapshot.',
     });
+  }
+  // Other formats are named, not mis-read as FASTA with a pile of "unexpected byte" notices.
+  const other = sniffOtherFormat(buf, pos);
+  if (other) {
+    issues.add({
+      severity: 'error',
+      code: 'UNSUPPORTED_FORMAT',
+      message: `This looks like ${other.name}. ${other.note}`,
+      action: 'Open a FASTA file instead. The file was not changed.',
+    });
+    return out;
   }
   let lf = 0;
   let crlf = 0;
