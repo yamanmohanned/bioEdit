@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import {
-  CaseStore, FASTA_PARSER_VERSION, SourceStore, checkProfile, type ParsedFasta,
+  ALIGNMENT_PARSER_VERSION, CaseStore, FASTA_PARSER_VERSION, SourceStore, checkProfile, type ParsedFasta,
 } from '@seqstudio/adapters';
 import { detectAlphabet, makeState, type AlphabetKind, type SeqRecord } from '@seqstudio/domain';
 import { runParseJob } from '@seqstudio/workers';
@@ -109,7 +109,7 @@ export class ImportService {
     }
     const existing = this.existingCase(e.digest);
     return {
-      previewId, fileName: e.fileName, size: e.bytes.length, digest: e.digest, format: 'fasta', lineEnding: e.parsed.lineEnding,
+      previewId, fileName: e.fileName, size: e.bytes.length, digest: e.digest, format: e.parsed.format, lineEnding: e.parsed.lineEnding,
       recordCount: recs.length, width, rectangular, hasGaps,
       detection: { candidates: det.candidates, unambiguous: det.unambiguous, nucleotideShare: det.nucleotideShare },
       suggested: { aligned: suggestedAligned, alphabet: suggestedAlphabet },
@@ -158,7 +158,7 @@ export class ImportService {
         caseId, alias: alias ?? (basename(e.fileName, extname(e.fileName)) || 'Case'), rootRevisionId: rootId,
         rootDigest: contentDigest(state), rootState: state,
         source: {
-          digest: e.digest, size: e.bytes.length, fileName: e.fileName, format: 'fasta', parserVersion: FASTA_PARSER_VERSION,
+          digest: e.digest, size: e.bytes.length, fileName: e.fileName, format: e.parsed.format, parserVersion: e.parsed.format === 'fasta' ? FASTA_PARSER_VERSION : ALIGNMENT_PARSER_VERSION,
           aligned, alphabet, issues: view.issues, originPath: e.originPath, originIdentity: e.originIdentity, createdAt: now,
         },
         originalHeaders: records.map((r) => ({ id: r.id, header: r.header })),

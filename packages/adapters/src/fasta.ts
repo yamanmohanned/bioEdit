@@ -1,5 +1,6 @@
 import { firstInvalidSymbol, type AlphabetKind } from '@seqstudio/domain';
 import type { ImportIssue } from '@seqstudio/contracts';
+import { parseAlignmentLines, sniffAlignmentFormat, type AlignmentFormat } from './alignment-formats.js';
 
 export const FASTA_PARSER_VERSION = 'fasta-1';
 
@@ -26,6 +27,8 @@ export interface RawRecord {
 }
 
 export interface ParsedFasta {
+  /** The file format that was read. Everything except `fasta` is an alignment written by another program. */
+  format: 'fasta' | AlignmentFormat;
   records: RawRecord[];
   lineEnding: 'LF' | 'CRLF' | 'mixed' | 'none';
   bom: boolean;
@@ -61,19 +64,17 @@ function sniffOtherFormat(buf: Buffer, pos: number): { name: string; note: strin
   if (head.startsWith('@')) return { name: 'FASTQ (the first line starts with “@”)', note: 'FASTQ is not supported in this release, because quality scores cannot yet be kept tied to their positions.' };
   if (head.startsWith('LOCUS')) return { name: 'a GenBank record', note: 'GenBank is not supported in this release; annotations would be lost.' };
   if (head.toUpperCase().startsWith('#NEXUS')) return { name: 'a NEXUS file', note: 'NEXUS is not supported in this release.' };
-  if (head.toUpperCase().startsWith('CLUSTAL')) return { name: 'a Clustal alignment', note: 'Clustal is not supported in this release.' };
   if (head.startsWith('ID   ')) return { name: 'an EMBL record', note: 'EMBL is not supported in this release; annotations would be lost.' };
   if (head.startsWith('PileUp') || head.startsWith('!!NA_MULTI') || head.startsWith('!!AA_MULTI')) return { name: 'an MSF alignment', note: 'MSF is not supported in this release.' };
-  if (head.startsWith('# STOCKHOLM')) return { name: 'a Stockholm alignment', note: 'Stockholm is not supported in this release.' };
   if (head.startsWith('##gff')) return { name: 'a GFF file', note: 'GFF holds features, not sequence records, and is not supported in this release.' };
   if (/^>(P1|F1|DL|DC|RL|RC|N3|N1|XX);/.test(head)) return { name: 'an NBRF/PIR file', note: 'NBRF/PIR is not supported in this release; its description lines would be lost.' };
-  if (/^\d+[ \t]+\d+[ \t]*(\r|\n|$)/.test(buf.toString('latin1', i, i + 40))) return { name: 'a PHYLIP file (the first line holds two counts)', note: 'PHYLIP is not supported in this release; its names are limited to ten characters.' };
   return null;
 }
 
 export function parseFasta(bytes: Uint8Array, limits: FastaLimits = DEFAULT_FASTA_LIMITS): ParsedFasta {
   const issues = new IssueList(limits.maxIssues);
   const out: ParsedFasta = {
+    format: 'fasta',
     records: [],
     lineEnding: 'none',
     bom: false,
@@ -109,6 +110,32 @@ export function parseFasta(bytes: Uint8Array, limits: FastaLimits = DEFAULT_FAST
       code: 'BOM',
       message: 'The file starts with a UTF-8 byte-order mark. It is ignored for display and kept in the source snapshot.',
     });
+  }
+  // Alignment files from other programs are read by their own strict readers.
+  {
+    let text: string | null = null;
+    try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf.subarray(pos, Math.min(buf.length, pos + 4096))); } catch { text = null; }
+    const head = text === null ? null : sniffAlignmentFormat(text.split(/\r\n|\n|\r/).slice(0, 12));
+    if (head !== null) {
+      let all: string;
+      try { all = new TextDecoder('utf-8', { fatal: true }).decode(buf.subarray(pos)); } catch {
+        issues.add({ severity: 'error', code: 'INVALID_UTF8', message: 'The file is not valid UTF-8 text.', action: 'Save the file as UTF-8 text and open it again. The file was not changed.' });
+        return out;
+      }
+      const lines = all.split(/\r\n|\n|\r/);
+      if (lines[lines.length - 1] === '') lines.pop();
+      const parsed = parseAlignmentLines(head, lines);
+      out.format = head;
+      let lf = 0, crlf = 0;
+      for (let k = 0; k < buf.length; k++) if (buf[k] === 0x0a) { if (k > 0 && buf[k - 1] === 0x0d) crlf++; else lf++; }
+      out.lineEnding = lf > 0 && crlf > 0 ? 'mixed' : crlf > 0 ? 'CRLF' : lf > 0 ? 'LF' : 'none';
+      out.finalNewline = buf.length > 0 && buf[buf.length - 1] === 0x0a;
+      for (const i of parsed.issues) issues.add(i);
+      if (parsed.issues.some((i) => i.severity === 'error')) return out;
+      out.records = parsed.records.map((r) => ({ header: r.header, seq: r.seq, line: r.line }));
+      issues.add({ severity: 'info', code: 'ALIGNMENT_FILE', message: `Read as a ${parsed.label}. ${out.records.length} sequences, ${out.records[0]?.seq.length ?? 0} columns.` });
+      return out;
+    }
   }
   // Other formats are named, not mis-read as FASTA with a pile of "unexpected byte" notices.
   const other = sniffOtherFormat(buf, pos);

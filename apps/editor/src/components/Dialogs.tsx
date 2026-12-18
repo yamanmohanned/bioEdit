@@ -48,6 +48,8 @@ export function Modal({ title, onClose, children, footer, testid, wide }: { titl
   );
 }
 
+const FORMAT_NAMES: Record<string, string> = { clustal: 'Clustal alignment', phylip: 'PHYLIP alignment', stockholm: 'Stockholm alignment' };
+
 function fmtBytes(n: number): string {
   if (n < 1024) return `${n} bytes`;
   if (n < 1048576) return `${(n / 1024).toFixed(1)} KiB`;
@@ -93,7 +95,7 @@ export function ImportDialog() {
       )}
     >
       <div className="sub">
-        {p.recordCount} records · {fmtBytes(p.size)} · {p.lineEnding === 'none' ? 'no line breaks' : `${p.lineEnding} line endings`} · fingerprint <span className="mono">{p.digest.slice(0, 12)}</span>
+        {p.format !== 'fasta' && <>{FORMAT_NAMES[p.format]} · </>}{p.recordCount} records · {fmtBytes(p.size)} · {p.lineEnding === 'none' ? 'no line breaks' : `${p.lineEnding} line endings`} · fingerprint <span className="mono">{p.digest.slice(0, 12)}</span>
       </div>
       <p style={{ margin: '.5rem 0' }}>The original file is copied into the case exactly as it is and is never changed. Edits live in a separate working revision.</p>
       {p.existingCaseId && <div className="card warn" data-testid="duplicate-note">A case with exactly this file already exists. You can open it instead of making another.</div>}

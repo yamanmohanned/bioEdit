@@ -9,3 +9,4 @@ export * from './sqlite.js';
 export * from './mafft.js';
 export * from './abif.js';
 export * from './fastq.js';
+export * from './alignment-formats.js';

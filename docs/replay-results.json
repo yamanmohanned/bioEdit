@@ -32,21 +32,9 @@
       "decision": "defer"
     },
     {
-      "test": "T-FM-02",
-      "studyResult": "Clustal import correct",
-      "thisProduct": "named as \"This looks like a Clustal alignment. Clustal is not supporte…\"; refused before any record is created; source bytes unchanged",
-      "decision": "defer"
-    },
-    {
       "test": "T-FM-03, T-FM-04, B-08",
       "studyResult": "NBRF loads; description lines replaced on save",
       "thisProduct": "named as \"This looks like an NBRF/PIR file. NBRF/PIR is not supported …\"; refused before any record is created; source bytes unchanged",
-      "decision": "defer"
-    },
-    {
-      "test": "T-FM-06, T-FM-05, B-07",
-      "studyResult": "PHYLIP 4 loads; PHYLIP export truncates names to 10 characters and pads rows silently",
-      "thisProduct": "named as \"This looks like a PHYLIP file (the first line holds two coun…\"; refused before any record is created; source bytes unchanged",
       "decision": "defer"
     },
     {
@@ -66,6 +54,12 @@
       "studyResult": "SCF 3.00 fails; 2.00 loads with empty error dialogs",
       "thisProduct": "named as \"This looks like an SCF trace file. Trace files are not suppo…\"; refused before any record is created; source bytes unchanged",
       "decision": "defer"
+    },
+    {
+      "test": "T-FM-02, T-FM-06",
+      "studyResult": "Clustal import correct; PHYLIP 4 loads and PHYLIP names are cut to 10 characters",
+      "thisProduct": "both open as alignments with whole names; the source file stays byte-identical (export of these formats is not offered)",
+      "decision": "implemented (read only)"
     },
     {
       "test": "T-FM-05, B-07",

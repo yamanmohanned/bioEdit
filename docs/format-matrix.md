@@ -14,6 +14,7 @@ Test files live under `packages/*/test` and `e2e/`; fixtures are synthetic (`fix
 | FASTA, RNA (`U`) | verified | verified | verified | F01, F05 (hand-computed export bytes and a second edit) | small | `ACGU` is never offered as DNA. |
 | FASTA, protein (20 amino acids, `B Z X J U O`, stop `*`) | verified | partial | verified | `formats.test.ts` (protein) | small | Import, overwrite, symbol refusal and export are verified. Insert, delete and slide on protein are covered by the alphabet-independent domain tests only. |
 | FASTA with BOM, CRLF, lone CR, mixed endings, wrapped lines, lower or mixed case, empty header, duplicate headers, Arabic or other Unicode headers | verified | verified | verified | F01 table (14 inputs), `fasta-scale.test.ts`, fault sweep fixture 3, `formats.test.ts`, `recovery.e2e.ts` | 6 MB LF and CRLF | Read as written; notices are shown, nothing is repaired. Case is preserved. Export normalises line endings to LF and removes wrapping; "Export a copy of the original" returns the exact original bytes. |
+| Clustal (`.aln`), PHYLIP (interleaved or sequential; relaxed or 10-character names), Stockholm (one alignment) | verified (read) | verified | not offered (FASTA export, or a byte-identical copy of the original file) | `alignment-formats.test.ts` (hand-checked cases; 55 Biopython 1.89 test files compared with Biopython AlignIO output, `oracle/alignment_oracle.json`), `replay.test.ts`, `e2e/alignment-files.e2e.ts` | small (largest: 95 sequences × 187 columns) | Names are kept whole. Clustal consensus lines and Stockholm annotation lines are reported as ignored, never silently dropped. A PHYLIP file that can be read in two ways with different results is refused. Stockholm gap dots (`.`) are refused by the usual gap check, never rewritten. Biopython's Stockholm reader converts `.` to `-`; the comparison accounts for that. NEXUS is not read. |
 | Native case backup (`.ssbackup`) | verified | – | verified | F03 (damaged backups), fault sweep, `recovery.e2e.ts` | small | Created and re-validated on a copy before the dialog reports success; restore validates integrity, schema, source digest and that the stored history reproduces the saved content, then writes a new case. Restoring a backup of a case that still exists makes a second case named "… (restored)". |
 | Change report (TSV) | – | – | verified | W01–W08 export tests; `docs/walkthrough.md` | small | Two commands: default (no symbols, no record names) and one that includes them. |
 
@@ -22,19 +23,25 @@ Test files live under `packages/*/test` and `e2e/`; fixtures are synthetic (`fix
 | Input | Result | Evidence |
 | --- | --- | --- |
 | Empty file, whitespace only, no header, control byte, invalid UTF-8 in a header, file above the byte limit | **blocked** with the line and a next step | F01 |
-| FASTQ (including a truncated one) | **blocked** ("not supported in this release"; `plane.md` schedules FASTQ after the core formats) | F01 |
-| ABI trace (`ABIF`) and SCF (`.scf`) | **blocked**; no trace is shown and no bases are read | F01, replay of the earlier study (T-IO series) |
-| GenBank, EMBL, GFF, Stockholm, Clustal, NEXUS, MSF, NBRF/PIR, PHYLIP | **blocked**, named by their first lines | F01, `replay.test.ts`, `docs/replay-results.json` |
+| FASTQ and ABI trace (`ABIF`) as a *case* | **blocked** as a case (the file is opened in the read-only trace viewer instead, see below); SCF (`.scf`) stays blocked | F01, `trace.e2e.ts` |
+| GenBank, EMBL, GFF, NEXUS, MSF, NBRF/PIR | **blocked**, named by their first lines | F01, `replay.test.ts`, `docs/replay-results.json` |
 | Gap spellings other than `-` (`.`, `~`), `*` in nucleotides | **blocked** with the location; never rewritten | `formats.test.ts` |
 | Protein text opened as DNA | **blocked** (the choice is refused, not guessed) | `formats.test.ts` |
 | `ACGT`/`ACGTN` text (valid DNA and valid protein) | the person chooses; a batch skips and lists such files | A01 tests, W-series |
+
+## Read-only viewers (no case is created)
+
+| Input | Viewer | Evidence |
+| --- | --- | --- |
+| ABIF / AB1 sequencing trace | chromatogram (four channels in the file's own FWO_1 order, base calls, per-base quality, peak positions, zoom, pan, base selection, copy bases) | `abif.test.ts`: 4 real instrument files and 3 edge files compared byte-for-byte with Biopython 1.89 (`oracle/abif_oracle.json`), 300 random corruptions only ever raise a typed error; `trace.e2e.ts` |
+| FASTQ (four-line and wrapped records) | summary, per-score histogram, per-read quality; Phred+33 by default, Phred+64 only when chosen | `fastq.test.ts`: 40 valid Biopython files compared with Biopython, all 22 `error_*` files refused (`oracle/fastq_oracle.json`); `trace.e2e.ts` |
 
 ## Not implemented, or selectable but not exercised
 
 The alphabet choice `unknown` (any letters) can be selected by the person; only its detection result is tested
 (`ops.test.ts`), so no cell is claimed for opening, editing or exporting with it.
 
-Real ABI/SCF trace parsing and display, GenBank and other annotated formats, FASTQ, export to formats other than FASTA and
+SCF trace parsing, GenBank and other annotated formats, NEXUS, export to formats other than FASTA and
 TSV, a native case file that can be exchanged between versions (the backup is versioned by schema and validated, but only
 this version's backups have been exercised), and any translation or primer feature. These follow the evidence-led deferrals
 in `docs/evidence.md` (EV-series) and are not claimed.

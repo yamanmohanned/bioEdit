@@ -103,9 +103,7 @@ describe.skipIf(!present)('P0 replay of the earlier study', () => {
   const unsupported: [string, string, string, RegExp, string][] = [
     ['formats_features.gb', 'T-GB-01, T-GB-02, B-01, B-09', 'GenBank round trip lossy (DBLINK dropped, TITLE added); after a one-base deletion the features were not re-mapped and LOCUS length was wrong', /GenBank/, 'defer'],
     ['formats_embl.embl', 'T-FM-01, B-10', 'EMBL fails (16-bit converter)', /EMBL/, 'defer'],
-    ['formats_clustal.aln', 'T-FM-02', 'Clustal import correct', /Clustal/, 'defer'],
     ['formats_nbrf.pir', 'T-FM-03, T-FM-04, B-08', 'NBRF loads; description lines replaced on save', /NBRF/, 'defer'],
-    ['formats_phylip4.phy', 'T-FM-06, T-FM-05, B-07', 'PHYLIP 4 loads; PHYLIP export truncates names to 10 characters and pads rows silently', /PHYLIP/, 'defer'],
     ['formats_msf.msf', 'T-FM-MSF (documented, not tested)', 'MSF expected to fail through ReadSeq', /MSF/, 'defer'],
     ['trace_synth.ab1', 'T-ABI-01..05, B-03, B-04', 'base calls shown; trace-value export crashes; editing and saving overwrites the instrument file', /ABI/, 'defer (evidence-led, read-only first)'],
     ['trace_synth_v2.scf', 'T-SCF-01, T-SCF-02, B-13', 'SCF 3.00 fails; 2.00 loads with empty error dialogs', /SCF/, 'defer'],
@@ -123,6 +121,20 @@ describe.skipIf(!present)('P0 replay of the earlier study', () => {
       note(id, study, `named as "${issue!.message.slice(0, 60)}…"; refused before any record is created; source bytes unchanged`, decision);
     });
   }
+
+  it('T-FM-02, T-FM-06: Clustal and PHYLIP files now open as alignments; names stay whole and the source is untouched', async () => {
+    h = await startHarness();
+    const c = await previewOf(h, 'formats_clustal.aln');
+    expect(c.preview).toMatchObject({ format: 'clustal', recordCount: 2, canOpen: true, rectangular: true, width: 20 });
+    expect(c.preview.records.map((r) => r.header)).toEqual(['alpha_sequence_with_long_name', 'beta']);
+    const p = await previewOf(h, 'formats_phylip4.phy');
+    expect(p.preview).toMatchObject({ format: 'phylip', recordCount: 2, canOpen: true, width: 20 });
+    expect(p.preview.records.map((r) => r.header)).toEqual(['alpha_long', 'beta']);
+    const { caseId, summary } = await h.ok<{ caseId: string; summary: CaseSummary }>('import.commit', { previewId: p.preview.previewId, aligned: true, alphabet: 'dna' }).then(async (r) => ({ caseId: r.caseId, summary: await h!.ok<CaseSummary>('cases.open', { caseId: r.caseId }) }));
+    expect(await rowsOf(h, caseId, summary)).toEqual(['ACGTACGTACGTACGTACGT', 'ACGTACGTACGTACGAACGT']);
+    expect(summary.source.fileName).toBe('formats_phylip4.phy');
+    note('T-FM-02, T-FM-06', 'Clustal import correct; PHYLIP 4 loads and PHYLIP names are cut to 10 characters', 'both open as alignments with whole names; the source file stays byte-identical (export of these formats is not offered)', 'implemented (read only)');
+  });
 
   it('T-FM-05 / B-07: long and duplicate names are kept whole; duplicates are flagged, never renamed', async () => {
     h = await startHarness();
