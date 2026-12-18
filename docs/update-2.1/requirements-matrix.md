@@ -9,10 +9,16 @@ Test paths are relative to the repository root.
 | A02 | Coordinate and transaction integrity | **not started** | existing tests in `packages/*/test` still pass | sticky bookmark anchors, independent review of bulk/edit services, fault-injection suite additions |
 | A03 | Windows release engineering | **blocked** (no Windows host) | NSIS script compiled against a stub folder on Linux; `release-gates.md` | run workflow on Windows, DPI/installer matrix |
 | BR | Branding (user request) | **implemented on Linux, Windows parts unverified** | `apps/desktop/test/branding.test.ts`, `e2e/branding.e2e.ts`, `e2e/package/package.pkg.ts`, `scripts/verify-package.mjs` | exe resource embedding and installer run on Windows |
-| B01 | Editing interaction (modes, quick edit, multi-select, drag) | not started | | |
+| B01 | Editing interaction (modes, quick edit, multi-select, drag) | **partial** | next/previous difference from a reference row (F7, Shift+F7) with wrap-round: `apps/editor/test/navigation.test.ts`, `e2e/navigation.e2e.ts`; command palette and remappable shortcuts existed | modes, rectangular selection, drag reorder, quick-edit mode not started |
 | B02 | Layout and usability | not started | About dialog and header mark only | |
 | B03 | Workflow measurement | not started | | |
-| C01–C05 | Formats, FASTQ, AB1/SCF, GenBank/GFF3 | not started | | |
-| D01–D05 | Analysis, pairwise/MSA, trees, annotation views, BLAST | not started | | |
+| C01 | Alignment formats | **implemented (read)** | Clustal, PHYLIP, Stockholm open as alignments: EV-U12 | NEXUS, MSF, export to these formats not started |
+| C02 | FASTQ | **implemented (read-only viewer)** | EV-U11, `e2e/trace.e2e.ts` | not editable as a case, no trimming or QC reports |
+| C03 | AB1 chromatogram viewer | **implemented (read-only)** | EV-U10, `e2e/trace.e2e.ts` | SCF not read; no base-call editing; no export of trace values |
+| C04–C05 | GenBank / GFF3 | not started | | |
+| D01 | Composition, identity, conservation, consensus, translation, ORFs | **implemented** | `analysis.test.ts` (domain 26, application 8), `e2e/analysis.e2e.ts` | codon usage UI, protein substitution matrices |
+| D02 | Pairwise alignment (global/local, affine) | **implemented** | EV-U13 | no linked source-coordinate view in the grid |
+| D03 | Automatic MSA (built-in centre-star, MAFFT) | **implemented, MAFFT optional** | EV-U14 | MUSCLE/Clustal Omega not integrated; protein alignment refused; not packaged with MAFFT |
+| D04–D05 | Trees, annotation views, BLAST | not started | | |
 | E01–E03 | Project workspace, guided pipeline, reports | not started | | |
 | F | Deterministic QC (AI remains design-only) | not started | existing deterministic review provider only | |

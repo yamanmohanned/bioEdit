@@ -40,4 +40,18 @@ Result: **pass**.
 
 ## Not covered
 
-AB1/SCF, FASTQ, GenBank/EMBL public samples: not chosen, not started. No MAST alignment or other record files were used.
+SCF and GenBank/EMBL public samples: not chosen, not started. ABIF, FASTQ and alignment-format files are covered by the Biopython section below. No MAST alignment was used.
+
+## Public test files from Biopython 1.89 (added in session 2)
+
+Source: the Biopython 1.89 source distribution from PyPI, SHA-256 `d1cbe2136e14cab678ae89d4765893dd155a0250dc3bb0b42dda5a3214182820`, Biopython License.
+`Tests/Abi`, `Tests/Quality`, `Tests/Clustalw`, `Tests/Phylip`, `Tests/Stockholm` were extracted into a scratch folder; none of them is committed. The oracle JSON files hold
+file SHA-256 values and Biopython's digests; each test checks the file's SHA-256 first, so a different file fails loudly.
+
+```
+SEQSTUDIO_ABIF_DIR=<Tests/Abi> SEQSTUDIO_FASTQ_DIR=<Tests/Quality> SEQSTUDIO_ALIGNMENT_DIR=<Tests> \
+  pnpm vitest run packages/adapters/test/abif.test.ts packages/adapters/test/fastq.test.ts packages/adapters/test/alignment-formats.test.ts
+```
+
+Result recorded 2026-12-18 (Linux): 3 files, **132 tests passed** (ABIF 13, FASTQ 64, alignment formats 55). With MAFFT 7.505 installed, `analysis.test.ts` runs its MAFFT case (8 passed); without MAFFT that case is skipped.
+Nexus test files in the same sdist were not used (NEXUS is not read).

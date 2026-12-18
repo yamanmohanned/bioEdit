@@ -1,5 +1,21 @@
 # Scientific validation
 
-No scientific algorithm was added in this update, so there is nothing new to validate. The existing coordinate mapping (alignment column to ungapped position)
-is exercised by `kat-shape.test.ts`, whose expected values (column 1325 = ungapped position 1308 with 17 gaps before it) come from the fixture's construction,
-not from the code under test. Phase D is not started.
+Each computation below states its definition in the result shown to the person, is bound to a revision and an input digest, and was checked against something
+that does not share its code. Where no independent check exists, that is said.
+
+| Computation | Definition (as shown) | Independent check | Not checked |
+| --- | --- | --- | --- |
+| Coordinate mapping (alignment column to ungapped position) | one-based, gaps do not count | expected values from the fixture's construction and from a separate parse of the real KAT file | |
+| Composition, GC% | GC = (G + C) / (A + C + G + T/U); ambiguity codes and gaps leave numerator and denominator | hand-computed rows in `analysis.test.ts` and `e2e/analysis.e2e.ts` | |
+| Pairwise identity of aligned rows | three stated denominators (columns both rows have a residue; residues of the shorter row; columns where either has a residue) | hand-computed | agreement with other programs' identity (their denominators differ and are rarely stated) |
+| Column conservation, entropy, consensus | share of the most frequent residue; Shannon entropy in bits; consensus with threshold, gap share and IUPAC resolution, never written back | hand-computed | agreement with another consensus tool |
+| Translation, ORFs | NCBI genetic codes 1, 2, 4, 11; ambiguity resolved only when every expansion agrees | hand-computed codons and strands | codes other than 1, 2, 4, 11; no comparison against Biopython's translation table was run |
+| Pairwise alignment (Needleman-Wunsch, Smith-Waterman, affine Gotoh) | score = matches and mismatches minus open + (k - 1) x extend | exhaustive enumeration of all alignments (300 global + 150 local random pairs), plus hand cases | tie-break order is fixed and stated; several optimal alignments can exist |
+| Centre-star MSA | heuristic; centre = best total score (up to 12 sequences) else longest | property checks (ungapped rows equal inputs, one width, order, case) | **no claim of an optimal or biologically validated alignment** |
+| MAFFT MSA | MAFFT `--auto --preservecase`, one thread | the output must reproduce every input after gap removal (checked on every run) | alignment quality is MAFFT's; it is not independently scored here |
+| ABIF reading | bytes to bases, quality, peaks, channels | Biopython 1.89 digests on 4 instrument files and 3 edge files | SCF; files from instruments not in that set |
+| FASTQ reading | strict four-line and wrapped records | Biopython 1.89 on 37 valid and 22 invalid files | Solexa-scale quality; paired files; compressed files |
+| Clustal, PHYLIP, Stockholm reading | records as written | Biopython 1.89 AlignIO on 55 files | NEXUS; very large alignments |
+
+The Biopython oracle scripts and their JSON output are in `packages/adapters/test/oracle/`. The Biopython test files are not stored in this repository (Biopython License);
+see `real-data-validation.md` for how to fetch them.

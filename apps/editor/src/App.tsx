@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   activeSession, beginDraft, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
-  protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepMark, stepMatch, store,
+  protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepDifference, stepMark, stepMatch, store,
   toggleMarks, togglePinCase, openCase, useStore, loadProviders, pickAndPreview,
 } from './store';
 import type { Session } from './store';
@@ -103,6 +103,7 @@ export function App() {
       case 'undo': if (cur) void doUndo(cur.caseId); break;
       case 'redo': if (cur) void doRedo(cur.caseId); break;
       case 'back': if (cur) { navBack(cur.caseId); } break;
+      case 'next-diff': case 'prev-diff': if (cur) stepDifference(cur.caseId, id === 'next-diff' ? 1 : -1); break;
       case 'next-review': case 'prev-review': {
         if (!cur) break;
         const m = nextMark(cur.caseId, id === 'next-review' ? 1 : -1);
@@ -148,6 +149,8 @@ export function App() {
     { id: 'next-mark', label: 'Next deletion mark', run: () => runCommand('next-mark'), enabled: !!s },
     { id: 'prev-mark', label: 'Previous deletion mark', run: () => runCommand('prev-mark'), enabled: !!s },
     { id: 'history', label: 'Show history', run: () => runCommand('history'), enabled: !!s },
+    { id: 'next-diff', label: 'Next difference from the reference row', run: () => runCommand('next-diff'), enabled: !!s },
+    { id: 'prev-diff', label: 'Previous difference from the reference row', run: () => runCommand('prev-diff'), enabled: !!s },
     { id: 'next-review', label: 'Next place to review', run: () => runCommand('next-review'), enabled: !!s },
     { id: 'prev-review', label: 'Previous place to review', run: () => runCommand('prev-review'), enabled: !!s },
     { id: 'run-checks', label: 'Review places in this case…', run: () => runCommand('run-checks'), enabled: !!s },

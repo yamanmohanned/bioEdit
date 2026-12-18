@@ -5,6 +5,7 @@ import type {
   Readout, ReviewItemView, ProviderInfo, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, TraceOpenResult, ViewStateInput,
 } from '@seqstudio/contracts';
 import { ApiError, api, bridge } from './api';
+import { stepColumn } from './navigation';
 import { TILE_COLS, TileCache } from './tiles';
 import { sanitize } from './keymap';
 import type { Overrides } from './keymap';
@@ -1215,6 +1216,24 @@ export function nextMark(caseId: string, dir: 1 | -1): Mark | null {
   const cmp = (m: Mark) => m.col - here.col || (rows.get(m.recordId) ?? 0) - here.row;
   const ordered = dir === 1 ? marks.filter((m) => cmp(m) > 0) : marks.filter((m) => cmp(m) < 0).reverse();
   return (ordered[0] ?? (dir === 1 ? marks[0] : marks[marks.length - 1])) as Mark;
+}
+
+/** Move to the next or previous column that differs from the reference row, in the selected row (or the first row). */
+export function stepDifference(caseId: string, dir: 1 | -1): void {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  if (!s.referenceId || !s.diffColumns) {
+    store.toast('info', 'Choose a reference row first (View, Reference row). Differences are counted against it.');
+    return;
+  }
+  const hit = stepColumn(s.diffColumns, s.sel?.col ?? -1, dir);
+  if (!hit) {
+    store.toast('info', 'No column differs from the reference row.');
+    return;
+  }
+  const recordId = s.sel?.recordId ?? s.summary.records[0]?.id ?? '';
+  gotoMark(caseId, { recordId, col: hit.col }, true);
+  store.toast('info', `Difference ${hit.index} of ${hit.total}, column ${hit.col + 1}${hit.wrapped ? ' (wrapped round)' : ''}.`);
 }
 
 export function gotoMark(caseId: string, m: { recordId: string; col: number }, recordNav = true): void {
