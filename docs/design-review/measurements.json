@@ -1,0 +1,90 @@
+[
+  {
+    "viewport": {
+      "w": 1366,
+      "h": 768,
+      "dpr": 1
+    },
+    "layout": "side",
+    "textScale": 1,
+    "columnsInspectorOpen": 63,
+    "columnsInspectorClosed": 86,
+    "rowsVisible": 25,
+    "selectedCellShiftPx": 0,
+    "selectedCellCoveredByInspector": false,
+    "travelToConfirmPx": 537,
+    "travelToAcceptPx": 697,
+    "acceptVisibleWithoutScrolling": true,
+    "tabsToConfirm": 8,
+    "originalVisibleWithoutScrolling": true,
+    "previewVisibleWithoutScrolling": true,
+    "inspectorHeightPx": 724,
+    "inspectorWidthPx": 320
+  },
+  {
+    "viewport": {
+      "w": 1366,
+      "h": 768,
+      "dpr": 1
+    },
+    "layout": "side",
+    "textScale": 2,
+    "columnsInspectorOpen": 22,
+    "columnsInspectorClosed": 50,
+    "rowsVisible": 10,
+    "selectedCellShiftPx": 0,
+    "selectedCellCoveredByInspector": false,
+    "travelToConfirmPx": 466,
+    "travelToAcceptPx": 1138,
+    "acceptVisibleWithoutScrolling": false,
+    "tabsToConfirm": 8,
+    "originalVisibleWithoutScrolling": false,
+    "previewVisibleWithoutScrolling": false,
+    "inspectorHeightPx": 640,
+    "inspectorWidthPx": 640
+  },
+  {
+    "viewport": {
+      "w": 1366,
+      "h": 768,
+      "dpr": 1
+    },
+    "layout": "bottom",
+    "textScale": 1,
+    "columnsInspectorOpen": 85,
+    "columnsInspectorClosed": 86,
+    "rowsVisible": 18,
+    "selectedCellShiftPx": 0,
+    "selectedCellCoveredByInspector": false,
+    "travelToConfirmPx": 551,
+    "travelToAcceptPx": 617,
+    "acceptVisibleWithoutScrolling": true,
+    "tabsToConfirm": 8,
+    "originalVisibleWithoutScrolling": true,
+    "previewVisibleWithoutScrolling": true,
+    "inspectorHeightPx": 184,
+    "inspectorWidthPx": 1366
+  },
+  {
+    "viewport": {
+      "w": 1366,
+      "h": 768,
+      "dpr": 1
+    },
+    "layout": "bottom",
+    "textScale": 2,
+    "columnsInspectorOpen": 50,
+    "columnsInspectorClosed": 50,
+    "rowsVisible": 4,
+    "selectedCellShiftPx": 0,
+    "selectedCellCoveredByInspector": false,
+    "travelToConfirmPx": 403,
+    "travelToAcceptPx": 365,
+    "acceptVisibleWithoutScrolling": true,
+    "tabsToConfirm": 8,
+    "originalVisibleWithoutScrolling": true,
+    "previewVisibleWithoutScrolling": false,
+    "inspectorHeightPx": 292,
+    "inspectorWidthPx": 1366
+  }
+]

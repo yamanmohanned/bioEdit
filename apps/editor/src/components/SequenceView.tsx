@@ -8,7 +8,7 @@ import type { EvidenceMark, Frame } from '../render';
 import { gotoMark, marksOf, pushNav, rowIndexOf, select, setScroll, store, useStore } from '../store';
 import type { Session } from '../store';
 
-const RULER_H = 26;
+const RULER_BASE = 26;
 const OVERVIEW_H = 28;
 
 export interface ViewHandle {
@@ -54,6 +54,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const [focused, setFocused] = useState(false);
   const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
   const fontPx = Math.max(8, Math.round(16 * s.zoom * settings.textScale));
+  const RULER_H = Math.round(RULER_BASE * settings.textScale);
   const m = useMemo(() => measureCell(fontPx, settings.density), [fontPx, settings.density]);
   const pal = useMemo(() => readPalette(), [settings.theme, settings.contrast]);
   const rows = s.summary.records.length;
@@ -154,7 +155,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       const ctx = setup(rulerCv.current, size.w, RULER_H, dpr);
       rulerCv.current.style.width = `${size.w}px`;
       rulerCv.current.style.height = `${RULER_H}px`;
-      drawRuler(ctx, frame, RULER_H);
+      drawRuler(ctx, frame, RULER_H, settings.textScale);
     }
     if (ovCv.current) {
       const w = size.ov;

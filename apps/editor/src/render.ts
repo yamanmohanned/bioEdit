@@ -233,11 +233,11 @@ export function drawEvidence(ctx: CanvasRenderingContext2D, f: Frame, marks: Evi
   }
 }
 
-export function drawRuler(ctx: CanvasRenderingContext2D, f: Frame, height: number): void {
+export function drawRuler(ctx: CanvasRenderingContext2D, f: Frame, height: number, scale = 1): void {
   const { m, vp, pal } = f;
   ctx.fillStyle = pal.bg2;
   ctx.fillRect(0, 0, vp.width, height);
-  ctx.font = `12px ${MONO}`;
+  ctx.font = `${Math.round(12 * scale)}px ${MONO}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = pal.faint;
@@ -249,17 +249,17 @@ export function drawRuler(ctx: CanvasRenderingContext2D, f: Frame, height: numbe
     const n = c + 1;
     const x = Math.round(c * m.cellW - vp.scrollLeft) + 0.5;
     if (n % 10 === 0 || n === 1) {
-      ctx.moveTo(x, height - 9);
+      ctx.moveTo(x, height - 9 * scale);
       ctx.lineTo(x, height);
     } else if (n % 5 === 0) {
-      ctx.moveTo(x, height - 5);
+      ctx.moveTo(x, height - 5 * scale);
       ctx.lineTo(x, height);
     }
   }
   ctx.stroke();
   for (let c = v.c0; c < v.c1; c++) {
     const n = c + 1;
-    if (n % 10 === 0 || n === 1) ctx.fillText(String(n), Math.round(c * m.cellW - vp.scrollLeft) + 3, height - 12);
+    if (n % 10 === 0 || n === 1) ctx.fillText(String(n), Math.round(c * m.cellW - vp.scrollLeft) + 3, height - 12 * scale);
   }
   ctx.fillStyle = pal.grid;
   ctx.fillRect(0, height - 1, vp.width, 1);

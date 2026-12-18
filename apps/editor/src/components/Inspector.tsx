@@ -177,7 +177,7 @@ function ReviewList({ s }: { s: Session }) {
   };
   const canAccept = item.action === 'propose' && !item.stale && item.conflictWith.length === 0;
   return (
-    <div className="insp-sec" data-testid="review-card" role="region" aria-label="Place to review">
+    <div className="insp-sec sec-review" data-testid="review-card" role="region" aria-label="Place to review">
       <h3>To review · {open.length} {open.length === 1 ? 'place' : 'places'}</h3>
       <div className="card warn stack">
         <div style={{ fontWeight: 700 }}>{item.title}</div>
@@ -193,6 +193,7 @@ function ReviewList({ s }: { s: Session }) {
         )}
         {refreshed && !item.stale && item.action === 'propose' && <div className="sub">This was prepared before a later edit and moved onto the current columns. Look at the refreshed preview before applying it.</div>}
         {shown && <div className="card preview" data-testid="review-preview"><div style={{ fontWeight: 700 }}>{shown.preview.summary}</div>{shown.preview.effects.map((e, i) => <EffectLine key={i} e={e} />)}</div>}
+        <div className="actions">
         <div className="row">
           {canAccept && (!refreshed || shown) && !shown?.modified && <button type="button" className="primary" onClick={() => decide('accept')} data-testid="accept">Accept</button>}
           {canAccept && refreshed && !shown && <button type="button" className="primary" onClick={() => void showPreview()} data-testid="refresh-preview">Refresh preview</button>}
@@ -210,6 +211,7 @@ function ReviewList({ s }: { s: Session }) {
         <div className="row">
           <button type="button" className="quiet" onClick={() => item.alignment && gotoMark(s.caseId, { recordId: item.recordId, col: item.alignment.start })}>Go to place</button>
         </div>
+        </div>
       </div>
     </div>
   );
@@ -220,9 +222,13 @@ export function Inspector({ s }: { s: Session }) {
   const d = s.draft;
   const sel = s.sel;
   const rec = sel ? s.summary.records.find((r) => r.id === sel.recordId) : null;
+  // A refused edit must be seen even when the inspector is scrolled or the text is enlarged.
+  useEffect(() => {
+    if (s.error) document.querySelector('[data-testid="edit-error"]')?.scrollIntoView({ block: 'nearest' });
+  }, [s.error]);
   return (
     <aside className="inspector" aria-label="Inspector" data-testid="inspector" data-layout={layout}>
-      <div className="insp-sec" data-testid="selection-section">
+      <div className="insp-sec sec-selection" data-testid="selection-section">
         <h3>Selection</h3>
         {sel && rec ? (
           <>
@@ -235,14 +241,18 @@ export function Inspector({ s }: { s: Session }) {
         )}
       </div>
       {sel && (
-        <div className="insp-sec" data-testid="edit-section">
+        <div className="insp-sec sec-edit" data-testid="edit-section">
           <h3>Edit</h3>
+          <div className="edit-cols">
+          <div className="edit-left">
           <div className="modes" role="group" aria-label="Kind of edit">
             {MODES.map((m) => (
               <button key={m.id} type="button" aria-pressed={d?.mode === m.id} title={m.hint} onClick={() => beginDraft(s.caseId, m.id)} data-testid={`mode-${m.id}`}>{m.label}</button>
             ))}
           </div>
           {d ? <div style={{ marginTop: '.6rem' }}><DraftForm s={s} d={d} /></div> : <div className="sub" style={{ marginTop: '.5rem' }}>Press <kbd>Enter</kbd> or type a symbol to replace the selected one.</div>}
+          </div>
+          <div className="edit-right">
           {s.error && (
             <div className="card err" style={{ marginTop: '.6rem' }} role="alert" data-testid="edit-error">
               <div style={{ fontWeight: 700 }}>{s.error.message}</div>
@@ -251,6 +261,8 @@ export function Inspector({ s }: { s: Session }) {
             </div>
           )}
           {s.preview && <div style={{ marginTop: '.6rem' }}><PreviewCard s={s} /></div>}
+          </div>
+          </div>
         </div>
       )}
       <ChangeHere s={s} />

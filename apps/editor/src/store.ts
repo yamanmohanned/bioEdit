@@ -177,6 +177,8 @@ export function applySettingsToDocument(s: Settings): void {
   const root = document.documentElement;
   root.dataset.theme = s.theme;
   root.dataset.contrast = s.contrast;
+  root.style.setProperty('--ts', String(s.textScale));
+  root.style.setProperty('--ruler-h', `${Math.round(26 * s.textScale)}px`);
   root.style.setProperty('--rem', `${14 * s.textScale}px`);
 }
 
