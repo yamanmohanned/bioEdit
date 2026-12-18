@@ -50,6 +50,24 @@ describe('packaged program', () => {
     expect(info).toMatchObject({ kind: 'production', installer: 'none (portable folder)', signing: 'not signed' });
   });
 
+  it('carries the official icon files and shows the mark and the real version in About', async () => {
+    for (const f of ['sequence-studio-icon.png', 'sequence-studio-icon.ico']) {
+      expect(readFileSync(join(folder, 'resources', 'app', 'branding', f)).equals(readFileSync(join(root, 'assets', 'branding', f))), f).toBe(true);
+    }
+    const version = (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { version: string }).version;
+    const { app, page } = await start([], undefined, exe, join(work, 'branding profile'));
+    try {
+      await expect(page.getByTestId('brand-mark').first()).toBeVisible();
+      await page.getByTestId('brand').click();
+      await expect(page.getByTestId('about-facts')).toContainText(`Version${version}`);
+      await expect(page.getByTestId('about-facts')).toContainText('Production');
+      const natural = await page.evaluate(() => (document.querySelector('[data-testid=about-dialog] [data-testid=brand-mark]') as HTMLImageElement).naturalWidth);
+      expect(natural).toBe(512);
+    } finally {
+      await app.close();
+    }
+  });
+
   it('opens a file named at start, keeps the original, isolates the page, refuses debug channels, makes no network attempt', async () => {
     const file = writeText(join(work, `${arabicWord(2)} ${arabicWord(3)} with spaces`, `${arabicWord(0)} 1.fasta`), A01);
     const before = readFileSync(file);

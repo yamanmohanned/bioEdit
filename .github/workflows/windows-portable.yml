@@ -53,6 +53,13 @@ jobs:
         if: ${{ inputs.run-e2e }}
         run: pnpm test:e2e
 
+      - name: Build the per-user installer (NSIS, unsigned)
+        run: |
+          choco install nsis --no-progress -y
+          $env:PATH += ";C:\Program Files (x86)\NSIS"
+          node scripts/build-installer.mjs (Get-ChildItem release -Directory | Select-Object -First 1).FullName
+        shell: pwsh
+
       - name: Zip and checksum (unsigned)
         shell: pwsh
         run: |
@@ -68,4 +75,5 @@ jobs:
           path: |
             release/*.zip
             release/*.zip.sha256
+            release/*-Setup.exe
           if-no-files-found: error

@@ -52,6 +52,28 @@ note(/devTools:\s*o\.devTools\s*\?\?\s*false/.test(shellJs), 'developer tools ar
 const mainJs = readFileSync(join(app, 'dist/src/main.js'), 'utf8');
 note(/kind:\s*['"]production['"]/.test(mainJs) && !/devTools/.test(mainJs), 'main.js does not start a production shell without developer tools');
 
+// 2c. official branding travels with the program, byte for byte, and the Windows executable carries the icon
+{
+  const { readIco, pngInfo } = await import('./ico.mjs');
+  for (const f of ['sequence-studio-icon.png', 'sequence-studio-icon.ico']) {
+    const packed = join(app, 'branding', f);
+    const source = join(root, 'assets', 'branding', f);
+    note(existsSync(packed), `branding/${f} is missing from the package`);
+    if (existsSync(packed) && existsSync(source)) note(readFileSync(packed).equals(readFileSync(source)), `branding/${f} differs from assets/branding/${f}`);
+  }
+  const icoFile = join(app, 'branding', 'sequence-studio-icon.ico');
+  if (existsSync(icoFile)) {
+    const images = readIco(readFileSync(icoFile));
+    const sizes = images.map((i) => i.width).sort((a, b) => a - b).join(',');
+    note(sizes === '16,24,32,48,64,128,256', `icon sizes are ${sizes}`);
+    for (const i of images) { try { note(pngInfo(i.data).colorType === 6, `${i.width}px icon image is not RGBA`); } catch { note(false, `${i.width}px icon image is not a PNG`); } }
+    if (process.platform === 'win32') {
+      const exe = readFileSync(join(dir, 'SequenceStudio.exe'));
+      for (const i of images) note(exe.includes(i.data), `SequenceStudio.exe does not embed the ${i.width}px icon image`);
+    }
+  }
+}
+
 // 3. the page loads nothing from a network address
 const html = readFileSync(join(app, 'dist/renderer/index.html'), 'utf8');
 note(!/(src|href)\s*=\s*["']https?:/i.test(html), 'index.html references a network address');

@@ -7,7 +7,7 @@ import {
 import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
 import { Inspector, focusGrid } from './components/Inspector';
-import { BatchDialog, CloseDraftDialog, ExportDialog, GotoDialog, ImportDialog, RenameCaseDialog } from './components/Dialogs';
+import { BatchDialog, CloseDraftDialog, ExportDialog, GotoDialog, ImportDialog, AboutDialog, RenameCaseDialog } from './components/Dialogs';
 import { BookmarksPanel, ChecksDialog, CommandPalette, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
 import type { Command } from './components/Panels';
 import { effectiveBindings, eventBinding, lookup } from './keymap';
@@ -94,6 +94,7 @@ export function App() {
       case 'changes': if (cur) setPanel('review'); break;
       case 'text': if (cur) setPanel('text'); break;
       case 'help': setPanel('help'); break;
+      case 'about': setPanel('about'); break;
       case 'commands': setPanel('commands'); break;
       case 'switcher': setPanel('switcher'); break;
       case 'undo': if (cur) void doUndo(cur.caseId); break;
@@ -171,6 +172,7 @@ export function App() {
     { id: 'zoom-out', label: 'Zoom out', run: () => runCommand('zoom-out'), enabled: !!s },
     { id: 'zoom-reset', label: 'Zoom to 100%', run: () => runCommand('zoom-reset'), enabled: !!s },
     { id: 'help', label: 'Keyboard shortcuts', run: () => runCommand('help') },
+    { id: 'about', label: 'About Sequence Studio', run: () => runCommand('about') },
   ].map(({ keysText, ...c }) => ({ ...c, keys: keysText ?? bindings[c.id] })), [s, runCommand, bindings, casePinned, tabPinned]);
 
   useEffect(() => {
@@ -191,7 +193,7 @@ export function App() {
         // In a text field Ctrl+Z belongs to the field: it takes back the draft text first. Only when focus is back in
         // the editor does it reach the committed history, and only once (the window has no menu to handle it as well).
         if ((cmd === 'undo' || cmd === 'redo') && typing) return;
-        if (!cur && !['open', 'commands', 'help', 'switcher'].includes(cmd)) return;
+        if (!cur && !['open', 'commands', 'help', 'switcher', 'about'].includes(cmd)) return;
         e.preventDefault();
         if (e.repeat && NO_REPEAT.has(cmd)) return;
         runCommand(cmd);
@@ -275,6 +277,7 @@ export function App() {
       {panel === 'checks' && s && <ChecksDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'commands' && <CommandPalette commands={commands} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'switcher' && <SwitcherHost />}
+      {panel === 'about' && <AboutDialog onClose={() => { setPanel(null); focusGrid(); }} />}
       {importing && <ImportDialog />}
       {batch && <BatchDialog />}
       {exporting && <ExportDialog />}

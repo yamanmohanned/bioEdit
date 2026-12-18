@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-  closeTab, doRedo, doUndo, moveTab, openCase, locateOriginal, pickAndPreview, previewGrants, restoreBackup, setReference, setZoom, store, stepMark,
+  closeTab, doRedo, doUndo, moveTab, openCase, openPanel, locateOriginal, pickAndPreview, previewGrants, restoreBackup, setReference, setZoom, store, stepMark,
   switchTab, toggleMarks, togglePinTab, updateSettings, useStore,
 } from '../store';
 import type { Session, Settings } from '../store';
 import { bridge } from '../api';
 import { Name } from './Name';
 import { Icon } from './Icons';
+import { BrandMark } from './Brand';
 import type { IconName } from './Icons';
 import { displayName, distinctLabels } from '../alias';
 import { useRemWidth } from '../hooks';
@@ -103,7 +104,7 @@ export function TabStrip() {
   };
   return (
     <div className="tabstrip" data-testid="tab-strip">
-      <span className="brand">Sequence Studio</span>
+      <button type="button" className="brand" onClick={() => openPanel('about')} title="About Sequence Studio" aria-label="About Sequence Studio" data-testid="brand"><BrandMark size={22} /><span>Sequence Studio</span></button>
       <div className="tabs" role="tablist" aria-label="Open cases" ref={strip}>
         {tabs.map((id, i) => {
           const t = sessions[id];
@@ -436,7 +437,8 @@ export function EmptyState() {
   return (
     <main className="empty" data-testid="empty-state">
       <div className={`drop${over ? ' over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(e) => void drop(e)}>
-        <h1 style={{ margin: '0 0 .3rem', fontSize: '1.3rem' }}>Open a sequence file</h1>
+        <BrandMark size={56} />
+        <h1 style={{ margin: '.4rem 0 .3rem', fontSize: '1.3rem' }}>Open a sequence file</h1>
         <p className="sub" style={{ margin: '0 0 .8rem' }}>FASTA files open as an alignment or as separate records. The original file is kept untouched; every edit goes into a working revision you can undo and export.</p>
         <div className="row">
           <button type="button" className="primary" onClick={() => void pickAndPreview()} disabled={loading} data-testid="empty-open">Open files…</button>

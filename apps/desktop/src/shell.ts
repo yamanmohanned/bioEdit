@@ -4,6 +4,7 @@ import { statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStudio } from '@seqstudio/application';
+import { APP_USER_MODEL_ID, windowIconPath } from './branding.js';
 import type { BuildInfo, DialogPort, Faults, ReviewProvider, Studio } from '@seqstudio/application';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -68,6 +69,7 @@ function rendererIndex(): string {
 
 /** Start the application services and the window. Shared by the production and the test entry points. */
 export async function startShell(o: ShellOptions): Promise<Shell> {
+  if (process.platform === 'win32') app.setAppUserModelId(APP_USER_MODEL_ID);
   let win: BrowserWindow | null = null;
   const blocked: string[] = [];
   const indexUrl = pathToFileURL(rendererIndex()).href;
@@ -137,6 +139,7 @@ export async function startShell(o: ShellOptions): Promise<Shell> {
       minHeight: 420,
       show: false,
       title: 'Sequence Studio',
+      ...(windowIconPath() ? { icon: windowIconPath() as string } : {}),
       backgroundColor: '#F7F8F6',
       autoHideMenuBar: true,
       webPreferences: {

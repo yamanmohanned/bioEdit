@@ -24,6 +24,7 @@
     "@playwright/test": "1.66.1",
     "@types/node": "^22.20.8",
     "playwright-core": "1.66.1",
+    "rcedit": "5.0.2",
     "typescript": "7.1.2",
     "vitest": "5.1.2"
   }

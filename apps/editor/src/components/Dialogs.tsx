@@ -6,6 +6,7 @@ import {
 import { api } from '../api';
 import { Name } from './Name';
 import { displayName } from '../alias';
+import { BrandMark } from './Brand';
 
 function useTrap(active: boolean) {
   const ref = useRef<HTMLDivElement>(null);
@@ -278,6 +279,30 @@ export function CloseDraftDialog() {
       <p style={{ marginTop: 0 }}><Name text={session.summary.alias} /> has an edit that is not applied yet{d ? <> (<strong>{d.mode === 'overwrite' ? 'replace' : d.mode}</strong> at column {d.target.col + 1})</> : null}.</p>
       <p className="sub">Keep Draft saves it with the case, so it is waiting at the same place the next time you open the case. Discard Draft removes it. Nothing has been written to the sequence either way.</p>
       {closing.error && <div className="card err" role="alert" data-testid="close-error"><div style={{ fontWeight: 600 }}>{closing.error.message}</div>{closing.error.action && <div className="sub">{closing.error.action}</div>}</div>}
+    </Modal>
+  );
+}
+
+/** Name, version and build facts of this program, with the official mark. Everything shown comes from the running application. */
+export function AboutDialog({ onClose }: { onClose: () => void }) {
+  const info = useStore((x) => x.info);
+  return (
+    <Modal title="About Sequence Studio" onClose={onClose} testid="about-dialog" footer={<button type="button" className="primary" data-autofocus onClick={onClose} data-testid="about-close">Close</button>}>
+      <div className="about">
+        <BrandMark size={96} />
+        <div className="stack">
+          <div className="about-name">Sequence Studio</div>
+          <dl className="about-facts" data-testid="about-facts">
+            <dt>Version</dt><dd>{info?.version ?? 'unknown'}</dd>
+            <dt>Build</dt><dd>{info ? (info.buildKind === 'production' ? 'Production' : 'Test build') : 'unknown'}</dd>
+            {info?.runtime.electron && <><dt>Electron</dt><dd>{info.runtime.electron}</dd></>}
+            {info?.runtime.chrome && <><dt>Chromium</dt><dd>{info.runtime.chrome}</dd></>}
+            <dt>Node.js</dt><dd>{info?.runtime.node ?? 'unknown'}</dd>
+            <dt>Network</dt><dd>None. All work stays on this computer.</dd>
+          </dl>
+          <p className="sub" style={{ margin: 0 }}>An offline editor for reviewing existing sequence records. For research use only; it is not a clinically validated diagnostic device.</p>
+        </div>
+      </div>
     </Modal>
   );
 }

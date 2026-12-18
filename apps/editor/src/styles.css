@@ -60,7 +60,13 @@ bdi { unicode-bidi: isolate; }
 
 /* ------------------------------------------------------------------------------------------------ tabs */
 .tabstrip { display: flex; align-items: flex-end; gap: var(--sp-3); background: var(--bg2); border-bottom: 1px solid var(--line); padding: var(--sp-1) var(--sp-2) 0; min-width: 0; min-height: 2.5rem; }
-.tabstrip .brand { align-self: center; font-weight: 600; font-size: var(--fs-title); white-space: nowrap; flex: none; padding-bottom: var(--sp-1); }
+.tabstrip .brand { align-self: center; display: inline-flex; align-items: center; gap: var(--sp-2); font-weight: 600; font-size: var(--fs-title); white-space: nowrap; flex: none; margin-bottom: var(--sp-1); padding: 0 var(--sp-1); background: none; border: 0; color: inherit; cursor: pointer; border-radius: var(--r-1, 4px); }
+.brand-mark { display: block; flex: none; object-fit: contain; }
+.about { display: flex; gap: var(--sp-4, 1rem); align-items: flex-start; }
+.about-name { font-size: 1.2rem; font-weight: 600; }
+.about-facts { display: grid; grid-template-columns: max-content 1fr; gap: .15rem .9rem; margin: 0; }
+.about-facts dt { color: var(--faint); }
+.about-facts dd { margin: 0; }
 .tabs { display: flex; align-items: flex-end; gap: 2px; flex: 0 1 auto; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 .tabs::-webkit-scrollbar { display: none; }
 .tab {

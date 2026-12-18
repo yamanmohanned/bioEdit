@@ -64,6 +64,17 @@ renameSync(join(out, exeFrom), join(out, exeTo));
 if (process.platform !== 'win32') chmodSync(join(out, exeTo), 0o755);
 rmSync(join(out, 'resources', 'default_app.asar'), { force: true });
 
+// 1b. official branding: the exact files from assets/branding travel with the program (window and taskbar icon at run time,
+// shortcut and installer icon). They are copied byte for byte; nothing is redrawn or recompressed.
+const brandingFiles = ['sequence-studio-icon.png', 'sequence-studio-icon.ico'];
+const brandingOut = join(out, 'resources', 'app', 'branding');
+mkdirSync(brandingOut, { recursive: true });
+for (const f of brandingFiles) {
+  const from = join(root, 'assets', 'branding', f);
+  if (!existsSync(from)) { console.error(`Missing branding file assets/branding/${f}`); process.exit(1); }
+  cpSync(from, join(brandingOut, f));
+}
+
 // 2. the program itself: built shell and renderer, no maps, no declarations, no test entry
 const app = join(out, 'resources', 'app');
 mkdirSync(app, { recursive: true });
@@ -78,6 +89,20 @@ writeFileSync(join(app, 'package.json'), JSON.stringify({
   name: 'sequence-studio', productName: 'Sequence Studio', version: rootPkg.version, description: rootPkg.description,
   main: 'dist/src/main.js', type: 'module', private: true,
 }, null, 2));
+
+// 2b. Windows only: the executable carries the icon and the version resource (Explorer, taskbar, shortcuts, Task Manager).
+// rcedit edits the .exe in place and only runs on Windows; on other platforms this step does not exist and nothing is claimed.
+if (process.platform === 'win32') {
+  const { rcedit } = await import('rcedit');
+  await rcedit(join(out, exeTo), {
+    icon: join(root, 'assets', 'branding', 'sequence-studio-icon.ico'),
+    'file-version': `${rootPkg.version}.0`,
+    'product-version': `${rootPkg.version}.0`,
+    'version-string': { ProductName: 'Sequence Studio', FileDescription: 'Sequence Studio', InternalName: 'SequenceStudio', OriginalFilename: 'SequenceStudio.exe', CompanyName: 'Sequence Studio' },
+  });
+  // Shortcut helper for the portable folder: creates a Start menu or desktop shortcut that uses the same icon.
+  cpSync(join(root, 'installer', 'Create-Shortcut.ps1'), join(out, 'Create-Shortcut.ps1'));
+}
 
 // 3. production dependencies only, flat, from pnpm
 const stage = mkdtempSync(join(tmpdir(), 'sstudio-stage-'));
