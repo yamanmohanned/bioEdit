@@ -1,0 +1,18 @@
+# Requirements matrix (Update 2.1)
+
+State vocabulary: **implemented**, **partial**, **blocked**, **not started**. Nothing is marked complete without a test or recorded evidence.
+Test paths are relative to the repository root.
+
+| ID | Requirement | State | Evidence / tests | Remaining |
+| --- | --- | --- | --- | --- |
+| A01 | Owner-reported substitution | **partial** | `packages/application/test/kat-shape.test.ts` (53 x 4,343 synthetic equivalent: preview, cancel, single commit, duplicate request, stale preview, undo/redo, restart, export, independent readback, source row stays `g`); `e2e/kat.e2e.ts` (real window: go to 1308, type, review, real click on Confirm, keyboard-only path, undo/redo); `apps/editor/test/typed-symbol.test.ts` | Real bytes unavailable (zenodo blocked). The explicit Pending → Confirming → Applied → Saved state chip, scroll-into-view and change marker were **not** added. Root causes found: see `evidence.md` EV-U01, EV-U02 |
+| A02 | Coordinate and transaction integrity | **not started** | existing tests in `packages/*/test` still pass | sticky bookmark anchors, independent review of bulk/edit services, fault-injection suite additions |
+| A03 | Windows release engineering | **blocked** (no Windows host) | NSIS script compiled against a stub folder on Linux; `release-gates.md` | run workflow on Windows, DPI/installer matrix |
+| BR | Branding (user request) | **implemented on Linux, Windows parts unverified** | `apps/desktop/test/branding.test.ts`, `e2e/branding.e2e.ts`, `e2e/package/package.pkg.ts`, `scripts/verify-package.mjs` | exe resource embedding and installer run on Windows |
+| B01 | Editing interaction (modes, quick edit, multi-select, drag) | not started | | |
+| B02 | Layout and usability | not started | About dialog and header mark only | |
+| B03 | Workflow measurement | not started | | |
+| C01–C05 | Formats, FASTQ, AB1/SCF, GenBank/GFF3 | not started | | |
+| D01–D05 | Analysis, pairwise/MSA, trees, annotation views, BLAST | not started | | |
+| E01–E03 | Project workspace, guided pipeline, reports | not started | | |
+| F | Deterministic QC (AI remains design-only) | not started | existing deterministic review provider only | |

@@ -5,6 +5,8 @@ started from `901c85a` (the tip of `main-agg9wb`). Governing files: `claude.md`,
 `Sequence_Studio_Update_Prompt.md`. **Read `handoff.md` first**: it has the defect matrix B01–B10, the commands that were run and
 their real results, and what is left. This file is the release checklist.
 
+> **Update 2.1 (in progress):** see `docs/update-2.1/` (`handoff.md`, `release-gates.md`). Phase A01 fixes and branding are done on Linux; Windows and Phases B–F are open.
+
 ## Where things stand
 
 Sequence Studio is a working offline desktop editor for reviewing aligned and unaligned sequence records: Electron shell,
