@@ -20,10 +20,25 @@ describe('keymap', () => {
     expect(refusal('G', 'goto', {})).toMatch(/Ctrl or Alt/);
     expect(refusal('Escape', 'goto', {})).toMatch(/fixed job/);
     expect(refusal('Ctrl+C', 'goto', {})).toMatch(/text in fields/);
-    expect(refusal('Ctrl+F', 'goto', {})).toMatch(/already runs "Search"/);
+    expect(refusal('Ctrl+F', 'goto', {})).toMatch(/already runs "Find"/);
     expect(refusal('Ctrl+G', 'goto', {})).toBeNull();
     expect(refusal('F9', 'goto', {})).toBeNull();
     expect(refusal('Alt+G', 'goto', {})).toBeNull();
+  });
+  it('gives find, replace, next and previous match, deletion marks and locking their own keys', () => {
+    const eff = effectiveBindings({});
+    expect(eff['search']).toBe('Ctrl+F');
+    expect(eff['replace']).toBe('Ctrl+Alt+H');
+    expect(eff['find-next']).toBe('F3');
+    expect(eff['find-prev']).toBe('Shift+F3');
+    expect(eff['toggle-marks']).toBe('Ctrl+Alt+M');
+    expect(eff['next-mark']).toBe('Alt+Down');
+    expect(eff['prev-mark']).toBe('Alt+Up');
+    expect(eff['protect-lock']).toBe('Ctrl+Alt+L');
+    // Every default must be a key the guard itself would accept, or it could never be restored.
+    for (const b of BINDABLE) expect(refusal(b.key, b.id, {})).toBeNull();
+    expect(eventBinding(ev('F3', { shiftKey: true }))).toBe('Shift+F3');
+    expect(eventBinding(ev('ArrowDown', { altKey: true }))).toBe('Alt+Down');
   });
   it('remaps, looks up by the new key and frees the old one', () => {
     const o = assign({}, 'goto', 'Alt+G');

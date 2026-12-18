@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ImportPreview } from '@seqstudio/contracts';
 import {
-  commitImport, openBatch, openExisting, revalidateImport, setBatchAlphabet, stopBatch, store, useStore,
+  cancelClosing, closeTab, commitImport, openBatch, openExisting, revalidateImport, setBatchAlphabet, stopBatch, store, useStore,
 } from '../store';
 import { api } from '../api';
 import { Name } from './Name';
@@ -165,7 +165,7 @@ export function ExportDialog() {
     <Modal title={ex.error ? 'Export did not finish' : 'Export finished and checked'} onClose={close} testid="export-dialog" footer={<button type="button" className="primary" onClick={close} data-testid="export-close">Close</button>}>
       {ex.error && (
         <div className="card err" role="alert" data-testid="export-error">
-          <div style={{ fontWeight: 700 }}>{ex.error.message}</div>
+          <div style={{ fontWeight: 600 }}>{ex.error.message}</div>
           {ex.error.action && <div className="sub">{ex.error.action}</div>}
           <div className="sub">No file was left half-written, and your working revision is unchanged.</div>
         </div>
@@ -227,6 +227,27 @@ export function GotoDialog({ caseId, onClose, onGo }: { caseId: string; onClose:
         </div>
         {err && <div className="card err" role="alert">{err}</div>}
       </div>
+    </Modal>
+  );
+}
+
+/** Closing a tab that holds an unfinished edit: keep the draft for next time, throw it away, or stay. */
+export function CloseDraftDialog() {
+  const closing = useStore((s) => s.closing);
+  const session = useStore((s) => (s.closing ? s.sessions[s.closing.caseId] : undefined));
+  if (!closing || !session) return null;
+  const d = session.draft;
+  return (
+    <Modal title="This tab has an unfinished edit" onClose={cancelClosing} testid="close-draft-dialog" footer={(
+      <>
+        <button type="button" onClick={cancelClosing} disabled={closing.busy} data-testid="close-cancel">Cancel</button>
+        <button type="button" className="danger" onClick={() => void closeTab(closing.caseId, 'discard')} disabled={closing.busy} data-testid="close-discard">Discard Draft</button>
+        <button type="button" className="primary" data-autofocus onClick={() => void closeTab(closing.caseId, 'keep')} disabled={closing.busy} data-testid="close-keep">Keep Draft</button>
+      </>
+    )}>
+      <p style={{ marginTop: 0 }}><Name text={session.summary.alias} /> has an edit that is not applied yet{d ? <> (<strong>{d.mode === 'overwrite' ? 'replace' : d.mode}</strong> at column {d.target.col + 1})</> : null}.</p>
+      <p className="sub">Keep Draft saves it with the case, so it is waiting at the same place the next time you open the case. Discard Draft removes it. Nothing has been written to the sequence either way.</p>
+      {closing.error && <div className="card err" role="alert" data-testid="close-error"><div style={{ fontWeight: 600 }}>{closing.error.message}</div>{closing.error.action && <div className="sub">{closing.error.action}</div>}</div>}
     </Modal>
   );
 }

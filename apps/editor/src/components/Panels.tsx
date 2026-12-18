@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import {
-  addBookmark, commitBulkAction, gotoMark, loadHistory, loadProviders, makeUnalignedCopy, OVERVIEW_KEYS, patchSearch, previewBulkAction, previewGapColumns,
+  addBookmark, commitBulkAction, gotoMark, loadHistory, loadProviders, makeUnalignedCopy, OVERVIEW_KEYS, previewUnalignedCopy, patchSearch, previewBulkAction, previewGapColumns,
   protectSelection, removeProtection, restoreRevision, runFind, runReview, searchIsCurrent, setAcknowledged, setPanel, stepMatch, store, toggleExcluded,
-  updateSettings, captureSelectionScope, useStore, refreshSide,
+  updateSettings, captureSelectionScope, useStore, refreshSide, setLayout,
 } from '../store';
 import type { OverviewKey, SearchScopeKind, SearchState, Session } from '../store';
 import { Modal, GotoDialog } from './Dialogs';
@@ -11,16 +11,44 @@ import { BINDABLE, assign, effectiveBindings, eventBinding, refusal } from '../k
 import { CaseRow } from './Shell';
 import { EffectLine, focusGrid } from './Inspector';
 import { Name } from './Name';
+import { Icon } from './Icons';
 import { displayName } from '../alias';
 
 function Side({ title, onClose, children, testid }: { title: string; onClose: () => void; children: React.ReactNode; testid: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  const dockWidth = useStore((x) => x.dockWidth);
   useEffect(() => {
     ref.current?.querySelector<HTMLElement>('[data-autofocus], button, input')?.focus();
   }, []);
+  const MIN = 280;
+  const maxWidth = () => Math.max(MIN, Math.floor(window.innerWidth * 0.6));
+  const width = dockWidth > 0 ? Math.max(MIN, Math.min(maxWidth(), dockWidth)) : undefined;
   return (
-    <div className="sidepanel" role="complementary" aria-label={title} data-testid={testid} ref={ref} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); focusGrid(); } }}>
-      <header><span>{title}</span><button type="button" className="quiet" onClick={() => { onClose(); focusGrid(); }} aria-label={`Close ${title}`}>✕</button></header>
+    <div
+      className="sidepanel" role="complementary" aria-label={title} data-testid={testid} ref={ref}
+      style={width ? { width } : undefined}
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); focusGrid(); } }}
+    >
+      <div
+        className="dock-resize" role="separator" aria-orientation="vertical" aria-label="Resize this panel" tabIndex={0}
+        aria-valuenow={width ?? Math.round(ref.current?.offsetWidth ?? 0)} aria-valuemin={MIN} aria-valuemax={maxWidth()}
+        data-testid="dock-resize"
+        onKeyDown={(e) => {
+          const cur = ref.current?.offsetWidth ?? MIN;
+          if (e.key === 'ArrowLeft') { e.preventDefault(); setLayout({ dockWidth: Math.min(maxWidth(), cur + 24) }); }
+          if (e.key === 'ArrowRight') { e.preventDefault(); setLayout({ dockWidth: Math.max(MIN, cur - 24) }); }
+        }}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          const startX = e.clientX;
+          const start = ref.current?.offsetWidth ?? MIN;
+          const move = (ev: PointerEvent) => setLayout({ dockWidth: Math.max(MIN, Math.min(maxWidth(), start + (startX - ev.clientX))) });
+          const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+          window.addEventListener('pointermove', move);
+          window.addEventListener('pointerup', up);
+        }}
+      />
+      <header><span>{title}</span><button type="button" className="quiet" onClick={() => { onClose(); focusGrid(); }} aria-label={`Close ${title}`}><Icon name="close" size={14} /></button></header>
       <div className="content">{children}</div>
     </div>
   );
@@ -103,6 +131,22 @@ export function SearchPanel({ s }: { s: Session }) {
     ? `Record ${s.summary.records.findIndex((r) => r.id === st.scopeSelection!.recordId) + 1}, columns ${st.scopeSelection.start + 1}–${st.scopeSelection.end}`
     : 'nothing chosen yet';
   const go = () => { void (current && hits > 0 ? stepMatch(id, 1) : runFind(id)); };
+  // A command such as "Remove all-gap columns" opens this panel and brings its own section into view.
+  const wanted = useStore((x) => x.panelFocus);
+  useEffect(() => {
+    if (!wanted) return;
+    if (wanted === 'find') {
+      const q = document.getElementById('sq') as HTMLInputElement | null;
+      q?.focus();
+      q?.select();
+      store.set({ panelFocus: null });
+      return;
+    }
+    const el = document.getElementById(`sec-${wanted}`) ?? (wanted === 'replace' ? document.getElementById('rp') : null);
+    el?.scrollIntoView({ block: 'start' });
+    (wanted === 'replace' ? document.getElementById('rp') ?? document.getElementById('sq') : el?.parentElement?.querySelector<HTMLElement>('button:not(:disabled), input'))?.focus();
+    store.set({ panelFocus: null });
+  }, [wanted]);
   return (
     <Side title="Find and replace" onClose={() => setPanel(null)} testid="search-panel">
       <form onSubmit={(e) => { e.preventDefault(); go(); }} className="stack">
@@ -194,7 +238,7 @@ export function SearchPanel({ s }: { s: Session }) {
       )}
       {exact && (
         <section className="act" aria-label="Replace or delete matches" data-testid="bulk-section">
-          <h3>Change matches</h3>
+          <h3 id="sec-replace" tabIndex={-1}>Change matches</h3>
           <div className="row">
             <label className="row"><input type="radio" name="act" checked={st.action === 'replace'} onChange={() => set({ action: 'replace' })} /> Replace with</label>
             <label className="row"><input type="radio" name="act" checked={st.action === 'delete'} onChange={() => set({ action: 'delete' })} /> Delete</label>
@@ -242,14 +286,25 @@ export function SearchPanel({ s }: { s: Session }) {
         </section>
       )}
       <section className="act" aria-label="Gaps and protection">
-        <h3>Gaps</h3>
+        <h3 id="sec-gaps" tabIndex={-1}>Gaps</h3>
         <div className="row">
           <button type="button" disabled={!s.summary.aligned} title={s.summary.aligned ? '' : 'This case has no gaps'} onClick={() => { patchSearch(id, { target: 'exact', query: '-', caseSensitive: true }); void runFind(id); }} data-testid="select-gaps">Find all gaps</button>
           <button type="button" disabled={!s.summary.aligned} onClick={() => void previewGapColumns(id)} data-testid="remove-gap-columns">Remove all-gap columns…</button>
-          <button type="button" disabled={!s.summary.aligned} onClick={() => void makeUnalignedCopy(id)} data-testid="unaligned-copy">Make unaligned copy</button>
+          <button type="button" disabled={!s.summary.aligned} onClick={() => void previewUnalignedCopy(id)} data-testid="unaligned-copy">Preview an unaligned copy…</button>
         </div>
+        {st.copy && (
+          <div className="card preview stack" data-testid="copy-preview" role="region" aria-label="Unaligned copy preview">
+            <div style={{ fontWeight: 600 }}>{st.copy.gapCellsRemoved.toLocaleString('en-US')} gap {st.copy.gapCellsRemoved === 1 ? 'cell' : 'cells'} would be removed from {st.copy.records.toLocaleString('en-US')} {st.copy.records === 1 ? 'record' : 'records'}</div>
+            <div className="sub">The copy is a new case in its own tab, linked to this one. Names and order stay the same. This case is not changed.</div>
+            <div className="sub">{st.copy.runs.toLocaleString('en-US')} gap runs are recorded in the copy as deletion marks.</div>
+            <div className="row">
+              <button type="button" className="primary" onClick={() => void makeUnalignedCopy(id)} data-testid="copy-confirm">Create the copy</button>
+              <button type="button" onClick={() => patchSearch(id, { copy: null }, true)} data-testid="copy-cancel">Cancel</button>
+            </div>
+          </div>
+        )}
         <div className="sub">Removing gaps from sequences is only done in a separate unaligned copy, which opens in its own tab. This case is not changed.</div>
-        <h3>Protection</h3>
+        <h3 id="sec-protect" tabIndex={-1}>Protection</h3>
         <div className="row">
           <button type="button" disabled={!s.sel} onClick={() => void protectSelection(id, 'lock')} data-testid="protect-lock">Lock selection</button>
           <button type="button" disabled={!s.sel} onClick={() => void protectSelection(id, 'caution')} data-testid="protect-caution">Mark as caution</button>
@@ -452,7 +507,11 @@ export function HelpPanel() {
     ['Enter (in the editor)', 'Review the change, then confirm it'],
     ['Esc', 'Cancel the draft and return to the grid'],
     ['Tab / Shift + Tab', 'Move between controls; the keyboard is never trapped'],
-    ['Ctrl + Tab', 'Next tab'],
+    ['Ctrl + Tab / Ctrl + Shift + Tab', 'Next / previous tab'],
+    ['Ctrl + W', 'Close the tab (asks first when an edit is unfinished)'],
+    ['Ctrl + Shift + PageUp / PageDown', 'Move the focused tab left / right'],
+    ['Alt + Up / Down', 'Previous / next deletion mark'],
+    ['F3 / Shift + F3', 'Next / previous match'],
   ];
   return (
     <Side title="Keyboard" onClose={() => setPanel(null)} testid="help-panel">

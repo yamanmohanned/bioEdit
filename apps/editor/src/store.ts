@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import type {
-  AppError, AppInfo, BackupResult, BatchItem, BookmarkView, BulkPreviewView, CaseListItem, CaseSummary, CommitResult, ComparisonView, CopyResult, ExportResult,
+  AppError, AppInfo, BackupResult, BatchItem, BookmarkView, BulkPreviewView, CaseListItem, CaseSummary, CommitResult, ComparisonView, CopyPreview, CopyResult, ExportResult,
   HistoryEntry, ImportPreview, LaunchFiles, MarkStep, MarkWindow, MatchPage, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, ProtectionView,
   Readout, ReviewItemView, ProviderInfo, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, ViewStateInput,
 } from '@seqstudio/contracts';
@@ -130,6 +130,8 @@ export interface SearchState {
   /** Matches the person unchecked, as `recordId:start`. */
   excluded: string[];
   bulk: BulkPreviewView | null;
+  /** What an unaligned copy would contain, shown before the copy is made. */
+  copy: CopyPreview | null;
   acknowledged: string[];
   /** Increases with every request; only the answer to the newest one is used. */
   requestGen: number;
@@ -138,7 +140,7 @@ export interface SearchState {
 export function freshSearch(): SearchState {
   return {
     target: 'exact', query: '', replacement: '', caseSensitive: true, scope: 'file', scopeSelection: null, scopeRecords: [], action: 'replace',
-    busy: false, error: null, revision: null, exact: null, ungapped: null, current: 0, excluded: [], bulk: null, acknowledged: [], requestGen: 0,
+    busy: false, error: null, revision: null, exact: null, ungapped: null, current: 0, excluded: [], bulk: null, copy: null, acknowledged: [], requestGen: 0,
   };
 }
 
@@ -151,6 +153,9 @@ export const OVERVIEW_KEYS: { key: OverviewKey; label: string }[] = [
 ];
 
 export interface Toast { id: number; kind: 'info' | 'error'; message: string; action?: string }
+
+/** A tab that is being closed while it holds an unfinished edit; the person chooses what happens to the draft. */
+export interface Closing { caseId: string; busy: boolean; error: AppError | null }
 
 export interface State {
   info: AppInfo | null;
@@ -171,6 +176,14 @@ export interface State {
   overviewFilter: Record<OverviewKey, boolean>;
   inspectorOpen: boolean;
   gutterWidth: number;
+  /** Height of the review pane in CSS pixels, and the width of the docked side panel. Both are resizable. */
+  paneHeight: number;
+  dockWidth: number;
+  /** Tabs the person pinned. Pinned tabs stay at the left and have no close button. */
+  pinnedTabs: string[];
+  closing: Closing | null;
+  /** Which part of the Find and replace panel to bring into view when it opens. */
+  panelFocus: 'find' | 'replace' | 'gaps' | 'protect' | null;
   loading: boolean;
   fatal: AppError | null;
 }
@@ -192,7 +205,8 @@ class Store {
   state: State = {
     info: null, cases: [], tabs: [], active: null, sessions: {}, settings: loadSettings(), panel: null, importing: null, batch: null, batchRunning: false, batchAlphabet: 'unknown',
     exporting: null, providers: [], toasts: [],
-    focusMode: false, overviewFilter: { changes: true, pending: true, deferred: true, accepted: true, modified: true, reversed: true, bookmarks: true }, inspectorOpen: true, gutterWidth: 184, loading: false, fatal: null,
+    focusMode: false, overviewFilter: { changes: true, pending: true, deferred: true, accepted: true, modified: true, reversed: true, bookmarks: true }, inspectorOpen: true, gutterWidth: 184,
+    paneHeight: 0, dockWidth: 0, pinnedTabs: [], closing: null, panelFocus: null, loading: false, fatal: null,
   };
   private listeners = new Set<() => void>();
   private toastId = 1;
@@ -215,18 +229,32 @@ class Store {
     this.state = { ...this.state, sessions: { ...this.state.sessions, [caseId]: { ...s, ...patch } } };
     this.emit();
   }
+  /**
+   * Routine notices (kind "info") appear in the status bar and fade after a while. Errors stay in the notice banner until the
+   * person dismisses them, so a failure is never missed because it was looking elsewhere. Neither covers the sequence.
+   */
   toast(kind: Toast['kind'], message: string, action?: string): void {
+    if (kind === 'error' && this.state.toasts.some((t) => t.kind === 'error' && t.message === message)) return;
     const id = this.toastId++;
-    this.state = { ...this.state, toasts: [...this.state.toasts.slice(-3), { id, kind, message, ...(action ? { action } : {}) }] };
+    const errors = this.state.toasts.filter((t) => t.kind === 'error').slice(kind === 'error' ? -3 : -4);
+    const next: Toast = { id, kind, message, ...(action ? { action } : {}) };
+    this.state = { ...this.state, toasts: [...errors, next] };
     this.emit();
-    setTimeout(() => {
-      this.state = { ...this.state, toasts: this.state.toasts.filter((t) => t.id !== id) };
-      this.emit();
-    }, kind === 'error' ? 9000 : 3500);
+    if (kind === 'info') {
+      setTimeout(() => {
+        this.state = { ...this.state, toasts: this.state.toasts.filter((t) => t.id !== id) };
+        this.emit();
+      }, 6000);
+    }
+  }
+  dismiss(id: number): void {
+    this.state = { ...this.state, toasts: this.state.toasts.filter((t) => t.id !== id) };
+    this.emit();
   }
 }
 
 export const store = new Store();
+store.state = { ...store.state, ...loadLayout() };
 
 export function useStore<T>(selector: (s: State) => T): T {
   return useSyncExternalStore(store.subscribe, () => selector(store.getSnapshot()));
@@ -362,6 +390,7 @@ export async function openBatch(): Promise<void> {
   batchStop = false;
   store.set({ batchRunning: true });
   let list = start;
+  const openedIds: string[] = [];
   const put = (i: number, item: BatchItem) => { list = list.map((x, k) => (k === i ? item : x)); store.set({ batch: list }); };
   try {
     for (let i = 0; i < list.length; i++) {
@@ -370,14 +399,32 @@ export async function openBatch(): Promise<void> {
       if (batchStop) { put(i, { ...cur, status: 'skipped', message: 'Not processed: you stopped the batch.' }); continue; }
       try {
         const [one] = await api<BatchItem[]>('import.batch', { grantIds: [cur.grantId], commit: true, assumeAlphabet: store.state.batchAlphabet });
-        put(i, one ?? { ...cur, status: 'failed', message: 'No answer for this file.' });
+        if (!one) {
+          put(i, { ...cur, status: 'failed', message: 'No answer for this file.' });
+        } else if ((one.status === 'opened' || one.status === 'duplicate') && one.caseId) {
+          // Each created case gets its own tab. A case that is already open in a tab is reused, never opened twice.
+          const wasOpen = !!store.state.sessions[one.caseId];
+          await openCase(one.caseId, false);
+          if (store.state.sessions[one.caseId]) {
+            if (!openedIds.includes(one.caseId)) openedIds.push(one.caseId);
+            put(i, one.status === 'opened'
+              ? { ...one, message: 'Opened in its own tab.' }
+              : { ...one, message: wasOpen ? 'Identical to a case that is already open; that tab was reused.' : 'Identical to a stored case; that case was opened.' });
+          } else {
+            put(i, { ...one, status: 'failed', message: 'The case was created but could not be opened. Find it in the recent list.' });
+          }
+        } else {
+          put(i, one);
+        }
       } catch (e) {
         put(i, { ...cur, status: 'failed', message: errorOf(e).message });
       }
     }
     await refreshCases();
+    const first = openedIds[0];
+    if (first) switchTab(first);
     const n = (k: BatchItem['status']) => list.filter((x) => x.status === k).length;
-    store.toast(n('failed') > 0 ? 'error' : 'info', `${n('opened')} opened, ${n('skipped')} skipped, ${n('failed')} failed, ${n('duplicate')} already stored.`);
+    store.toast(n('failed') > 0 ? 'error' : 'info', `${n('opened')} opened in tabs, ${n('skipped')} skipped, ${n('failed')} failed, ${n('duplicate')} already stored.`);
   } finally {
     store.set({ batchRunning: false });
   }
@@ -460,12 +507,27 @@ function fileStem(alias: string): string {
   return displayName(alias).replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'case';
 }
 
-export async function openCase(caseId: string): Promise<void> {
+/** Open a case in its own tab, or reuse the tab it already has. `activate: false` opens it in the background. */
+const opening = new Map<string, Promise<void>>();
+export async function openCase(caseId: string, activate = true): Promise<void> {
   const existing = store.state.sessions[caseId];
   if (existing) {
-    switchTab(caseId);
+    if (activate) switchTab(caseId);
     return;
   }
+  // Two requests for the same case while it loads (a double click, a batch and a click) share one tab.
+  const running = opening.get(caseId);
+  if (running) {
+    await running;
+    if (activate && store.state.sessions[caseId]) switchTab(caseId);
+    return;
+  }
+  const job = loadCase(caseId, activate).finally(() => opening.delete(caseId));
+  opening.set(caseId, job);
+  await job;
+}
+
+async function loadCase(caseId: string, activate: boolean): Promise<void> {
   try {
     const summary = await api<CaseSummary>('cases.open', { caseId });
     const session = makeSession(summary);
@@ -474,7 +536,7 @@ export async function openCase(caseId: string): Promise<void> {
     store.set({
       sessions: { ...store.state.sessions, [caseId]: session },
       tabs: store.state.tabs.includes(caseId) ? store.state.tabs : [...store.state.tabs, caseId],
-      active: caseId, panel: null,
+      ...(activate || !store.state.active ? { active: caseId, panel: null } : {}),
     });
     await refreshSide(caseId);
     if (session.sel) await refreshReadout(caseId);
@@ -549,13 +611,120 @@ export function switchTab(caseId: string): void {
   store.set({ active: caseId, panel: null });
 }
 
-export async function closeTab(caseId: string): Promise<void> {
-  persistView(caseId);
+/**
+ * Close a tab. A tab with an unfinished edit asks first (Keep Draft, Discard Draft or Cancel): the choice comes back through
+ * `closeTab(id, 'keep' | 'discard')`. The view and the draft are saved before the tab goes, and if saving fails the tab stays
+ * open with the reason, so nothing is lost silently. Returns true when the tab was closed.
+ */
+export async function closeTab(caseId: string, choice?: 'keep' | 'discard'): Promise<boolean> {
+  const s = store.state.sessions[caseId];
+  if (!s) return true;
+  if (!choice && isWorthKeeping(s)) {
+    store.set({ closing: { caseId, busy: false, error: null } });
+    return false;
+  }
+  if (choice === 'discard') store.patchSession(caseId, { draft: null, preview: null, error: null });
+  if (store.state.closing?.caseId === caseId) store.set({ closing: { caseId, busy: true, error: null } });
+  const pending = persistTimers.get(caseId);
+  if (pending) { clearTimeout(pending); persistTimers.delete(caseId); }
+  const saved = await persistViewResult(caseId);
+  if (!saved) {
+    const err: AppError = { code: 'STORAGE_FAILED', message: 'The tab was not closed because its view and draft could not be saved.', action: 'Try again, or choose Cancel and keep working. Nothing was lost.' };
+    if (store.state.closing?.caseId === caseId) store.set({ closing: { caseId, busy: false, error: err } });
+    else store.toast('error', err.message, err.action);
+    return false;
+  }
   const tabs = store.state.tabs.filter((t) => t !== caseId);
+  const at = store.state.tabs.indexOf(caseId);
   const rest = { ...store.state.sessions };
   delete rest[caseId];
-  store.set({ tabs, sessions: rest, active: store.state.active === caseId ? (tabs[tabs.length - 1] ?? null) : store.state.active });
+  const neighbour = tabs[Math.min(at, tabs.length - 1)] ?? null;
+  store.set({
+    tabs, sessions: rest, closing: null,
+    pinnedTabs: store.state.pinnedTabs.filter((t) => t !== caseId),
+    active: store.state.active === caseId ? neighbour : store.state.active,
+  });
   await refreshCases();
+  return true;
+}
+
+export function cancelClosing(): void {
+  store.set({ closing: null });
+}
+
+/** Pin or unpin a tab. Pinned tabs sit together at the left. */
+export function togglePinTab(caseId: string): void {
+  const pinned = store.state.pinnedTabs.includes(caseId);
+  const rest = store.state.tabs.filter((t) => t !== caseId);
+  const pins = store.state.pinnedTabs.filter((t) => t !== caseId && rest.includes(t));
+  const pinnedBlock = rest.filter((t) => pins.includes(t));
+  const others = rest.filter((t) => !pins.includes(t));
+  const next = pinned
+    ? { pinnedTabs: pins, tabs: [...pinnedBlock, caseId, ...others] }
+    : { pinnedTabs: [...pins, caseId], tabs: [...pinnedBlock, caseId, ...others] };
+  store.set(next);
+  saveLayout();
+}
+
+/** Move a tab to a position, never across the boundary between pinned and ordinary tabs. */
+export function moveTab(caseId: string, toIndex: number): void {
+  const tabs = store.state.tabs;
+  const from = tabs.indexOf(caseId);
+  if (from < 0) return;
+  const pins = store.state.pinnedTabs;
+  const isPinned = pins.includes(caseId);
+  const lo = isPinned ? 0 : pins.filter((t) => tabs.includes(t)).length;
+  const hi = isPinned ? pins.filter((t) => tabs.includes(t)).length - 1 : tabs.length - 1;
+  const to = Math.max(lo, Math.min(hi, toIndex));
+  if (to === from) return;
+  const next = tabs.filter((t) => t !== caseId);
+  next.splice(to, 0, caseId);
+  store.set({ tabs: next });
+}
+
+/** Activate the tab `step` places from the active one, wrapping around (Ctrl+Tab, Ctrl+Shift+Tab). */
+export function cycleTab(step: 1 | -1): void {
+  const tabs = store.state.tabs;
+  if (tabs.length < 2) return;
+  const i = Math.max(0, tabs.indexOf(store.state.active ?? ''));
+  const next = tabs[(i + step + tabs.length) % tabs.length];
+  if (next) switchTab(next);
+}
+
+// ---------------------------------------------------------------- layout (sizes of the panes and the pinned tabs)
+
+const LAYOUT_KEY = 'sstudio.layout';
+type Layout = Pick<State, 'paneHeight' | 'dockWidth' | 'gutterWidth' | 'inspectorOpen' | 'pinnedTabs'>;
+
+function loadLayout(): Partial<Layout> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null') as Partial<Layout> | null;
+    if (!raw || typeof raw !== 'object') return {};
+    const num = (v: unknown, lo: number, hi: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : undefined);
+    const out: Partial<Layout> = {};
+    const ph = num(raw.paneHeight, 0, 2000); if (ph !== undefined) out.paneHeight = ph;
+    const dw = num(raw.dockWidth, 0, 2000); if (dw !== undefined) out.dockWidth = dw;
+    const gw = num(raw.gutterWidth, 96, 480); if (gw !== undefined) out.gutterWidth = gw;
+    if (typeof raw.inspectorOpen === 'boolean') out.inspectorOpen = raw.inspectorOpen;
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function saveLayout(): void {
+  const { paneHeight, dockWidth, gutterWidth, inspectorOpen } = store.state;
+  try {
+    localStorage.setItem(LAYOUT_KEY, JSON.stringify({ paneHeight, dockWidth, gutterWidth, inspectorOpen }));
+  } catch {
+    /* the layout is a convenience */
+  }
+}
+
+/** Change sizes of the panes. A size of 0 means "the default for this window". */
+export function setLayout(patch: Partial<Pick<State, 'paneHeight' | 'dockWidth' | 'gutterWidth' | 'inspectorOpen'>>): void {
+  store.set(patch);
+  saveLayout();
 }
 
 const persistTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -574,17 +743,31 @@ function isWorthKeeping(s: Session): boolean {
   return d.text.length > 0;
 }
 
-export function persistView(caseId: string | null): Promise<unknown> {
-  if (!caseId) return Promise.resolve();
-  const s = store.state.sessions[caseId];
-  if (!s) return Promise.resolve();
-  const view: ViewStateInput = {
+function viewOf(s: Session): ViewStateInput {
+  return {
     recordId: s.sel?.recordId ?? null, column: s.sel?.col ?? null, columnEnd: s.sel?.colEnd ?? null,
     scrollRow: Math.round(s.scroll.top), scrollColumn: Math.round(s.scroll.left), zoom: s.zoom, pinnedRecordIds: s.pinned.slice(0, 50),
     referenceId: s.referenceId, dimMatching: s.dim, showMarks: s.showMarks,
     draft: s.sel && isWorthKeeping(s) ? s.draft : null,
   };
-  return api('view.save', { caseId, view }).catch((e) => console.error('view.save failed', e instanceof ApiError ? e.error.code : 'unknown'));
+}
+
+/** Save the view of a tab. Resolves to false when the save failed, so a caller that must not lose work can stop. */
+export async function persistViewResult(caseId: string | null): Promise<boolean> {
+  if (!caseId) return true;
+  const s = store.state.sessions[caseId];
+  if (!s) return true;
+  try {
+    await api('view.save', { caseId, view: viewOf(s) });
+    return true;
+  } catch (e) {
+    console.error('view.save failed', e instanceof ApiError ? e.error.code : 'unknown');
+    return false;
+  }
+}
+
+export function persistView(caseId: string | null): Promise<unknown> {
+  return persistViewResult(caseId);
 }
 
 // ---------------------------------------------------------------- selection
@@ -944,6 +1127,11 @@ export function setPanel(panel: Panel): void {
   store.set({ panel: store.state.panel === panel ? null : panel });
 }
 
+/** Show a panel and leave it open if it already is. `focus` brings one part of the Find and replace panel into view. */
+export function openPanel(panel: Panel, focus: State['panelFocus'] = null): void {
+  store.set({ panel, panelFocus: focus });
+}
+
 export async function loadHistory(caseId: string): Promise<void> {
   const history = await api<HistoryEntry[]>('history.list', { caseId });
   store.patchSession(caseId, { history });
@@ -956,7 +1144,7 @@ export function patchSearch(caseId: string, patch: Partial<SearchState>, keepPre
   const s = store.state.sessions[caseId];
   if (!s) return;
   const stale = !keepPreview && ('query' in patch || 'caseSensitive' in patch || 'scope' in patch || 'scopeSelection' in patch || 'scopeRecords' in patch || 'action' in patch || 'replacement' in patch || 'target' in patch);
-  store.patchSession(caseId, { search: { ...s.search, ...patch, ...(stale ? { bulk: null, acknowledged: [] } : {}) } });
+  store.patchSession(caseId, { search: { ...s.search, ...patch, ...(stale ? { bulk: null, copy: null, acknowledged: [] } : {}) } });
 }
 
 /** The scope as the server understands it, or the reason it cannot be built. "Selection" uses the range captured for the search. */
@@ -1183,7 +1371,8 @@ export async function commitBulkAction(caseId: string): Promise<boolean> {
 }
 
 /** Make an unaligned copy of some records: a new case, linked to this one, opened in its own tab. This case is not changed. */
-export async function makeUnalignedCopy(caseId: string): Promise<void> {
+/** Show what a gap-free copy would contain. Nothing is created until the copy is confirmed. */
+export async function previewUnalignedCopy(caseId: string): Promise<void> {
   const s = store.state.sessions[caseId];
   if (!s) return;
   const { scope, error } = scopeInputOf(s);
@@ -1191,8 +1380,40 @@ export async function makeUnalignedCopy(caseId: string): Promise<void> {
     patchSearch(caseId, { error: { code: 'BAD_REQUEST', message: error ?? 'Choose where to look.' } }, true);
     return;
   }
+  const gen = s.search.requestGen + 1;
+  const generation = s.generation;
+  const revision = s.summary.revision;
+  patchSearch(caseId, { busy: true, error: null, requestGen: gen, copy: null, bulk: null }, true);
   try {
-    const r = await api<CopyResult>('copy.removeGaps', { caseId, revision: s.summary.revision, requestId: requestId(), scope });
+    const copy = await api<CopyPreview>('copy.preview', { caseId, revision, scope });
+    const cur = store.state.sessions[caseId];
+    if (!cur || cur.generation !== generation || cur.search.requestGen !== gen || cur.summary.revision !== revision) return;
+    patchSearch(caseId, { busy: false, copy }, true);
+  } catch (e) {
+    const cur = store.state.sessions[caseId];
+    if (!cur || cur.generation !== generation || cur.search.requestGen !== gen) return;
+    patchSearch(caseId, { busy: false, error: errorOf(e), copy: null }, true);
+  }
+}
+
+const pendingCopy = new Map<string, string>();
+
+/** Create the previewed unaligned copy in a new tab. Pressing the button twice makes one copy: both use one request id. */
+export async function makeUnalignedCopy(caseId: string): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s || !s.search.copy) return;
+  const { scope, error } = scopeInputOf(s);
+  if (!scope || error) {
+    patchSearch(caseId, { error: { code: 'BAD_REQUEST', message: error ?? 'Choose where to look.' } }, true);
+    return;
+  }
+  const key = `${caseId}:${s.summary.revision}:${JSON.stringify(scope)}`;
+  const rid = pendingCopy.get(key) ?? requestId();
+  pendingCopy.set(key, rid);
+  try {
+    const r = await api<CopyResult>('copy.removeGaps', { caseId, revision: s.summary.revision, requestId: rid, scope });
+    pendingCopy.delete(key);
+    patchSearch(caseId, { copy: null }, true);
     await refreshCases();
     await openCase(r.caseId);
     store.toast('info', `Unaligned copy opened: ${r.records} record${r.records === 1 ? '' : 's'}, ${r.gapCellsRemoved.toLocaleString('en-US')} gaps removed. The original case is unchanged.`);

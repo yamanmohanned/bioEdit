@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { EffectView, OperationInput, PreviewResult, ReviewItemView } from '@seqstudio/contracts';
 import {
-  beginDraft, cancelDraft, confirmPreview, decideReview, gotoMark, previewReview, requestPreview, store, updateDraft,
+  beginDraft, cancelDraft, confirmPreview, decideReview, gotoMark, previewReview, requestPreview, retargetDraft, store, updateDraft, useStore,
 } from '../store';
 import type { Draft, EditMode, Session } from '../store';
 import { Name } from './Name';
@@ -41,6 +41,8 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       e.preventDefault();
+      // One press is one decision: a held Enter must not review and then confirm in a burst.
+      if (e.repeat || e.nativeEvent.isComposing) return;
       if (s.preview) void confirmPreview(s.caseId).then((ok) => { if (ok) focusGrid(); });
       else void requestPreview(s.caseId);
     } else if (e.key === 'Escape') {
@@ -61,10 +63,22 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
       ))}
     </fieldset>
   );
-  const range = sel ? (sel.col === sel.colEnd ? `column ${sel.col + 1}` : `columns ${sel.col + 1}–${sel.colEnd + 1}`) : '';
+  const t = d.target;
+  const targetRecord = s.summary.records.find((r) => r.id === t.recordId);
+  const targetRow = s.summary.records.findIndex((r) => r.id === t.recordId);
+  const range = t.col === t.colEnd ? `column ${t.col + 1}` : `columns ${t.col + 1}–${t.colEnd + 1}`;
+  const moved = !!sel && (sel.recordId !== t.recordId || sel.col !== t.col || sel.colEnd !== t.colEnd);
   return (
     <div className="stack" onKeyDown={onKey}>
-      <div className="sub">Editing {range}. Nothing changes until you confirm.</div>
+      <div className="draft-target" data-testid="draft-target">
+        Editing record {targetRow + 1}{targetRecord ? <> (<Name text={targetRecord.header} />)</> : null}, {range}. Nothing changes until you confirm.
+      </div>
+      {moved && (
+        <div className="row">
+          <span className="sub">The selection has moved since this edit began.</span>
+          <button type="button" onClick={() => retargetDraft(s.caseId)} data-testid="retarget-draft">Move this edit to the selection</button>
+        </div>
+      )}
       {(d.mode === 'overwrite' || d.mode === 'insert') && (
         <div className="field">
           <label htmlFor="draft-text">{d.mode === 'overwrite' ? 'Replace with' : 'Insert'}</label>
@@ -101,7 +115,7 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
         { id: 'leave-gaps', label: 'Leave gaps where symbols were' },
         { id: 'remove-columns', label: 'Remove the columns (only if all records agree)' },
       ])}
-      <div className="row">
+      <div className="row decide">
         {!s.preview ? (
           <button type="button" className="primary" onClick={() => void requestPreview(s.caseId)} data-testid="preview">Review change <kbd>Enter</kbd></button>
         ) : (
@@ -118,7 +132,7 @@ function PreviewCard({ s }: { s: Session }) {
   if (!p) return null;
   return (
     <div className="card preview" data-testid="preview-card" role="region" aria-label="Change preview">
-      <div style={{ fontWeight: 700 }}>{p.summary}</div>
+      <div style={{ fontWeight: 600 }}>{p.summary}</div>
       <div className="stack">
         {p.effects.map((e, i) => <EffectLine key={i} e={e} />)}
       </div>
@@ -181,7 +195,7 @@ function ReviewList({ s }: { s: Session }) {
     <div className="insp-sec sec-review" data-testid="review-card" role="region" aria-label="Place to review">
       <h3>To review · {open.length} {open.length === 1 ? 'place' : 'places'}</h3>
       <div className="card warn stack">
-        <div style={{ fontWeight: 700 }}>{item.title}</div>
+        <div style={{ fontWeight: 600 }}>{item.title}</div>
         <div className="sub">{item.providerKind === 'test-fixture' ? 'Test fixture (not a trained model)' : 'Local check'} · {item.provider} {item.providerVersion}{item.status === 'deferred' ? ' · decide later' : ''}</div>
         <div data-testid="review-observation">{item.observation}</div>
         <div className="sub">{item.explanation}</div>
@@ -193,7 +207,7 @@ function ReviewList({ s }: { s: Session }) {
           <div className="sub" data-testid="proposal">Suggestion (nothing changes until you accept): {proposal.kind === 'overwrite' ? `replace with ${proposal.text}` : proposal.kind === 'renameRecord' ? `rename to “${proposal.header}”` : proposal.kind}</div>
         )}
         {refreshed && !item.stale && item.action === 'propose' && <div className="sub">This was prepared before a later edit and moved onto the current columns. Look at the refreshed preview before applying it.</div>}
-        {shown && <div className="card preview" data-testid="review-preview"><div style={{ fontWeight: 700 }}>{shown.preview.summary}</div>{shown.preview.effects.map((e, i) => <EffectLine key={i} e={e} />)}</div>}
+        {shown && <div className="card preview" data-testid="review-preview"><div style={{ fontWeight: 600 }}>{shown.preview.summary}</div>{shown.preview.effects.map((e, i) => <EffectLine key={i} e={e} />)}</div>}
         <div className="actions">
         <div className="row">
           {canAccept && (!refreshed || shown) && !shown?.modified && <button type="button" className="primary" onClick={() => decide('accept')} data-testid="accept">Accept</button>}
@@ -218,16 +232,41 @@ function ReviewList({ s }: { s: Session }) {
   );
 }
 
+/** What was deleted at the focused deletion mark, taken from the committed operation log. */
+function MarkDetails({ s }: { s: Session }) {
+  const mark = s.markFocus ? s.marks?.marks.find((m) => m.markId === s.markFocus) : null;
+  if (!mark) return null;
+  const rec = s.summary.records.find((r) => r.id === mark.recordId);
+  return (
+    <div className="insp-sec sec-marks" data-testid="mark-details" role="region" aria-label="Deletion mark">
+      <h3>Deletion mark</h3>
+      <div className="readout">{(mark.removedSymbols + mark.removedGaps).toLocaleString('en-US')} removed here</div>
+      <div className="sub">
+        {rec ? <Name text={rec.header} /> : null} · left edge of column {(mark.boundary + 1).toLocaleString('en-US')}: {mark.removedSymbols.toLocaleString('en-US')} symbol{mark.removedSymbols === 1 ? '' : 's'}, {mark.removedGaps.toLocaleString('en-US')} gap{mark.removedGaps === 1 ? '' : 's'}
+      </div>
+      <ul className="marklog">
+        {mark.events.slice(0, 6).map((ev) => (
+          <li key={ev.eventId} className="sub">{ev.inherited ? 'Made unaligned' : `Revision ${ev.revisionNumber}`}: {ev.summary}</li>
+        ))}
+      </ul>
+      <div className="sub">Marks are a view of the history. They are never part of the exported file.</div>
+    </div>
+  );
+}
+
 export function Inspector({ s }: { s: Session }) {
   const d = s.draft;
   const sel = s.sel;
+  const paneHeight = useStore((x) => x.paneHeight);
   const rec = sel ? s.summary.records.find((r) => r.id === sel.recordId) : null;
+  const guard = sel ? s.protections.find((p) => p.recordId === sel.recordId && p.start <= sel.colEnd && p.end > sel.col && p.status === 'ok') : undefined;
   // A refused edit must be seen even when the inspector is scrolled or the text is enlarged.
   useEffect(() => {
     if (s.error) document.querySelector('[data-testid="edit-error"]')?.scrollIntoView({ block: 'nearest' });
   }, [s.error]);
   return (
-    <aside className="inspector" aria-label="Inspector" data-testid="inspector">
+    <aside className="inspector" id="review-pane" aria-label="Selection, edit and review" data-testid="inspector" style={paneHeight > 0 ? { height: paneHeight } : undefined}>
+      <div className="insp-body">
       <div className="insp-sec sec-selection" data-testid="selection-section">
         <h3>Selection</h3>
         {sel && rec ? (
@@ -235,6 +274,11 @@ export function Inspector({ s }: { s: Session }) {
             <div className="readout" data-testid="readout" aria-live="polite">{s.readout?.text ?? '…'}</div>
             <div className="sub"><Name text={rec.header} />{sel.colEnd > sel.col ? ` · columns ${sel.col + 1}–${sel.colEnd + 1}` : ''}</div>
             {s.readout?.ambiguous && <div className="sub" style={{ marginTop: '.3rem' }}>◇ This symbol stands for more than one base. It is kept as it is.</div>}
+            {guard && (
+              <div className={`note ${guard.level === 'lock' ? 'error' : ''}`} role="note" data-testid="protection-note">
+                {guard.level === 'lock' ? 'Locked range: edits here are refused.' : 'Caution range: edits here need an explicit acknowledgement.'}
+              </div>
+            )}
           </>
         ) : (
           <div className="sub">Select a cell to see its position in the alignment and in its own sequence. <kbd>Ctrl</kbd>+<kbd>G</kbd> goes to a position.</div>
@@ -255,7 +299,7 @@ export function Inspector({ s }: { s: Session }) {
           <div className="edit-right">
           {s.error && (
             <div className="card err" style={{ marginTop: '.6rem' }} role="alert" data-testid="edit-error">
-              <div style={{ fontWeight: 700 }}>{s.error.message}</div>
+              <div style={{ fontWeight: 600 }}>{s.error.message}</div>
               {s.error.action && <div className="sub">{s.error.action}</div>}
               {d && <div className="sub">Your draft is kept.</div>}
             </div>
@@ -265,8 +309,10 @@ export function Inspector({ s }: { s: Session }) {
           </div>
         </div>
       )}
+      <MarkDetails s={s} />
       <ChangeHere s={s} />
       <ReviewList s={s} />
+      </div>
     </aside>
   );
 }
