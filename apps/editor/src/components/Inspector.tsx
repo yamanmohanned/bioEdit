@@ -32,9 +32,15 @@ export function EffectLine({ e }: { e: EffectView }) {
 
 function DraftForm({ s, d }: { s: Session; d: Draft }) {
   const input = useRef<HTMLInputElement>(null);
+  const decide = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    input.current?.focus();
-    input.current?.setSelectionRange(input.current.value.length, input.current.value.length);
+    if (input.current) {
+      input.current.focus();
+      input.current.setSelectionRange(input.current.value.length, input.current.value.length);
+    } else {
+      // A delete has nothing to type, so the decision button takes focus and Enter reviews and then confirms it.
+      decide.current?.focus();
+    }
   }, [d.mode]);
   const aligned = s.summary.aligned;
   const sel = s.sel;
@@ -117,9 +123,9 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
       ])}
       <div className="row decide">
         {!s.preview ? (
-          <button type="button" className="primary" onClick={() => void requestPreview(s.caseId)} data-testid="preview">Review change <kbd>Enter</kbd></button>
+          <button type="button" className="primary" ref={decide} onClick={() => void requestPreview(s.caseId)} data-testid="preview">Review change <kbd>Enter</kbd></button>
         ) : (
-          <button type="button" className="primary" onClick={() => void confirmPreview(s.caseId).then((ok) => { if (ok) focusGrid(); })} data-testid="confirm">Confirm change <kbd>Enter</kbd></button>
+          <button type="button" className="primary" ref={decide} onClick={() => void confirmPreview(s.caseId).then((ok) => { if (ok) focusGrid(); })} data-testid="confirm">Confirm change <kbd>Enter</kbd></button>
         )}
         <button type="button" onClick={() => { cancelDraft(s.caseId); focusGrid(); }} data-testid="cancel">Cancel <kbd>Esc</kbd></button>
       </div>

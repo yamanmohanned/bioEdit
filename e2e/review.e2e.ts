@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, it } from 'vitest';
-import { blockedRequests, cleanup, fixture, invoke, launch, makeWork, queueOpen, writeText } from './launch.js';
+import { activeRows, blockedRequests, cleanup, fixture, launch, makeWork, queueOpen, writeText } from './launch.js';
 import type { Session } from './launch.js';
 
 const A01 = fixture('a01.fasta');
@@ -13,16 +13,6 @@ async function openFile(s: Session, path: string): Promise<void> {
   await s.page.getByTestId('alpha-dna').check();
   await s.page.getByTestId('import-confirm').click();
   await expect(s.page.getByTestId('sequence-grid')).toBeVisible();
-}
-
-async function activeRows(s: Session): Promise<string[]> {
-  const list = await invoke<{ caseId: string }[]>(s, 'cases.list');
-  // the most recently opened case is the active tab
-  const active = await s.page.evaluate(() => document.querySelector('[role=tab][aria-selected=true]')?.getAttribute('data-tab') ?? '');
-  const caseId = (await Promise.all(list.map(async (c) => ({ c, sum: await invoke<{ alias: string; revision: string; width: number; records: unknown[] }>(s, 'cases.open', { caseId: c.caseId }) }))))
-    .find((x) => x.c.caseId === active);
-  if (!caseId) throw new Error('active case not found');
-  return (await invoke<{ rows: string[] }>(s, 'case.window', { caseId: caseId.c.caseId, revision: caseId.sum.revision, rowStart: 0, rowEnd: caseId.sum.records.length, colStart: 0, colEnd: caseId.sum.width })).rows;
 }
 
 async function openChecks(s: Session): Promise<void> {

@@ -143,3 +143,17 @@ export async function clickCell(page: Page, row: number, col: number): Promise<v
 export async function settled(page: Page): Promise<void> {
   await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 }
+
+/** The id of the case in the active tab. */
+export async function activeCaseId(page: Page): Promise<string> {
+  const id = await page.evaluate(() => document.querySelector('[role=tab][aria-selected=true]')?.getAttribute('data-tab') ?? '');
+  if (!id) throw new Error('no active tab');
+  return id;
+}
+
+/** The committed rows of the active case, read from the core (not from the screen). */
+export async function activeRows(s: Session): Promise<string[]> {
+  const caseId = await activeCaseId(s.page);
+  const sum = await invoke<{ revision: string; width: number; records: unknown[] }>(s, 'cases.open', { caseId });
+  return (await invoke<{ rows: string[] }>(s, 'case.window', { caseId, revision: sum.revision, rowStart: 0, rowEnd: sum.records.length, colStart: 0, colEnd: sum.width })).rows;
+}

@@ -159,7 +159,8 @@ export function BatchDialog() {
 
 export function ExportDialog() {
   const ex = useStore((s) => s.exporting);
-  if (!ex || (ex.busy && !ex.result && !ex.error)) return ex?.busy ? <div className="toasts"><div className="toast">Writing and checking the file…</div></div> : null;
+  // While the file is being written the status bar says so; nothing floats over the page.
+  if (!ex || (ex.busy && !ex.result && !ex.error)) return null;
   const close = () => store.set({ exporting: null });
   return (
     <Modal title={ex.error ? 'Export did not finish' : 'Export finished and checked'} onClose={close} testid="export-dialog" footer={<button type="button" className="primary" onClick={close} data-testid="export-close">Close</button>}>

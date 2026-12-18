@@ -347,6 +347,7 @@ export function NoticeBanner() {
 /** Where the person is, how many places match, the zoom, and the save state. Routine notices appear on its left. */
 export function StatusBar({ s, columns }: { s: Session | null; columns: number }) {
   const info = useStore((x) => x.toasts.filter((t) => t.kind === 'info').slice(-1)[0]);
+  const exportingNow = useStore((x) => !!x.exporting?.busy && !x.exporting.result && !x.exporting.error);
   const saveBad = s?.summary.saveStatus === 'save-failed' || s?.status === 'Save failed';
   const rows = s?.summary.records.length ?? 0;
   const rowIndex = s?.sel ? s.summary.records.findIndex((r) => r.id === s.sel!.recordId) : -1;
@@ -362,7 +363,7 @@ export function StatusBar({ s, columns }: { s: Session | null; columns: number }
   const showView = width >= 58;
   return (
     <footer className="statusbar" ref={bar} data-testid="status-bar">
-      <span className="st-msg" role="status" aria-live="polite" data-testid="status-message">{info ? info.message : ''}</span>
+      <span className="st-msg" role="status" aria-live="polite" data-testid="status-message">{exportingNow ? 'Writing and checking the file…' : info ? info.message : ''}</span>
       {s ? (
         <>
           {showCase && <span className="st-item" data-testid="st-case" title="Case"><Name text={s.summary.alias} /></span>}
