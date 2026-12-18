@@ -34,7 +34,7 @@ Test files live under `packages/*/test` and `e2e/`; fixtures are synthetic (`fix
 | Input | Viewer | Evidence |
 | --- | --- | --- |
 | ABIF / AB1 sequencing trace | chromatogram (four channels in the file's own FWO_1 order, base calls, per-base quality, peak positions, zoom, pan, base selection, copy bases) | `abif.test.ts`: 4 real instrument files and 3 edge files compared byte-for-byte with Biopython 1.89 (`oracle/abif_oracle.json`), 300 random corruptions only ever raise a typed error; `trace.e2e.ts` |
-| FASTQ (four-line and wrapped records) | summary, per-score histogram, per-read quality; Phred+33 by default, Phred+64 only when chosen | `fastq.test.ts`: 40 valid Biopython files compared with Biopython, all 22 `error_*` files refused (`oracle/fastq_oracle.json`); `trace.e2e.ts` |
+| FASTQ (four-line and wrapped records) | summary, per-score histogram, per-read quality; Phred+33 by default, Phred+64 only when chosen | `fastq.test.ts`: 37 valid Biopython files compared with Biopython, all 22 `error_*` files refused (`oracle/fastq_oracle.json`); `trace.e2e.ts` |
 
 ## Not implemented, or selectable but not exercised
 
