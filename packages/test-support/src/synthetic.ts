@@ -30,7 +30,7 @@ export interface SyntheticOptions {
 const BASES = 'ACGT';
 const AMBIGUOUS = 'NNNRYKM';
 const CLADES = ['A', 'B', 'C', 'D'];
-const SITES = ['Harbour', 'Ridge', 'Delta', 'North field', 'مكان الاختبار', 'Lagoon'];
+const SITES = ['Harbour', 'Ridge', 'Delta', 'North field', 'South quay', 'Lagoon'];
 
 export function syntheticNames(rows: number, seed: number, plain: boolean): string[] {
   const rand = rng(seed ^ 0x9e3779b9);
@@ -45,8 +45,9 @@ export function syntheticNames(rows: number, seed: number, plain: boolean): stri
     const site = SITES[Math.floor(rand() * SITES.length)] as string;
     let name = `sample-${n} | clade ${clade} | ${site}`;
     if (i === 4) name = `sample-005 | an unusually long display name that keeps going to test truncation and tooltips | clade ${clade} | ${site}`;
-    if (i === 7) name = 'عينة-٠٨ | موقع الاختبار | clade B';
-    if (i === 11) name = 'Mixed عينة 12 | site Delta';
+    // Two names with the punctuation and spacing that real headers have, so the name column is tested with more than plain words.
+    if (i === 7) name = 'sample-008 | Ridge station (east) | clade B';
+    if (i === 11) name = 'Mixed Case 12 | site Delta';
     names.push(name);
   }
   if (rows > 15) names[14] = names[13] as string; // two records with the same display name

@@ -8,6 +8,7 @@ import { ApiError, api, bridge } from './api';
 import { TILE_COLS, TileCache } from './tiles';
 import { sanitize } from './keymap';
 import type { Overrides } from './keymap';
+import { displayName } from './alias';
 
 export interface Settings {
   theme: 'light' | 'dark';
@@ -454,6 +455,11 @@ function makeSession(summary: CaseSummary): Session {
 }
 let sessionCounter = 0;
 
+/** A file-name stem from a case name: English alias, no characters a file system dislikes, never empty. */
+function fileStem(alias: string): string {
+  return displayName(alias).replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'case';
+}
+
 export async function openCase(caseId: string): Promise<void> {
   const existing = store.state.sessions[caseId];
   if (existing) {
@@ -899,7 +905,7 @@ export function marksOf(s: Session): Mark[] {
   const marks: Mark[] = [];
   const rows = new Map(s.summary.records.map((r, i) => [r.id, i] as const));
   for (const c of s.compare?.records ?? []) {
-    c.edits.forEach((e, i) => marks.push({ kind: 'change', recordId: c.recordId, col: e.workingColumns.start, label: `${e.type} · ${c.header}`, id: `change:${c.recordId}:${i}` }));
+    c.edits.forEach((e, i) => marks.push({ kind: 'change', recordId: c.recordId, col: e.workingColumns.start, label: `${e.type} · ${displayName(c.header)}`, id: `change:${c.recordId}:${i}` }));
   }
   for (const r of s.review) {
     if ((r.status === 'pending' || r.status === 'deferred') && r.alignment && !r.stale) {
@@ -1303,7 +1309,7 @@ export async function addBookmark(caseId: string, note: string): Promise<void> {
 export async function exportCopy(kind: 'aligned-fasta' | 'original-copy' | 'change-report', opts: { includeSymbols?: boolean; includeHeaders?: boolean } = {}): Promise<void> {
   const s = activeSession(store.state);
   if (!s) return;
-  const base = s.summary.alias.replace(/[^\w.-]+/g, '-');
+  const base = fileStem(s.summary.alias);
   const suggested = kind === 'aligned-fasta' ? `${base}-reviewed.fasta` : kind === 'original-copy' ? `${base}-original.fasta` : `${base}-changes.tsv`;
   store.set({ exporting: { result: null, error: null, busy: true, kind } });
   try {
@@ -1326,7 +1332,7 @@ export async function exportCopy(kind: 'aligned-fasta' | 'original-copy' | 'chan
 export async function backupCase(): Promise<void> {
   const s = activeSession(store.state);
   if (!s) return;
-  const base = s.summary.alias.replace(/[^\w.-]+/g, '-');
+  const base = fileStem(s.summary.alias);
   try {
     const picked = await api<PickSaveResult>('files.pickSave', { suggestedName: `${base}.ssbackup`, kind: 'backup' });
     if (picked.cancelled) return;

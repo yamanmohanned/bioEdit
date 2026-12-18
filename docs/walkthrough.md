@@ -33,7 +33,7 @@ Screenshots: `docs/screenshots/walk-1-populated-alignment-under-review.png`, `wa
 | 23 | Control+e | Export aligned FASTA: the system save dialog returns a new path; the result is verified by reading it back |
 | 24 | Escape | Closes the export result |
 
-Active cell when first reached: Record 8 of 24, عينة-٠٨ \| موقع الاختبار \| clade B. Alignment 85 · Sequence 85 · N. Ambiguous symbol, kept as it is. Review: N is recorded at alignment column 85, pending
+Active cell when first reached: Record 8 of 24, sample-008 \| Ridge station (east) \| clade B. Alignment 85 · Sequence 85 · N. Ambiguous symbol, kept as it is. Review: N is recorded at alignment column 85, pending
 
 Readout before editing: Alignment 85 · Sequence 85 · N
 

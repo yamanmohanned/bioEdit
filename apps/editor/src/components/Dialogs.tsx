@@ -4,6 +4,8 @@ import {
   commitImport, openBatch, openExisting, revalidateImport, setBatchAlphabet, stopBatch, store, useStore,
 } from '../store';
 import { api } from '../api';
+import { Name } from './Name';
+import { displayName } from '../alias';
 
 function useTrap(active: boolean) {
   const ref = useRef<HTMLDivElement>(null);
@@ -113,7 +115,7 @@ export function ImportDialog() {
       <table className="t" aria-label="Records in the file">
         <thead><tr><th>#</th><th>Name</th><th>Length</th></tr></thead>
         <tbody>
-          {p.records.slice(0, 8).map((r, i) => <tr key={i}><td>{i + 1}</td><td><bdi dir="auto">{r.header || '(no name)'}</bdi></td><td>{r.length}</td></tr>)}
+          {p.records.slice(0, 8).map((r, i) => <tr key={i}><td>{i + 1}</td><td><Name text={r.header} /></td><td>{r.length}</td></tr>)}
           {p.records.length > 8 && <tr><td colSpan={3} className="sub">…and {p.records.length - 8} more records</td></tr>}
         </tbody>
       </table>
@@ -149,7 +151,7 @@ export function BatchDialog() {
       <p className="sub">Each file becomes its own case. Files that need a decision (for example an unclear sequence kind) are skipped and listed so you can open them one at a time.</p>
       <table className="t">
         <thead><tr><th>File</th><th>Result</th></tr></thead>
-        <tbody data-testid="batch-list">{b.map((x, i) => <tr key={i} data-status={x.status}><td><bdi dir="auto">{x.fileName}</bdi></td><td>{x.status}{x.message ? ` — ${x.message}` : ''}</td></tr>)}</tbody>
+        <tbody data-testid="batch-list">{b.map((x, i) => <tr key={i} data-status={x.status}><td><Name text={x.fileName} /></td><td>{x.status}{x.message ? ` — ${x.message}` : ''}</td></tr>)}</tbody>
       </table>
     </Modal>
   );
@@ -170,7 +172,7 @@ export function ExportDialog() {
       )}
       {ex.result && (
         <>
-          <div className="sub"><bdi>{ex.result.fileName}</bdi> · {fmtBytes(ex.result.bytes)} · revision {ex.result.revision.slice(0, 8)}</div>
+          <div className="sub"><Name text={ex.result.fileName} /> · {fmtBytes(ex.result.bytes)} · revision {ex.result.revision.slice(0, 8)}</div>
           <ul className="issues" data-testid="export-checks">
             {ex.result.checks.map((c, i) => <li key={i} className={c.passed ? '' : 'error'}><span className="sev">{c.passed ? 'Passed' : 'Failed'}</span>{c.name}<div className="sub">{c.detail}</div></li>)}
           </ul>
@@ -216,7 +218,7 @@ export function GotoDialog({ caseId, onClose, onGo }: { caseId: string; onClose:
         {coord === 'sequence' && (
           <div className="field">
             <label htmlFor="goto-rec">Record</label>
-            <select id="goto-rec" value={rec} onChange={(e) => setRec(e.target.value)}>{s.summary.records.map((r) => <option key={r.id} value={r.id}>{r.header}</option>)}</select>
+            <select id="goto-rec" value={rec} onChange={(e) => setRec(e.target.value)}>{s.summary.records.map((r) => <option key={r.id} value={r.id}>{displayName(r.header)}</option>)}</select>
           </div>
         )}
         <div className="field">

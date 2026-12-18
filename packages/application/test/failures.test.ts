@@ -9,6 +9,7 @@ import type { CaseSummary, CommitResult, ExportResult, ImportPreview, PreviewRes
 import { parseFasta } from '@seqstudio/adapters';
 import type { WriteOps } from '@seqstudio/adapters';
 import { importText, startHarness, writeFixture, type Harness } from './harness.js';
+import { arabicWord } from '@seqstudio/test-support';
 
 let h: Harness | undefined;
 afterEach(async () => { await h?.close(); h = undefined; });
@@ -82,7 +83,7 @@ describe('F02 export is atomic, verified and refuses to overwrite or alias the o
   it('writes a verified temporary file in the destination directory, then the file; never replaces without confirmation', async () => {
     h = await startHarness();
     const { caseId } = await importText(h, 'in.fasta', '>a\nACGU\n>b\nACGU\n', { aligned: true, alphabet: 'rna' });
-    const dir = join(h.work, 'out dir ✓ مجلد');
+    const dir = join(h.work, `out dir ✓ ${arabicWord(2)}`);
     mkdirSync(dir, { recursive: true });
     const dest = join(dir, 'result.fasta');
     const r = await h.ok<ExportResult>('export.run', { caseId, requestId: 'f02-a', grantId: h.saveGrant(dest), kind: 'aligned-fasta' });

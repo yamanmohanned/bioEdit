@@ -10,6 +10,8 @@ import { Modal, GotoDialog } from './Dialogs';
 import { BINDABLE, assign, effectiveBindings, eventBinding, refusal } from '../keymap';
 import { CaseRow } from './Shell';
 import { EffectLine, focusGrid } from './Inspector';
+import { Name } from './Name';
+import { displayName } from '../alias';
 
 function Side({ title, onClose, children, testid }: { title: string; onClose: () => void; children: React.ReactNode; testid: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -26,7 +28,7 @@ function Side({ title, onClose, children, testid }: { title: string; onClose: ()
 
 function when(iso: string): string {
   try {
-    return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    return new Date(iso).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
   } catch {
     return iso;
   }
@@ -57,7 +59,7 @@ export function HistoryPanel({ s }: { s: Session }) {
               <div className="sub">{when(e.createdAt)}{!e.onHeadPath ? ' · not on the current line (undone)' : ''}</div>
               {e.label && <div className="sub">Name: <strong>{e.label}</strong></div>}
               {e.decision && <div className="sub">Decision: {e.decision.decision}{e.decision.differsFromProposal ? ' (differs from the suggestion)' : ''}</div>}
-              {e.effects.slice(0, 2).map((x, i) => <div key={i} className="sub">{x.header}: {x.label}</div>)}
+              {e.effects.slice(0, 2).map((x, i) => <div key={i} className="sub">{displayName(x.header)}: {x.label}</div>)}
               <div className="row" style={{ marginTop: '.3rem' }}>
                 {!e.isHead && <button type="button" onClick={() => void restoreRevision(s.caseId, e.revision)} data-testid="restore">Restore as new revision</button>}
               </div>
@@ -95,7 +97,7 @@ export function SearchPanel({ s }: { s: Session }) {
   const [recordFilter, setRecordFilter] = useState('');
   const records = useMemo(() => {
     const f = recordFilter.trim().toLowerCase();
-    return s.summary.records.map((r, i) => ({ r, i })).filter(({ r, i }) => !f || r.header.toLowerCase().includes(f) || String(i + 1) === f).slice(0, 120);
+    return s.summary.records.map((r, i) => ({ r, i })).filter(({ r, i }) => !f || r.header.toLowerCase().includes(f) || displayName(r.header).toLowerCase().includes(f) || String(i + 1) === f).slice(0, 120);
   }, [s.summary.records, recordFilter]);
   const selText = st.scopeSelection
     ? `Record ${s.summary.records.findIndex((r) => r.id === st.scopeSelection!.recordId) + 1}, columns ${st.scopeSelection.start + 1}–${st.scopeSelection.end}`
@@ -131,7 +133,7 @@ export function SearchPanel({ s }: { s: Session }) {
                 <div className="sub">{plural(st.scopeRecords.length, 'record')} chosen</div>
                 <ul>
                   {records.map(({ r, i }) => (
-                    <li key={r.id}><label className="row"><input type="checkbox" checked={st.scopeRecords.includes(r.id)} onChange={(e) => set({ scopeRecords: e.target.checked ? [...st.scopeRecords, r.id] : st.scopeRecords.filter((x) => x !== r.id) })} /> <span className="sub">{i + 1}</span> <bdi dir="auto">{r.header}</bdi></label></li>
+                    <li key={r.id}><label className="row"><input type="checkbox" checked={st.scopeRecords.includes(r.id)} onChange={(e) => set({ scopeRecords: e.target.checked ? [...st.scopeRecords, r.id] : st.scopeRecords.filter((x) => x !== r.id) })} /> <span className="sub">{i + 1}</span> <Name text={r.header} /></label></li>
                   ))}
                 </ul>
               </div>
@@ -167,7 +169,7 @@ export function SearchPanel({ s }: { s: Session }) {
                   <li key={key} className={i === st.current ? 'cur' : ''}>
                     <label className="inc"><input type="checkbox" checked={!off} onChange={() => toggleExcluded(id, mt.recordId, mt.start)} aria-label={`Include match ${i + 1}`} /></label>
                     <button type="button" onClick={() => { patchSearch(id, { current: i }, true); gotoMark(id, { recordId: mt.recordId, col: mt.start }); }} data-testid="search-hit">
-                      <span><span className="sub">Record {mt.recordIndex + 1} · </span><bdi dir="auto">{s.summary.records[mt.recordIndex]?.header ?? ''}</bdi></span>
+                      <span><span className="sub">Record {mt.recordIndex + 1} · </span><Name text={s.summary.records[mt.recordIndex]?.header ?? ''} /></span>
                       <span className="sub">columns {mt.start + 1}–{mt.start + (st.exact?.length ?? 1)}</span>
                     </button>
                   </li>
@@ -180,7 +182,7 @@ export function SearchPanel({ s }: { s: Session }) {
               {st.ungapped.hits.slice(0, 200).map((h, i) => (
                 <li key={i} className={i === st.current ? 'cur' : ''}>
                   <button type="button" onClick={() => { patchSearch(id, { current: i }, true); gotoMark(id, { recordId: h.recordId, col: h.columns ? h.columns.start : 0 }); }} data-testid="search-hit">
-                    <span><span className="sub">Record {s.summary.records.findIndex((r) => r.id === h.recordId) + 1} · </span><bdi dir="auto">{h.header}</bdi></span>
+                    <span><span className="sub">Record {s.summary.records.findIndex((r) => r.id === h.recordId) + 1} · </span><Name text={h.header} /></span>
                     <span className="sub">{h.columns ? `columns ${h.columns.start + 1}–${h.columns.end} · ` : ''}{h.sequencePosition}{h.spansGap ? ' · spans a gap' : ''}</span>
                   </button>
                 </li>
@@ -282,7 +284,7 @@ export function BookmarksPanel({ s }: { s: Session }) {
         {s.bookmarks.map((b) => (
           <li key={b.bookmarkId}>
             <button type="button" disabled={b.column === null} onClick={() => b.column !== null && gotoMark(s.caseId, { recordId: b.recordId, col: b.column })}>
-              <span><bdi dir="auto">{b.note || 'Bookmark'}</bdi> · <bdi dir="auto">{b.header}</bdi></span>
+              <span><Name text={b.note || 'Bookmark'} /> · <Name text={b.header} /></span>
               <span className="sub">{b.status === 'unresolved' ? 'needs a new place' : b.status === 'content-changed' ? 'symbol changed' : `column ${(b.column ?? 0) + 1}`}</span>
             </button>
             <div className="row" style={{ padding: '0 .5rem' }}>
@@ -323,7 +325,7 @@ export function ReviewPanel({ s }: { s: Session }) {
             {items.map((r) => (
               <li key={r.reviewId} className={r.status === 'reversed' ? 'off' : ''} data-status={r.status}>
                 <button type="button" className="quiet" style={{ width: '100%', textAlign: 'left' }} disabled={!r.alignment} onClick={() => r.alignment && gotoMark(s.caseId, { recordId: r.recordId, col: r.alignment.start })}>
-                  <strong>{STATUS_TEXT[r.status] ?? r.status}</strong>{r.stale ? ' · outdated' : ''} · <bdi dir="auto">{r.header}</bdi>
+                  <strong>{STATUS_TEXT[r.status] ?? r.status}</strong>{r.stale ? ' · outdated' : ''} · <Name text={r.header} />
                   <div>{r.title}</div>
                   <div className="sub">{r.providerKind === 'test-fixture' ? 'Test fixture' : 'Local check'}{r.decision ? ` · decision: ${r.decision.decision}${r.decision.differsFromProposal ? ' (differs from the suggestion)' : ''}` : ''}</div>
                 </button>
@@ -338,7 +340,7 @@ export function ReviewPanel({ s }: { s: Session }) {
           {s.compare.records.flatMap((r) => r.edits.map((e, i) => (
             <li key={`${r.recordId}-${i}`}>
               <button type="button" className="quiet" style={{ width: '100%', textAlign: 'left' }} onClick={() => gotoMark(s.caseId, { recordId: r.recordId, col: e.workingColumns.start })}>
-                <strong>{e.type}</strong> · <bdi dir="auto">{r.header}</bdi>
+                <strong>{e.type}</strong> · <Name text={r.header} />
                 <div className="diff"><span className="k">original</span><span className={e.before ? 'del' : 'sub'}>{e.before || '(nothing)'}</span><span className="k">now</span><span className={e.after ? 'ins' : 'sub'}>{e.after || '(nothing)'}</span></div>
               </button>
             </li>
@@ -396,7 +398,7 @@ export function TextView({ s }: { s: Session }) {
     void api<{ rows: string[] }>('case.window', { caseId: s.caseId, revision: s.summary.revision, rowStart: Math.max(0, row - 3), rowEnd: Math.min(s.summary.records.length, row + 4), colStart: c0, colEnd: c1 })
       .then((w) => {
         const base = Math.max(0, row - 3);
-        setText(w.rows.map((r, i) => `${(s.summary.records[base + i]?.header ?? '').slice(0, 24).padEnd(24)} ${r}`).join('\n'));
+        setText(w.rows.map((r, i) => `${displayName(s.summary.records[base + i]?.header ?? '').slice(0, 24).padEnd(24)} ${r}`).join('\n'));
       });
     if (sel && row >= 0) {
       void api<{ rows: string[] }>('case.window', { caseId: s.caseId, revision: s.summary.revision, rowStart: row, rowEnd: row + 1, colStart: sel.col, colEnd: Math.min(sel.colEnd + 1, sel.col + SELECTION_LIMIT, s.summary.width) })
@@ -408,7 +410,7 @@ export function TextView({ s }: { s: Session }) {
     <Side title="Plain text around the selection" onClose={() => setPanel(null)} testid="text-panel">
       <p className="sub">The same symbols as plain text, for reading with a screen reader or copying.</p>
       <h3 className="sub" style={{ margin: '.2rem 0' }}>
-        {sel ? `Selection: ${s.summary.records.find((r) => r.id === sel.recordId)?.header ?? ''}, alignment columns ${sel.col + 1} to ${sel.colEnd + 1} (${span} ${span === 1 ? 'column' : 'columns'})${span > SELECTION_LIMIT ? `, first ${SELECTION_LIMIT} shown` : ''}` : 'Nothing is selected.'}
+        {sel ? `Selection: ${displayName(s.summary.records.find((r) => r.id === sel.recordId)?.header ?? '')}, alignment columns ${sel.col + 1} to ${sel.colEnd + 1} (${span} ${span === 1 ? 'column' : 'columns'})${span > SELECTION_LIMIT ? `, first ${SELECTION_LIMIT} shown` : ''}` : 'Nothing is selected.'}
       </h3>
       <pre className="mono" tabIndex={0} aria-label="Selected symbols" data-testid="selection-text" style={{ overflow: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>{picked}</pre>
       <h3 className="sub" style={{ margin: '.6rem 0 .2rem' }}>Around the selection</h3>
@@ -514,7 +516,7 @@ export function Switcher({ onClose, onOpen }: { onClose: () => void; onOpen: (ca
   const cases = useStore((x) => x.cases);
   const privacy = useStore((x) => x.settings.privacy);
   const [q, setQ] = useState('');
-  const list = cases.filter((c) => c.alias.toLowerCase().includes(q.toLowerCase()));
+  const list = cases.filter((c) => (c.alias.toLowerCase().includes(q.toLowerCase()) || displayName(c.alias).toLowerCase().includes(q.toLowerCase())));
   return (
     <Modal title="Cases" onClose={onClose} testid="switcher">
       <input data-autofocus type="search" style={{ width: '100%' }} aria-label="Find a case" value={q} onChange={(e) => setQ(e.target.value)} />

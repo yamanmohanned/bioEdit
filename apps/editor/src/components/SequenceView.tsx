@@ -8,6 +8,8 @@ import type { DeletionMarkDraw, EvidenceMark, Frame, MatchDraw, ProtectionDraw }
 import { gotoMark, loadMarks, marksOf, pushNav, rowIndexOf, searchIsCurrent, select, setScroll, store, useStore } from '../store';
 import type { Session } from '../store';
 import type { DeletionMarkView } from '@seqstudio/contracts';
+import { Name } from './Name';
+import { describedName, displayName } from '../alias';
 
 const RULER_BASE = 26;
 const OVERVIEW_H = 28;
@@ -308,7 +310,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const activeCellText = (() => {
     if (!sel || selRow < 0) return '';
     const rec = s.summary.records[selRow];
-    const parts = [`Record ${selRow + 1} of ${rows}, ${rec?.header ?? ''}`, readText];
+    const parts = [`Record ${selRow + 1} of ${rows}, ${describedName(rec?.header ?? '')}`, readText];
     if (sel.colEnd > sel.col) parts.push(`Selection covers alignment columns ${sel.col + 1} to ${sel.colEnd + 1}`);
     if (s.readout?.ambiguous) parts.push('Ambiguous symbol, kept as it is');
     for (const it of s.review) {
@@ -347,7 +349,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       </div>
       {s.pinSource && selRow >= 0 ? (
         <div className="srcrow" data-testid="source-strip">
-          <div className="ov-label" style={{ width: gutterWidth }} title={s.summary.records[selRow]?.header}>Original · <bdi dir="auto">{s.summary.records[selRow]?.header}</bdi></div>
+          <div className="ov-label" style={{ width: gutterWidth }} title={displayName(s.summary.records[selRow]?.header ?? '')}>Original · <Name text={s.summary.records[selRow]?.header ?? ''} /></div>
           <div className="srcpin"><canvas ref={srcCv} /></div>
         </div>
       ) : null}
@@ -420,11 +422,11 @@ function Gutter({ s, m, top, first, last, width }: { s: Session; m: { cellH: num
         tabIndex={-1}
         className={`glabel${active ? ' active' : ''}`}
         style={{ top: r * m.cellH - top, height: m.cellH }}
-        title={rec.header}
+        title={displayName(rec.header)}
         data-record={rec.id}
         onClick={() => select(s.caseId, rec.id, s.sel?.col ?? 0)}
       >
-        <span className="name"><bdi dir="auto">{rec.header}</bdi></span>
+        <span className="name"><Name text={rec.header} /></span>
         {isRef ? <span className="tag">ref</span> : null}
         <span className="n mono">{rec.symbols}</span>
       </button>,

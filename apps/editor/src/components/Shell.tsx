@@ -4,6 +4,8 @@ import {
 } from '../store';
 import type { Session, Settings } from '../store';
 import { bridge } from '../api';
+import { Name } from './Name';
+import { displayName } from '../alias';
 
 export function TopStrip({ s, onCommand }: { s: Session | null; onCommand: (id: string) => void }) {
   const tabs = useStore((x) => x.tabs);
@@ -21,8 +23,8 @@ export function TopStrip({ s, onCommand }: { s: Session | null; onCommand: (id: 
           if (!t) return null;
           return (
             <div key={id} className="tab" role="tab" aria-selected={id === active} data-testid="tab">
-              <span title={t.summary.alias} onClick={() => switchTab(id)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') switchTab(id); }}><bdi dir="auto">{t.summary.alias}</bdi></span>
-              <button type="button" aria-label={`Close ${t.summary.alias}`} onClick={() => void closeTab(id)}>✕</button>
+              <span title={displayName(t.summary.alias)} onClick={() => switchTab(id)} tabIndex={0} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') switchTab(id); }}><Name text={t.summary.alias} /></span>
+              <button type="button" aria-label={`Close ${displayName(t.summary.alias)}`} onClick={() => void closeTab(id)}>✕</button>
             </div>
           );
         })}
@@ -96,7 +98,7 @@ function ViewMenu({ s, onClose, onCommand }: { s: Session; onClose: () => void; 
     <div className="menu" ref={ref} role="dialog" aria-label="View" data-testid="view-panel">
       <div className="field"><label htmlFor="v-ref">Reference record</label>
         <select id="v-ref" value={s.referenceId ?? ''} onChange={(e) => void setReference(s.caseId, e.target.value || null)} data-testid="reference-select">
-          <option value="">None</option>{s.summary.records.map((r) => <option key={r.id} value={r.id}>{r.header}</option>)}</select></div>
+          <option value="">None</option>{s.summary.records.map((r) => <option key={r.id} value={r.id}>{displayName(r.header)}</option>)}</select></div>
       <label className="row"><input type="checkbox" checked={s.dim} disabled={!s.referenceId} onChange={(e) => store.patchSession(s.caseId, { dim: e.target.checked })} data-testid="dim-matching" /> Dim symbols that match the reference</label>
       <label className="row"><input type="checkbox" checked={s.pinSource} onChange={(e) => store.patchSession(s.caseId, { pinSource: e.target.checked })} data-testid="pin-source" /> Show the original of the selected record</label>
       <label className="row"><input type="checkbox" checked={inspectorOpen} onChange={(e) => store.set({ inspectorOpen: e.target.checked })} data-testid="toggle-inspector" /> Show the inspector</label>
@@ -126,7 +128,7 @@ export function CaseRow({ c, index, privacy, onOpen }: { c: import('@seqstudio/c
   return (
     <button type="button" onClick={() => onOpen(c.caseId)} disabled={c.status === 'damaged'} data-testid="case-row">
       <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0 }}>
-        <span><bdi dir="auto">{privacy ? `Case ${index + 1}` : c.alias}</bdi>{c.pinned ? ' 📌' : ''}</span>
+        <span>{privacy ? `Case ${index + 1}` : <Name text={c.alias} />}{c.pinned ? ' 📌' : ''}</span>
         <span className="sub">{c.status === 'ok' ? c.stateText : c.status === 'source-missing' ? 'Original missing. Use Locate to reconnect it.' : 'Needs recovery. Restore a backup.'}{!privacy && c.lastPosition ? ` · last at ${c.lastPosition.recordAlias}, column ${c.lastPosition.column + 1}` : ''}</span>
       </span>
       {!privacy && <CasePreview lengths={c.recordLengths} marks={c.reviewMarks} />}

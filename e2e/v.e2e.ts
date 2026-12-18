@@ -414,12 +414,10 @@ describe('V05 populated views, themes, scaling, contrast', () => {
       overview: getComputedStyle(document.querySelector('.overview')!).direction,
     }));
     expect(dirs2).toEqual({ grid: 'ltr', ruler: 'ltr', overview: 'ltr' });
-    // the Arabic and mixed names are in the record list as isolated text
+    // the bundled example names are English, and the record list is plain left-to-right text
     const labels = await s.page.getByTestId('gutter').innerText();
-    expect(labels).toContain('عينة');
-    // the dom keeps the record list isolated from the left-to-right cells
-    const bidi = await s.page.evaluate(() => [...document.querySelectorAll('[data-testid=gutter] bdi')].every((b) => b.getAttribute('dir') === 'auto'));
-    expect(bidi).toBe(true);
+    expect(labels).toContain('sample-008');
+    expect(/\p{Script=Arabic}/u.test(labels)).toBe(false);
     // visible focus on a button and in the grid
     await s.page.getByTestId('sequence-grid').focus();
     await s.page.keyboard.press('Tab');

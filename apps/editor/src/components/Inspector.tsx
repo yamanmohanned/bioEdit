@@ -4,6 +4,7 @@ import {
   beginDraft, cancelDraft, confirmPreview, decideReview, gotoMark, previewReview, requestPreview, store, updateDraft,
 } from '../store';
 import type { Draft, EditMode, Session } from '../store';
+import { Name } from './Name';
 
 export function focusGrid(): void {
   document.querySelector<HTMLElement>('[data-testid="sequence-grid"]')?.focus();
@@ -21,7 +22,7 @@ const MODES: { id: EditMode; label: string; hint: string }[] = [
 export function EffectLine({ e }: { e: EffectView }) {
   return (
     <div className="diff" data-testid="effect">
-      <span className="k">record</span><span><bdi dir="auto">{e.header}</bdi></span>
+      <span className="k">record</span><span><Name text={e.header} /></span>
       <span className="k">where</span><span>{e.label}</span>
       <span className="k">before</span><span className={e.before ? 'del' : 'sub'}>{e.before || '(nothing)'}</span>
       <span className="k">after</span><span className={e.after ? 'ins' : 'sub'}>{e.after || '(nothing)'}</span>
@@ -232,7 +233,7 @@ export function Inspector({ s }: { s: Session }) {
         {sel && rec ? (
           <>
             <div className="readout" data-testid="readout" aria-live="polite">{s.readout?.text ?? '…'}</div>
-            <div className="sub"><bdi dir="auto">{rec.header}</bdi>{sel.colEnd > sel.col ? ` · columns ${sel.col + 1}–${sel.colEnd + 1}` : ''}</div>
+            <div className="sub"><Name text={rec.header} />{sel.colEnd > sel.col ? ` · columns ${sel.col + 1}–${sel.colEnd + 1}` : ''}</div>
             {s.readout?.ambiguous && <div className="sub" style={{ marginTop: '.3rem' }}>◇ This symbol stands for more than one base. It is kept as it is.</div>}
           </>
         ) : (

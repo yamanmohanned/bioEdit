@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ImportPreview, LaunchFiles } from '@seqstudio/contracts';
 import { A01_TEXT, importText, startHarness, writeFixture, type Harness } from './harness.js';
+import { arabicWord } from '@seqstudio/test-support';
 
 let h: Harness | null = null;
 afterEach(async () => { await h?.close(); h = null; });
@@ -14,13 +15,13 @@ afterEach(async () => { await h?.close(); h = null; });
 describe('files the program was started with', () => {
   it('are granted once, open through the normal preview, and are not offered twice', async () => {
     h = await startHarness();
-    const dir = join(h.work, 'مجلد عربي with spaces');
+    const dir = join(h.work, `${arabicWord(2)} ${arabicWord(3)} with spaces`);
     mkdirSync(dir, { recursive: true });
-    const path = writeFixture(dir, 'عينة 1.fasta', A01_TEXT);
+    const path = writeFixture(dir, `${arabicWord(0)} 1.fasta`, A01_TEXT);
     expect(h.studio.facade.grants.queueLaunchPaths([path])).toBe(1);
     const first = await h.ok<LaunchFiles>('files.takeLaunch');
     expect(first.grants).toHaveLength(1);
-    expect(first.grants[0]!.name).toBe('عينة 1.fasta');
+    expect(first.grants[0]!.name).toBe(`${arabicWord(0)} 1.fasta`);
     const p = await h.ok<ImportPreview>('import.preview', { grantId: first.grants[0]!.grantId });
     expect(p.canOpen).toBe(true);
     const second = await h.ok<LaunchFiles>('files.takeLaunch');
