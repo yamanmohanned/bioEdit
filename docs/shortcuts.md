@@ -13,6 +13,7 @@ the table below has no duplicate binding and that the refusal rules hold. The ke
 | Ctrl+G | Go to a position |
 | Ctrl+F | Find |
 | Ctrl+Alt+H | Find and replace |
+| Ctrl+Alt+F | Find a motif with IUPAC codes (opens Find with the motif option) |
 | F3 / Shift+F3 | Next / previous match |
 | Ctrl+H | Show history |
 | Ctrl+Alt+M | Show or hide deletion marks |

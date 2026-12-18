@@ -120,7 +120,7 @@ export function SearchPanel({ s }: { s: Session }) {
   const exact = st.target === 'exact';
   const current = searchIsCurrent(s);
   const hits = exact ? (st.exact?.page.length ?? 0) : (st.ungapped?.hits.length ?? 0);
-  const total = exact ? (st.exact?.effectiveTotal ?? 0) : (st.ungapped?.hits.length ?? 0);
+  const total = exact ? (st.exact?.effectiveTotal ?? 0) : st.target === 'motif' ? (st.motif?.total ?? 0) : (st.ungapped?.hits.length ?? 0);
   const b = st.bulk;
   const needAck = b ? b.acknowledgments.filter((a) => !st.acknowledged.includes(a.code)).length : 0;
   const [recordFilter, setRecordFilter] = useState('');
@@ -159,9 +159,19 @@ export function SearchPanel({ s }: { s: Session }) {
           <legend>Look in</legend>
           <label className="row"><input type="radio" name="tg" checked={st.target === 'exact'} onChange={() => set({ target: 'exact' })} /> Sequence, exact columns</label>
           <label className="row"><input type="radio" name="tg" checked={st.target === 'ungapped'} onChange={() => set({ target: 'ungapped' })} /> Sequence, ignoring gaps (navigation only)</label>
+          <label className="row"><input type="radio" name="tg" checked={st.target === 'motif'} onChange={() => set({ target: 'motif' })} data-testid="target-motif" /> Motif with IUPAC codes (navigation only)</label>
           <label className="row"><input type="radio" name="tg" checked={st.target === 'names'} onChange={() => set({ target: 'names' })} /> Record names</label>
         </fieldset>
-        <label className="row"><input type="checkbox" checked={st.caseSensitive} onChange={(e) => set({ caseSensitive: e.target.checked })} /> Match case</label>
+        {st.target !== 'motif' && <label className="row"><input type="checkbox" checked={st.caseSensitive} onChange={(e) => set({ caseSensitive: e.target.checked })} /> Match case</label>}
+        {st.target === 'motif' && (
+          <fieldset className="opts" data-testid="motif-options">
+            <legend>Motif options</legend>
+            <div className="sub">{s.summary.alphabet === 'protein' ? 'Codes: B = D or N, Z = E or Q, J = I or L, X = any residue.' : 'Codes: R = A or G, Y = C or T, S = G or C, W = A or T, K = G or T, M = A or C, B = not A, D = not C, H = not G, V = not T, N = any. U is read as T.'} Case does not matter. Gaps are skipped, so a hit can span them.</div>
+            {s.summary.alphabet !== 'protein' && <label className="row"><input type="checkbox" checked={st.bothStrands} onChange={(e) => set({ bothStrands: e.target.checked })} data-testid="motif-both" /> Also search the reverse strand</label>}
+            <label className="row"><input type="checkbox" checked={st.ambiguity === 'possible'} onChange={(e) => set({ ambiguity: e.target.checked ? 'possible' : 'certain' })} data-testid="motif-possible" /> Count an ambiguity code in the sequence as a match when it could fit</label>
+            <div className="sub">{st.ambiguity === 'possible' ? 'A sequence N or R matches any motif position that shares one of its bases.' : 'A sequence N or R matches only where the motif allows every base it stands for.'}</div>
+          </fieldset>
+        )}
         {exact && (
           <div className="field">
             <label htmlFor="scope">Where</label>
@@ -203,7 +213,15 @@ export function SearchPanel({ s }: { s: Session }) {
               {st.exact.hasMore ? ` · showing the first ${st.exact.page.length}` : ''}
             </div>
           ) : (
-            <div className="sub" data-testid="search-count">{plural(st.ungapped?.hits.length ?? 0, 'match', 'matches')}{st.ungapped?.truncated ? ' (list capped)' : ''}. Matches that cross a gap are marked.</div>
+            st.target === 'motif' && st.motif ? (
+              <div className="sub" data-testid="search-count">
+                {plural(st.motif.total, 'place')} in {plural(st.motif.recordsWithHits, 'record')} for {st.motif.pattern}{st.motif.reversePattern && !st.motif.palindromic ? ` (reverse strand ${st.motif.reversePattern})` : ''}
+                {st.motif.palindromic ? ' · reads the same on both strands, so each place is listed once' : ''}
+                {st.motif.truncated ? ` · listing the first ${st.motif.hits.length}` : ''}. Overlapping places are all counted. Nothing here changes the sequences.
+              </div>
+            ) : (
+              <div className="sub" data-testid="search-count">{plural(st.ungapped?.hits.length ?? 0, 'match', 'matches')}{st.ungapped?.truncated ? ' (list capped)' : ''}. Matches that cross a gap are marked.</div>
+            )
           )}
           {exact && st.exact && st.exact.page.length > 0 && (
             <ul className="cmdlist matches" data-testid="match-list">
@@ -228,7 +246,7 @@ export function SearchPanel({ s }: { s: Session }) {
                 <li key={i} className={i === st.current ? 'cur' : ''}>
                   <button type="button" onClick={() => { patchSearch(id, { current: i }, true); gotoMark(id, { recordId: h.recordId, col: h.columns ? h.columns.start : 0 }); }} data-testid="search-hit">
                     <span><span className="sub">Record {s.summary.records.findIndex((r) => r.id === h.recordId) + 1} · </span><Name text={h.header} /></span>
-                    <span className="sub">{h.columns ? `columns ${h.columns.start + 1}–${h.columns.end} · ` : ''}{h.sequencePosition}{h.spansGap ? ' · spans a gap' : ''}</span>
+                    <span className="sub">{'strand' in h ? `${(h as { strand: string }).strand === '-' ? 'reverse strand' : (h as { strand: string }).strand === '±' ? 'both strands' : 'forward strand'} · ` : ''}{'matched' in h ? <span className="mono">{(h as { matched: string }).matched.slice(0, 24)} · </span> : null}{h.columns ? `columns ${h.columns.start + 1}–${h.columns.end} · ` : ''}{h.sequencePosition}{h.spansGap ? ' · spans a gap' : ''}</span>
                   </button>
                 </li>
               ))}

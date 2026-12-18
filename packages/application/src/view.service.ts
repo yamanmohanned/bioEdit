@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { existsSync, readFileSync } from 'node:fs';
 import { sha256 } from '@seqstudio/adapters';
-import { isAmbiguousSymbol, describeColumn, readoutText, referenceDifferences, searchState, sequenceToColumn } from '@seqstudio/domain';
+import { isAmbiguousSymbol, describeColumn, readoutText, findMotif, referenceDifferences, searchState, sequenceToColumn } from '@seqstudio/domain';
 import type {
-  BookmarkView, CaseListItem, CaseSummary, OverviewData, Readout, SearchResult, SourceCheck, ViewStateInput, WindowData,
+  BookmarkView, CaseListItem, CaseSummary, MotifResultView, OverviewData, Readout, SearchResult, SourceCheck, ViewStateInput, WindowData,
 } from '@seqstudio/contracts';
 import { CaseManager } from './case-manager.service.js';
 import { ReviewService } from './review.service.js';
@@ -137,6 +137,21 @@ export class ViewService {
         recordId: h.recordId, header: state.records.find((r) => r.id === h.recordId)?.header ?? '', range: { ...h.range },
         columns: h.columns ? { ...h.columns } : null, spansGap: h.spansGap,
         sequencePosition: h.scope === 'headers' ? 'in header' : `Sequence ${h.range.start + 1}–${h.range.end} · Alignment ${(h.columns?.start ?? 0) + 1}–${h.columns?.end ?? 0}`,
+      })),
+    };
+  }
+
+  /** Motif search with IUPAC codes: navigation only, over the sequence without its gaps. */
+  motif(caseId: string, revision: string, pattern: string, bothStrands: boolean, ambiguity: 'certain' | 'possible'): MotifResultView {
+    const oc = this.cases.load(caseId);
+    const state = this.cases.stateOf(oc, revision === 'head' ? oc.history.head : revision);
+    const r = findMotif(state, pattern, { bothStrands, ambiguity });
+    return {
+      pattern: r.pattern, reversePattern: r.reversePattern, palindromic: r.palindromic, ambiguity, total: r.total, recordsWithHits: r.recordsWithHits, truncated: r.truncated,
+      hits: r.hits.map((h) => ({
+        recordId: h.recordId, header: state.records.find((x) => x.id === h.recordId)?.header ?? '', strand: h.strand, range: { ...h.range }, columns: { ...h.columns },
+        spansGap: h.spansGap, matched: h.matched,
+        sequencePosition: `Sequence ${h.range.start + 1}–${h.range.end} · Alignment ${h.columns.start + 1}–${h.columns.end}`,
       })),
     };
   }

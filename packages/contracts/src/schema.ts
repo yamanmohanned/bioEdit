@@ -150,6 +150,13 @@ export const channels = {
     scope: z.enum(['headers', 'symbols']),
     caseSensitive: z.boolean(),
   }),
+  'motif.find': z.object({
+    ...caseRef,
+    revision: uuidish,
+    pattern: z.string().min(1).max(200),
+    bothStrands: z.boolean(),
+    ambiguity: z.enum(['certain', 'possible']),
+  }),
   'match.find': z.object({
     ...caseRef, revision: uuidish, query: literalQuery, caseSensitive: z.boolean(), scope,
     offset: int.optional(), limit: z.number().int().min(1).max(2000).optional(),

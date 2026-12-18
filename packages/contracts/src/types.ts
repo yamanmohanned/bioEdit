@@ -252,6 +252,32 @@ export interface ComparisonView {
   approximate: boolean;
 }
 
+export interface MotifHitView {
+  recordId: string;
+  header: string;
+  strand: '+' | '-' | '±';
+  /** Sequence range [start, end) in the record as written. */
+  range: Range;
+  /** Alignment columns the hit covers (end is one past the last). */
+  columns: Range;
+  spansGap: boolean;
+  /** The sequence as written under the hit. */
+  matched: string;
+  sequencePosition: string;
+}
+
+export interface MotifResultView {
+  pattern: string;
+  reversePattern: string | null;
+  palindromic: boolean;
+  ambiguity: 'certain' | 'possible';
+  hits: MotifHitView[];
+  /** Every occurrence, also those beyond the listed ones. */
+  total: number;
+  recordsWithHits: number;
+  truncated: boolean;
+}
+
 export interface SearchResult {
   hits: { recordId: string; header: string; range: Range; columns: Range | null; spansGap: boolean; sequencePosition: string }[];
   truncated: boolean;

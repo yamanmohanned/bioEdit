@@ -403,7 +403,7 @@ export function StatusBar({ s, columns }: { s: Session | null; columns: number }
   const block = s && isBlock(s) ? selectionRows(s) : null;
   const search = s?.search;
   const current = search?.revision === s?.summary.revision;
-  const matches = search && current ? (search.exact ? search.exact.effectiveTotal : search.ungapped ? search.ungapped.hits.length : null) : null;
+  const matches = search && current ? (search.exact ? search.exact.effectiveTotal : search.target === 'motif' && search.motif ? search.motif.total : search.ungapped ? search.ungapped.hits.length : null) : null;
   const moreMatches = !!(search && current && search.ungapped?.truncated);
   const marksTotal = s?.marks?.total ?? null;
   const bar = useRef<HTMLElement>(null);

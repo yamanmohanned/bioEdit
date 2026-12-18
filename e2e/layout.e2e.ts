@@ -59,7 +59,9 @@ describe('window layout', () => {
           // the other panels dock beside the sequence
           await s.page.getByTestId('open-search').click();
           await expect(s.page.getByTestId('search-input')).toBeFocused();
-          expect(await layoutProblems(s.page)).toEqual([]);
+          // Docking a panel makes the toolbar measure its width again; the check is of the settled layout, so it waits up to 3 s
+          // for it and still fails if the overlap never goes away.
+          await expect.poll(() => layoutProblems(s.page), { timeout: 3000, intervals: [50, 100, 200] }).toEqual([]);
         } finally { await s.close(); }
       });
     }

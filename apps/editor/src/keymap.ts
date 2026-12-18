@@ -9,6 +9,7 @@ export const BINDABLE: Bindable[] = [
   { id: 'open', label: 'Open a file', key: 'Ctrl+O' },
   { id: 'goto', label: 'Go to a position', key: 'Ctrl+G' },
   { id: 'search', label: 'Find', key: 'Ctrl+F' },
+  { id: 'motif', label: 'Find a motif (IUPAC codes)', key: 'Ctrl+Alt+F' },
   { id: 'replace', label: 'Find and replace', key: 'Ctrl+Alt+H' },
   { id: 'find-next', label: 'Next match', key: 'F3' },
   { id: 'find-prev', label: 'Previous match', key: 'Shift+F3' },

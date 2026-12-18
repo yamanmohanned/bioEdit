@@ -77,6 +77,7 @@ export function App() {
       // Find always opens the panel and puts the cursor in the Find box; it never closes it.
       case 'search': if (cur) openPanel('search', 'find'); break;
       case 'replace': if (cur) openPanel('search', 'replace'); break;
+      case 'motif': if (cur) { patchSearch(cur.caseId, { target: 'motif' }); openPanel('search', 'find'); } break;
       case 'find-next': case 'find-prev': {
         if (!cur) break;
         if (!cur.search.query) { openPanel('search', 'find'); break; }
@@ -148,6 +149,7 @@ export function App() {
     { id: 'gaps-copy', label: 'Make an unaligned copy without gaps…', run: () => runCommand('gaps-copy'), enabled: !!s?.summary.aligned },
     { id: 'insert-gaps', label: 'Insert gaps at the selection…', run: () => runCommand('insert-gaps'), enabled: !!s?.sel },
     { id: 'move-row', label: 'Move the selected record to another row…', run: () => runCommand('move-row'), enabled: !!s?.sel },
+    { id: 'motif', label: 'Find a motif (IUPAC codes)…', run: () => runCommand('motif'), enabled: !!s && (s.summary.alphabet === 'dna' || s.summary.alphabet === 'rna' || s.summary.alphabet === 'protein') },
     { id: 'slide-left', label: 'Slide the selected symbols one column left through gaps', run: () => runCommand('slide-left'), enabled: !!s?.sel && !!s.summary.aligned },
     { id: 'slide-right', label: 'Slide the selected symbols one column right through gaps', run: () => runCommand('slide-right'), enabled: !!s?.sel && !!s.summary.aligned },
     { id: 'move-row-up', label: 'Move the selected record up one row', run: () => runCommand('move-row-up'), enabled: !!s?.sel },

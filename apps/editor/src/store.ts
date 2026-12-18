@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type {
   AppError, AppInfo, BackupResult, BatchItem, BookmarkView, BulkPreviewView, CaseListItem, CaseSummary, CommitResult, ComparisonView, CopyPreview, CopyResult, ExportResult,
   HistoryEntry, ImportPreview, LaunchFiles, MarkStep, MarkWindow, MatchPage, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, ProtectionView,
-  Readout, ReviewItemView, ProviderInfo, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, TraceOpenResult, ViewStateInput,
+  Readout, ReviewItemView, MotifResultView, ProviderInfo, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, TraceOpenResult, ViewStateInput,
 } from '@seqstudio/contracts';
 import { ApiError, api, bridge } from './api';
 import { stepColumn } from './navigation';
@@ -132,7 +132,7 @@ export interface Session {
   changed: boolean;
 }
 
-export type SearchTarget = 'exact' | 'ungapped' | 'names';
+export type SearchTarget = 'exact' | 'ungapped' | 'names' | 'motif';
 export type SearchScopeKind = 'selection' | 'record' | 'records' | 'file';
 export interface SearchState {
   target: SearchTarget;
@@ -150,6 +150,10 @@ export interface SearchState {
   revision: string | null;
   exact: MatchPage | null;
   ungapped: SearchResult | null;
+  /** Motif search: its hits are also kept in `ungapped`, so highlighting and stepping work the same way. */
+  motif: MotifResultView | null;
+  bothStrands: boolean;
+  ambiguity: 'certain' | 'possible';
   /** Index of the current match among the loaded ones. */
   current: number;
   /** Matches the person unchecked, as `recordId:start`. */
@@ -165,7 +169,7 @@ export interface SearchState {
 export function freshSearch(): SearchState {
   return {
     target: 'exact', query: '', replacement: '', caseSensitive: true, scope: 'file', scopeSelection: null, scopeRecords: [], action: 'replace',
-    busy: false, error: null, revision: null, exact: null, ungapped: null, current: 0, excluded: [], bulk: null, copy: null, acknowledged: [], requestGen: 0,
+    busy: false, error: null, revision: null, exact: null, ungapped: null, motif: null, bothStrands: false, ambiguity: 'certain', current: 0, excluded: [], bulk: null, copy: null, acknowledged: [], requestGen: 0,
   };
 }
 
@@ -1450,15 +1454,19 @@ export async function runFind(caseId: string, opts: { offset?: number; keepCurre
       const merged = opts.offset && prev.exact && prev.exact.query === page.query && prev.exact.revision === page.revision
         ? { ...page, page: [...prev.exact.page, ...page.page], offset: 0 }
         : page;
-      patchSearch(caseId, { busy: false, exact: merged, ungapped: null, revision, current: opts.keepCurrent ? Math.min(prev.current, Math.max(0, merged.page.length - 1)) : 0, excluded: opts.offset ? prev.excluded : [], bulk: null, acknowledged: [] }, true);
+      patchSearch(caseId, { busy: false, exact: merged, ungapped: null, motif: null, revision, current: opts.keepCurrent ? Math.min(prev.current, Math.max(0, merged.page.length - 1)) : 0, excluded: opts.offset ? prev.excluded : [], bulk: null, acknowledged: [] }, true);
+    } else if (st.target === 'motif') {
+      const result = await api<MotifResultView>('motif.find', { caseId, revision, pattern: st.query.trim(), bothStrands: st.bothStrands, ambiguity: st.ambiguity });
+      if (!stillMine()) return;
+      patchSearch(caseId, { busy: false, motif: result, ungapped: { hits: result.hits, truncated: result.truncated }, exact: null, revision, current: 0 }, true);
     } else {
       const result = await api<SearchResult>('search.run', { caseId, revision, query: st.query, scope: st.target === 'names' ? 'headers' : 'symbols', caseSensitive: st.caseSensitive });
       if (!stillMine()) return;
-      patchSearch(caseId, { busy: false, ungapped: result, exact: null, revision, current: 0 }, true);
+      patchSearch(caseId, { busy: false, ungapped: result, motif: null, exact: null, revision, current: 0 }, true);
     }
   } catch (e) {
     if (!stillMine()) return;
-    patchSearch(caseId, { busy: false, error: errorOf(e), exact: null, ungapped: null }, true);
+    patchSearch(caseId, { busy: false, error: errorOf(e), exact: null, ungapped: null, motif: null }, true);
   }
 }
 

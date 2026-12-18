@@ -8,6 +8,7 @@ export * from './gaps.js';
 export * from './history.js';
 export * from './literal.js';
 export * from './marks.js';
+export * from './motif.js';
 export * from './provenance.js';
 export * from './ops.js';
 export * from './patch.js';

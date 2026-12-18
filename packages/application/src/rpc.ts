@@ -70,6 +70,7 @@ export class StudioFacade {
       'history.compare': h<'history.compare'>((r) => this.edits.compare(r.caseId, r.revision, r.against)),
       'view.save': h<'view.save'>((r) => this.views.saveView(r.caseId, r.view)),
       'search.run': h<'search.run'>((r) => this.views.search(r.caseId, r.revision, r.query, r.scope, r.caseSensitive)),
+      'motif.find': h<'motif.find'>((r) => this.views.motif(r.caseId, r.revision, r.pattern, r.bothStrands, r.ambiguity)),
       'match.find': h<'match.find'>((r) => this.bulk.find(r)),
       'bulk.preview': h<'bulk.preview'>((r) => this.bulk.preview(r)),
       'gaps.preview': h<'gaps.preview'>((r) => this.bulk.previewGaps(r)),
