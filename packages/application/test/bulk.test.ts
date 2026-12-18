@@ -156,6 +156,9 @@ describe('G08 protection', () => {
     const pv = await bulkPreview(h, caseId, summary.revision, 'ACG', { kind: 'delete' });
     expect(pv.canApply).toBe(false);
     expect(pv.counts?.blocked).toBe(1);
+    // the card never says "0 matches in 0 records" while matches are merely blocked
+    expect(pv.actionLabel).toBe('Delete 4 matches (blocked)');
+    expect(pv.blockedReason).toMatch(/locked ranges/);
     const refused = await h.call('bulk.commit', { caseId, baseRevision: summary.revision, previewId: pv.previewId, requestId: rid('lk'), acknowledged: pv.acknowledgments.map((x) => x.code) });
     expect(refused).toMatchObject({ ok: false, error: { code: 'PROTECTED' } });
     expect(await rowsOf(h, caseId)).toEqual(['ACGTACGTAC', 'ACGTACGTAC', 'TTTTTTTTTT']);
@@ -171,6 +174,7 @@ describe('G08 protection', () => {
     await protect(h, caseId, summary.revision, summary.records[0]!.id, 0, 3, 'caution');
     const pv = await bulkPreview(h, caseId, summary.revision, 'ACG', { kind: 'delete' });
     expect(pv.acknowledgments.map((x) => x.code)).toContain('caution-range');
+    expect(pv.acknowledgments.find((x) => x.code === 'caution-range')?.message).toBe('1 match lies in a range you marked for caution.');
     const without = pv.acknowledgments.map((x) => x.code).filter((c) => c !== 'caution-range');
     const refused = await h.call('bulk.commit', { caseId, baseRevision: summary.revision, previewId: pv.previewId, requestId: rid('cs'), acknowledged: without });
     expect(refused).toMatchObject({ ok: false, error: { code: 'ACK_REQUIRED' } });

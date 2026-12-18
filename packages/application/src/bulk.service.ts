@@ -180,7 +180,9 @@ export class BulkService {
     });
     const b = plan.bulk;
     const verb = args.action.kind === 'delete' ? 'Delete' : 'Replace';
-    const actionLabel = `${verb} ${plural(b.applied, 'match', 'matches')} in ${plural(b.affectedRecords, 'record')}`;
+    const actionLabel = !plan.canApply && b.blocked > 0
+      ? `${verb} ${plural(b.eligible, 'match', 'matches')} (blocked)`
+      : `${verb} ${plural(b.applied, 'match', 'matches')} in ${plural(b.affectedRecords, 'record')}`;
     const blockedReason = b.blocked > 0 && !plan.canApply
       ? `${plural(b.blocked, 'match', 'matches')} ${b.blocked === 1 ? 'is' : 'are'} inside locked ranges or would empty a record. Exclude ${b.blocked === 1 ? 'it' : 'them'} to continue.`
       : plan.canApply && b.applied === 0 ? 'Nothing would change.' : null;

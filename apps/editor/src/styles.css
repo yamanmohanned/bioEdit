@@ -78,7 +78,7 @@ bdi { unicode-bidi: isolate; }
 .tab-state.bad { color: var(--danger); }
 .tab-act { flex: none; display: grid; place-items: center; width: 1.5rem; height: 1.5rem; min-height: 0; padding: 0; border: 0; background: transparent; border-radius: var(--r1); }
 .tab-act:hover:not(:disabled) { background: var(--sel-fill); border: 0; }
-.tab:not([aria-selected=true]):not(:hover):not(:focus-within) .tab-act[data-testid=tab-pin] { opacity: 0; }
+.tab:not(.pinned):not(:hover):not(:focus-within) .tab-act[data-testid=tab-pin] { opacity: 0; }
 .tab:not([aria-selected=true]):not(:hover):not(:focus-within) .tab-act[data-testid=tab-close] { opacity: .55; }
 .tabstrip > .tb { flex: none; align-self: center; }
 .alias-flag { flex: none; font-size: .6875rem; font-weight: 500; line-height: 1.2; border: 1px solid currentColor; border-radius: 3px; padding: 0 .3em; margin-left: .25em; color: var(--faint); vertical-align: 1px; }
@@ -201,7 +201,7 @@ bdi { unicode-bidi: isolate; }
 
 /* ------------------------------------------------------------------------------------------------ docked panel */
 /* The panel sits beside the document, so opening it makes the sequence narrower instead of covering it. */
-.sidepanel { position: relative; flex: 0 0 auto; width: 26rem; max-width: 60%; min-width: 17.5rem; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.sidepanel { position: relative; flex: 0 0 auto; width: min(26rem, 42vw); max-width: 60%; min-width: 17.5rem; background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .sidepanel > header { display: flex; justify-content: space-between; align-items: center; padding: var(--sp-1) var(--sp-3); border-bottom: 1px solid var(--grid); font-weight: 600; font-size: var(--fs-title); }
 .sidepanel .content { overflow: auto; padding: var(--sp-2) var(--sp-3); flex: 1; min-height: 0; }
 .dock-resize { position: absolute; left: -3px; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 3; }
@@ -216,7 +216,8 @@ bdi { unicode-bidi: isolate; }
 .matches { max-height: 16rem; }
 .matches li { display: flex; align-items: center; gap: var(--sp-1); border-radius: var(--r1); }
 .matches li.cur { background: var(--sel-fill); box-shadow: inset 3px 0 0 var(--teal); }
-.matches li > button { flex: 1 1 auto; min-width: 0; }
+.matches li > button { flex: 1 1 auto; min-width: 0; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
+.matches li > button > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .inc { display: grid; place-items: center; width: var(--ctl); flex: none; }
 .opts { border: 0; padding: 0; margin-inline: 0; display: flex; flex-direction: column; gap: var(--sp-1); }
 .opts legend { padding: 0; }

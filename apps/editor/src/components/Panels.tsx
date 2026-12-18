@@ -263,7 +263,7 @@ export function SearchPanel({ s }: { s: Session }) {
                   {b.counts.unchanged > 0 ? ` · ${b.counts.unchanged} already equal` : ''}
                   {b.counts.caution > 0 ? ` · ${b.counts.caution} in caution ranges` : ''}
                   {b.counts.blocked > 0 ? ` · ${b.counts.blocked} blocked` : ''}
-                  {` · sequence length ${b.counts.lengthDelta > 0 ? '+' : ''}${b.counts.lengthDelta}`}
+                  {b.counts.lengthDelta === 0 ? ' · sequence length stays the same' : ` · sequence length ${b.counts.lengthDelta > 0 ? 'grows' : 'shrinks'} by ${Math.abs(b.counts.lengthDelta)}`}
                 </div>
               )}
               {b.gapReport && (

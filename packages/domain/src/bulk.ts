@@ -302,7 +302,7 @@ export function planBulk(state: CaseState, req: BulkRequest, protections: readon
     acknowledgments.push({ code: 'symbol-removal', message: `${plural(symbolsRemoved + symbolsToGaps, 'symbol')} will be removed${symbolsToGaps > 0 ? ' or turned into gaps' : ''}.`, count: symbolsRemoved + symbolsToGaps });
   }
   if (ambiguous > 0) acknowledgments.push({ code: 'ambiguity', message: `${plural(ambiguous, 'change')} involve ambiguity symbols.`, count: ambiguous });
-  if (caution > 0) acknowledgments.push({ code: 'caution-range', message: `${plural(caution, 'match', 'matches')} lie in ranges you marked for caution.`, count: caution });
+  if (caution > 0) acknowledgments.push({ code: 'caution-range', message: `${plural(caution, 'match', 'matches')} ${caution === 1 ? 'lies' : 'lie'} in ${caution === 1 ? 'a range' : 'ranges'} you marked for caution.`, count: caution });
   if (shiftWarned > 0) acknowledgments.push({ code: 'coordinate-shift', message: `${plural(shiftWarned, 'protected range')} will move to new coordinates because earlier symbols change length.`, count: shiftWarned });
   if (Math.abs(lengthDelta) >= LARGE_CHANGE) acknowledgments.push({ code: 'large-change', message: `The total length changes by ${lengthDelta.toLocaleString('en-US')} symbols.`, count: Math.abs(lengthDelta) });
   if (gapsToSymbols + symbolsToGaps > 0) acknowledgments.push({ code: 'gap-placement', message: `${plural(symbolsToGaps, 'symbol')} become gaps and ${plural(gapsToSymbols, 'gap')} become symbols.`, count: gapsToSymbols + symbolsToGaps });
