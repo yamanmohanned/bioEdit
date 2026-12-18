@@ -10,7 +10,7 @@ the table below has no duplicate binding and that the refusal rules hold. The ke
 | Key | Command |
 | --- | --- |
 | Ctrl+O | Open a file |
-| Ctrl+G | Go to a position |
+| Ctrl+G | Go to a position: a column, a sequence position, or a record (row number or part of its name); `100-250` selects a range, `+50` / `-50` move from the selected cell |
 | Ctrl+F | Find |
 | Ctrl+Alt+H | Find and replace |
 | Ctrl+Alt+F | Find a motif with IUPAC codes (opens Find with the motif option) |
@@ -23,6 +23,8 @@ the table below has no duplicate binding and that the refusal rules hold. The ke
 | Alt+Shift+Left / Alt+Shift+Right | Slide the selected symbols one column left / right through gap space (never over a symbol) |
 | Ctrl+B | Bookmarks |
 | F8 / Shift+F8 | Next / previous place to review |
+| F6 / Shift+F6 | Next / previous run of gaps along the selected row (selects the run) |
+| F9 / Shift+F9 | Next / previous run of ambiguity codes (N, R, Y … or B, Z, J, X) along the selected row |
 | Ctrl+Z / Ctrl+Y (also Ctrl+Shift+Z) | Undo / redo |
 | Ctrl+E | Export aligned FASTA… |
 | Alt+Left | Back to the previous location |

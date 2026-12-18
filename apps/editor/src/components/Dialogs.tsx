@@ -6,6 +6,8 @@ import {
 import { api } from '../api';
 import { Name } from './Name';
 import { displayName } from '../alias';
+import { parseGoto, recordsNamed } from '../goto-logic';
+import type { GotoCoord } from '../goto-logic';
 import { BrandMark } from './Brand';
 
 function useTrap(active: boolean) {
@@ -34,6 +36,12 @@ function useTrap(active: boolean) {
 
 export function Modal({ title, onClose, children, footer, testid, wide }: { title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; testid?: string; wide?: boolean }) {
   const { ref, onKeyDown } = useTrap(true);
+  // Escape closes the dialog even when focus has strayed outside it; a key pressed inside is stopped before it gets here.
+  useEffect(() => {
+    const onDocKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented) onClose(); };
+    document.addEventListener('keydown', onDocKey);
+    return () => document.removeEventListener('keydown', onDocKey);
+  }, [onClose]);
   return (
     <div className="modal-back" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div
@@ -215,50 +223,89 @@ export function RenameCaseDialog({ caseId, onClose }: { caseId: string; onClose:
   );
 }
 
-export function GotoDialog({ caseId, onClose, onGo }: { caseId: string; onClose: () => void; onGo: (recordId: string, col: number) => void }) {
+export function GotoDialog({ caseId, onClose, onGo }: { caseId: string; onClose: () => void; onGo: (recordId: string, col: number, colEnd?: number) => void }) {
   const s = useStore((x) => x.sessions[caseId]);
-  const [coord, setCoord] = useState<'alignment' | 'sequence'>('alignment');
+  const [coord, setCoord] = useState<GotoCoord>('alignment');
   const [value, setValue] = useState('');
   const [err, setErr] = useState('');
   const [rec, setRec] = useState(s?.sel?.recordId ?? s?.summary.records[0]?.id ?? '');
   if (!s) return null;
+  const records = s.summary.records;
+  const fail = (message: string, action = '') => setErr(action ? `${message} ${action}` : message);
   const go = async () => {
-    const n = Number(value.trim());
-    if (!Number.isInteger(n) || n < 1) { setErr('Enter a whole number, starting at 1.'); return; }
-    if (coord === 'alignment') {
-      if (n > s.summary.width) { setErr(`This alignment has ${s.summary.width} columns.`); return; }
-      onGo(rec || (s.summary.records[0]?.id ?? ''), n - 1);
+    const parsed = parseGoto(value, coord);
+    if (!parsed.ok) { fail(parsed.message, parsed.action); return; }
+    const t = parsed.target;
+    const curCol = s.sel?.col ?? 0;
+    const curRow = Math.max(0, records.findIndex((r) => r.id === (s.sel?.recordId ?? rec)));
+    if (coord === 'record') {
+      let row: number;
+      if (t.kind === 'point') {
+        if (t.n > records.length) { fail(`This case has ${records.length} ${records.length === 1 ? 'record' : 'records'}.`, `Enter a row from 1 to ${records.length}.`); return; }
+        row = t.n - 1;
+      } else if (t.kind === 'relative') {
+        row = curRow + t.by;
+        if (row < 0 || row >= records.length) { fail(`That move leaves the case (rows 1 to ${records.length}).`); return; }
+      } else if (t.kind === 'name') {
+        const found = recordsNamed(records, t.text, displayName);
+        if (found.length === 0) { fail(`No record name contains "${t.text}".`, 'Check the spelling, or enter the row number.'); return; }
+        if (found.length > 1) { fail(`${found.length} records match "${t.text}": ${found.slice(0, 3).map((r) => displayName(r.header)).join(', ')}${found.length > 3 ? ', …' : ''}.`, 'Type more of the name, or enter the row number.'); return; }
+        row = records.findIndex((r) => r.id === (found[0] as { id: string }).id);
+      } else { fail('A range of rows cannot be selected from here.'); return; }
+      onGo((records[row] as { id: string }).id, Math.min(curCol, s.summary.width - 1));
       return;
     }
-    const meta = s.summary.records.find((r) => r.id === rec);
-    if (!meta) { setErr('Choose a record.'); return; }
-    if (n > meta.symbols) { setErr(`This sequence has ${meta.symbols} symbols.`); return; }
+    if (coord === 'alignment') {
+      const at = rec || (records[0]?.id ?? '');
+      if (t.kind === 'point') {
+        if (t.n > s.summary.width) { fail(`This alignment has ${s.summary.width} columns.`, `Enter a column from 1 to ${s.summary.width}.`); return; }
+        onGo(at, t.n - 1);
+      } else if (t.kind === 'range') {
+        if (t.to > s.summary.width) { fail(`This alignment has ${s.summary.width} columns, and the range ends at ${t.to}.`, `Enter columns from 1 to ${s.summary.width}.`); return; }
+        onGo(at, t.from - 1, t.to - 1);
+      } else if (t.kind === 'relative') {
+        const col = curCol + t.by;
+        if (col < 0 || col >= s.summary.width) { fail(`That move leaves the alignment (columns 1 to ${s.summary.width}).`); return; }
+        onGo(at, col);
+      }
+      return;
+    }
+    const meta = records.find((r) => r.id === rec);
+    if (!meta) { fail('Choose a record.'); return; }
+    if (t.kind !== 'point' && t.kind !== 'range') { fail('Enter a sequence position.'); return; }
+    const last = t.kind === 'point' ? t.n : t.to;
+    if (last > meta.symbols) { fail(`This sequence has ${meta.symbols} symbols.`, `Enter positions from 1 to ${meta.symbols}.`); return; }
     try {
-      const r = await api<{ column: number }>('case.locate', { caseId, revision: s.summary.revision, recordId: rec, sequence: n - 1 });
-      onGo(rec, r.column);
+      const at = (n: number) => api<{ column: number }>('case.locate', { caseId, revision: s.summary.revision, recordId: rec, sequence: n - 1 });
+      const first = await at(t.kind === 'point' ? t.n : t.from);
+      if (t.kind === 'point') onGo(rec, first.column);
+      else onGo(rec, first.column, (await at(t.to)).column);
     } catch {
-      setErr('That position could not be found.');
+      fail('That position could not be found.');
     }
   };
+  const limit = coord === 'alignment' ? s.summary.width : coord === 'record' ? records.length : (records.find((r) => r.id === rec)?.symbols ?? 0);
   return (
     <Modal title="Go to position" onClose={onClose} testid="goto-dialog" footer={<><button type="button" onClick={onClose}>Cancel</button><button type="button" className="primary" onClick={() => void go()} data-testid="goto-go">Go</button></>}>
       <div className="stack" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void go(); } }}>
         <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
           <legend className="lbl">Count positions in</legend>
-          <label className="row"><input type="radio" name="coord" checked={coord === 'alignment'} onChange={() => setCoord('alignment')} data-testid="goto-alignment" /> Alignment columns (gaps count)</label>
-          <label className="row"><input type="radio" name="coord" checked={coord === 'sequence'} onChange={() => setCoord('sequence')} data-testid="goto-sequence" /> Sequence positions of one record (gaps do not count)</label>
+          <label className="row"><input type="radio" name="coord" checked={coord === 'alignment'} onChange={() => { setCoord('alignment'); setErr(''); }} data-testid="goto-alignment" /> Alignment columns (gaps count)</label>
+          <label className="row"><input type="radio" name="coord" checked={coord === 'sequence'} onChange={() => { setCoord('sequence'); setErr(''); }} data-testid="goto-sequence" /> Sequence positions of one record (gaps do not count)</label>
+          <label className="row"><input type="radio" name="coord" checked={coord === 'record'} onChange={() => { setCoord('record'); setErr(''); }} data-testid="goto-record" /> Record: its row number or part of its name</label>
         </fieldset>
         {coord === 'sequence' && (
           <div className="field">
             <label htmlFor="goto-rec">Record</label>
-            <select id="goto-rec" value={rec} onChange={(e) => setRec(e.target.value)}>{s.summary.records.map((r) => <option key={r.id} value={r.id}>{displayName(r.header)}</option>)}</select>
+            <select id="goto-rec" value={rec} onChange={(e) => setRec(e.target.value)}>{records.map((r) => <option key={r.id} value={r.id}>{displayName(r.header)}</option>)}</select>
           </div>
         )}
         <div className="field">
-          <label htmlFor="goto-value">Position (1 to {coord === 'alignment' ? s.summary.width : (s.summary.records.find((r) => r.id === rec)?.symbols ?? 0)})</label>
-          <input id="goto-value" data-autofocus type="text" inputMode="numeric" value={value} onChange={(e) => { setValue(e.target.value); setErr(''); }} data-testid="goto-value" />
+          <label htmlFor="goto-value">{coord === 'record' ? `Row (1 to ${limit}) or name` : `Position (1 to ${limit})`}</label>
+          <input id="goto-value" data-autofocus type="text" inputMode={coord === 'record' ? 'text' : 'numeric'} value={value} onChange={(e) => { setValue(e.target.value); setErr(''); }} data-testid="goto-value" autoComplete="off" spellCheck={false} />
+          <span className="sub" data-testid="goto-help">{coord === 'record' ? 'A row number, or part of a name. +3 or -3 moves that many rows.' : coord === 'sequence' ? 'A number goes there. 100-250 selects that range of the sequence.' : 'A number goes there. 100-250 selects that range. +50 or -50 moves that many columns from the selected cell.'}</span>
         </div>
-        {err && <div className="card err" role="alert">{err}</div>}
+        {err && <div className="card err" role="alert" data-testid="goto-error">{err}</div>}
       </div>
     </Modal>
   );

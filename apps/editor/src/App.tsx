@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   activeSession, beginDraft, copySelection, isBlock, setMode, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
   protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepDifference, stepMark, stepMatch, store,
-  toggleMarks, togglePinCase, openCase, useStore, loadProviders, pickAndPreview, isAnnotated,
+  toggleMarks, togglePinCase, openCase, useStore, loadProviders, pickAndPreview, isAnnotated, gotoRange, stepRun,
 } from './store';
 import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
@@ -113,6 +113,8 @@ export function App() {
       case 'undo': if (cur) void doUndo(cur.caseId); break;
       case 'redo': if (cur) void doRedo(cur.caseId); break;
       case 'back': if (cur) { navBack(cur.caseId); } break;
+      case 'next-gap': case 'prev-gap': if (cur) void stepRun(cur.caseId, 'gap', id === 'next-gap' ? 1 : -1); break;
+      case 'next-ambiguous': case 'prev-ambiguous': if (cur) void stepRun(cur.caseId, 'ambiguous', id === 'next-ambiguous' ? 1 : -1); break;
       case 'next-diff': case 'prev-diff': if (cur) stepDifference(cur.caseId, id === 'next-diff' ? 1 : -1); break;
       case 'next-review': case 'prev-review': {
         if (!cur) break;
@@ -164,6 +166,10 @@ export function App() {
     { id: 'history', label: 'Show history', run: () => runCommand('history'), enabled: !!s },
     { id: 'mode-quick', label: 'Quick edit on or off', run: () => runCommand('mode-quick'), enabled: !!s },
     { id: 'mode-review', label: 'Review mode on or off', run: () => runCommand('mode-review'), enabled: !!s },
+    { id: 'next-gap', label: 'Next run of gaps in this row', run: () => runCommand('next-gap'), enabled: !!s?.summary.aligned },
+    { id: 'prev-gap', label: 'Previous run of gaps in this row', run: () => runCommand('prev-gap'), enabled: !!s?.summary.aligned },
+    { id: 'next-ambiguous', label: 'Next ambiguity code in this row', run: () => runCommand('next-ambiguous'), enabled: !!s && s.summary.alphabet !== 'unknown' },
+    { id: 'prev-ambiguous', label: 'Previous ambiguity code in this row', run: () => runCommand('prev-ambiguous'), enabled: !!s && s.summary.alphabet !== 'unknown' },
     { id: 'next-diff', label: 'Next difference from the reference row', run: () => runCommand('next-diff'), enabled: !!s },
     { id: 'prev-diff', label: 'Previous difference from the reference row', run: () => runCommand('prev-diff'), enabled: !!s },
     { id: 'next-review', label: 'Next place to review', run: () => runCommand('next-review'), enabled: !!s },
@@ -332,7 +338,7 @@ export function App() {
       </div>
       <StatusBar s={s} columns={columns} />
       {panel === 'rename-case' && s && <RenameCaseDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
-      {panel === 'goto' && s && <GotoDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} onGo={(rec, col) => { pushNav(s.caseId); gotoMark(s.caseId, { recordId: rec, col }, false); setPanel(null); setTimeout(focusGrid, 0); }} />}
+      {panel === 'goto' && s && <GotoDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} onGo={(rec, col, colEnd) => { if (colEnd !== undefined && colEnd !== col) gotoRange(s.caseId, { recordId: rec, col, colEnd }); else { pushNav(s.caseId); gotoMark(s.caseId, { recordId: rec, col }, false); } setPanel(null); setTimeout(focusGrid, 0); }} />}
       {panel === 'checks' && s && <ChecksDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'commands' && <CommandPalette commands={commands} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'switcher' && <SwitcherHost />}

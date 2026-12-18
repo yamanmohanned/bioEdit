@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type {
   AppError, AppInfo, BackupResult, BatchItem, BookmarkView, BulkPreviewView, CaseListItem, CaseSummary, CommitResult, ComparisonView, CopyPreview, CopyResult, ExportResult,
   HistoryEntry, ImportPreview, LaunchFiles, MarkStep, MarkWindow, MatchPage, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, ProtectionView,
-  Readout, ReviewItemView, MotifResultView, ProviderInfo, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, TraceOpenResult, ViewStateInput,
+  Readout, ReviewItemView, MotifResultView, ProviderInfo, RowStep, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, TraceOpenResult, ViewStateInput,
 } from '@seqstudio/contracts';
 import { ApiError, api, bridge } from './api';
 import { stepColumn } from './navigation';
@@ -1373,6 +1373,29 @@ export function gotoRange(caseId: string, m: { recordId: string; col: number; co
   store.patchSession(caseId, { sel: rangeSelection(m.recordId, m.col, m.colEnd), focusRevision: null });
   requestScroll(caseId, 'center');
   void refreshReadout(caseId);
+}
+
+/**
+ * F6 / F9 and their Shift forms: from the selected cell, go to the next or previous run of gaps (or of ambiguity codes) along
+ * the same row, select the whole run, and say so when the search had to come round the row or found none.
+ */
+export async function stepRun(caseId: string, kind: 'gap' | 'ambiguous', dir: 1 | -1): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  if (!s.sel) { store.toast('info', 'Select a cell first.', 'The search runs along the row of the selected cell.'); return; }
+  const noun = kind === 'gap' ? 'gaps' : 'ambiguity codes';
+  try {
+    const r = await api<RowStep>('case.step', { caseId, revision: s.summary.revision, recordId: s.sel.recordId, from: dir === 1 ? s.sel.colEnd : s.sel.col, direction: dir === 1 ? 'next' : 'previous', kind });
+    const now = store.state.sessions[caseId];
+    if (!now || now.summary.revision !== s.summary.revision) return;
+    if (!r.stop) { store.toast('info', `This row has no ${noun}.`); return; }
+    gotoRange(caseId, { recordId: s.sel.recordId, col: r.stop.start, colEnd: r.stop.end - 1 });
+    const len = r.stop.end - r.stop.start;
+    store.toast('info', `${kind === 'gap' ? 'Gap' : 'Ambiguity code'} ${len === 1 ? 'at' : 'run at'} column${len === 1 ? '' : 's'} ${r.stop.start + 1}${len === 1 ? '' : `–${r.stop.end}`}${r.stop.wrapped ? ` (came round to the ${dir === 1 ? 'first' : 'last'} one in this row)` : ''}.`);
+  } catch (e) {
+    const err = errorOf(e);
+    store.toast('error', err.message, err.action);
+  }
 }
 
 /** Show a panel and leave it open if it already is. `focus` brings one part of the Find and replace panel into view. */

@@ -252,6 +252,11 @@ export interface ComparisonView {
   approximate: boolean;
 }
 
+/** The answer to "next gap" or "next ambiguity code" along one row: null `stop` means the row has none. */
+export interface RowStep {
+  stop: { start: number; end: number; wrapped: boolean } | null;
+}
+
 export interface MotifHitView {
   recordId: string;
   header: string;

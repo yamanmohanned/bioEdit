@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { existsSync, readFileSync } from 'node:fs';
 import { sha256 } from '@seqstudio/adapters';
-import { isAmbiguousSymbol, describeColumn, readoutText, findMotif, referenceDifferences, searchState, sequenceToColumn } from '@seqstudio/domain';
+import { isAmbiguousSymbol, describeColumn, readoutText, findMotif, referenceDifferences, searchState, stepInRow, sequenceToColumn } from '@seqstudio/domain';
 import type {
-  BookmarkView, CaseListItem, CaseSummary, MotifResultView, OverviewData, Readout, SearchResult, SourceCheck, ViewStateInput, WindowData,
+  BookmarkView, CaseListItem, CaseSummary, MotifResultView, OverviewData, Readout, RowStep, SearchResult, SourceCheck, ViewStateInput, WindowData,
 } from '@seqstudio/contracts';
 import { CaseManager } from './case-manager.service.js';
 import { ReviewService } from './review.service.js';
@@ -139,6 +139,14 @@ export class ViewService {
         sequencePosition: h.scope === 'headers' ? 'in header' : `Sequence ${h.range.start + 1}–${h.range.end} · Alignment ${(h.columns?.start ?? 0) + 1}–${h.columns?.end ?? 0}`,
       })),
     };
+  }
+
+  /** Next or previous run of gaps or ambiguity codes along one row. Navigation only. */
+  step(caseId: string, revision: string, recordId: string, from: number, direction: 1 | -1, kind: 'gap' | 'ambiguous'): RowStep {
+    const oc = this.cases.load(caseId);
+    const state = this.cases.stateOf(oc, revision === 'head' ? oc.history.head : revision);
+    const stop = stepInRow(state, recordId, from, direction, kind);
+    return { stop: stop ? { start: stop.start, end: stop.end, wrapped: stop.wrapped } : null };
   }
 
   /** Motif search with IUPAC codes: navigation only, over the sequence without its gaps. */

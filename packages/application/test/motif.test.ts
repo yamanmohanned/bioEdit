@@ -35,3 +35,20 @@ describe('motif.find', () => {
     expect((await ask('A'.repeat(201))).ok).toBe(false);
   });
 });
+
+describe('case.step', () => {
+  it('finds the next gap or ambiguity code along a row for the revision asked, and says when there is none', async () => {
+    h = await startHarness();
+    const { caseId, summary } = await importText(h, 's.fasta', '>one\nAC--GTNNA-C\n>two\nACGTACGTACG\n');
+    const a = summary.records[0]!.id;
+    const b = summary.records[1]!.id;
+    const ask = (recordId: string, from: number, direction: 'next' | 'previous', kind: 'gap' | 'ambiguous') =>
+      h!.ok<{ stop: { start: number; end: number; wrapped: boolean } | null }>('case.step', { caseId, revision: summary.revision, recordId, from, direction, kind });
+    expect((await ask(a, 0, 'next', 'gap')).stop).toEqual({ start: 2, end: 4, wrapped: false });
+    expect((await ask(a, 2, 'next', 'ambiguous')).stop).toEqual({ start: 6, end: 8, wrapped: false });
+    expect((await ask(a, 6, 'previous', 'gap')).stop).toEqual({ start: 2, end: 4, wrapped: false });
+    expect((await ask(a, 10, 'next', 'gap')).stop).toEqual({ start: 2, end: 4, wrapped: true });
+    expect((await ask(b, 0, 'next', 'gap')).stop).toBeNull();
+    expect((await h.call('case.step', { caseId, revision: summary.revision, recordId: 'nope', from: 0, direction: 'next', kind: 'gap' })).ok).toBe(false);
+  });
+});

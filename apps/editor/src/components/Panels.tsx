@@ -625,6 +625,8 @@ export function HelpPanel() {
     ['Ctrl + C / Ctrl + Shift + C', 'Copy the selected block as shown / with record names'],
     ['Quick edit (Ctrl + Alt + E)', 'A typed symbol replaces the selected one at once and the selection moves on; Undo takes back one key press. Esc returns to Navigate'],
     ['Ctrl + V / Ctrl + Shift + V', 'Paste rows of symbols at the selected cell: the effect is shown first and Enter writes it. Ctrl+V replaces the symbols under the block; Ctrl+Shift+V inserts one row'],
+    ['F6 / Shift + F6', 'Next / previous run of gaps along the selected row'],
+    ['F9 / Shift + F9', 'Next / previous run of ambiguity codes along the selected row'],
     ['Quick edit: Space', 'Put a gap before the selected symbol. It uses gap space to its right at once; with none left it shows the new column first'],
     ['Quick edit: Delete', 'Show the effect of removing the selected symbols; Enter applies it, Esc drops it'],
     ['Alt + Shift + Left / Right', 'Slide the selected symbols one column through gap space (Quick edit writes it at once; Navigate shows it first). Symbols are never passed over'],

@@ -150,6 +150,7 @@ export const channels = {
     scope: z.enum(['headers', 'symbols']),
     caseSensitive: z.boolean(),
   }),
+  'case.step': z.object({ ...caseRef, revision: uuidish, recordId: id, from: int, direction: z.enum(['next', 'previous']), kind: z.enum(['gap', 'ambiguous']) }),
   'motif.find': z.object({
     ...caseRef,
     revision: uuidish,

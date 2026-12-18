@@ -22,7 +22,7 @@ describe('keymap', () => {
     expect(refusal('Ctrl+C', 'goto', {})).toMatch(/text in fields/);
     expect(refusal('Ctrl+F', 'goto', {})).toMatch(/already runs "Find"/);
     expect(refusal('Ctrl+G', 'goto', {})).toBeNull();
-    expect(refusal('F9', 'goto', {})).toBeNull();
+    expect(refusal('F4', 'goto', {})).toBeNull();
     expect(refusal('Alt+G', 'goto', {})).toBeNull();
   });
   it('gives find, replace, next and previous match, deletion marks and locking their own keys', () => {
