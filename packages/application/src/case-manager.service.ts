@@ -244,7 +244,7 @@ export class CaseManager {
       canUndo: oc.history.canUndo,
       canRedo: oc.history.canRedo,
       saveStatus,
-      source: { digest: src.digest, size: src.size, fileName: src.fileName, verified },
+      source: { digest: src.digest, size: src.size, fileName: src.fileName, format: src.format, verified },
       view: oc.store.viewState(),
       pendingReviewCount: counts.pending + counts.deferred,
       changeCount: this.changeCount(oc),

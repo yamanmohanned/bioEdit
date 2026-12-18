@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { afterAll, beforeAll, describe, it } from 'vitest';
-import { activeRows, cleanup, launch, makeWork, queueOpen, writeText } from './launch.js';
+import { activeRows, cleanup, launch, makeWork, openAligned, queueOpen, writeText } from './launch.js';
 import type { Session } from './launch.js';
 
 const gb = (len: number, origin: string) =>
@@ -39,5 +39,28 @@ describe('GenBank files', () => {
     await expect(s.page.getByTestId('import-issues')).toContainText('has 19 symbols');
     await expect(s.page.getByTestId('import-confirm')).toBeDisabled();
     await s.page.keyboard.press('Escape');
+  });
+
+  it('shows the annotation read-only, selects a feature in the grid, and says when an edit leaves a feature without a place', async () => {
+    const seq = 'acgtacgtacgtacgtacgtacgtacgtacgtacgtacgt';
+    const text = `LOCUS       FEATTEST                 40 bp    DNA     linear   SYN 05-DEC-2026\nDEFINITION  Feature view test.\nACCESSION   F00002\nVERSION     F00002.1\nFEATURES             Location/Qualifiers\n     source          1..40\n                     /organism="synthetic"\n     gene            5..20\n                     /gene="aaa"\n     CDS             join(25..30,35..40)\n                     /gene="aaa"\n                     /product="a product"\nORIGIN\n        1 ${seq.slice(0, 10)} ${seq.slice(10, 20)} ${seq.slice(20, 30)} ${seq.slice(30, 40)}\n//\n`;
+    const path = writeText(join(work, 'in', 'feat.gb'), text);
+    await openAligned(s, path);
+    await s.page.keyboard.press('Control+k');
+    await s.page.keyboard.type('Annotated features');
+    await s.page.keyboard.press('Enter');
+    const panel = s.page.getByTestId('features-panel');
+    await expect(panel).toBeVisible();
+    await expect(s.page.getByTestId('features-note')).toContainText('Read-only');
+    await expect(s.page.getByTestId('features-counts')).toContainText('3 in place');
+    await expect(s.page.getByTestId('feature-item')).toHaveCount(2); // "source" is hidden by default
+    await expect(s.page.getByTestId('feature-item').first()).toContainText('gene');
+    await expect(s.page.getByTestId('feature-item').first()).toContainText('5..20');
+    await s.page.getByTestId('feature-item').first().getByRole('button').first().click();
+    await expect(s.page.getByTestId('status-bar')).toContainText('Columns 5–20');
+    expect(readFileSync(path, 'utf8')).toBe(text);
+    await s.page.getByTestId('features-filter').fill('product');
+    await expect(s.page.getByTestId('feature-item')).toHaveCount(1);
+    await expect(s.page.getByTestId('feature-item').first()).toHaveAttribute('data-key', 'CDS');
   });
 });

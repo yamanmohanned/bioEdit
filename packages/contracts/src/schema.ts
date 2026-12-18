@@ -170,6 +170,7 @@ export const channels = {
     from: z.object({ recordId: id, boundary: int }).nullable(),
   }),
   'reference.differences': z.object({ ...caseRef, revision: uuidish, referenceId: id }),
+  'features.list': z.object({ ...caseRef, revision: uuidish }),
   'bookmarks.list': z.object({ ...caseRef }),
   'bookmarks.add': z.object({ ...caseRef, revision: uuidish, recordId: id, column: int, note: z.string().max(1000) }),
   'bookmarks.update': z.object({ ...caseRef, bookmarkId: uuidish, note: z.string().max(1000), resolved: z.boolean().optional() }),

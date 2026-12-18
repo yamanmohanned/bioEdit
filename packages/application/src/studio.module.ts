@@ -19,6 +19,7 @@ import {
   BUILD, CLOCK, DIALOGS, EVENTS, FAULTS, IDS, PROFILE, PROVIDER_LIST, REVIEW_TIMEOUT, EventBus,
   type BuildInfo, type Clock, type DialogPort, type Faults, type IdSource,
 } from './tokens.js';
+import { FeatureService } from './features.service.js';
 import { ViewService } from './view.service.js';
 
 export interface StudioOptions {
@@ -79,7 +80,7 @@ class ExportModule {}
 class AnalysisModule {}
 @Module({ imports: [EditingModule], providers: [ReviewService], exports: [ReviewService] })
 class ReviewModule {}
-@Module({ imports: [ReviewModule], providers: [ViewService], exports: [ViewService] })
+@Module({ imports: [ReviewModule], providers: [ViewService, FeatureService], exports: [ViewService, FeatureService] })
 class CasesModule {}
 
 @Module({})

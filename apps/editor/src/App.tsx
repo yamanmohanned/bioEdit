@@ -11,7 +11,7 @@ import { Inspector, focusGrid } from './components/Inspector';
 import { BatchDialog, CloseDraftDialog, ExportDialog, GotoDialog, ImportDialog, AboutDialog, RenameCaseDialog } from './components/Dialogs';
 import { TraceDialog } from './components/TraceViewer';
 import { AnalysisDialog } from './components/AnalysisDialog';
-import { BookmarksPanel, ChecksDialog, CommandPalette, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
+import { BookmarksPanel, ChecksDialog, CommandPalette, FeaturesPanel, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
 import type { Command } from './components/Panels';
 import { effectiveBindings, eventBinding, lookup } from './keymap';
 import { EditChipView, EmptyState, FatalScreen, ModeSwitch, NoticeBanner, StatusBar, TabStrip, Toolbar } from './components/Shell';
@@ -97,6 +97,7 @@ export function App() {
       case 'prev-mark': if (cur) void stepMark(cur.caseId, 'previous'); break;
       case 'history': if (cur) setPanel('history'); break;
       case 'bookmarks': if (cur) setPanel('bookmarks'); break;
+      case 'features': if (cur && cur.summary.source.format === 'genbank') setPanel('features'); break;
       case 'changes': if (cur) setPanel('review'); break;
       case 'text': if (cur) setPanel('text'); break;
       case 'help': setPanel('help'); break;
@@ -179,6 +180,7 @@ export function App() {
     { id: 'backup-create', label: 'Save a backup of this case…', run: () => runCommand('backup-create'), enabled: !!s },
     { id: 'backup-restore', label: 'Restore a case from a backup…', run: () => runCommand('backup-restore') },
     { id: 'bookmarks', label: 'Bookmarks', run: () => runCommand('bookmarks'), enabled: !!s },
+    { id: 'features', label: 'Annotated features (GenBank)', run: () => runCommand('features'), enabled: s?.summary.source.format === 'genbank' },
     { id: 'changes', label: 'List changes against the original', run: () => runCommand('changes'), enabled: !!s },
     { id: 'text', label: 'Plain text view', run: () => runCommand('text'), enabled: !!s },
     { id: 'back', label: 'Back to the previous location', run: () => runCommand('back'), enabled: !!s },
@@ -268,7 +270,7 @@ export function App() {
   }, [runCommand]);
 
   if (fatal) return <FatalScreen />;
-  const docked = panel === 'history' || panel === 'search' || panel === 'bookmarks' || panel === 'review' || panel === 'text' || panel === 'help';
+  const docked = panel === 'history' || panel === 'search' || panel === 'bookmarks' || panel === 'features' || panel === 'review' || panel === 'text' || panel === 'help';
   return (
     <div className="app" data-testid="app" data-build={info?.buildKind ?? ''} data-columns={columns}>
       <TabStrip />
@@ -292,6 +294,7 @@ export function App() {
               {panel === 'history' && <HistoryPanel s={s} />}
               {panel === 'search' && <SearchPanel s={s} />}
               {panel === 'bookmarks' && <BookmarksPanel s={s} />}
+              {panel === 'features' && <FeaturesPanel s={s} />}
               {panel === 'review' && <ReviewPanel s={s} />}
               {panel === 'text' && <TextView s={s} />}
               {panel === 'help' && <HelpPanel />}

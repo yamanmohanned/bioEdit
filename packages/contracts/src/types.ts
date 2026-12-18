@@ -101,7 +101,7 @@ export interface CaseSummary {
   canUndo: boolean;
   canRedo: boolean;
   saveStatus: 'saved-locally' | 'saving' | 'save-failed';
-  source: { digest: string; size: number; fileName: string; verified: boolean };
+  source: { digest: string; size: number; fileName: string; /** The format the case was opened from, for example `fasta` or `genbank`. */ format: string; verified: boolean };
   view: ViewStateInput | null;
   pendingReviewCount: number;
   changeCount: number;
@@ -267,6 +267,62 @@ export interface BookmarkView {
   status: 'ok' | 'content-changed' | 'unresolved';
   resolved: boolean;
   createdRevision: string;
+}
+
+/**
+ * The annotation of a case that was opened from a GenBank file, read from the case's own copy of that file (never from the file on
+ * disk) and carried to the revision asked for through the committed sequence edits. Read-only: nothing here changes a case.
+ */
+export interface FeaturePart {
+  /** Zero-based, half-open, in the sequence of the revision without gaps; null when this part cannot be placed in the revision. */
+  start: number | null;
+  end: number | null;
+  /** The same part as the file wrote it (one-based, inclusive). */
+  originalStart: number;
+  originalEnd: number;
+  strand: 1 | -1;
+  startPartial: boolean;
+  endPartial: boolean;
+  betweenBases: boolean;
+  remote: string | null;
+  /** First and last alignment column of the part in the revision, when it can be placed. */
+  columnStart: number | null;
+  columnEnd: number | null;
+}
+export type FeatureStatus = 'unchanged' | 'moved' | 'edited' | 'unplaced' | 'unreadable';
+export interface FeatureEntry {
+  index: number;
+  key: string;
+  /** The location exactly as the file wrote it. */
+  location: string;
+  /** One-based line of the feature in the original file. */
+  line: number;
+  operator: 'join' | 'order' | 'bond' | null;
+  parts: FeaturePart[];
+  /** unchanged: same place, nothing inside edited. moved: same symbols at a new place. edited: edge symbols kept, symbols inside changed.
+   * unplaced: an edge symbol was removed, so no place is shown. unreadable: the location in the file could not be read. */
+  status: FeatureStatus;
+  /** Why a feature is unreadable. */
+  reason: string | null;
+  qualifiers: { name: string; value: string | null }[];
+  qualifiersTruncated: boolean;
+}
+export interface FeatureRecord {
+  recordId: string;
+  header: string;
+  locus: string;
+  topology: 'linear' | 'circular' | null;
+  features: FeatureEntry[];
+}
+export interface FeatureList {
+  available: boolean;
+  /** Why there is nothing to show (not a GenBank case, copy missing, disagreement with the case). */
+  reason: string | null;
+  revision: string;
+  sourceFileName: string | null;
+  records: FeatureRecord[];
+  truncated: boolean;
+  counts: { unchanged: number; moved: number; edited: number; unplaced: number; unreadable: number };
 }
 
 export interface ExportCheck {

@@ -215,6 +215,38 @@ export function mapSequenceAlong(
   return { pos: p, changed };
 }
 
+export type IntervalStatus = 'unchanged' | 'moved' | 'edited';
+
+/**
+ * Carry an interval of sequence positions of one record (first and last symbol, zero-based, inclusive) through revision nodes.
+ * `unchanged`: same place, nothing inside touched. `moved`: same symbols, a different place. `edited`: both end symbols survive,
+ * but symbols inside were replaced, inserted or removed (the returned interval is where the end symbols now are). Returns null
+ * when an end symbol was removed or replaced by text of another length: the interval cannot be placed without a guess.
+ */
+export function mapInterval(
+  steps: readonly { node: RevisionNode; dir: 'fwd' | 'back' }[], recordId: string, first: number, last: number,
+): { first: number; last: number; status: IntervalStatus } | null {
+  let a = first;
+  let b = last;
+  let touched = false;
+  for (const s of steps) {
+    const mine = (s.dir === 'fwd' ? s.node.seqEdits : invertSeqEdits(s.node.seqEdits)).filter((e) => e.recordId === recordId);
+    for (const e of mine) {
+      const bl = e.before.length;
+      const d = e.after.length - bl;
+      if (e.start + bl <= a) { a += d; b += d; continue; } // wholly before the first symbol (an insertion at its edge lands before it)
+      if (e.start > b) continue; // wholly after the last symbol
+      if (bl === 0) { b += d; touched = true; continue; } // inserted between the end symbols
+      const hitsA = e.start <= a && a < e.start + bl;
+      const hitsB = e.start <= b && b < e.start + bl;
+      if (d !== 0 && (hitsA || hitsB)) return null;
+      if (d !== 0) b += d;
+      touched = true;
+    }
+  }
+  return { first: a, last: b, status: touched ? 'edited' : a === first ? 'unchanged' : 'moved' };
+}
+
 /** The nodes crossed when moving from one revision to another through their common ancestor. */
 export function pathBetween(
   chainOf: (id: string) => readonly RevisionNode[], from: string, to: string,

@@ -12,6 +12,7 @@ import { ImportService } from './import.service.js';
 import { MarksService } from './marks.service.js';
 import { ReviewService } from './review.service.js';
 import { BUILD, type BuildInfo } from './tokens.js';
+import { FeatureService } from './features.service.js';
 import { ViewService } from './view.service.js';
 
 type Handler = (req: never) => unknown;
@@ -29,6 +30,7 @@ export class StudioFacade {
     @Inject(ImportService) private readonly imports: ImportService,
     @Inject(CaseManager) private readonly cases: CaseManager,
     @Inject(ViewService) private readonly views: ViewService,
+    @Inject(FeatureService) private readonly features: FeatureService,
     @Inject(EditService) private readonly edits: EditService,
     @Inject(ExportService) private readonly exports: ExportService,
     @Inject(ReviewService) private readonly reviews: ReviewService,
@@ -80,6 +82,7 @@ export class StudioFacade {
       'marks.window': h<'marks.window'>((r) => this.marks.window(r)),
       'marks.step': h<'marks.step'>((r) => this.marks.step(r)),
       'reference.differences': h<'reference.differences'>((r) => this.views.referenceDifferences(r.caseId, r.revision, r.referenceId)),
+      'features.list': h<'features.list'>((r) => this.features.list(r.caseId, r.revision)),
       'bookmarks.list': h<'bookmarks.list'>((r) => this.views.bookmarks(r.caseId)),
       'bookmarks.add': h<'bookmarks.add'>((r) => this.views.addBookmark(r.caseId, r.revision, r.recordId, r.column, r.note)),
       'bookmarks.update': h<'bookmarks.update'>((r) => this.views.updateBookmark(r.caseId, r.bookmarkId, r.note, r.resolved)),

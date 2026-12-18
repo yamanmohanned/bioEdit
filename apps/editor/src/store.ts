@@ -169,7 +169,7 @@ export function freshSearch(): SearchState {
   };
 }
 
-export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'help' | 'checks' | 'about' | 'analysis';
+export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis';
 
 export type OverviewKey = 'changes' | 'pending' | 'deferred' | 'accepted' | 'modified' | 'reversed' | 'bookmarks';
 export const OVERVIEW_KEYS: { key: OverviewKey; label: string }[] = [
@@ -1351,6 +1351,14 @@ export function gotoMark(caseId: string, m: { recordId: string; col: number }, r
 
 export function setPanel(panel: Panel): void {
   store.set({ panel: store.state.panel === panel ? null : panel });
+}
+
+/** Select a range of columns of one record (an annotated feature, say) and bring it into view. */
+export function gotoRange(caseId: string, m: { recordId: string; col: number; colEnd: number }): void {
+  pushNav(caseId);
+  store.patchSession(caseId, { sel: rangeSelection(m.recordId, m.col, m.colEnd), focusRevision: null });
+  requestScroll(caseId, 'center');
+  void refreshReadout(caseId);
 }
 
 /** Show a panel and leave it open if it already is. `focus` brings one part of the Find and replace panel into view. */

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { FeatureEntry, FeatureList, FeaturePart, FeatureStatus } from '@seqstudio/contracts';
 import { api } from '../api';
 import {
-  addBookmark, commitBulkAction, gotoMark, loadHistory, loadProviders, makeUnalignedCopy, OVERVIEW_KEYS, previewUnalignedCopy, patchSearch, previewBulkAction, previewGapColumns,
+  addBookmark, commitBulkAction, gotoMark, gotoRange, loadHistory, loadProviders, makeUnalignedCopy, OVERVIEW_KEYS, previewUnalignedCopy, patchSearch, previewBulkAction, previewGapColumns,
   protectSelection, removeProtection, restoreRevision, runFind, runReview, searchIsCurrent, setAcknowledged, setPanel, stepMatch, store, toggleExcluded,
   updateSettings, captureSelectionScope, useStore, refreshSide, setLayout,
 } from '../store';
@@ -350,6 +351,107 @@ export function BookmarksPanel({ s }: { s: Session }) {
         ))}
         {s.bookmarks.length === 0 && <li className="sub">No bookmarks yet.</li>}
       </ul>
+    </Side>
+  );
+}
+
+const FEATURE_STATUS: Record<FeatureStatus, string> = {
+  unchanged: 'in place', moved: 'moved, intact', edited: 'edited inside', unplaced: 'cannot be placed', unreadable: 'location unreadable',
+};
+const FEATURE_STATUS_HELP: Record<FeatureStatus, string> = {
+  unchanged: 'Same place as in the original file; nothing inside it was edited.',
+  moved: 'The same symbols, at a new place because of edits before it.',
+  edited: 'Both end symbols are still there, but symbols inside were changed, added or removed. Check it before relying on the annotation.',
+  unplaced: 'An end symbol was removed or replaced, so no place is shown rather than a guess.',
+  unreadable: 'The location in the original file could not be read, so it is listed but not placed.',
+};
+
+function partText(p: FeaturePart): string {
+  if (p.remote) return `${p.remote}:${p.originalStart}..${p.originalEnd} (another record)`;
+  if (p.start === null || p.end === null) return `${p.originalStart}..${p.originalEnd} (original) — no place now`;
+  const a = `${p.startPartial ? '<' : ''}${p.start + 1}`;
+  const b = `${p.endPartial ? '>' : ''}${p.end}`;
+  return `${a}${p.betweenBases ? '^' : '..'}${b}${p.strand === -1 ? ' (reverse strand)' : ''}`;
+}
+
+function featureLabel(f: FeatureEntry): string {
+  const q = (n: string) => f.qualifiers.find((x) => x.name === n)?.value;
+  return q('gene') ?? q('locus_tag') ?? q('product') ?? q('label') ?? q('note') ?? '';
+}
+
+export function FeaturesPanel({ s }: { s: Session }) {
+  const [list, setList] = useState<FeatureList | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [filter, setFilter] = useState('');
+  const [hideSource, setHideSource] = useState(true);
+  const revision = s.summary.revision;
+  useEffect(() => {
+    let live = true;
+    setError(null);
+    api<FeatureList>('features.list', { caseId: s.caseId, revision }).then((r) => { if (live) setList(r); }).catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : 'The annotation could not be read.'); });
+    return () => { live = false; };
+  }, [s.caseId, revision]);
+  const q = filter.trim().toLowerCase();
+  const matches = (f: FeatureEntry) => !q || f.key.toLowerCase().includes(q) || f.location.toLowerCase().includes(q) || f.qualifiers.some((x) => (x.value ?? '').toLowerCase().includes(q) || x.name.toLowerCase().includes(q));
+  return (
+    <Side title="Annotated features" onClose={() => setPanel(null)} testid="features-panel">
+      <p className="sub" data-testid="features-note">Read-only. The annotation is read from this case&apos;s copy of the original GenBank file and carried through your edits by their record, not by looking at the text. Qualifier values (product, translation, notes) are as the file wrote them and are not recomputed.</p>
+      {error && <div className="notice error" role="alert">{error}</div>}
+      {list && !list.available && <div className="card" data-testid="features-none">{list.reason}</div>}
+      {list?.available && (
+        <>
+          <p data-testid="features-counts" className="sub">
+            {(['unchanged', 'moved', 'edited', 'unplaced', 'unreadable'] as const).filter((k) => list.counts[k] > 0).map((k) => `${list.counts[k]} ${FEATURE_STATUS[k]}`).join(' · ') || 'No features in the file.'}
+            {list.truncated ? ' · The list was cut at 5,000 features.' : ''}
+          </p>
+          <div className="field">
+            <label htmlFor="ff">Filter by type, location or qualifier</label>
+            <input id="ff" data-autofocus type="text" value={filter} onChange={(e) => setFilter(e.target.value)} data-testid="features-filter" />
+          </div>
+          <label className="row"><input type="checkbox" checked={hideSource} onChange={(e) => setHideSource(e.target.checked)} /> Hide “source” features</label>
+          {list.records.map((r) => {
+            const shown = r.features.filter((f) => matches(f) && !(hideSource && f.key === 'source'));
+            return (
+              <section key={r.recordId} aria-label={r.locus}>
+                <h3 className="sub" style={{ margin: '.6rem 0 .2rem' }}><Name text={r.header} />{r.topology === 'circular' ? ' · circular in the file' : ''}</h3>
+                <ul className="cmdlist" data-testid="feature-list">
+                  {shown.map((f) => {
+                    const placed = f.parts.filter((p) => p.columnStart !== null && p.columnEnd !== null);
+                    const first = placed[0];
+                    const span = f.parts.length === 1 && first ? first : null;
+                    return (
+                      <li key={f.index} data-testid="feature-item" data-status={f.status} data-key={f.key}>
+                        <button type="button" disabled={!first} aria-describedby={`fs-${r.recordId}-${f.index}`}
+                          onClick={() => first && gotoRange(s.caseId, { recordId: r.recordId, col: Math.min(first.columnStart as number, first.columnEnd as number), colEnd: Math.max(first.columnStart as number, first.columnEnd as number) })}>
+                          <span><strong>{f.key}</strong> <Name text={featureLabel(f)} /></span>
+                          <span className="sub" id={`fs-${r.recordId}-${f.index}`}>{f.status === 'unreadable' ? f.reason : span ? partText(span) : `${f.parts.length} parts`} · {FEATURE_STATUS[f.status]}</span>
+                        </button>
+                        <details style={{ padding: '0 .5rem' }}>
+                          <summary>Details</summary>
+                          <p className="sub">{FEATURE_STATUS_HELP[f.status]}</p>
+                          <p className="sub">In the file (line {f.line}): <code>{f.location}</code></p>
+                          {f.parts.length > 1 && (
+                            <ul className="cmdlist">
+                              {f.parts.map((p, i) => (
+                                <li key={i}><button type="button" disabled={p.columnStart === null || p.columnEnd === null} onClick={() => p.columnStart !== null && p.columnEnd !== null && gotoRange(s.caseId, { recordId: r.recordId, col: Math.min(p.columnStart, p.columnEnd), colEnd: Math.max(p.columnStart, p.columnEnd) })}>Part {i + 1}: {partText(p)}</button></li>
+                              ))}
+                            </ul>
+                          )}
+                          <dl className="about-facts">
+                            {f.qualifiers.map((x, i) => <><dt key={`k${i}`}>/{x.name}</dt><dd key={`v${i}`} style={{ wordBreak: 'break-word' }}>{x.value ?? '(flag)'}</dd></>)}
+                          </dl>
+                          {f.qualifiersTruncated && <p className="sub">Only the first qualifiers are shown.</p>}
+                        </details>
+                      </li>
+                    );
+                  })}
+                  {shown.length === 0 && <li className="sub">No feature matches.</li>}
+                </ul>
+              </section>
+            );
+          })}
+        </>
+      )}
     </Side>
   );
 }
