@@ -67,6 +67,7 @@ export function App() {
       case 'open': void pickAndPreview(); break;
       case 'export': if (cur) void exportCopy('aligned-fasta'); break;
       case 'export-clustal': case 'export-phylip': if (cur) void exportCopy(id === 'export-clustal' ? 'clustal' : 'phylip'); break;
+      case 'export-nexus': if (cur) void exportCopy('nexus'); break;
       case 'export-clustal-first': case 'export-phylip-first': if (cur) void exportCopy(id === 'export-clustal-first' ? 'clustal' : 'phylip', { nameMode: 'first-word' }); break;
       case 'export-original': if (cur) void exportCopy('original-copy'); break;
       case 'export-report': if (cur) void exportCopy('change-report'); break;
@@ -166,6 +167,7 @@ export function App() {
     { id: 'export', label: 'Export aligned FASTA…', run: () => runCommand('export'), enabled: !!s },
     { id: 'export-clustal', label: 'Export Clustal alignment…', run: () => runCommand('export-clustal'), enabled: !!s?.summary.aligned },
     { id: 'export-clustal-first', label: 'Export Clustal alignment using the first word of each name…', run: () => runCommand('export-clustal-first'), enabled: !!s?.summary.aligned },
+    { id: 'export-nexus', label: 'Export NEXUS matrix…', run: () => runCommand('export-nexus'), enabled: !!s?.summary.aligned },
     { id: 'export-phylip', label: 'Export PHYLIP alignment…', run: () => runCommand('export-phylip'), enabled: !!s?.summary.aligned },
     { id: 'export-phylip-first', label: 'Export PHYLIP alignment using the first word of each name…', run: () => runCommand('export-phylip-first'), enabled: !!s?.summary.aligned },
     { id: 'export-original', label: 'Export a copy of the original…', run: () => runCommand('export-original'), enabled: !!s },

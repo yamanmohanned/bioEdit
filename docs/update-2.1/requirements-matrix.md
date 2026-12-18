@@ -12,7 +12,7 @@ Test paths are relative to the repository root.
 | B01 | Editing interaction (modes, quick edit, multi-select, drag) | **partial** | Navigate / Quick edit / Review modes, quick overwrite with immediate Undo, visible edit-state chip, rectangular selection with bounded copy, drag-and-drop row reorder (Quick edit only), next/previous difference (EV-U20 to U25) | quick delete/insert/gap/slide keys, multi-row edits and paste with preview, selectable residue groups, pinned rows rendering, IUPAC motif search and Go-to selector are not done; Review mode only blocks edits (decisions stay in the review list) |
 | B02 | Layout and usability | not started | About dialog and header mark only | |
 | B03 | Workflow measurement | not started | | |
-| C01 | Alignment formats | **implemented** | Clustal, PHYLIP, Stockholm open as alignments (EV-U12); Clustal and PHYLIP export (EV-U16) | NEXUS, MSF, Stockholm export not started |
+| C01 | Alignment formats | **implemented** | Clustal, PHYLIP, Stockholm open as alignments (EV-U12); Clustal and PHYLIP export (EV-U16); NEXUS read and write (EV-U26) | MSF, Stockholm export not started |
 | C02 | FASTQ | **implemented (read-only viewer)** | EV-U11, `e2e/trace.e2e.ts` | not editable as a case, no trimming or QC reports |
 | C03 | AB1 chromatogram viewer | **implemented (read-only)** | EV-U10, `e2e/trace.e2e.ts` | SCF not read; no base-call editing; no export of trace values |
 | C04–C05 | GenBank / GFF3 | not started | | |

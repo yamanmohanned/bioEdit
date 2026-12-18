@@ -6,6 +6,7 @@ import { hardenChromium, launchPaths, startShell } from './shell.js';
 
 const SEQUENCE_FILTERS = [
   { name: 'Sequence files', extensions: ['fasta', 'fa', 'fna', 'faa', 'fas', 'fsa', 'txt'] },
+  { name: 'Alignment files', extensions: ['aln', 'phy', 'phylip', 'sto', 'stk', 'nex', 'nexus'] },
   { name: 'Sequencing traces and reads', extensions: ['ab1', 'abi', 'fastq', 'fq'] },
   { name: 'Case backup', extensions: ['ssbackup'] },
   { name: 'All files', extensions: ['*'] },
@@ -20,7 +21,7 @@ function dialogs(win: () => BrowserWindow | null): DialogPort {
     },
     async pickSave(suggestedName, kind) {
       const w = win();
-      const filters = kind === 'report' ? [{ name: 'Tab-separated text', extensions: ['tsv'] }] : kind === 'backup' ? [{ name: 'Case backup', extensions: ['ssbackup'] }] : kind === 'clustal' ? [{ name: 'Clustal alignment', extensions: ['aln'] }] : kind === 'phylip' ? [{ name: 'PHYLIP alignment', extensions: ['phy'] }] : [{ name: 'FASTA', extensions: ['fasta', 'fa'] }];
+      const filters = kind === 'report' ? [{ name: 'Tab-separated text', extensions: ['tsv'] }] : kind === 'backup' ? [{ name: 'Case backup', extensions: ['ssbackup'] }] : kind === 'clustal' ? [{ name: 'Clustal alignment', extensions: ['aln'] }] : kind === 'phylip' ? [{ name: 'PHYLIP alignment', extensions: ['phy'] }] : kind === 'nexus' ? [{ name: 'NEXUS', extensions: ['nex', 'nexus'] }] : [{ name: 'FASTA', extensions: ['fasta', 'fa'] }];
       const opts = { defaultPath: join(app.getPath('documents'), suggestedName), filters };
       const r = await (w ? dialog.showSaveDialog(w, opts) : dialog.showSaveDialog(opts));
       return r.canceled || !r.filePath ? null : r.filePath;

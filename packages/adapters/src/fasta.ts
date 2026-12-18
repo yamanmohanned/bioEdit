@@ -63,7 +63,6 @@ function sniffOtherFormat(buf: Buffer, pos: number): { name: string; note: strin
   const head = buf.subarray(i, i + 12).toString('latin1');
   if (head.startsWith('@')) return { name: 'FASTQ (the first line starts with “@”)', note: 'FASTQ is not supported in this release, because quality scores cannot yet be kept tied to their positions.' };
   if (head.startsWith('LOCUS')) return { name: 'a GenBank record', note: 'GenBank is not supported in this release; annotations would be lost.' };
-  if (head.toUpperCase().startsWith('#NEXUS')) return { name: 'a NEXUS file', note: 'NEXUS is not supported in this release.' };
   if (head.startsWith('ID   ')) return { name: 'an EMBL record', note: 'EMBL is not supported in this release; annotations would be lost.' };
   if (head.startsWith('PileUp') || head.startsWith('!!NA_MULTI') || head.startsWith('!!AA_MULTI')) return { name: 'an MSF alignment', note: 'MSF is not supported in this release.' };
   if (head.startsWith('##gff')) return { name: 'a GFF file', note: 'GFF holds features, not sequence records, and is not supported in this release.' };

@@ -6,9 +6,10 @@
  * reported as ignored, never silently dropped. Gap spelling is not changed here; the usual profile check judges it afterwards.
  */
 import type { ImportIssue } from '@seqstudio/contracts';
+import { parseNexus } from './nexus.js';
 
-export const ALIGNMENT_PARSER_VERSION = 'alignment-formats-1';
-export type AlignmentFormat = 'clustal' | 'phylip' | 'stockholm';
+export const ALIGNMENT_PARSER_VERSION = 'alignment-formats-2';
+export type AlignmentFormat = 'clustal' | 'phylip' | 'stockholm' | 'nexus';
 export interface AlignmentRecord { header: string; seq: string; line: number }
 export interface AlignmentParse { format: AlignmentFormat; records: AlignmentRecord[]; issues: ImportIssue[]; label: string }
 
@@ -16,20 +17,21 @@ const err = (message: string, line: number | undefined, action = 'Check the file
   ({ severity: 'error', code, message, ...(line !== undefined ? { line } : {}), action });
 const warn = (message: string, code = 'ALIGNMENT_NOTE'): ImportIssue => ({ severity: 'warning', code, message });
 
-export const FORMAT_LABEL: Record<AlignmentFormat, string> = { clustal: 'Clustal alignment', phylip: 'PHYLIP alignment', stockholm: 'Stockholm alignment' };
+export const FORMAT_LABEL: Record<AlignmentFormat, string> = { clustal: 'Clustal alignment', phylip: 'PHYLIP alignment', stockholm: 'Stockholm alignment', nexus: 'NEXUS matrix' };
 
 export function sniffAlignmentFormat(lines: readonly string[]): AlignmentFormat | null {
   const first = lines.find((l) => l.trim() !== '');
   if (first === undefined) return null;
   const f = first.trim();
   if (/^# STOCKHOLM\b/.test(f)) return 'stockholm';
+  if (/^#NEXUS\b/i.test(f)) return 'nexus';
   if (/^(CLUSTAL|MUSCLE|MSAPROBS|PROBCONS|KALIGN)\b/i.test(f) || /multiple sequence alignment|alignment in ClustalW format/i.test(f)) return 'clustal';
   if (/^\d+[ \t]+\d+([ \t]+[A-Za-z]+)*[ \t]*$/.test(f)) return 'phylip';
   return null;
 }
 
 export function parseAlignmentLines(format: AlignmentFormat, lines: readonly string[]): AlignmentParse {
-  const r = format === 'clustal' ? clustal(lines) : format === 'phylip' ? phylip(lines) : stockholm(lines);
+  const r = format === 'clustal' ? clustal(lines) : format === 'phylip' ? phylip(lines) : format === 'nexus' ? nexus(lines) : stockholm(lines);
   return { format, ...r, label: FORMAT_LABEL[format] };
 }
 
@@ -88,6 +90,11 @@ function clustal(lines: readonly string[]): Body {
   if (consensus > 0) issues.push(warn(`${consensus} conservation line(s) (* : .) were ignored; they are not sequence.`));
   if (countMismatch > 0) issues.push(warn(`${countMismatch} residue count(s) at the end of lines did not match the sequence shown. The sequence text was used.`));
   return { records, issues };
+}
+
+function nexus(lines: readonly string[]): Body {
+  const r = parseNexus(lines.join('\n'));
+  return { records: r.records, issues: r.issues };
 }
 
 function stripSpaces(s: string): string { return s.replace(/[ \t]+/g, ''); }

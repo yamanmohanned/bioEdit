@@ -54,4 +54,4 @@ SEQSTUDIO_ABIF_DIR=<Tests/Abi> SEQSTUDIO_FASTQ_DIR=<Tests/Quality> SEQSTUDIO_ALI
 ```
 
 Result recorded 2026-12-18 (Linux): 3 files, **132 tests passed** (ABIF 13, FASTQ 64, alignment formats 55). With MAFFT 7.505 installed, `analysis.test.ts` runs its MAFFT case (8 passed); without MAFFT that case is skipped.
-Nexus test files in the same sdist were not used (NEXUS is not read).
+The 9 Nexus test files in the same sdist are compared with Biopython AlignIO in `alignment-formats.test.ts` (see EV-U26).

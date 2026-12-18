@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import {
-  AlignmentExportError, CaseStore, Db, ExportError, SourceStore, exportNames, parseFasta, serializeClustal, serializeFasta, serializePhylip, sha256, writeAtomic, type WriteOps,
+  AlignmentExportError, CaseStore, Db, ExportError, SourceStore, exportNames, parseFasta, serializeClustal, serializeFasta, serializeNexus, serializePhylip, sha256, writeAtomic, type WriteOps,
 } from '@seqstudio/adapters';
 import { History, applyPatches, buildRowIndex, eventsOfNode, ungap, type CaseState, type ChangeEvent } from '@seqstudio/domain';
 import type { BackupResult, ExportCheck, ExportResult } from '@seqstudio/contracts';
@@ -30,7 +30,7 @@ export class ExportService {
 
   run(args: {
     caseId: string; requestId: string; revision?: string | undefined; grantId: string;
-    kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip'; nameMode?: 'whole' | 'first-word' | undefined; includeSymbols?: boolean | undefined;
+    kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip' | 'nexus'; nameMode?: 'whole' | 'first-word' | undefined; includeSymbols?: boolean | undefined;
     includeHeaders?: boolean | undefined; overwrite?: boolean | undefined;
   }): ExportResult {
     const oc = this.cases.load(args.caseId);
@@ -67,6 +67,14 @@ export class ExportService {
         if (e instanceof AlignmentExportError) throw new AppFailure('UNSUPPORTED', e.message, e.action);
         throw e;
       }
+    } else if (args.kind === 'nexus') {
+      state = this.cases.stateOf(oc, revision);
+      if (!state.aligned) throw new AppFailure('UNSUPPORTED', 'A NEXUS matrix holds an alignment. This case is not aligned.', 'Export FASTA instead, or align the records first.');
+      if (state.alphabet !== 'dna' && state.alphabet !== 'rna' && state.alphabet !== 'protein') throw new AppFailure('UNSUPPORTED', 'NEXUS needs a data type, and this case has an unspecified alphabet.', 'Open the case as DNA, RNA or protein first.');
+      const dup = state.records.findIndex((r, i) => state!.records.findIndex((x) => x.header === r.header) !== i);
+      if (dup >= 0) throw new AppFailure('UNSUPPORTED', `Record ${dup + 1} has the same name as an earlier record. A NEXUS matrix identifies rows by name.`, 'Rename one of them first.');
+      data = serializeNexus(state.records.map((r) => r.header), state.records.map((r) => r.row), state.alphabet);
+      checks.push({ name: 'Names usable in this format', passed: true, detail: `${state.records.length} names written whole (quoted where NEXUS needs it); all are distinct.` });
     } else {
       data = this.report(oc, revision, args.includeSymbols ?? false, args.includeHeaders ?? false);
     }

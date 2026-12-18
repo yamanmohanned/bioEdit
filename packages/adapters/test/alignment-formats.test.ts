@@ -74,7 +74,6 @@ describe.skipIf(!dir || !existsSync(oracleFile))('alignment readers on Biopython
   const oracle = JSON.parse(readFileSync(oracleFile, 'utf8')) as { files: Record<string, Entry> };
   const sha = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
   for (const [name, exp] of Object.entries(oracle.files)) {
-    if (name.startsWith('Nexus/')) continue; // NEXUS is not read by this program
     it(name, () => {
       const buf = readFileSync(join(dir as string, name));
       expect(createHash('sha256').update(buf).digest('hex')).toBe(exp.sha256);

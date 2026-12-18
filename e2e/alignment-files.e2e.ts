@@ -26,6 +26,29 @@ describe('alignment files from other programs', () => {
     expect(readFileSync(path, 'utf8')).toBe(text);
   });
 
+  it('opens a NEXUS matrix (interleaved, quoted name) as an alignment and leaves the file unchanged', async () => {
+    const text = "#NEXUS\n[a comment]\nBEGIN DATA;\n  DIMENSIONS NTAX=2 NCHAR=8;\n  FORMAT DATATYPE=DNA MISSING=? GAP=- INTERLEAVE=YES;\n  MATRIX\n    'seq one'  ACGT\n    seqB       ACGA\n\n    'seq one'  -ACG\n    seqB       TTAC\n  ;\nEND;\n";
+    const path = writeText(join(work, 'in', 'z.nex'), text);
+    await queueOpen(s, [path]);
+    await s.page.getByTestId('open-file').click();
+    await expect(s.page.getByTestId('import-dialog')).toContainText('NEXUS matrix');
+    await expect(s.page.getByTestId('import-dialog')).toContainText('2 records');
+    await s.page.getByTestId('alpha-dna').check();
+    await s.page.getByTestId('import-confirm').click();
+    await s.page.getByTestId('sequence-grid').waitFor();
+    expect(await activeRows(s)).toEqual(['ACGT-ACG', 'ACGATTAC']);
+    expect(readFileSync(path, 'utf8')).toBe(text);
+  });
+
+  it('refuses a NEXUS file with a standard (non-sequence) datatype, with a reason', async () => {
+    const path = writeText(join(work, 'in', 'std.nex'), '#NEXUS\nBEGIN DATA;\nDIMENSIONS NTAX=2 NCHAR=3;\nFORMAT DATATYPE=STANDARD SYMBOLS="01";\nMATRIX\na 010\nb 011\n;\nEND;\n');
+    await queueOpen(s, [path]);
+    await s.page.getByTestId('open-file').click();
+    await expect(s.page.getByTestId('import-issues')).toContainText('The data type is STANDARD');
+    await expect(s.page.getByTestId('import-confirm')).toBeDisabled();
+    await s.page.keyboard.press('Escape');
+  });
+
   it('refuses a damaged PHYLIP file with a reason, and creates nothing', async () => {
     const path = writeText(join(work, 'in', 'bad.phy'), ' 2 8\nhuman  ACGT\nmouse  ACGA\n\nTTAC\n');
     await queueOpen(s, [path]);
@@ -78,6 +101,17 @@ describe('exporting Clustal and PHYLIP', () => {
     await palette('PHYLIP alignment using the first word');
     await expect(s.page.getByTestId('export-dialog')).toContainText('2 of 2 names were shortened to their first word');
     expect(readFileSync(out, 'utf8').split('\n')[0]).toBe(' 2 4');
+    await s.page.getByTestId('export-close').click();
+  });
+
+  it('writes a checked NEXUS file with quoted names', async () => {
+    await openAligned(s, writeText(join(work, 'in', 'n.fasta'), '>seq one\nACGT-ACGTA\n>two\nACGTTACGTA\n'));
+    const out = join(work, 'out', 'n.nex');
+    await queueSave(s, out);
+    await palette('Export NEXUS matrix…');
+    await expect(s.page.getByTestId('export-dialog')).toContainText('Export finished and checked');
+    expect(readFileSync(out, 'utf8')).toBe(
+      "#NEXUS\n\n[Written by Sequence Studio. One matrix; symbols and names exactly as in the case.]\n\nBEGIN DATA;\n  DIMENSIONS NTAX=2 NCHAR=10;\n  FORMAT DATATYPE=DNA MISSING=? GAP=-;\n  MATRIX\n    'seq one'  ACGT-ACGTA\n    two        ACGTTACGTA\n  ;\nEND;\n");
     await s.page.getByTestId('export-close').click();
   });
 });

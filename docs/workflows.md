@@ -98,7 +98,7 @@ Scope decisions for what the study encountered, including what this release does
 | Shading, conservation, strength-of-alignment views (`R03` §4, untested) | defer | Not in release; dim-matching against a reference exists |
 | Search | preserve | Search panel with both coordinates; W02 |
 | Batch open | new need from the plan | Batch dialog, stoppable; W07 |
-| GenBank, EMBL, NBRF, PHYLIP, Clustal, MSF, NEXUS, Stockholm, GFF | defer | Named and refused; see the format matrix in the handoff |
+| GenBank, EMBL, NBRF, MSF, GFF | defer | Named and refused; see the format matrix in the handoff |
 | FASTQ | defer (plan: after core formats) | Named and refused: quality scores cannot yet stay tied to positions |
 | ABIF, SCF traces (T-ABI, T-SCF, B-03, B-04, B-13) | defer (evidence-led: read-only first) | Named and refused; no trace is invented |
 | `.bio` project, XML, `.pmd` | investigate | Not analysed in the study; no sample |

@@ -15,7 +15,7 @@ that does not share its code. Where no independent check exists, that is said.
 | MAFFT MSA | MAFFT `--auto --preservecase`, one thread | the output must reproduce every input after gap removal (checked on every run) | alignment quality is MAFFT's; it is not independently scored here |
 | ABIF reading | bytes to bases, quality, peaks, channels | Biopython 1.89 digests on 4 instrument files and 3 edge files | SCF; files from instruments not in that set |
 | FASTQ reading | strict four-line and wrapped records | Biopython 1.89 on 37 valid and 22 invalid files | Solexa-scale quality; paired files; compressed files |
-| Clustal, PHYLIP, Stockholm reading | records as written | Biopython 1.89 AlignIO on 55 files | NEXUS; very large alignments |
+| Clustal, PHYLIP, Stockholm, NEXUS reading | records as written | Biopython 1.89 AlignIO on 55 files | MSF; very large alignments |
 
 The Biopython oracle scripts and their JSON output are in `packages/adapters/test/oracle/`. The Biopython test files are not stored in this repository (Biopython License);
 see `real-data-validation.md` for how to fetch them.
