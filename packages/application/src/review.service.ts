@@ -79,11 +79,11 @@ export class ReviewService {
 
   private snapshot(oc: OpenCase): ReviewSnapshot {
     const state = oc.history.state;
-    const bm = oc.store.db.all<{ id: string; record_id: string; status: string; note: string }>('SELECT id,record_id,status,note FROM bookmark WHERE resolved=0');
+    const bm = this.cases.bookmarkStates(oc).filter((b) => !b.resolved);
     return {
       caseId: oc.caseId, revision: oc.history.head, alphabet: state.alphabet, aligned: state.aligned, width: state.width,
       records: state.records.map((r) => ({ id: r.id, header: r.header, row: r.row })),
-      anchors: bm.map((b) => ({ id: b.id, recordId: b.record_id, status: b.status as 'ok' | 'content-changed' | 'unresolved', note: b.note })),
+      anchors: bm.map((b) => ({ id: b.id, recordId: b.recordId, status: b.status, note: b.note })),
     };
   }
 

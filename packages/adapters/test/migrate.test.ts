@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { Db, migrate, schemaVersion, type Migration } from '../src/sqlite.js';
+import { CASE_MIGRATIONS } from '../src/case-store.js';
 import { arabicWord } from '@seqstudio/test-support';
 
 const V1: Migration = { version: 1, sql: 'CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE note(id INTEGER PRIMARY KEY, body TEXT NOT NULL);' };
@@ -84,5 +85,24 @@ describe('migrate', () => {
     migrate(db, [V1, V2], s.backups);
     expect(migrate(db, [V1, V2], s.backups)).toEqual({ from: 2, to: 2 });
     expect(existsSync(s.backups)).toBe(false);
+  });
+});
+
+describe('case schema 2 → 3 (bookmark anchors)', () => {
+  it('anchors existing bookmarks at the head they were last mapped to and keeps an unresolved one unplaced', () => {
+    const s = scratch();
+    const db = s.open();
+    migrate(db, CASE_MIGRATIONS.filter((m) => m.version <= 2), s.backups);
+    db.run("INSERT INTO revision(id,seq,parent_id,kind,summary,patches_json,seq_edits_json,effects_json,author,content_digest,created_at) VALUES('r0',0,NULL,'import','x','[]','[]','[]','system','d','t')");
+    db.run("INSERT INTO case_head(id,revision_id,updated_at) VALUES(1,'r0','t')");
+    db.run("INSERT INTO bookmark(id,record_id,seq_pos,last_column,status,note,created_revision,created_at) VALUES('ok1','a',4,4,'ok','n','r0','t1'),('cc1','a',5,5,'content-changed','n','r0','t2'),('lost','a',2,2,'unresolved','n','r0','t3')");
+    expect(migrate(db, CASE_MIGRATIONS, s.backups)).toEqual({ from: 2, to: 3 });
+    const rows = db.all<{ id: string; anchor_revision: string | null; seq_pos: number }>('SELECT id,anchor_revision,seq_pos FROM bookmark ORDER BY id');
+    expect(rows).toEqual([
+      { id: 'cc1', anchor_revision: 'r0', seq_pos: 5 },
+      { id: 'lost', anchor_revision: null, seq_pos: 2 },
+      { id: 'ok1', anchor_revision: 'r0', seq_pos: 4 },
+    ]);
+    expect(readdirSync(s.backups).length).toBe(1); // a copy was written before the upgrade
   });
 });

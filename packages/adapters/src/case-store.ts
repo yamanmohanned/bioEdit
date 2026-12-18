@@ -4,9 +4,9 @@ import type { ImportIssue, ViewStateInput } from '@seqstudio/contracts';
 import { makeState, type AlphabetKind, type CaseState, type Effect, type Patch, type RevisionNode, type SeqEdit } from '@seqstudio/domain';
 import { Db, migrate, type Migration } from './sqlite.js';
 
-export const CASE_SCHEMA_VERSION = 2;
+export const CASE_SCHEMA_VERSION = 3;
 
-const MIGRATIONS: Migration[] = [
+export const CASE_MIGRATIONS: Migration[] = [
   {
     version: 1,
     sql: `
@@ -61,6 +61,17 @@ CREATE TABLE protection(
 CREATE TABLE inherited_event(
   id TEXT PRIMARY KEY, record_id TEXT NOT NULL, boundary INTEGER NOT NULL, gaps INTEGER NOT NULL,
   parent_case_id TEXT NOT NULL, parent_revision TEXT NOT NULL, parent_start INTEGER NOT NULL, parent_end INTEGER NOT NULL);
+`,
+  },
+  {
+    version: 3,
+    // A bookmark is a symbol position in the revision it was placed on (anchor_revision, seq_pos). Where it sits in any
+    // other revision is worked out by walking the operation log, so undo and redo bring a deleted anchor back and no
+    // stored position is ever rewritten. Before this version positions were rewritten on every edit, so each existing row
+    // is anchored at the current head; a row already marked unresolved has no known place and keeps a null anchor.
+    sql: `
+ALTER TABLE bookmark ADD COLUMN anchor_revision TEXT;
+UPDATE bookmark SET anchor_revision = (SELECT revision_id FROM case_head WHERE id = 1) WHERE status <> 'unresolved';
 `,
   },
 ];
@@ -149,7 +160,7 @@ export class CaseStore {
   static create(dir: string, backupsDir: string, c: NewCase): CaseStore {
     mkdirSync(dir, { recursive: true });
     const db = new Db(join(dir, 'case.db'));
-    migrate(db, MIGRATIONS, backupsDir);
+    migrate(db, CASE_MIGRATIONS, backupsDir);
     const store = new CaseStore(db, dir);
     db.tx(() => {
       db.run("INSERT INTO meta(key,value) VALUES('case_id',?),('alias',?),('created_at',?)", c.caseId, c.alias, c.now);
@@ -187,7 +198,7 @@ export class CaseStore {
     const file = join(dir, 'case.db');
     if (!existsSync(file)) throw new Error('This case has no database file.');
     const db = new Db(file);
-    migrate(db, MIGRATIONS, backupsDir);
+    migrate(db, CASE_MIGRATIONS, backupsDir);
     return new CaseStore(db, dir);
   }
 

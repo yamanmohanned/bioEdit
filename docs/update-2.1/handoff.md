@@ -5,7 +5,7 @@
 * Changed paths: `apps/editor/src/{store,App,styles}`, `components/{Brand,Dialogs,Shell}`, `apps/desktop/src/{branding,shell}`, `scripts/{package,verify-package,build-installer,ico}`, `installer/`, `.github/workflows/windows-portable.yml`, `package.json` + lockfile (`rcedit` 5.0.2, MIT, dev only, Windows packaging step), tests listed in `requirements-matrix.md`.
 * Commands run: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `xvfb-run pnpm test:e2e`, `pnpm package`, `xvfb-run pnpm verify:package`; results in `release-gates.md`.
 * Branding: PNG used in the header, empty screen and About dialog; ICO used for the Windows window/taskbar icon (`BrowserWindow.icon`, `AppUserModelID`), embedded in the exe by rcedit on Windows, the shortcut script and the NSIS installer. Files are copied byte for byte into `resources/app/branding`; `verify-package` compares digests. Linux window uses the PNG. Not verified: anything that only runs on Windows.
-* Not done (honestly): A02, A03 on Windows, B–F, benchmarks re-run, visible Pending/Applied chip, real-data runs.
+* Not done (honestly): A03 on Windows, B–F, benchmarks re-run, visible Pending/Applied chip, real-data runs.
 * Next reproducible step: `implementation-plan.md` item 1 (session on env `bioedit`).
 
 # Handoff (Update 2.1, session 2)
@@ -15,5 +15,5 @@
 * New channels: `trace.open`, `analysis.run`, `analysis.engines`, `analysis.align`. The engine path is never sent to the page. `lint` exempts only `packages/adapters/src/mafft.ts` for `child_process` (EV-U15).
 * MAFFT is not bundled. It is used when found (`SEQSTUDIO_MAFFT` or PATH). The Windows package will not contain it; the dialog then says it is not available and offers the built-in engine. Licensing for bundling has not been reviewed.
 * Windows: still **BLOCKED** (no Windows host). The owner's Windows visual-update report remains **unverified**; nothing here claims it fixed.
-* Not done: A02 (sticky bookmark anchors, fault-injection), the visible Pending/Applied/Saved chip, editing modes, rectangular selection, drag reordering, NEXUS/MSF, Stockholm export, SCF, GenBank/GFF3, trees, BLAST, project workspace, reports, benchmarks re-run, signing.
+* Not done: the visible Pending/Applied/Saved chip, editing modes, rectangular selection, drag reordering, NEXUS/MSF, Stockholm export, SCF, GenBank/GFF3, trees, BLAST, project workspace, reports, benchmarks re-run, signing.
 * Commands: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `xvfb-run -a -s "-screen 0 2560x1440x24" pnpm test:e2e`, `pnpm package`, `xvfb-run ... pnpm verify:package`.

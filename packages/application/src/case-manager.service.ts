@@ -4,12 +4,24 @@ import {
   CaseStore, IndexStore, ProfilePaths, SourceStore, SourceMissingError, sha256,
 } from '@seqstudio/adapters';
 import {
-  History, buildRowIndex, canonicalize, compareByLedger, mapAnchors, sequenceToColumn, ungap,
-  type CaseState, type DeletionMark, type InheritedEvent, type RowIndex, type ProvenanceComparison, type SeqEdit,
+  History, buildRowIndex, canonicalize, compareByLedger, mapSequenceAlong, pathBetween, sequenceToColumn, ungap,
+  type CaseState, type DeletionMark, type RevisionNode, type InheritedEvent, type RowIndex, type ProvenanceComparison,
 } from '@seqstudio/domain';
 import type { CaseSummary, EffectView, RecordMeta } from '@seqstudio/contracts';
 import { AppFailure } from './errors.js';
 import { CLOCK, FAULTS, PROFILE, type Clock, type Faults } from './tokens.js';
+
+export interface BookmarkState {
+  id: string;
+  recordId: string;
+  note: string;
+  resolved: boolean;
+  lastColumn: number | null;
+  createdRevision: string;
+  /** Zero-based symbol index in the requested revision, or null when the bookmark cannot be placed there. */
+  pos: number | null;
+  status: 'ok' | 'content-changed' | 'unresolved';
+}
 
 export interface OpenCase {
   caseId: string;
@@ -266,17 +278,32 @@ export class CaseManager {
     this.index.upsert({ caseId: oc.caseId, alias: meta.alias, summaryJson: JSON.stringify(summary), createdAt: meta.createdAt, updatedAt: this.clock.now() });
   }
 
-  mapBookmarks(oc: OpenCase, edits: readonly SeqEdit[]): void {
-    if (edits.length === 0) return;
-    const rows = oc.store.db.all<{ id: string; record_id: string; seq_pos: number; status: string }>('SELECT id,record_id,seq_pos,status FROM bookmark');
-    if (rows.length === 0) return;
-    const mapped = mapAnchors(rows.map((r) => ({ id: r.id, recordId: r.record_id, pos: r.seq_pos })), edits);
-    for (const m of mapped) {
-      const prev = rows.find((r) => r.id === m.id);
-      if (!prev) continue;
-      const status = prev.status === 'unresolved' ? 'unresolved' : m.status;
-      oc.store.db.run('UPDATE bookmark SET seq_pos=?, status=? WHERE id=?', m.pos, status, m.id);
-    }
+  /**
+   * Where every bookmark sits in `revision` (default: head). A bookmark is a symbol position in the revision it was placed on;
+   * the position here is worked out by walking the operation log between the two revisions, so nothing stored is rewritten and
+   * undoing the edit that removed a symbol brings its bookmark back. A bookmark is unresolved when the walk would have to guess.
+   */
+  bookmarkStates(oc: OpenCase, revision: string = oc.history.head): BookmarkState[] {
+    const rows = oc.store.db.all<{ id: string; record_id: string; seq_pos: number; anchor_revision: string | null; note: string; resolved: number; last_column: number | null; created_revision: string; created_at: string }>(
+      'SELECT id,record_id,seq_pos,anchor_revision,note,resolved,last_column,created_revision,created_at FROM bookmark ORDER BY created_at, id',
+    );
+    const chains = new Map<string, readonly RevisionNode[]>();
+    const chainOf = (id: string) => {
+      let c = chains.get(id);
+      if (!c) chains.set(id, (c = oc.history.chain(id)));
+      return c;
+    };
+    return rows.map((r) => {
+      const base = { id: r.id, recordId: r.record_id, note: r.note, resolved: r.resolved === 1, lastColumn: r.last_column, createdRevision: r.created_revision };
+      if (r.anchor_revision === null) return { ...base, pos: null, status: 'unresolved' as const };
+      try {
+        const m = mapSequenceAlong(pathBetween(chainOf, r.anchor_revision, revision), r.record_id, r.seq_pos);
+        if (!m) return { ...base, pos: null, status: 'unresolved' as const };
+        return { ...base, pos: m.pos, status: m.changed ? ('content-changed' as const) : ('ok' as const) };
+      } catch {
+        return { ...base, pos: null, status: 'unresolved' as const };
+      }
+    });
   }
 
   columnOfSeq(oc: OpenCase, state: CaseState, recordId: string, seq: number): number | null {

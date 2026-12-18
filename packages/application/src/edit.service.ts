@@ -83,8 +83,10 @@ export class EditService {
     this.requireHead(oc, baseRevision);
     const state = oc.history.state;
     const plan = planOperation(state, op as Operation);
-    const rows = oc.store.db.all<{ id: string; record_id: string; seq_pos: number }>('SELECT id,record_id,seq_pos FROM bookmark WHERE resolved=0');
-    const mapped = mapAnchors(rows.map((r) => ({ id: r.id, recordId: r.record_id, pos: r.seq_pos })), plan.seqEdits);
+    // Bookmarks that sit on a symbol now; those already unresolved cannot be moved further by this change.
+    const open = this.cases.bookmarkStates(oc).filter((b) => !b.resolved);
+    const rows = open.filter((b) => b.pos !== null);
+    const mapped = mapAnchors(rows.map((r) => ({ id: r.id, recordId: r.recordId, pos: r.pos as number })), plan.seqEdits);
     const previewId = `pv-${this.ids.next()}`;
     this.prune();
     this.previews.set(previewId, { caseId, baseRevision, op, plan, hash: planHash(plan), createdAt: Date.now() });
@@ -93,7 +95,7 @@ export class EditService {
       previewId, baseRevision, summary: plan.summary, kind: plan.kind,
       effects: this.cases.effectViews(oc, state, plan.effects), warnings: [...plan.warnings], widthDelta: plan.widthDelta,
       anchors: {
-        total: rows.length,
+        total: open.length,
         unresolved: mapped.filter((m) => m.status === 'unresolved').length,
         contentChanged: mapped.filter((m) => m.status === 'content-changed').length,
       },
@@ -117,7 +119,6 @@ export class EditService {
       relabel: branchedFrom?.label ? { id: branchedFrom.id, label: branchedFrom.label } : undefined,
       checkpoint: (count - 1) % CHECKPOINT_EVERY === 0 ? oc.history.state : undefined,
       extra: () => {
-        this.cases.mapBookmarks(oc, node.seqEdits as never);
         extra?.();
         if (requestLog) oc.store.logRequest(requestLog.id, requestLog.hash, requestLog.result(), node.createdAt);
       },
@@ -234,7 +235,8 @@ export class EditService {
     if (dir === 'redo' && !oc.history.canRedo) throw new AppFailure('HISTORY', 'Nothing to redo.');
     const fromNode = oc.history.node(oc.history.head);
     const target = dir === 'undo' ? (fromNode.parent as string) : (fromNode.redoChild as string);
-    const moved = dir === 'undo' ? oc.history.undo() : oc.history.redo();
+    if (dir === 'undo') oc.history.undo();
+    else oc.history.redo();
     const revert = () => (dir === 'undo' ? oc.history.redo() : oc.history.undo());
     this.guarded(revert, () => {
       oc.store.db.tx(() => {
@@ -242,7 +244,6 @@ export class EditService {
           throw new AppFailure('STALE_REVISION', 'Another window changed this case first.', 'Review the current content.');
         }
         oc.store.moveHead(target, dir === 'undo' ? { id: target, redoChild: fromNode.id } : null, this.clock.now());
-        this.cases.mapBookmarks(oc, moved.seqEdits as never);
       });
     });
     this.cases.markSeen(oc);

@@ -158,19 +158,16 @@ export class ViewService {
   bookmarks(caseId: string): BookmarkView[] {
     const oc = this.cases.load(caseId);
     const state = oc.history.state;
-    return oc.store.db
-      .all<{ id: string; record_id: string; seq_pos: number; last_column: number | null; status: string; note: string; resolved: number; created_revision: string }>(
-        'SELECT * FROM bookmark ORDER BY created_at',
-      )
-      .map((b) => {
-        const rec = state.records.find((r) => r.id === b.record_id);
-        const col = b.status === 'unresolved' ? b.last_column : rec ? this.cases.columnOfSeq(oc, state, b.record_id, b.seq_pos) : null;
-        return {
-          bookmarkId: b.id, recordId: b.record_id, header: rec?.header ?? b.record_id, column: col,
-          sequence: b.status === 'unresolved' ? null : b.seq_pos + 1, note: b.note, status: b.status as BookmarkView['status'],
-          resolved: b.resolved === 1, createdRevision: b.created_revision,
-        };
-      });
+    return this.cases.bookmarkStates(oc).map((b) => {
+      const rec = state.records.find((r) => r.id === b.recordId);
+      const placed = b.status !== 'unresolved' && b.pos !== null;
+      const col = placed ? (rec ? this.cases.columnOfSeq(oc, state, b.recordId, b.pos as number) : null) : b.lastColumn;
+      return {
+        bookmarkId: b.id, recordId: b.recordId, header: rec?.header ?? b.recordId, column: col,
+        sequence: placed ? (b.pos as number) + 1 : null, note: b.note, status: b.status,
+        resolved: b.resolved, createdRevision: b.createdRevision,
+      };
+    });
   }
 
   addBookmark(caseId: string, revision: string, recordId: string, column: number, note: string): BookmarkView {
@@ -183,8 +180,8 @@ export class ViewService {
     if (info.kind !== 'symbol') throw new AppFailure('GAP_TARGET', 'Bookmarks attach to a sequence symbol, and this column is a gap.', 'Select a symbol next to it.');
     const id = `b-${this.ids.next()}`;
     oc.store.db.run(
-      'INSERT INTO bookmark(id,record_id,seq_pos,last_column,status,note,resolved,created_revision,created_at) VALUES(?,?,?,?,?,?,0,?,?)',
-      id, recordId, info.seq, column, 'ok', note, revision, this.clock.now(),
+      'INSERT INTO bookmark(id,record_id,seq_pos,last_column,status,note,resolved,created_revision,created_at,anchor_revision) VALUES(?,?,?,?,?,?,0,?,?,?)',
+      id, recordId, info.seq, column, 'ok', note, revision, this.clock.now(), revision,
     );
     this.cases.touchIndex(oc);
     return this.bookmarks(caseId).find((b) => b.bookmarkId === id) as BookmarkView;
@@ -200,7 +197,7 @@ export class ViewService {
     if (!rec) throw new AppFailure('UNKNOWN_RECORD', 'That record does not exist.');
     const info = describeColumn(rec.row, this.cases.rowIndex(oc, rec.id, rec.row), column);
     if (info.kind !== 'symbol') throw new AppFailure('GAP_TARGET', 'Choose a symbol, not a gap.');
-    oc.store.db.run("UPDATE bookmark SET record_id=?, seq_pos=?, last_column=?, status='ok' WHERE id=?", recordId, info.seq, column, bookmarkId);
+    oc.store.db.run("UPDATE bookmark SET record_id=?, seq_pos=?, last_column=?, status='ok', anchor_revision=? WHERE id=?", recordId, info.seq, column, revision, bookmarkId);
     return this.bookmarks(caseId).find((b) => b.bookmarkId === bookmarkId) as BookmarkView;
   }
   deleteBookmark(caseId: string, bookmarkId: string): void {

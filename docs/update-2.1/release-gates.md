@@ -7,7 +7,7 @@ Environment of the results below: Linux x64 container, Xvfb 2560x1440, Electron 
 | --- | --- | --- |
 | Lint (`pnpm lint`) | PASS | 88 source files, 13 rules, no violations |
 | Typecheck (`pnpm typecheck`) | PASS | clean |
-| Unit / application (`pnpm test`) | PASS | 37 files, **398** tests run, 2 files / 117 tests skipped (real-data tests, offline by default; they pass when their `SEQSTUDIO_*` folders are set, see `real-data-validation.md`) |
+| Unit / application (`pnpm test`) | PASS | 38 files, **404** tests run, 2 files / 117 tests skipped (real-data tests, offline by default; they pass when their `SEQSTUDIO_*` folders are set, see `real-data-validation.md`) |
 | End-to-end (`xvfb-run -s "-screen 0 2560x1440x24" pnpm test:e2e`) | PASS | 20 files, **116** tests run, 1 file / 4 tests skipped. With xvfb-run's default 640x480 screen 8 layout tests fail (screen too small), not a product change. |
 | Packaged Linux folder (`pnpm package`, `pnpm verify:package`) | PASS | 3,052 program files, static checks incl. branding digests, **5** packaged tests |
 | Benchmarks | NOT RE-RUN | earlier numbers only |
