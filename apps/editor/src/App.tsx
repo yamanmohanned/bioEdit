@@ -25,7 +25,6 @@ export function App() {
   const s = useStore(activeSession);
   const panel = useStore((x) => x.panel);
   const fatal = useStore((x) => x.fatal);
-  const layout = useStore((x) => x.settings.layout);
   const inspectorOpen = useStore((x) => x.inspectorOpen);
   const info = useStore((x) => x.info);
   const importing = useStore((x) => x.importing);
@@ -77,7 +76,6 @@ export function App() {
       case 'zoom-in': if (cur) setZoom(cur.caseId, cur.zoom * 1.1); break;
       case 'zoom-out': if (cur) setZoom(cur.caseId, cur.zoom / 1.1); break;
       case 'zoom-reset': if (cur) setZoom(cur.caseId, 1); break;
-      case 'toggle-layout': store.set({ settings: { ...store.state.settings, layout: store.state.settings.layout === 'side' ? 'bottom' : 'side' } }); break;
     }
   }, []);
 
@@ -99,7 +97,6 @@ export function App() {
     { id: 'text', label: 'Plain text view', run: () => runCommand('text'), enabled: !!s },
     { id: 'back', label: 'Back to the previous location', keys: 'Alt+Left', run: () => runCommand('back'), enabled: !!s },
     { id: 'switcher', label: 'Switch case', run: () => runCommand('switcher') },
-    { id: 'layout', label: 'Move the inspector (side / below)', run: () => runCommand('toggle-layout') },
     { id: 'help', label: 'Keyboard shortcuts', run: () => runCommand('help') },
   ], [s, runCommand]);
 
@@ -170,12 +167,11 @@ export function App() {
   }, [runCommand]);
 
   if (fatal) return <FatalScreen />;
-  const bottom = layout === 'bottom';
   return (
     <div className="app" data-testid="app" data-build={info?.buildKind ?? ''} data-columns={columns}>
       <TopStrip s={s} onCommand={runCommand} />
       {s ? (
-        <div className={`body${bottom ? ' bottom' : ''}`}>
+        <div className="body">
           <div className="editor">
             <SequenceView key={s.caseId} s={s} ready={ready} />
             {panel === 'history' && <HistoryPanel s={s} />}

@@ -82,8 +82,6 @@ function SettingsMenu({ onClose }: { onClose: () => void }) {
           {[1, 1.25, 1.5, 2].map((v) => <option key={v} value={v}>{Math.round(v * 100)}%</option>)}</select></div>
       <div className="field"><label htmlFor="st-density">Row density</label>
         <select id="st-density" value={st.density} onChange={(e) => set({ density: e.target.value as Settings['density'] })}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div>
-      <div className="field"><label htmlFor="st-layout">Inspector</label>
-        <select id="st-layout" value={st.layout} onChange={(e) => set({ layout: e.target.value as Settings['layout'] })}><option value="side">At the side</option><option value="bottom">Below the grid</option></select></div>
       <label className="row"><input type="checkbox" checked={st.privacy} onChange={(e) => set({ privacy: e.target.checked })} /> Hide file names in the recent list</label>
       <label className="row"><input type="checkbox" checked={st.autoAdvance} onChange={(e) => set({ autoAdvance: e.target.checked })} /> After a decision, go to the next place</label>
       <div className="sub" style={{ marginTop: '.5rem' }}>Works fully offline. Assistance is off.</div>

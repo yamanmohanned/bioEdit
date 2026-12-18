@@ -33,9 +33,10 @@ export function fixture(name: string): string {
   return readFileSync(join(root, 'fixtures', name), 'utf8');
 }
 
-export async function launch(opts: { profile: string; work: string; width?: number; height?: number; scale?: number; env?: Record<string, string> }): Promise<Session> {
+export async function launch(opts: { profile: string; work: string; width?: number; height?: number; scale?: number; env?: Record<string, string>; netlog?: string }): Promise<Session> {
   const args = [join(root, 'apps/desktop/dist/e2e/e2e-main.js'), '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'];
   if (opts.scale && opts.scale !== 1) args.push(`--force-device-scale-factor=${opts.scale}`);
+  if (opts.netlog) args.push(`--log-net-log=${opts.netlog}`, '--net-log-capture-mode=Everything');
   const app = await electron.launch({
     executablePath: electronPath,
     args,
@@ -87,4 +88,24 @@ export async function cellPoint(page: Page, row: number, col: number): Promise<{
   if (!box) throw new Error('grid not visible');
   const m = await g.evaluate((el) => ({ w: Number((el as HTMLElement).dataset['cellW']), h: Number((el as HTMLElement).dataset['cellH']), sl: el.scrollLeft, st: el.scrollTop }));
   return { x: box.x + (col + 0.5) * m.w - m.sl, y: box.y + (row + 0.5) * m.h - m.st };
+}
+
+/**
+ * Every URL the whole Chromium process (browser and renderer) tried to load, read from a net log written with
+ * `launch({ netlog })`. Only file:, data: and blob: addresses are expected from this product; the log is read after the
+ * app has closed. Returns scheme and host only, so nothing sensitive is kept.
+ */
+export function networkAttempts(netlogPath: string): string[] {
+  const d = JSON.parse(readFileSync(netlogPath, 'utf8')) as { events: { source: { id: number }; params?: { url?: string } }[] };
+  const out = new Set<string>();
+  for (const e of d.events) {
+    const u = e.params?.url;
+    if (!u) continue;
+    try {
+      const url = new URL(u);
+      if (['file:', 'data:', 'blob:', 'devtools:', 'chrome-extension:'].includes(url.protocol)) continue;
+      out.add(`${url.protocol}//${url.host}`);
+    } catch { out.add('unparsable-url'); }
+  }
+  return [...out];
 }

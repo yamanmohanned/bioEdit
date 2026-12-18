@@ -101,6 +101,10 @@ export async function startShell(o: ShellOptions): Promise<Shell> {
     }
     cb({ cancel: !ok });
   });
+  // Spell checking downloads a dictionary from the network the first time a text field is focused, and flags every
+  // sequence symbol run as a misspelling. It is off: the product makes no network requests at all.
+  ses.setSpellCheckerEnabled(false);
+  ses.setSpellCheckerLanguages([]);
   ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   ses.setPermissionCheckHandler(() => false);
 

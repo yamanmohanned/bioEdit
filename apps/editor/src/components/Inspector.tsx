@@ -218,7 +218,6 @@ function ReviewList({ s }: { s: Session }) {
 }
 
 export function Inspector({ s }: { s: Session }) {
-  const layout = useStore((x) => x.settings.layout);
   const d = s.draft;
   const sel = s.sel;
   const rec = sel ? s.summary.records.find((r) => r.id === sel.recordId) : null;
@@ -227,7 +226,7 @@ export function Inspector({ s }: { s: Session }) {
     if (s.error) document.querySelector('[data-testid="edit-error"]')?.scrollIntoView({ block: 'nearest' });
   }, [s.error]);
   return (
-    <aside className="inspector" aria-label="Inspector" data-testid="inspector" data-layout={layout}>
+    <aside className="inspector" aria-label="Inspector" data-testid="inspector">
       <div className="insp-sec sec-selection" data-testid="selection-section">
         <h3>Selection</h3>
         {sel && rec ? (

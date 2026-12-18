@@ -12,13 +12,12 @@ export interface Settings {
   zoom: number;
   density: 'comfortable' | 'compact';
   contrast: 'normal' | 'high';
-  layout: 'side' | 'bottom';
   privacy: boolean;
   autoAdvance: boolean;
   textScale: number;
 }
 
-const DEFAULT_SETTINGS: Settings = { theme: 'light', zoom: 1, density: 'comfortable', contrast: 'normal', layout: 'side', privacy: false, autoAdvance: false, textScale: 1 };
+const DEFAULT_SETTINGS: Settings = { theme: 'light', zoom: 1, density: 'comfortable', contrast: 'normal', privacy: false, autoAdvance: false, textScale: 1 };
 
 export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename';
 export interface Draft {
