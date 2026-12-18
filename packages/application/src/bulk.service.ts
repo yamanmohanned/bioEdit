@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sha256 } from '@seqstudio/adapters';
 import {
-  DomainError, findLiteral, mapBoundaryAlong, pageOfMatches, pathBetween, planBulk, planRemoveAllGapColumns, validateQuery,
+  findLiteral, mapBoundaryAlong, pageOfMatches, pathBetween, planBulk, planRemoveAllGapColumns, validateQuery,
   type BulkPlan, type BulkRequest, type GapColumnPlan, type MatchRef, type MatchScope, type ProtectedRange,
 } from '@seqstudio/domain';
 import type {
@@ -251,15 +251,9 @@ export class BulkService {
     this.edits.requireHead(oc, args.baseRevision);
     // Plan again from current content, current protections and the stored request. Anything that moved invalidates the preview.
     const protections = this.protectionsAt(oc, args.baseRevision);
-    let plan: BulkPlan | GapColumnPlan;
-    try {
-      plan = entry.kind === 'bulk'
-        ? planBulk(oc.history.state, entry.request as BulkRequest, protections.map((p) => p.range))
-        : planRemoveAllGapColumns(oc.history.state, (entry.request as { scope: MatchScope }).scope);
-    } catch (e) {
-      if (e instanceof DomainError) throw e;
-      throw e;
-    }
+    const plan: BulkPlan | GapColumnPlan = entry.kind === 'bulk'
+      ? planBulk(oc.history.state, entry.request as BulkRequest, protections.map((p) => p.range))
+      : planRemoveAllGapColumns(oc.history.state, (entry.request as { scope: MatchScope }).scope);
     if (planHash(plan) !== entry.planDigest || this.protectionDigest(protections) !== entry.protectionDigest) {
       throw new AppFailure('PREVIEW_MISMATCH', 'The content or the protected ranges under the preview changed.', 'Preview the change again.');
     }

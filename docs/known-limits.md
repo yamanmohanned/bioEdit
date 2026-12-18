@@ -5,8 +5,9 @@ Each item is a limit of this release or something that was **not tested**. Nothi
 ## Not verified
 
 - **Windows.** The product is designed Windows-first, but every build, test and benchmark ran on Linux x64 in a container under
-  Xvfb with software rendering. No Windows build, no Windows installer, no code signing, no file-association registry entries.
-  Do not call it Windows-verified. `node scripts/package.mjs` on Windows is expected to produce a portable folder; untried.
+  Xvfb with software rendering. No Windows build, no Windows installer, no code signing (no certificate exists), no
+  file-association registry entries. **Windows runtime validation is pending.** Do not call it Windows-verified.
+  `.github/workflows/windows-portable.yml` is prepared (manual start only) and has never been run.
 - **Performance on a real workstation.** All numbers in `benchmarks.md` come from the container. They are not a statement about
   any other machine, and not a comparison with BioEdit: no equivalent baseline run exists (the study's BioEdit numbers come from
   a different machine and operating system and are quoted only for reference).
@@ -25,11 +26,18 @@ Each item is a limit of this release or something that was **not tested**. Nothi
 
 - **No Cancel control while a file is being read.** The parsing worker can be cancelled and is tested; the window does not
   offer the button. A 48 MiB, 1,000 × 50,000 alignment takes about 4 s to preview and about 6 s to first paint here.
-- **No control to reorder rows.** The `moveRecord` operation exists, is tested, and is reachable from the application layer;
-  the interface has no drag handle or command for it.
-- **A case cannot be renamed** from the interface (the alias comes from the file name; records can be renamed).
-- **Pinned rows** are stored and restored but there is no interface control that pins a row (pinning a *case* is a command).
-- **The bottom strip at 200% text size** leaves four rows and the change preview needs scrolling inside it.
+- **Rows are reordered by a command, not by dragging.** "Move row" (Alt+Shift+Up/Down, or the form with a row number) goes
+  through the same preview and confirmation as any edit.
+- **Pinned rows** are stored and restored but not drawn: there is no control that pins a row (pinning a *case* or a *tab* is a
+  command). The reference row (View menu) works.
+- **Large text on a small window.** At 200% text on a 768 px high window only two rows of the sequence fit while the review pane
+  is open; collapse the pane with its toggle. At 911 × 512 (150% display scale) the grid is small when a panel is docked.
+- **Bookmark anchors** are mapped through edits when the edit is made; an anchor that became `unresolved` stays so after undo.
+  It keeps its last column and never changes a sequence.
+- **Export rollback** keeps the old destination as a hard link while the new file is checked, and falls back to a copy on drives
+  without hard links. The fallback is tested only through a fault-injection seam, not on such a drive.
+- **End-to-end and package tests need a large virtual screen** on a headless machine:
+  `xvfb-run -a -s "-screen 0 2560x1440x24" pnpm test:e2e`. The default screen gives environment failures. Rebuild first.
 - **Draft recovery** keeps one draft per case: the text typed, the mode and the target selection. A draft with nothing typed is
   not kept. A draft saved against a selection that no longer exists is dropped.
 - **Export** always writes one line per sequence with LF line endings; the exact original bytes are available only through
@@ -46,5 +54,5 @@ Each item is a limit of this release or something that was **not tested**. Nothi
 ## Why these are acceptable for this release
 
 None of them can change the content of an original, lose a committed revision, or make a change without a preview and a
-confirmation. The ones that affect a person's work (Cancel while reading a very large file, reordering rows) are the first
-items in the next step list in `status.md`.
+confirmation. The ones that affect a person's work (Cancel while reading a very large file, lazy bookmark anchors) are the first
+items in the next step list in `handoff.md`.

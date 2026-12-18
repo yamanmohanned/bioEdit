@@ -1,5 +1,16 @@
 # Design review: where the review controls live (P2)
 
+> **Update from the takeover (see `handoff.md`).** The decision below, review controls in a strip under the grid, still stands, and
+> the strip is now the contextual **review pane**: collapsible and resizable, one scrolling area with the decision buttons fixed at
+> its foot, and shrinkable so the sequence always keeps room. Around it the shell was rebuilt: a single row of document tabs, a
+> toolbar in groups (Open + Export, Undo + Redo + History, Find + Replace, Gap tools, Compare + Review, then Zoom + View) whose
+> lower-priority groups move into a More menu by measured width, a status bar that reserves space for case, row, column, position,
+> match count, zoom and save state, routine notices in the status bar and errors in an in-flow banner. The numbers in the table
+> below are from the earlier layout and are kept as the record of why the strip was chosen; the current layout is checked by
+> `e2e/layout.e2e.ts` (four window sizes × four text sizes, rectangles and hit tests) and `e2e/screenshots.e2e.ts` (nine set-ups,
+> three populated scenes, pictures in `docs/screenshots/ui-*`). At least 80 complete columns fit at 1366 × 768 and 100% with the
+> pane collapsed (asserted). Known cost: at 200% text on 768 px only two rows fit with the pane open.
+
 **Decision: the inspector is a strip below the grid.** The 320 px side inspector was measured, lost on the criteria that
 the brief names, and has been removed from production code.
 
