@@ -616,8 +616,9 @@ export function moveSelection(caseId: string, dRow: number, dCol: number, extend
     void refreshReadout(caseId);
     return;
   }
-  const col = Math.max(0, Math.min(s.summary.width - 1, (big ? (dCol < 0 ? 0 : s.summary.width - 1) : cur.col + dCol)));
-  select(caseId, rec.id, dCol === 0 ? cur.col : col, false);
+  // A plain move starts from the active end (the focus), the way a spreadsheet moves from its active cell.
+  const col = Math.max(0, Math.min(s.summary.width - 1, (big ? (dCol < 0 ? 0 : s.summary.width - 1) : cur.focus + dCol)));
+  select(caseId, rec.id, dCol === 0 ? cur.focus : col, false);
   requestScroll(caseId, 'reveal');
 }
 
