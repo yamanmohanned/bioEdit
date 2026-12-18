@@ -6,6 +6,7 @@ import type {
   BookmarkView, CaseListItem, CaseSummary, OverviewData, Readout, SearchResult, SourceCheck, ViewStateInput, WindowData,
 } from '@seqstudio/contracts';
 import { CaseManager } from './case-manager.service.js';
+import { ReviewService } from './review.service.js';
 import { AppFailure } from './errors.js';
 import { GrantService } from './grants.service.js';
 import { CLOCK, IDS, type Clock, type IdSource } from './tokens.js';
@@ -21,6 +22,7 @@ export class ViewService {
     @Inject(GrantService) private readonly grants: GrantService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(IDS) private readonly ids: IdSource,
+    @Inject(ReviewService) private readonly reviews: ReviewService,
   ) {}
 
   list(): CaseListItem[] {
@@ -99,7 +101,7 @@ export class ViewService {
     const width = Math.max(1, state.width);
     const n = Math.min(bins, width);
     const out = Array.from({ length: n }, (_, i) => ({
-      start: Math.floor((i * width) / n), end: Math.floor(((i + 1) * width) / n), changes: 0, pending: 0, deferred: 0, bookmarks: 0,
+      start: Math.floor((i * width) / n), end: Math.floor(((i + 1) * width) / n), changes: 0, pending: 0, deferred: 0, accepted: 0, modified: 0, reversed: 0, bookmarks: 0,
     }));
     const binOf = (col: number) => Math.min(n - 1, Math.floor((col * n) / width));
     if (rev === oc.history.head) {
@@ -110,14 +112,14 @@ export class ViewService {
           for (let i = a; i <= b; i++) (out[i] as { changes: number }).changes++;
         }
       }
-      const items = oc.store.db.all<{ status: string; aln_start: number | null; base_revision: string }>(
-        "SELECT status,aln_start,base_revision FROM review_item WHERE status IN ('pending','deferred')",
-      );
-      for (const it of items) {
-        if (it.aln_start === null || it.base_revision !== rev) continue;
-        const b = out[binOf(Math.min(it.aln_start, width - 1))] as { pending: number; deferred: number };
-        if (it.status === 'pending') b.pending++;
-        else b.deferred++;
+      for (const it of this.reviews.list(caseId)) {
+        if (!it.alignment || it.stale) continue;
+        const b = out[binOf(Math.min(it.alignment.start, width - 1))] as Record<string, number>;
+        if (it.status === 'pending') b['pending'] = (b['pending'] ?? 0) + 1;
+        else if (it.status === 'deferred') b['deferred'] = (b['deferred'] ?? 0) + 1;
+        else if (it.status === 'accepted') b['accepted'] = (b['accepted'] ?? 0) + 1;
+        else if (it.status === 'modified') b['modified'] = (b['modified'] ?? 0) + 1;
+        else if (it.status === 'reversed') b['reversed'] = (b['reversed'] ?? 0) + 1;
       }
       for (const bm of this.bookmarks(caseId)) {
         if (bm.column !== null) (out[binOf(Math.min(bm.column, width - 1))] as { bookmarks: number }).bookmarks++;

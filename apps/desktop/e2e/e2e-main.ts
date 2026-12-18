@@ -6,7 +6,9 @@ import { app, Menu } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { setInternalErrorSink } from '@seqstudio/application';
 import type { DialogPort, Faults } from '@seqstudio/application';
-import { startShell } from '../src/shell.js';
+import { createFixtureProvider } from '@seqstudio/test-support';
+import type { FixtureScript } from '@seqstudio/test-support';
+import { hardenChromium, startShell } from '../src/shell.js';
 import type { Shell } from '../src/shell.js';
 
 interface E2E {
@@ -19,6 +21,7 @@ interface E2E {
 const e2e: E2E = { openQueue: [], saveQueue: [], faults: { failCommits: 0, failSourceWrites: 0 }, shell: null };
 (globalThis as unknown as { __e2e: E2E }).__e2e = e2e;
 
+hardenChromium();
 const profile = process.env['SSTUDIO_PROFILE'];
 if (!profile) throw new Error('SSTUDIO_PROFILE is required for the test entry point.');
 app.setPath('userData', profile);
@@ -38,6 +41,7 @@ void app.whenReady().then(async () => {
     dialogs,
     kind: 'test',
     faults: e2e.faults,
+    providers: [createFixtureProvider((process.env['SSTUDIO_FIXTURE'] as FixtureScript | undefined) ?? 'a01-substitution')],
     devTools: false,
     width: Number(process.env['SSTUDIO_WIDTH'] ?? 1366),
     height: Number(process.env['SSTUDIO_HEIGHT'] ?? 768),

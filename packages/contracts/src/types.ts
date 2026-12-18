@@ -7,7 +7,7 @@ export type ErrorCode =
   | 'BAD_REQUEST' | 'UNKNOWN_CHANNEL' | 'NOT_FOUND' | 'STALE_REVISION' | 'PREVIEW_MISMATCH'
   | 'REQUEST_REUSED' | 'GRANT_INVALID' | 'IO_ERROR' | 'PARSE_ERROR' | 'SOURCE_MISSING'
   | 'SOURCE_MISMATCH' | 'DESTINATION_EXISTS' | 'DESTINATION_CHANGED' | 'CANCELLED' | 'STORAGE_FAILED'
-  | 'BACKUP_INVALID' | 'PROVIDER_FAILED' | 'INTERNAL';
+  | 'BACKUP_INVALID' | 'PROVIDER_FAILED' | 'ALREADY_DECIDED' | 'REVIEW_CONFLICT' | 'REVIEW_STALE' | 'INTERNAL';
 
 export interface AppError {
   code: ErrorCode;
@@ -142,6 +142,9 @@ export interface OverviewBin {
   changes: number;
   pending: number;
   deferred: number;
+  accepted: number;
+  modified: number;
+  reversed: number;
   bookmarks: number;
 }
 export interface OverviewData { revision: string; width: number; bins: OverviewBin[] }
@@ -287,7 +290,8 @@ export interface ReviewItemView {
   action: 'flag' | 'abstain' | 'propose';
   proposal: OperationInput | null;
   conflictWith: string[];
-  decision: { decision: string; reason: string | null; resultingRevision: string | null; differsFromProposal: boolean } | null;
+  uncertainty: { score: number; meaning: string; calibration: string } | null;
+  decision: { decision: string; reason: string | null; resultingRevision: string | null; differsFromProposal: boolean; finalOperation: OperationInput | null } | null;
 }
 
 export interface ReviewDecisionResult {

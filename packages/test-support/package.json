@@ -1,0 +1,11 @@
+{
+  "name": "@seqstudio/test-support",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "description": "Test-only review provider. Never part of a production build and never a trained model.",
+  "scripts": { "build": "tsc -b" },
+  "dependencies": { "@seqstudio/application": "workspace:*" }
+}

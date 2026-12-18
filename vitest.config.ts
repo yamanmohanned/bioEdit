@@ -11,6 +11,7 @@ export default defineConfig({
       '@seqstudio/adapters': p('./packages/adapters/src/index.ts'),
       '@seqstudio/workers': p('./packages/workers/src/index.ts'),
       '@seqstudio/application': p('./packages/application/src/index.ts'),
+      '@seqstudio/test-support': p('./packages/test-support/src/index.ts'),
     },
   },
   test: {

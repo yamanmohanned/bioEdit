@@ -2,7 +2,7 @@ import { app, dialog, Menu } from 'electron';
 import type { BrowserWindow } from 'electron';
 import { join } from 'node:path';
 import type { DialogPort } from '@seqstudio/application';
-import { startShell } from './shell.js';
+import { hardenChromium, startShell } from './shell.js';
 
 const SEQUENCE_FILTERS = [
   { name: 'Sequence files', extensions: ['fasta', 'fa', 'fna', 'faa', 'fas', 'fsa', 'txt'] },
@@ -25,6 +25,8 @@ function dialogs(win: () => BrowserWindow | null): DialogPort {
     },
   };
 }
+
+hardenChromium();
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();

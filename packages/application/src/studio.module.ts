@@ -9,9 +9,10 @@ import { ExportService, WRITE_OPS } from './export.service.js';
 import { GrantService } from './grants.service.js';
 import { ImportService } from './import.service.js';
 import { ReviewService } from './review.service.js';
+import type { ReviewProvider } from './review/provider.js';
 import { StudioFacade } from './rpc.js';
 import {
-  BUILD, CLOCK, DIALOGS, EVENTS, FAULTS, IDS, PROFILE, EventBus,
+  BUILD, CLOCK, DIALOGS, EVENTS, FAULTS, IDS, PROFILE, PROVIDER_LIST, REVIEW_TIMEOUT, EventBus,
   type BuildInfo, type Clock, type DialogPort, type Faults, type IdSource,
 } from './tokens.js';
 import { ViewService } from './view.service.js';
@@ -24,6 +25,9 @@ export interface StudioOptions {
   writeOps?: WriteOps | null;
   clock?: Clock;
   ids?: IdSource;
+  /** Extra review providers. Only honoured by a build of kind 'test'. */
+  providers?: ReviewProvider[];
+  reviewTimeoutMs?: number;
 }
 
 const defaultClock: Clock = { now: () => new Date().toISOString() };
@@ -52,9 +56,11 @@ class CoreModule {
         { provide: FAULTS, useValue: o.faults ?? null },
         { provide: WRITE_OPS, useValue: o.writeOps ?? null },
         { provide: EVENTS, useValue: new EventBus() },
+        { provide: PROVIDER_LIST, useValue: o.providers ?? [] },
+        { provide: REVIEW_TIMEOUT, useValue: o.reviewTimeoutMs ?? null },
         CaseManager, GrantService, Lifecycle,
       ],
-      exports: [PROFILE, CLOCK, IDS, DIALOGS, BUILD, FAULTS, WRITE_OPS, EVENTS, CaseManager, GrantService],
+      exports: [PROFILE, CLOCK, IDS, DIALOGS, BUILD, FAULTS, WRITE_OPS, EVENTS, PROVIDER_LIST, REVIEW_TIMEOUT, CaseManager, GrantService],
     };
   }
 }
@@ -63,12 +69,12 @@ class CoreModule {
 class ImportModule {}
 @Module({ providers: [EditService], exports: [EditService] })
 class EditingModule {}
-@Module({ providers: [ViewService], exports: [ViewService] })
-class CasesModule {}
 @Module({ providers: [ExportService], exports: [ExportService] })
 class ExportModule {}
-@Module({ providers: [ReviewService], exports: [ReviewService] })
+@Module({ imports: [EditingModule], providers: [ReviewService], exports: [ReviewService] })
 class ReviewModule {}
+@Module({ imports: [ReviewModule], providers: [ViewService], exports: [ViewService] })
+class CasesModule {}
 
 @Module({})
 class StudioModule {

@@ -8,6 +8,7 @@ export const BUILD = Symbol('BUILD');
 export const FAULTS = Symbol('FAULTS');
 export const EVENTS = Symbol('EVENTS');
 export const PROVIDER_LIST = Symbol('PROVIDER_LIST');
+export const REVIEW_TIMEOUT = Symbol('REVIEW_TIMEOUT');
 
 export interface Clock {
   now(): string;

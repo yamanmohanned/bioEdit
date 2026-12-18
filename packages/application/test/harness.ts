@@ -80,3 +80,15 @@ export async function startHarness(opts: { profile?: string; work?: string; faul
 }
 
 export type Req<C extends ChannelName> = Request<C>;
+
+export async function importText(
+  h: Harness, name: string, text: string, opts: { aligned?: boolean; alphabet?: 'dna' | 'rna' | 'protein' | 'unknown' } = {},
+): Promise<{ caseId: string; summary: import('@seqstudio/contracts').CaseSummary }> {
+  const path = writeFixture(h.work, name, text);
+  const preview = await h.ok<import('@seqstudio/contracts').ImportPreview>('import.preview', { grantId: h.openGrant(path) });
+  const { caseId } = await h.ok<{ caseId: string }>('import.commit', {
+    previewId: preview.previewId, aligned: opts.aligned ?? true, alphabet: opts.alphabet ?? 'dna',
+  });
+  const summary = await h.ok<import('@seqstudio/contracts').CaseSummary>('cases.open', { caseId });
+  return { caseId, summary };
+}

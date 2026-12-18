@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { EffectView, ReviewItemView } from '@seqstudio/contracts';
+import type { EffectView, OperationInput, PreviewResult, ReviewItemView } from '@seqstudio/contracts';
 import {
-  beginDraft, cancelDraft, confirmPreview, decideReview, gotoMark, requestPreview, store, updateDraft, useStore,
+  beginDraft, cancelDraft, confirmPreview, decideReview, gotoMark, previewReview, requestPreview, store, updateDraft, useStore,
 } from '../store';
 import type { Draft, EditMode, Session } from '../store';
 
@@ -157,41 +157,54 @@ function ChangeHere({ s }: { s: Session }) {
 function ReviewList({ s }: { s: Session }) {
   const open = s.review.filter((r) => r.status === 'pending' || r.status === 'deferred');
   const [modified, setModified] = useState('');
-  if (open.length === 0) return null;
+  const [shown, setShown] = useState<{ reviewId: string; modified: boolean; preview: PreviewResult } | null>(null);
   const sel = s.sel;
   const here = (r: ReviewItemView) => !!sel && r.recordId === sel.recordId && !!r.alignment && sel.col >= r.alignment.start && sel.col < Math.max(r.alignment.end, r.alignment.start + 1);
   const ordered = [...open].sort((a, b) => Number(here(b)) - Number(here(a)));
   const item = ordered.find((r) => r.reviewId === s.reviewSel) ?? ordered.find(here) ?? ordered[0];
-  if (!item) return null;
-  const decide = (d: 'accept' | 'modify' | 'reject' | 'defer' | 'resolve') => {
-    const mod = d === 'modify' && item.alignment ? { kind: 'overwrite' as const, recordId: item.recordId, start: item.alignment.start, text: modified } : undefined;
-    void decideReview(s.caseId, item.reviewId, d, mod).then(() => focusGrid());
-  };
+  useEffect(() => { setShown(null); }, [item?.reviewId, s.summary.revision]);
+  if (open.length === 0 || !item) return null;
+  const refreshed = item.baseRevision !== s.summary.revision;
   const proposal = item.proposal;
+  const finish = () => { setShown(null); setModified(''); focusGrid(); };
+  const decide = (d: 'accept' | 'modify' | 'reject' | 'defer' | 'resolve', mod?: OperationInput) => {
+    void decideReview(s.caseId, item.reviewId, d, mod).then(finish);
+  };
+  const myOp = (): OperationInput | null => (item.alignment && proposal ? { kind: 'overwrite', recordId: item.recordId, start: item.alignment.start, text: modified } : null);
+  const showPreview = async (mod?: OperationInput) => {
+    const p = await previewReview(s.caseId, item.reviewId, mod);
+    if (p) setShown({ reviewId: item.reviewId, modified: !!mod, preview: p });
+  };
+  const canAccept = item.action === 'propose' && !item.stale && item.conflictWith.length === 0;
   return (
     <div className="insp-sec" data-testid="review-card" role="region" aria-label="Place to review">
       <h3>To review · {open.length} {open.length === 1 ? 'place' : 'places'}</h3>
       <div className="card warn stack">
         <div style={{ fontWeight: 700 }}>{item.title}</div>
-        <div className="sub">{item.providerKind === 'test-fixture' ? 'Test fixture (not a trained model)' : 'Local check'} · {item.provider} {item.providerVersion}{item.status === 'deferred' ? ' · deferred' : ''}</div>
-        <div>{item.observation}</div>
+        <div className="sub">{item.providerKind === 'test-fixture' ? 'Test fixture (not a trained model)' : 'Local check'} · {item.provider} {item.providerVersion}{item.status === 'deferred' ? ' · decide later' : ''}</div>
+        <div data-testid="review-observation">{item.observation}</div>
         <div className="sub">{item.explanation}</div>
         {item.limitations && <div className="sub">Limits: {item.limitations}</div>}
-        {item.stale && <div className="card err">This was prepared for an earlier revision. It cannot be applied; you can still dismiss it.</div>}
-        {item.conflictWith.length > 0 && <div className="card err">Overlaps another suggestion. Decide one first.</div>}
+        {item.uncertainty && <div className="sub">Score {item.uncertainty.score} — {item.uncertainty.meaning} ({item.uncertainty.calibration})</div>}
+        {item.stale && <div className="card err">This was prepared for content that has since changed, so it cannot be applied. You can still reject it or decide later.</div>}
+        {item.conflictWith.length > 0 && <div className="card err">Another suggestion overlaps this place. Reject or defer one of them first; nothing is applied automatically.</div>}
         {proposal && item.action === 'propose' && (
-          <div className="sub">Suggestion (nothing changes until you accept): {proposal.kind === 'overwrite' ? `replace with ${(proposal as { text: string }).text}` : proposal.kind}</div>
+          <div className="sub" data-testid="proposal">Suggestion (nothing changes until you accept): {proposal.kind === 'overwrite' ? `replace with ${proposal.text}` : proposal.kind === 'renameRecord' ? `rename to “${proposal.header}”` : proposal.kind}</div>
         )}
+        {refreshed && !item.stale && item.action === 'propose' && <div className="sub">This was prepared before a later edit and moved onto the current columns. Look at the refreshed preview before applying it.</div>}
+        {shown && <div className="card preview" data-testid="review-preview"><div style={{ fontWeight: 700 }}>{shown.preview.summary}</div>{shown.preview.effects.map((e, i) => <EffectLine key={i} e={e} />)}</div>}
         <div className="row">
-          {item.action === 'propose' && !item.stale && item.conflictWith.length === 0 && <button type="button" className="primary" onClick={() => decide('accept')} data-testid="accept">Accept</button>}
-          {item.action !== 'propose' && !item.stale && <button type="button" className="primary" onClick={() => decide('resolve')} data-testid="resolve">Mark resolved</button>}
+          {canAccept && (!refreshed || shown) && !shown?.modified && <button type="button" className="primary" onClick={() => decide('accept')} data-testid="accept">Accept</button>}
+          {canAccept && refreshed && !shown && <button type="button" className="primary" onClick={() => void showPreview()} data-testid="refresh-preview">Refresh preview</button>}
+          {shown?.modified && <button type="button" className="primary" onClick={() => { const op = myOp(); if (op) decide('modify', op); }} data-testid="confirm-modify">Confirm my version</button>}
+          {item.action !== 'propose' && !item.stale && <button type="button" className="primary" onClick={() => decide('resolve')} data-testid="resolve">Keep as recorded</button>}
           <button type="button" onClick={() => decide('reject')} data-testid="reject">Reject</button>
-          <button type="button" onClick={() => decide('defer')} data-testid="defer">Decide later</button>
+          <button type="button" onClick={() => decide('defer')} data-testid="defer">Later</button>
         </div>
-        {item.action === 'propose' && !item.stale && item.alignment && (
+        {canAccept && item.alignment && proposal?.kind === 'overwrite' && (
           <div className="row">
-            <input type="text" className="mono" style={{ width: '6rem' }} aria-label="Use this instead" placeholder="instead…" value={modified} onChange={(e) => setModified(e.target.value)} />
-            <button type="button" disabled={!modified} onClick={() => decide('modify')} data-testid="modify">Use mine</button>
+            <input type="text" className="mono" style={{ width: '6rem' }} aria-label="Use this instead" placeholder="instead…" value={modified} onChange={(e) => { setModified(e.target.value.toUpperCase()); setShown(null); }} data-testid="modify-text" />
+            <button type="button" disabled={!modified} onClick={() => { const op = myOp(); if (op) void showPreview(op); }} data-testid="modify">Preview my version</button>
           </div>
         )}
         <div className="row">

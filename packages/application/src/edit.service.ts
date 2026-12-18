@@ -180,6 +180,33 @@ export class EditService {
     return result;
   }
 
+  /**
+   * Commit an already validated plan on behalf of the review workflow. The caller's `extra` writes the decision in the same
+   * transaction as the revision, so a decision never exists without its change (and the other way round).
+   */
+  commitPlan(args: {
+    caseId: string; baseRevision: string; plan: Plan; author: 'human' | 'review'; reason?: string | undefined;
+    requestId: string; requestHash: string; extra: (revisionId: string) => void; result: () => unknown;
+  }): CommitResult {
+    const oc = this.cases.load(args.caseId);
+    this.requireHead(oc, args.baseRevision);
+    const built = oc.history.commit(args.plan, {
+      id: `v-${this.ids.next()}`, author: args.author, createdAt: this.clock.now(), ...(args.reason ? { reason: args.reason } : {}),
+    });
+    const res = this.guarded(built.rollback, () => {
+      let out!: CommitResult;
+      this.persistNode(oc, built, args.baseRevision, { id: args.requestId, hash: args.requestHash, result: args.result }, () => {
+        out = this.resultOf(oc, built.node, false);
+        args.extra(built.node.id);
+      });
+      return out;
+    });
+    this.cases.markSeen(oc);
+    this.cases.touchIndex(oc);
+    this.events.emit({ channel: 'case.changed', payload: { caseId: args.caseId, revision: oc.history.head } });
+    return res;
+  }
+
   private move(caseId: string, baseRevision: string, dir: 'undo' | 'redo'): CommitResult {
     const oc = this.cases.load(caseId);
     this.requireHead(oc, baseRevision);

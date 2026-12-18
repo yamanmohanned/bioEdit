@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import {
-  addBookmark, gotoMark, loadHistory, restoreRevision, runSearch, setPanel, store, useStore, refreshSide,
+  addBookmark, gotoMark, loadHistory, loadProviders, OVERVIEW_KEYS, restoreRevision, runReview, runSearch, setPanel, store, useStore, refreshSide,
 } from '../store';
-import type { Session } from '../store';
+import type { OverviewKey, Session } from '../store';
 import { Modal, GotoDialog } from './Dialogs';
+import { CaseRow } from './Shell';
 import { EffectLine, focusGrid } from './Inspector';
 
 function Side({ title, onClose, children, testid }: { title: string; onClose: () => void; children: React.ReactNode; testid: string }) {
@@ -133,9 +134,42 @@ export function BookmarksPanel({ s }: { s: Session }) {
   );
 }
 
+const STATUS_TEXT: Record<string, string> = {
+  pending: 'To review', deferred: 'Decide later', accepted: 'Accepted', modified: 'Modified', rejected: 'Rejected', resolved: 'Resolved', reversed: 'Reversed',
+};
+
 export function ReviewPanel({ s }: { s: Session }) {
+  const filter = useStore((x) => x.overviewFilter);
+  const items = s.review;
+  const toggle = (k: OverviewKey) => store.set({ overviewFilter: { ...store.state.overviewFilter, [k]: !store.state.overviewFilter[k] } });
   return (
-    <Side title="Changes against the original" onClose={() => setPanel(null)} testid="changes-panel">
+    <Side title="Changes and review" onClose={() => setPanel(null)} testid="changes-panel">
+      <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+        <legend className="lbl">Show on the overview</legend>
+        <div className="row">
+          {OVERVIEW_KEYS.map((o) => (
+            <label key={o.key} className="row"><input type="checkbox" checked={filter[o.key]} onChange={() => toggle(o.key)} data-testid={`filter-${o.key}`} /> {o.label}</label>
+          ))}
+        </div>
+      </fieldset>
+      <p className="sub">Legend: ▬ committed change (solid), ◇ place to review (dashed when deferred), ⬚ reversed change, ⚑ bookmark. Differences from a reference row are a view only and are never listed as changes.</p>
+      {items.length > 0 && (
+        <>
+          <h3 className="lbl" style={{ margin: '.6rem 0 .2rem' }}>Review items</h3>
+          <ul className="hist" data-testid="review-items">
+            {items.map((r) => (
+              <li key={r.reviewId} className={r.status === 'reversed' ? 'off' : ''} data-status={r.status}>
+                <button type="button" className="quiet" style={{ width: '100%', textAlign: 'left' }} disabled={!r.alignment} onClick={() => r.alignment && gotoMark(s.caseId, { recordId: r.recordId, col: r.alignment.start })}>
+                  <strong>{STATUS_TEXT[r.status] ?? r.status}</strong>{r.stale ? ' · outdated' : ''} · <bdi dir="auto">{r.header}</bdi>
+                  <div>{r.title}</div>
+                  <div className="sub">{r.providerKind === 'test-fixture' ? 'Test fixture' : 'Local check'}{r.decision ? ` · decision: ${r.decision.decision}${r.decision.differsFromProposal ? ' (differs from the suggestion)' : ''}` : ''}</div>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <h3 className="lbl" style={{ margin: '.8rem 0 .2rem' }}>Against the original</h3>
       {!s.compare || s.compare.records.length === 0 ? <div className="sub">No differences from the original.</div> : (
         <ul className="hist">
           {s.compare.records.flatMap((r) => r.edits.map((e, i) => (
@@ -150,6 +184,39 @@ export function ReviewPanel({ s }: { s: Session }) {
       )}
       {s.compare?.truncated && <div className="sub">Only the first changes are listed.</div>}
     </Side>
+  );
+}
+
+export function ChecksDialog({ s, onClose }: { s: Session; onClose: () => void }) {
+  const providers = useStore((x) => x.providers);
+  const [provider, setProvider] = useState<'deterministic' | 'test-fixture'>('deterministic');
+  const [checks, setChecks] = useState<Record<string, boolean>>({ 'ambiguous-symbols': true, 'duplicate-labels': false, 'label-whitespace': false, 'unresolved-anchors': false });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void loadProviders(); }, []);
+  const labels: Record<string, string> = {
+    'ambiguous-symbols': 'Ambiguous symbols (for example N)', 'duplicate-labels': 'Names used more than once',
+    'label-whitespace': 'Names with spaces at the start or end', 'unresolved-anchors': 'Bookmarks that lost their place',
+  };
+  const chosen = Object.keys(checks).filter((k) => checks[k]);
+  return (
+    <Modal title="Review places in this case" onClose={onClose} testid="checks-dialog" footer={(
+      <>
+        <button type="button" onClick={onClose}>Close</button>
+        <button type="button" className="primary" disabled={busy || chosen.length === 0} data-testid="run-checks" onClick={() => { setBusy(true); void runReview(s.caseId, provider, chosen).finally(() => { setBusy(false); onClose(); }); }}>Run</button>
+      </>
+    )}>
+      <p className="sub" data-testid="assistance-off">Assistance is off. Everything in the editor works without it. A check only marks places to look at; it never changes a sequence. You decide each one.</p>
+      <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+        <legend className="lbl">Look for</legend>
+        {Object.keys(labels).map((k) => <label key={k} className="row"><input type="checkbox" checked={checks[k] === true} onChange={(e) => setChecks({ ...checks, [k]: e.target.checked })} data-testid={`check-${k}`} /> {labels[k]}</label>)}
+      </fieldset>
+      {providers.some((p) => p.id !== 'deterministic') && (
+        <fieldset className="field" style={{ border: 0, padding: 0, margin: '.6rem 0 0' }}>
+          <legend className="lbl">Checker</legend>
+          {providers.map((p) => <label key={p.id} className="row"><input type="radio" name="prov" checked={provider === p.id} onChange={() => setProvider(p.id)} data-testid={`provider-${p.id}`} /> {p.label} <span className="sub">— {p.note}</span></label>)}
+        </fieldset>
+      )}
+    </Modal>
   );
 }
 
@@ -233,14 +300,15 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
 
 export function Switcher({ onClose, onOpen }: { onClose: () => void; onOpen: (caseId: string) => void }) {
   const cases = useStore((x) => x.cases);
+  const privacy = useStore((x) => x.settings.privacy);
   const [q, setQ] = useState('');
-  const list = cases.filter((c) => c.alias.toLowerCase().includes(q.toLowerCase()));
+  const list = cases.filter((c) => privacy || true).filter((c) => c.alias.toLowerCase().includes(q.toLowerCase()));
   return (
     <Modal title="Cases" onClose={onClose} testid="switcher">
       <input data-autofocus type="search" style={{ width: '100%' }} aria-label="Find a case" value={q} onChange={(e) => setQ(e.target.value)} />
       <ul className="recent">
         {list.map((c) => (
-          <li key={c.caseId}><button type="button" onClick={() => { onClose(); onOpen(c.caseId); }}><span><bdi dir="auto">{c.alias}</bdi></span><span className="sub">{c.stateText}</span></button></li>
+          <li key={c.caseId}><CaseRow c={c} index={cases.indexOf(c)} privacy={privacy} onOpen={(id) => { onClose(); onOpen(id); }} /></li>
         ))}
         {list.length === 0 && <li className="sub">No case matches.</li>}
       </ul>

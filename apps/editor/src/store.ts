@@ -76,7 +76,13 @@ export interface Session {
   scrollReq: { kind: 'reveal' | 'center' | 'exact'; left?: number; top?: number; n: number } | null;
 }
 
-export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'commands' | 'text' | 'review' | 'bookmarks' | 'help';
+export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'commands' | 'text' | 'review' | 'bookmarks' | 'help' | 'checks';
+
+export type OverviewKey = 'changes' | 'pending' | 'deferred' | 'accepted' | 'modified' | 'reversed' | 'bookmarks';
+export const OVERVIEW_KEYS: { key: OverviewKey; label: string }[] = [
+  { key: 'changes', label: 'Changes' }, { key: 'pending', label: 'To review' }, { key: 'deferred', label: 'Decide later' },
+  { key: 'accepted', label: 'Accepted' }, { key: 'modified', label: 'Modified' }, { key: 'reversed', label: 'Reversed' }, { key: 'bookmarks', label: 'Bookmarks' },
+];
 
 export interface Toast { id: number; kind: 'info' | 'error'; message: string; action?: string }
 
@@ -95,6 +101,7 @@ export interface State {
   providers: ProviderInfo[];
   toasts: Toast[];
   focusMode: boolean;
+  overviewFilter: Record<OverviewKey, boolean>;
   inspectorOpen: boolean;
   gutterWidth: number;
   loading: boolean;
@@ -115,7 +122,7 @@ class Store {
   state: State = {
     info: null, cases: [], tabs: [], active: null, sessions: {}, settings: loadSettings(), panel: null, importing: null, batch: null,
     exporting: null, search: { query: '', scope: 'symbols', caseSensitive: false, result: null, busy: false }, providers: [], toasts: [],
-    focusMode: false, inspectorOpen: true, gutterWidth: 184, loading: false, fatal: null,
+    focusMode: false, overviewFilter: { changes: true, pending: true, deferred: true, accepted: true, modified: true, reversed: true, bookmarks: true }, inspectorOpen: true, gutterWidth: 184, loading: false, fatal: null,
   };
   private listeners = new Set<() => void>();
   private toastId = 1;
@@ -797,13 +804,26 @@ export async function loadProviders(): Promise<void> {
   }
 }
 
+export async function previewReview(caseId: string, reviewId: string, modified?: OperationInput): Promise<PreviewResult | null> {
+  const s = store.state.sessions[caseId];
+  if (!s) return null;
+  try {
+    return await api<PreviewResult>('review.preview', { caseId, reviewId, baseRevision: s.summary.revision, ...(modified ? { modified } : {}) });
+  } catch (e) {
+    const err = errorOf(e);
+    store.toast('error', err.message, err.action);
+    return null;
+  }
+}
+
 export async function runReview(caseId: string, provider: 'deterministic' | 'test-fixture', checks: string[]): Promise<void> {
   const s = store.state.sessions[caseId];
   if (!s) return;
   try {
-    await api('review.run', { caseId, revision: s.summary.revision, provider, checks });
+    const r = await api<{ items: number }>('review.run', { caseId, revision: s.summary.revision, provider, checks });
     await refreshSide(caseId);
     await refreshCases();
+    store.toast('info', r.items === 0 ? 'The check found nothing to look at.' : `${r.items} ${r.items === 1 ? 'place' : 'places'} to review. Press F8 to visit them.`);
   } catch (e) {
     store.toast('error', errorOf(e).message, errorOf(e).action);
   }

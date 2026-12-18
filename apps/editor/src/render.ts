@@ -49,7 +49,7 @@ export function measureCell(fontPx: number, density: 'comfortable' | 'compact'):
   c.font = `${fontPx}px ${MONO}`;
   const adv = c.measureText('MMMMMMMMMM').width / 10;
   const pad = density === 'compact' ? 2 : 4;
-  return { cellW: Math.round((adv + pad) * 100) / 100, cellH: Math.round(fontPx * (density === 'compact' ? 1.45 : 1.75)) };
+  return { cellW: Math.round((adv + pad) * 100) / 100, cellH: Math.round(fontPx * (density === 'compact' ? 1.4 : 1.6)) };
 }
 
 function isAmbiguous(alphabet: string, ch: string): boolean {
@@ -266,12 +266,13 @@ export function drawRuler(ctx: CanvasRenderingContext2D, f: Frame, height: numbe
 }
 
 export interface OverviewMarks {
-  bins: { start: number; end: number; changes: number; pending: number; deferred: number; bookmarks: number }[];
+  bins: { start: number; end: number; changes: number; pending: number; deferred: number; accepted: number; modified: number; reversed: number; bookmarks: number }[];
   width: number;
 }
 
 export function drawOverview(
   ctx: CanvasRenderingContext2D, w: number, h: number, pal: Palette, data: OverviewMarks | null, view: { left: number; width: number; total: number },
+  show: Record<string, boolean> = {},
 ): void {
   ctx.fillStyle = pal.bg2;
   ctx.fillRect(0, 0, w, h);
@@ -279,22 +280,36 @@ export function drawOverview(
   ctx.fillRect(0, h - 1, w, 1);
   if (!data || data.width === 0) return;
   const px = (col: number) => (col / data.width) * w;
+  const on = (k: string) => show[k] !== false;
   for (const b of data.bins) {
     const x = px(b.start);
     const bw = Math.max(2, px(b.end) - x);
-    if (b.changes > 0) {
+    if ((on('changes') && b.changes > 0) || (on('accepted') && b.accepted > 0) || (on('modified') && b.modified > 0)) {
       ctx.fillStyle = pal.teal;
       ctx.fillRect(x, h - 9, bw, 6);
+      if (on('modified') && b.modified > 0) {
+        ctx.fillStyle = pal.paper;
+        ctx.fillRect(x + bw / 2 - 1, h - 8, 2, 4);
+      }
     }
-    if (b.bookmarks > 0) {
+    if (on('reversed') && b.reversed > 0) {
+      ctx.strokeStyle = pal.teal;
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([2, 2]);
+      ctx.strokeRect(x + 0.75, h - 9.25, Math.max(bw - 1.5, 2), 5.5);
+      ctx.setLineDash([]);
+    }
+    if (on('bookmarks') && b.bookmarks > 0) {
       ctx.fillStyle = pal.faint;
       ctx.fillRect(x, 3, bw, 3);
     }
-    if (b.pending > 0 || b.deferred > 0) {
+    const pend = on('pending') ? b.pending : 0;
+    const def = on('deferred') ? b.deferred : 0;
+    if (pend > 0 || def > 0) {
       const cx = x + bw / 2;
       ctx.strokeStyle = pal.amber;
       ctx.lineWidth = 2;
-      if (b.pending === 0) ctx.setLineDash([2, 2]);
+      if (pend === 0) ctx.setLineDash([2, 2]);
       ctx.beginPath();
       ctx.moveTo(cx, 3);
       ctx.lineTo(cx + 5, 8);

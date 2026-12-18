@@ -35,6 +35,7 @@ export function TopStrip({ s, onCommand }: { s: Session | null; onCommand: (id: 
           <button type="button" className="quiet" disabled={!s.summary.canRedo} onClick={() => void doRedo(s.caseId)} data-testid="redo" title="Redo (Ctrl+Y)" aria-label="Redo">↷ Redo</button>
           <button type="button" className="quiet" aria-pressed={panel === 'history'} onClick={() => setPanel('history')} data-testid="open-history" title="History (Ctrl+H)">History</button>
           <button type="button" className="quiet" aria-pressed={panel === 'search'} onClick={() => setPanel('search')} data-testid="open-search" title="Search (Ctrl+F)">Search</button>
+          <button type="button" className="quiet" aria-pressed={panel === 'review'} onClick={() => onCommand('changes')} data-testid="open-compare" title="Compare with the original">Compare</button>
           <button type="button" className="quiet" onClick={() => onCommand('next-review')} data-testid="next-review" title="Next place to review (F8)">Review{s.review.filter((r) => r.status === "pending").length ? ` · ${s.review.filter((r) => r.status === "pending").length}` : ''}</button>
           <button type="button" onClick={() => onCommand('export')} data-testid="open-export" title="Export a checked copy (Ctrl+E)">Export</button>
           <button type="button" className="quiet" aria-expanded={menu === 'view'} onClick={() => setMenu(menu === 'view' ? null : 'view')} data-testid="view-menu">View ▾</button>
@@ -102,12 +103,36 @@ function ViewMenu({ s, onClose, onCommand }: { s: Session; onClose: () => void; 
       <label className="row"><input type="checkbox" checked={s.pinSource} onChange={(e) => store.patchSession(s.caseId, { pinSource: e.target.checked })} data-testid="pin-source" /> Show the original of the selected record</label>
       <label className="row"><input type="checkbox" checked={inspectorOpen} onChange={(e) => store.set({ inspectorOpen: e.target.checked })} data-testid="toggle-inspector" /> Show the inspector</label>
       <div className="row" style={{ marginTop: '.5rem' }}>
+        <button type="button" onClick={() => onCommand('run-checks')} data-testid="open-checks">Review places…</button>
         <button type="button" onClick={() => onCommand('bookmarks')}>Bookmarks</button>
         <button type="button" onClick={() => onCommand('changes')}>Changes</button>
         <button type="button" onClick={() => onCommand('text')}>Text view</button>
         <button type="button" onClick={() => onCommand('help')}>Keyboard</button>
       </div>
     </div>
+  );
+}
+
+export function CasePreview({ lengths, marks }: { lengths: number[]; marks: number }) {
+  const max = Math.max(1, ...lengths);
+  const shown = lengths.slice(0, 12);
+  return (
+    <svg width="64" height={Math.max(10, shown.length * 5)} role="img" aria-label={`${lengths.length} records; bars are lengths relative within this case${marks ? `; ${marks} places to review` : ''}`}>
+      {shown.map((l, i) => <rect key={i} x="0" y={i * 5} width={Math.max(2, (l / max) * 52)} height="3" fill="currentColor" opacity=".55" />)}
+      {marks > 0 && <path d="M58 4 l5 5 l-5 5 l-5 -5 z" fill="none" stroke="var(--amber)" strokeWidth="1.8" />}
+    </svg>
+  );
+}
+
+export function CaseRow({ c, index, privacy, onOpen }: { c: import('@seqstudio/contracts').CaseListItem; index: number; privacy: boolean; onOpen: (id: string) => void }) {
+  return (
+    <button type="button" onClick={() => onOpen(c.caseId)} disabled={c.status === 'damaged'} data-testid="case-row">
+      <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', minWidth: 0 }}>
+        <span><bdi dir="auto">{privacy ? `Case ${index + 1}` : c.alias}</bdi>{c.pinned ? ' 📌' : ''}</span>
+        <span className="sub">{c.status === 'ok' ? c.stateText : c.status === 'source-missing' ? 'Original missing. Use Locate to reconnect it.' : 'Needs recovery. Restore a backup.'}{!privacy && c.lastPosition ? ` · last at ${c.lastPosition.recordAlias}, column ${c.lastPosition.column + 1}` : ''}</span>
+      </span>
+      {!privacy && <CasePreview lengths={c.recordLengths} marks={c.reviewMarks} />}
+    </button>
   );
 }
 
@@ -144,12 +169,7 @@ export function EmptyState() {
             <h2 style={{ fontSize: '.9rem', margin: '1.1rem 0 0', color: 'var(--faint)' }}>Recent cases</h2>
             <ul className="recent" data-testid="recent-list">
               {cases.map((c, i) => (
-                <li key={c.caseId}>
-                  <button type="button" onClick={() => openIt(c.caseId)} disabled={c.status === 'damaged'}>
-                    <span><bdi dir="auto">{privacy ? `Case ${i + 1}` : c.alias}</bdi></span>
-                    <span className="sub">{c.status === 'ok' ? c.stateText : c.status === 'source-missing' ? 'original missing' : 'needs recovery'}</span>
-                  </button>
-                </li>
+                <li key={c.caseId}><CaseRow c={c} index={i} privacy={privacy} onOpen={openIt} /></li>
               ))}
             </ul>
           </>

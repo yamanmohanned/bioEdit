@@ -3,15 +3,31 @@ import type { IpcMainInvokeEvent } from 'electron';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStudio } from '@seqstudio/application';
-import type { BuildInfo, DialogPort, Faults, Studio } from '@seqstudio/application';
+import type { BuildInfo, DialogPort, Faults, ReviewProvider, Studio } from '@seqstudio/application';
 
 const here = dirname(fileURLToPath(import.meta.url));
+
+/**
+ * Chromium may try to reach update and telemetry services by itself. The program never needs any network, so those
+ * background features are switched off before the application starts.
+ */
+export function hardenChromium(): void {
+  app.commandLine.appendSwitch('disable-background-networking');
+  app.commandLine.appendSwitch('disable-component-update');
+  app.commandLine.appendSwitch('disable-sync');
+  app.commandLine.appendSwitch('no-pings');
+  app.commandLine.appendSwitch('disable-features', 'OptimizationHints,MediaRouter,CertificateTransparencyComponentUpdater,Translate');
+  app.commandLine.appendSwitch('metrics-recording-only');
+  app.commandLine.appendSwitch('no-default-browser-check');
+}
 
 export interface ShellOptions {
   profileDir: string;
   dialogs: (win: () => BrowserWindow | null) => DialogPort;
   kind: 'production' | 'test';
   faults?: Faults | null;
+  /** Extra review providers. The application only accepts them in a build of kind 'test'. */
+  providers?: ReviewProvider[];
   devTools?: boolean;
   width?: number;
   height?: number;
@@ -44,6 +60,7 @@ export async function startShell(o: ShellOptions): Promise<Shell> {
       runtime: { node: process.versions.node, electron: process.versions.electron ?? '', chrome: process.versions.chrome ?? '' },
     } satisfies BuildInfo,
     faults: o.faults ?? null,
+    ...(o.providers ? { providers: o.providers } : {}),
   });
 
   const trusted = (e: IpcMainInvokeEvent): boolean => {

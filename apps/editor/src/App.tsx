@@ -7,7 +7,7 @@ import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
 import { Inspector, focusGrid } from './components/Inspector';
 import { BatchDialog, ExportDialog, GotoDialog, ImportDialog } from './components/Dialogs';
-import { BookmarksPanel, CommandPalette, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
+import { BookmarksPanel, ChecksDialog, CommandPalette, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
 import type { Command } from './components/Panels';
 import { EmptyState, FatalScreen, Toasts, TopStrip } from './components/Shell';
 
@@ -72,7 +72,7 @@ export function App() {
         else store.toast('info', 'Nothing is marked for review in this case.');
         break;
       }
-      case 'run-checks': if (cur) { void loadProviders(); void runReview(cur.caseId, 'deterministic', ['ambiguous-symbols', 'duplicate-labels', 'label-whitespace', 'unresolved-anchors']); } break;
+      case 'run-checks': if (cur) { void loadProviders(); setPanel('checks'); } break;
       case 'close-tab': if (cur) void closeTab(cur.caseId); break;
       case 'zoom-in': if (cur) setZoom(cur.caseId, cur.zoom * 1.1); break;
       case 'zoom-out': if (cur) setZoom(cur.caseId, cur.zoom / 1.1); break;
@@ -88,7 +88,7 @@ export function App() {
     { id: 'history', label: 'Show history', keys: 'Ctrl+H', run: () => runCommand('history'), enabled: !!s },
     { id: 'next-review', label: 'Next place to review', keys: 'F8', run: () => runCommand('next-review'), enabled: !!s },
     { id: 'prev-review', label: 'Previous place to review', keys: 'Shift+F8', run: () => runCommand('prev-review'), enabled: !!s },
-    { id: 'run-checks', label: 'Run local checks', run: () => runCommand('run-checks'), enabled: !!s },
+    { id: 'run-checks', label: 'Review places in this case…', run: () => runCommand('run-checks'), enabled: !!s },
     { id: 'undo', label: 'Undo', keys: 'Ctrl+Z', run: () => runCommand('undo'), enabled: !!s },
     { id: 'redo', label: 'Redo', keys: 'Ctrl+Y', run: () => runCommand('redo'), enabled: !!s },
     { id: 'export', label: 'Export aligned FASTA…', keys: 'Ctrl+E', run: () => runCommand('export'), enabled: !!s },
@@ -191,6 +191,7 @@ export function App() {
         <div className="body">{panel === 'help' ? <HelpPanel /> : null}<EmptyState /></div>
       )}
       {panel === 'goto' && s && <GotoDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} onGo={(rec, col) => { pushNav(s.caseId); gotoMark(s.caseId, { recordId: rec, col }, false); setPanel(null); setTimeout(focusGrid, 0); }} />}
+      {panel === 'checks' && s && <ChecksDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'commands' && <CommandPalette commands={commands} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'switcher' && <Switcher onClose={() => setPanel(null)} onOpen={(id) => void openCase(id)} />}
       {importing && <ImportDialog />}

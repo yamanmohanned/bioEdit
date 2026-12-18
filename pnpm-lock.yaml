@@ -42,6 +42,9 @@ importers:
         specifier: workspace:*
         version: link:../../packages/contracts
     devDependencies:
+      '@seqstudio/test-support':
+        specifier: workspace:*
+        version: link:../../packages/test-support
       electron:
         specifier: 45.8.1
         version: 45.8.1
@@ -106,6 +109,9 @@ importers:
       rxjs:
         specifier: 7.8.2
         version: 7.8.2
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
 
   packages/contracts:
     dependencies:
@@ -114,6 +120,12 @@ importers:
         version: 4.6.7
 
   packages/domain: {}
+
+  packages/test-support:
+    dependencies:
+      '@seqstudio/application':
+        specifier: workspace:*
+        version: link:../application
 
   packages/workers:
     dependencies:

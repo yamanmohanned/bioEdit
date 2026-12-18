@@ -9,7 +9,8 @@
     "build": "tsc -b"
   },
   "devDependencies": {
-    "electron": "45.8.1"
+    "electron": "45.8.1",
+    "@seqstudio/test-support": "workspace:*"
   },
   "dependencies": {
     "@seqstudio/application": "workspace:*",

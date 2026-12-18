@@ -5,7 +5,7 @@ import {
   drawEvidence, drawOverview, drawRuler, drawSelection, drawText, measureCell, readPalette, setup,
 } from '../render';
 import type { EvidenceMark, Frame } from '../render';
-import { marksOf, rowIndexOf, select, setScroll, store, useStore } from '../store';
+import { gotoMark, marksOf, pushNav, rowIndexOf, select, setScroll, store, useStore } from '../store';
 import type { Session } from '../store';
 
 const RULER_H = 26;
@@ -39,6 +39,7 @@ function evidenceOf(s: Session): EvidenceMark[] {
 export function SequenceView({ s, ready }: { s: Session; ready: (columns: number) => void }) {
   const settings = useStore((x) => x.settings);
   const gutterWidth = useStore((x) => x.gutterWidth);
+  const ovFilter = useStore((x) => x.overviewFilter);
   const scroller = useRef<HTMLDivElement>(null);
   const textCv = useRef<HTMLCanvasElement>(null);
   const selCv = useRef<HTMLCanvasElement>(null);
@@ -46,11 +47,13 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const rulerCv = useRef<HTMLCanvasElement>(null);
   const ovCv = useRef<HTMLCanvasElement>(null);
   const srcCv = useRef<HTMLCanvasElement>(null);
-  const [size, setSize] = useState({ w: 600, h: 300 });
+  const [size, setSize] = useState({ w: 600, h: 300, ov: 600 });
+  const ovWrap = useRef<HTMLDivElement>(null);
+  const [popover, setPopover] = useState<{ x: number; items: ReturnType<typeof marksOf> } | null>(null);
   const [vpPos, setVpPos] = useState({ left: s.scroll.left, top: s.scroll.top });
   const [focused, setFocused] = useState(false);
   const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
-  const fontPx = Math.max(8, Math.round(14 * s.zoom * settings.textScale));
+  const fontPx = Math.max(8, Math.round(16 * s.zoom * settings.textScale));
   const m = useMemo(() => measureCell(fontPx, settings.density), [fontPx, settings.density]);
   const pal = useMemo(() => readPalette(), [settings.theme, settings.contrast]);
   const rows = s.summary.records.length;
@@ -67,7 +70,10 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const measure = () => setSize((p) => (p.w === el.clientWidth && p.h === el.clientHeight ? p : { w: el.clientWidth, h: el.clientHeight }));
+    const measure = () => setSize((p) => {
+      const ov = el.offsetWidth;
+      return p.w === el.clientWidth && p.h === el.clientHeight && p.ov === ov ? p : { w: el.clientWidth, h: el.clientHeight, ov };
+    });
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
@@ -151,11 +157,11 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       drawRuler(ctx, frame, RULER_H);
     }
     if (ovCv.current) {
-      const w = size.w;
+      const w = size.ov;
       const ctx = setup(ovCv.current, w, OVERVIEW_H, dpr);
       ovCv.current.style.width = `${w}px`;
       ovCv.current.style.height = `${OVERVIEW_H}px`;
-      drawOverview(ctx, w, OVERVIEW_H, pal, s.overview ? { bins: s.overview.bins, width: s.overview.width } : null, { left: vpPos.left, width: size.w, total: total.w });
+      drawOverview(ctx, w, OVERVIEW_H, pal, s.overview ? { bins: s.overview.bins, width: s.overview.width } : null, { left: vpPos.left, width: size.w, total: total.w }, ovFilter);
     }
     if (srcCv.current && s.pinSource && selRow >= 0) {
       const sv: Viewport = { scrollLeft: vpPos.left, scrollTop: selRow * m.cellH, width: size.w, height: m.cellH };
@@ -209,6 +215,16 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
     if (!el) return;
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const frac = (e.clientX - r.left) / r.width;
+    const col = Math.floor(frac * cols);
+    const bin = s.overview?.bins.find((b) => col >= b.start && col < b.end);
+    if (bin && (bin.changes || bin.pending || bin.deferred || bin.bookmarks)) {
+      const items = marksOf(s).filter((mk) => mk.col >= bin.start && mk.col < Math.max(bin.end, bin.start + 1));
+      if (items.length > 0) {
+        setPopover({ x: e.clientX - r.left, items });
+        return;
+      }
+    }
+    setPopover(null);
     const left = frac * total.w - size.w / 2;
     const c = clampScroll(m, { scrollLeft: left, scrollTop: el.scrollTop, width: el.clientWidth, height: el.clientHeight }, rows, cols);
     el.scrollLeft = c.scrollLeft;
@@ -217,11 +233,41 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const v = visibleRange(m, vp, rows, cols);
   const sel = s.sel;
   const marks = marksOf(s);
-  void marks;
   const readText = s.readout?.text ?? '';
 
+  const markCount = marks.length;
   return (
     <>
+      <div className="overview-row" data-testid="overview-row">
+        <div className="ov-label" style={{ width: gutterWidth }}>Overview</div>
+        <div
+          ref={ovWrap}
+          className="overview"
+          onClick={onOverviewClick}
+          role="img"
+          aria-label={`Overview of ${cols} alignment columns. ${markCount} ${markCount === 1 ? 'mark' : 'marks'}: changes, places to review and bookmarks. Click a mark to see its list.`}
+          data-testid="overview"
+        >
+          <canvas ref={ovCv} />
+          {popover && (
+            <div className="ov-pop" style={{ left: Math.max(0, Math.min(popover.x - 20, size.ov - 260)) }} role="listbox" aria-label="Marks in this part of the overview" data-testid="overview-popover">
+              <div className="sub">{popover.items.length} {popover.items.length === 1 ? 'mark' : 'marks'} here</div>
+              {popover.items.slice(0, 12).map((mk) => (
+                <button key={mk.id} type="button" role="option" aria-selected="false" onClick={(ev) => { ev.stopPropagation(); setPopover(null); pushNav(s.caseId); gotoMark(s.caseId, mk, false); }}>
+                  <span>{mk.kind === 'change' ? '▬' : mk.kind === 'review' ? '◇' : '⚑'} {mk.label}</span><span className="sub">col {mk.col + 1}</span>
+                </button>
+              ))}
+              <button type="button" className="quiet" onClick={(ev) => { ev.stopPropagation(); setPopover(null); }}>Close</button>
+            </div>
+          )}
+        </div>
+      </div>
+      {s.pinSource && selRow >= 0 ? (
+        <div className="srcrow" data-testid="source-strip">
+          <div className="ov-label" style={{ width: gutterWidth }} title={s.summary.records[selRow]?.header}>Original · <bdi dir="auto">{s.summary.records[selRow]?.header}</bdi></div>
+          <div className="srcpin"><canvas ref={srcCv} /></div>
+        </div>
+      ) : null}
       <div className="editor-main">
         <Gutter s={s} m={m} top={vpPos.top} height={size.h} first={v.r0} last={v.r1} width={gutterWidth} />
         <div className="canvas-col">
@@ -259,13 +305,6 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
               </div>
             ) : null}
           </div>
-          <div className="overview" onClick={onOverviewClick} title="Overview: click to move" aria-hidden="true" data-testid="overview"><canvas ref={ovCv} /></div>
-          {s.pinSource && selRow >= 0 ? (
-            <div className="srcpin" data-testid="source-strip">
-              <span className="sub">Original · {s.summary.records[selRow]?.header}</span>
-              <canvas ref={srcCv} />
-            </div>
-          ) : null}
         </div>
       </div>
       <div className="sr" role="status" aria-live="polite" data-testid="live">{readText}</div>
