@@ -2,9 +2,11 @@
  * Scientific checks of the analysis functions. Expected values are either computed by hand (written into the test) or by an
  * independent brute-force enumerator in this file; none comes from the code under test.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  alignPair, centreStar, codonUsage, columnStats, complement, composition, consensus, findOrfs, identityMatrix, pairwiseIdentity, reverseComplement,
+  GENETIC_CODES, alignPair, centreStar, codonUsage, columnStats, complement, composition, consensus, findOrfs, identityMatrix, pairwiseIdentity, reverseComplement,
   scoreAlignment, toDna, toRna, translate, translateCodon,
 } from '../src/index';
 
@@ -249,4 +251,27 @@ describe('centre-star multiple alignment', () => {
     expect(() => centreStar(['AC-GT', 'ACGT'])).toThrow(/gaps/);
     expect(() => centreStar([])).toThrow();
   });
+});
+
+describe('codon translation against Biopython 1.89 (all 3,375 IUPAC triples, tables 1, 2, 4, 11)', () => {
+  const o = JSON.parse(readFileSync(join(__dirname, 'oracle', 'codon_oracle.json'), 'utf8')) as { alphabet: string; tables: Record<string, { translation: string; starts: string[]; stops: string[] }> };
+  const triples: string[] = [];
+  for (const a of o.alphabet) for (const b of o.alphabet) for (const c of o.alphabet) triples.push(a + b + c);
+  for (const id of [1, 2, 4, 11] as const) {
+    it(`table ${id}: every codon Biopython resolves to one amino acid is translated identically; a group (B, Z, J) is X here`, () => {
+      const exp = (o.tables[String(id)] as { translation: string }).translation;
+      let same = 0, grouped = 0;
+      triples.forEach((t, i) => {
+        const bp = exp[i] as string, ours = translateCodon(t, id);
+        if ('BZJ'.includes(bp)) { grouped++; expect(ours, `${t} (Biopython ${bp})`).toBe('X'); } // we never name a group of amino acids
+        else { expect(ours, t).toBe(bp); same++; }
+      });
+      expect(same + grouped).toBe(3375);
+      expect(same).toBeGreaterThan(3000);
+    });
+    it(`table ${id}: the start codons used are NCBI start codons of that table`, () => {
+      const bp = (o.tables[String(id)] as { starts: string[] }).starts;
+      for (const s of GENETIC_CODES[id].starts) expect(bp, s).toContain(s);
+    });
+  }
 });
