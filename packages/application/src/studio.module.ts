@@ -20,6 +20,7 @@ import {
   type BuildInfo, type Clock, type DialogPort, type Faults, type IdSource,
 } from './tokens.js';
 import { FeatureService } from './features.service.js';
+import { AnnotationService } from './annotation.service.js';
 import { ViewService } from './view.service.js';
 
 export interface StudioOptions {
@@ -80,7 +81,7 @@ class ExportModule {}
 class AnalysisModule {}
 @Module({ imports: [EditingModule], providers: [ReviewService], exports: [ReviewService] })
 class ReviewModule {}
-@Module({ imports: [ReviewModule], providers: [ViewService, FeatureService], exports: [ViewService, FeatureService] })
+@Module({ imports: [ReviewModule], providers: [ViewService, FeatureService, AnnotationService], exports: [ViewService, FeatureService, AnnotationService] })
 class CasesModule {}
 
 @Module({})

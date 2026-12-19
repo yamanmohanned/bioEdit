@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ImportPreview } from '@seqstudio/contracts';
 import {
-  cancelClosing, closeTab, commitImport, openBatch, openExisting, renameCase, revalidateImport, setBatchAlphabet, stopBatch, store, useStore,
+  cancelClosing, chooseAnnotationRecord, closeTab, commitAnnotation, commitImport, openBatch, openExisting, renameCase, revalidateImport, setBatchAlphabet, stopBatch, store, useStore,
 } from '../store';
 import { api } from '../api';
 import { Name } from './Name';
@@ -352,6 +352,70 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
           <p className="sub" style={{ margin: 0 }}>An offline editor for reviewing existing sequence records. For research use only; it is not a clinically validated diagnostic device.</p>
         </div>
       </div>
+    </Modal>
+  );
+}
+
+const CHECKED_TEXT: Record<string, string> = { sequence: 'checked: the file\'s sequence equals this record', length: 'checked: the file\'s length equals this record', none: 'not checked: the file gives nothing to compare' };
+const BY_TEXT: Record<string, string> = { name: 'same name', only: 'the only sequence on both sides', chosen: 'your choice' };
+
+/** Shows how the sequence names of a chosen annotation file would be tied to the case's records, and attaches it when every tie holds. */
+export function AttachAnnotationDialog() {
+  const a = useStore((s) => s.attach);
+  if (!a) return null;
+  const p = a.preview;
+  const close = () => store.set({ attach: null });
+  const errors = p.issues.filter((i) => i.severity === 'error');
+  return (
+    <Modal
+      title={`Attach ${p.fileName}`}
+      onClose={close}
+      testid="attach-dialog"
+      wide
+      footer={(
+        <>
+          <button type="button" onClick={close} data-testid="attach-cancel">Cancel</button>
+          <button type="button" className="primary" disabled={!p.canAttach || a.busy} onClick={() => void commitAnnotation()} data-testid="attach-confirm">Attach</button>
+        </>
+      )}
+    >
+      <div className="sub">GFF3 file · {fmtBytes(p.size)} · fingerprint <span className="mono">{p.digest.slice(0, 12)}</span></div>
+      <p style={{ margin: '.5rem 0' }}>The file is copied into the case exactly as it is and never changed. The sequences do not change and nothing is added to the history; remove the attachment to undo it. Positions are those of each record as it was opened.</p>
+      <table className="t" data-testid="attach-table" aria-label="Sequence names in the file">
+        <thead><tr><th>Name in the file</th><th>Annotation lines</th><th>Record in this case</th><th>Check</th></tr></thead>
+        <tbody>
+          {p.sequences.map((s) => (
+            <tr key={s.seqid} data-testid="attach-row" data-seqid={s.seqid} data-problem={s.problem ? 'yes' : 'no'}>
+              <td><code>{s.seqid.length > 40 ? `${s.seqid.slice(0, 37)}…` : s.seqid}</code></td>
+              <td>{s.featureCount}</td>
+              <td>
+                <select aria-label={`Record for ${s.seqid}`} value={s.recordId ?? ''} data-testid="attach-record" disabled={a.busy}
+                  onChange={(e) => void chooseAnnotationRecord(s.seqid, e.target.value === '' ? null : e.target.value)}>
+                  <option value="">(leave out)</option>
+                  {p.records.map((r) => <option key={r.id} value={r.id}>{r.header.length > 50 ? `${r.header.slice(0, 47)}…` : r.header} · {r.length}</option>)}
+                </select>
+              </td>
+              <td className="sub" data-testid="attach-check">
+                {s.recordId === null ? 'not attached' : s.problem ? <span style={{ color: 'var(--danger)' }}>{s.problem}</span> : `${s.by ? BY_TEXT[s.by] : ''} · ${s.checked ? CHECKED_TEXT[s.checked] : ''}`}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {p.issues.length > 0 && (
+        <ul className="issues" data-testid="attach-issues">
+          {p.issues.slice(0, 12).map((i, k) => (
+            <li key={k} className={i.severity}>
+              <span className="sev">{i.severity === 'error' ? 'Error' : i.severity === 'warning' ? 'Warning' : 'Note'}</span>
+              {i.message}{i.line ? ` (line ${i.line})` : ''}
+              {i.action ? <div className="sub">{i.action}</div> : null}
+            </li>
+          ))}
+          {p.issues.length > 12 && <li>…and {p.issues.length - 12} more.</li>}
+        </ul>
+      )}
+      {errors.length === 0 && p.issues.length === 0 && <div className="sub">No problems found.</div>}
+      {a.error && <div className="notice error" role="alert" data-testid="attach-error">{a.error.message}{a.error.action ? ` ${a.error.action}` : ''}</div>}
     </Modal>
   );
 }

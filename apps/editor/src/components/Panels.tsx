@@ -4,7 +4,7 @@ import { api } from '../api';
 import {
   addBookmark, commitBulkAction, gotoMark, gotoRange, loadHistory, loadProviders, makeUnalignedCopy, OVERVIEW_KEYS, previewUnalignedCopy, patchSearch, previewBulkAction, previewGapColumns,
   protectSelection, removeProtection, restoreRevision, runFind, runReview, searchIsCurrent, setAcknowledged, setPanel, stepMatch, store, toggleExcluded,
-  updateSettings, captureSelectionScope, useStore, refreshSide, setLayout,
+  updateSettings, captureSelectionScope, useStore, refreshSide, setLayout, pickAnnotation, removeAnnotation,
 } from '../store';
 import type { OverviewKey, SearchScopeKind, SearchState, Session } from '../store';
 import { Modal, GotoDialog } from './Dialogs';
@@ -402,19 +402,38 @@ export function FeaturesPanel({ s }: { s: Session }) {
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState('');
   const [hideSource, setHideSource] = useState(true);
+  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
   const revision = s.summary.revision;
+  const tick = useStore((x) => x.annotationTick);
   useEffect(() => {
     let live = true;
     setError(null);
     api<FeatureList>('features.list', { caseId: s.caseId, revision }).then((r) => { if (live) setList(r); }).catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : 'The annotation could not be read.'); });
     return () => { live = false; };
-  }, [s.caseId, revision]);
+  }, [s.caseId, revision, tick]);
   const q = filter.trim().toLowerCase();
   const matches = (f: FeatureEntry) => !q || f.key.toLowerCase().includes(q) || f.location.toLowerCase().includes(q) || f.qualifiers.some((x) => (x.value ?? '').toLowerCase().includes(q) || x.name.toLowerCase().includes(q));
   return (
     <Side title="Annotated features" onClose={() => setPanel(null)} testid="features-panel">
-      <p className="sub" data-testid="features-note">Read-only. The annotation is read from this case&apos;s copy of the original GenBank file and carried through your edits by their record, not by looking at the text. Qualifier values (product, translation, notes) are as the file wrote them and are not recomputed.</p>
+      <p className="sub" data-testid="features-note">Read-only. The annotation is read from this case&apos;s own copy of the file it came from (GenBank, EMBL or GFF3) or of a GFF3 file attached to it, and carried through your edits by their record, not by looking at the text. Qualifier values (product, translation, notes) are as the file wrote them and are not recomputed.</p>
       {error && <div className="notice error" role="alert">{error}</div>}
+      <div className="row" style={{ margin: '.4rem 0' }}>
+        <button type="button" onClick={() => void pickAnnotation(s.caseId)} data-testid="attach-annotation">Attach a GFF3 file…</button>
+      </div>
+      {list && list.attachments.length > 0 && (
+        <ul className="cmdlist" data-testid="attachments">
+          {list.attachments.map((a) => (
+            <li key={a.annotationId} data-testid="attachment" style={{ padding: '.2rem .5rem' }}>
+              <div><strong>{a.fileName}</strong> <span className="sub">· {a.featureCount} feature{a.featureCount === 1 ? '' : 's'} on {a.sequences.length} record{a.sequences.length === 1 ? '' : 's'} · attached {a.attachedAt.slice(0, 10)}</span></div>
+              <div className="sub">{a.sequences.map((q) => `${q.seqid} → ${q.header ? displayName(q.header) : q.recordId} (${q.checked === 'none' ? 'not checked' : `checked by ${q.checked}`})`).join('; ')}</div>
+              {a.problem && <div className="notice error" role="alert">{a.problem}</div>}
+              {confirmRemove === a.annotationId
+                ? <div className="row"><span className="sub">Detach it? The case keeps its stored copy of the file.</span><button type="button" onClick={() => { setConfirmRemove(null); void removeAnnotation(s.caseId, a.annotationId); }} data-testid="attachment-remove-confirm">Detach</button><button type="button" onClick={() => setConfirmRemove(null)}>Keep</button></div>
+                : <button type="button" className="quiet" onClick={() => setConfirmRemove(a.annotationId)} data-testid="attachment-remove">Detach…</button>}
+            </li>
+          ))}
+        </ul>
+      )}
       {list && !list.available && <div className="card" data-testid="features-none">{list.reason}</div>}
       {list?.available && (
         <>
@@ -430,8 +449,8 @@ export function FeaturesPanel({ s }: { s: Session }) {
           {list.records.map((r) => {
             const shown = r.features.filter((f) => matches(f) && !(hideSource && f.key === 'source'));
             return (
-              <section key={r.recordId} aria-label={r.locus}>
-                <h3 className="sub" style={{ margin: '.6rem 0 .2rem' }}><Name text={r.header} />{r.topology === 'circular' ? ' · circular in the file' : ''}</h3>
+              <section key={`${r.annotationId ?? 'file'}:${r.recordId}`} aria-label={r.locus}>
+                <h3 className="sub" style={{ margin: '.6rem 0 .2rem' }}><Name text={r.header} />{r.annotationId !== null && r.sourceName ? ` · from ${r.sourceName}` : ''}{r.topology === 'circular' ? ' · circular in the file' : ''}</h3>
                 <ul className="cmdlist" data-testid="feature-list">
                   {shown.map((f) => {
                     const placed = f.parts.filter((p) => p.columnStart !== null && p.columnEnd !== null);

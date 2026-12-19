@@ -1,22 +1,24 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { SourceMissingError, SourceMismatchError, parseEmbl, parseGenbank, parseGff3, type GenbankParse } from '@seqstudio/adapters';
-import { mapInterval, pathBetween, ungap, type RevisionNode } from '@seqstudio/domain';
-import type { FeatureEntry, FeatureList, FeaturePart, FeatureRecord, FeatureStatus } from '@seqstudio/contracts';
-import { CaseManager } from './case-manager.service.js';
+import { SourceMissingError, SourceMismatchError, parseEmbl, parseGenbank, parseGff3, placeGff3Feature, readGff3, type GenbankFeature, type GenbankParse } from '@seqstudio/adapters';
+import { mapInterval, pathBetween, ungap, type CaseState, type RevisionNode } from '@seqstudio/domain';
+import type { AttachedAnnotation, FeatureEntry, FeatureList, FeaturePart, FeatureRecord, FeatureStatus } from '@seqstudio/contracts';
+import { CaseManager, type OpenCase } from './case-manager.service.js';
 
 const MAX_FEATURES = 5000;
 const MAX_QUALIFIERS = 24;
 const MAX_VALUE = 400;
 
-const none = (revision: string, reason: string, sourceFileName: string | null = null): FeatureList => ({
-  available: false, reason, revision, sourceFileName, records: [], truncated: false, counts: { unchanged: 0, moved: 0, edited: 0, unplaced: 0, unreadable: 0 },
+const NO_COUNTS = { unchanged: 0, moved: 0, edited: 0, unplaced: 0, unreadable: 0 };
+const none = (revision: string, reason: string, sourceFileName: string | null = null, attachments: AttachedAnnotation[] = []): FeatureList => ({
+  attachments, available: false, reason, revision, sourceFileName, records: [], truncated: false, counts: { ...NO_COUNTS },
 });
 
 /**
- * The annotation of a case opened from a GenBank file, shown read-only. It is read again from the case's own verified copy of the
- * file, matched to the case's records by their sequence (a record whose sequence differs from the file's is not annotated), and
- * carried to the revision asked for through the committed sequence edits. A feature whose edge symbol was removed is reported as
- * unplaced; nothing is guessed, stored or exported.
+ * The annotation of a case, shown read-only: that of the file it was opened from (GenBank, EMBL, GFF3 with sequence) and that of any
+ * annotation files attached to it afterwards. Each is read again from the case's own verified copy of the file, matched to the
+ * case's records (by sequence for the opening file, by the checked tie made at attachment for an attached one), and carried to the
+ * revision asked for through the committed sequence edits. A feature whose edge symbol was removed is reported as unplaced; nothing
+ * is guessed, stored or exported.
  */
 @Injectable()
 export class FeatureService {
@@ -27,69 +29,120 @@ export class FeatureService {
   list(caseId: string, revision: string): FeatureList {
     const oc = this.cases.load(caseId);
     const src = oc.store.source();
-    if (src.format !== 'genbank' && src.format !== 'embl' && src.format !== 'gff3') return none(revision, 'This case was not opened from a GenBank, EMBL or GFF3 file, so it has no annotation to show.', src.fileName);
     const state = this.cases.stateOf(oc, revision);
-    let g = this.parsed.get(src.digest);
-    if (!g) {
-      let bytes: Buffer;
-      try { bytes = oc.sources.read(src.digest); } catch (e) {
-        if (e instanceof SourceMissingError || e instanceof SourceMismatchError) return none(revision, 'The case\'s copy of the original annotated file is missing or does not match its fingerprint, so the annotation is not shown.', src.fileName);
-        throw e;
-      }
-      const text = new TextDecoder('utf-8').decode(bytes);
-      g = src.format === 'embl' ? parseEmbl(text) : src.format === 'gff3' ? parseGff3(text) : parseGenbank(text);
-      if (this.parsed.size >= 4) this.parsed.delete(this.parsed.keys().next().value as string);
-      this.parsed.set(src.digest, g);
-    }
-    if (g.issues.some((i) => i.severity === 'error')) return none(revision, 'The original annotated file cannot be read again.', src.fileName);
-
     const rootState = this.cases.stateOf(oc, oc.history.rootId);
     const chains = new Map<string, readonly RevisionNode[]>();
     const chainOf = (id: string) => { let c = chains.get(id); if (!c) chains.set(id, (c = oc.history.chain(id))); return c; };
     const steps = pathBetween(chainOf, oc.history.rootId, revision);
-
-    const counts = { unchanged: 0, moved: 0, edited: 0, unplaced: 0, unreadable: 0 };
+    const counts = { ...NO_COUNTS };
     const records: FeatureRecord[] = [];
-    let total = 0;
-    let truncated = false;
-    g.records.forEach((gr, i) => {
-      const recordId = `r${i + 1}`;
-      const rootRec = rootState.records.find((r) => r.id === recordId);
-      // The file's record is the case's record only if the sequences are the same at the start.
-      if (!rootRec || ungap(rootRec.row) !== gr.seq) return;
+    const budget = { total: 0, truncated: false };
+    const place = (annotationId: string | null, sourceName: string | null, recordId: string, locus: string, topology: 'linear' | 'circular' | null, features: GenbankFeature[]) => {
       const rec = state.records.find((r) => r.id === recordId);
       if (!rec) return; // the record is not in this revision
-      const col = (seq: number): number | null => this.cases.columnOfSeq(oc, state, recordId, seq);
-      const features: FeatureEntry[] = [];
-      for (const [index, f] of gr.features.entries()) {
-        if (total >= MAX_FEATURES) { truncated = true; break; }
-        total++;
-        const quals = f.qualifiers.slice(0, MAX_QUALIFIERS).map((q) => ({ name: q.name, value: q.value === null ? null : q.value.length > MAX_VALUE ? `${q.value.slice(0, MAX_VALUE)}…` : q.value }));
-        const base = { index, key: f.key, location: f.location, line: f.line, qualifiers: quals, qualifiersTruncated: f.qualifiers.length > MAX_QUALIFIERS };
-        if (!f.parsed.ok) {
-          counts.unreadable++;
-          features.push({ ...base, operator: null, parts: [], status: 'unreadable', reason: f.parsed.reason });
-          continue;
-        }
-        let worst: FeatureStatus = 'unchanged';
-        const rank: Record<FeatureStatus, number> = { unchanged: 0, moved: 1, edited: 2, unplaced: 3, unreadable: 4 };
-        const parts: FeaturePart[] = f.parsed.parts.map((p) => {
-          const common = { originalStart: p.start, originalEnd: p.end, strand: p.strand, startPartial: p.startPartial, endPartial: p.endPartial, betweenBases: p.betweenBases, remote: p.remote };
-          if (p.remote !== null) return { ...common, start: null, end: null, columnStart: null, columnEnd: null };
-          const first = p.start - 1;
-          const last = p.betweenBases ? p.start - 1 : p.end - 1;
-          const m = mapInterval(steps, recordId, first, last);
-          const status: FeatureStatus = m ? m.status : 'unplaced';
-          if (rank[status] > rank[worst]) worst = status;
-          if (!m) return { ...common, start: null, end: null, columnStart: null, columnEnd: null };
-          return { ...common, start: m.first, end: m.last + 1, columnStart: col(m.first), columnEnd: col(m.last) };
+      records.push({ annotationId, sourceName, recordId, header: rec.header, locus, topology, features: this.entries(oc, state, steps, recordId, features, counts, budget) });
+    };
+
+    // ---- the file the case was opened from
+    let ownReason: string | null = null;
+    const annotatedSource = src.format === 'genbank' || src.format === 'embl' || src.format === 'gff3';
+    if (!annotatedSource) ownReason = 'This case was not opened from a GenBank, EMBL or GFF3 file, so it has no annotation of its own.';
+    else {
+      const g = this.parseStored(oc, src.digest, src.format);
+      if (g === 'missing') ownReason = 'The case\'s copy of the original annotated file is missing or does not match its fingerprint, so the annotation is not shown.';
+      else if (g.issues.some((i) => i.severity === 'error')) ownReason = 'The original annotated file cannot be read again.';
+      else {
+        const before = records.length;
+        g.records.forEach((gr, i) => {
+          const recordId = `r${i + 1}`;
+          const rootRec = rootState.records.find((r) => r.id === recordId);
+          // The file's record is the case's record only if the sequences are the same at the start.
+          if (!rootRec || ungap(rootRec.row) !== gr.seq) return;
+          place(null, src.fileName, recordId, gr.locus, gr.topology, gr.features);
         });
-        counts[worst as 'unchanged']++;
-        features.push({ ...base, operator: f.parsed.operator, parts, status: worst, reason: null });
+        if (records.length === before) ownReason = 'No record of this case matches a record of its original file, so no annotation is shown.';
       }
-      records.push({ recordId, header: rec.header, locus: gr.locus, topology: gr.topology, features });
-    });
-    if (records.length === 0) return none(revision, 'No record of this case matches a record of its original file, so no annotation is shown.', src.fileName);
-    return { available: true, reason: null, revision, sourceFileName: src.fileName, records, truncated, counts };
+    }
+
+    // ---- attached files
+    const attachments: AttachedAnnotation[] = [];
+    for (const a of oc.store.annotations()) {
+      const view: AttachedAnnotation = {
+        annotationId: a.id, fileName: a.fileName, format: a.format, size: a.size, digest: a.digest, attachedAt: a.attachedAt, featureCount: 0, problem: null,
+        sequences: a.mapping.map((m) => ({ seqid: m.seqid, recordId: m.recordId, header: rootState.records.find((r) => r.id === m.recordId)?.header ?? null, checked: m.checked, by: m.by })),
+      };
+      attachments.push(view);
+      let bytes: Buffer;
+      try { bytes = oc.sources.read(a.digest); } catch (e) {
+        if (e instanceof SourceMissingError || e instanceof SourceMismatchError) { view.problem = 'The case\'s copy of this file is missing or does not match its fingerprint, so its features are not shown.'; continue; }
+        throw e;
+      }
+      const rd = readGff3(new TextDecoder('utf-8').decode(bytes));
+      if (!rd.ok) { view.problem = 'The stored file cannot be read again.'; continue; }
+      const circular = new Set(rd.feats.filter((f) => f.circular).map((f) => f.seqid));
+      for (const m of a.mapping) {
+        const rootRec = rootState.records.find((r) => r.id === m.recordId);
+        if (!rootRec) continue;
+        const length = ungap(rootRec.row).length;
+        const features = rd.feats.filter((f) => f.seqid === m.seqid).map((f) => placeGff3Feature(f, length, circular.has(m.seqid) ? 'circular' : null));
+        view.featureCount += features.length;
+        place(a.id, a.fileName, m.recordId, m.seqid, circular.has(m.seqid) ? 'circular' : null, features);
+      }
+    }
+
+    if (records.length === 0) {
+      const reason = attachments.length > 0 ? 'The attached annotation files have no features that can be shown for this case.' : (ownReason ?? 'There is no annotation to show.');
+      return none(revision, `${reason}${attachments.length === 0 && !annotatedSource ? ' Attach a GFF3 file to add one.' : ''}`, src.fileName, attachments);
+    }
+    return { attachments, available: true, reason: null, revision, sourceFileName: records.some((r) => r.annotationId === null) ? src.fileName : null, records, truncated: budget.truncated, counts };
+  }
+
+  private parseStored(oc: OpenCase, digest: string, format: string): GenbankParse | 'missing' {
+    let g = this.parsed.get(digest);
+    if (!g) {
+      let bytes: Buffer;
+      try { bytes = oc.sources.read(digest); } catch (e) {
+        if (e instanceof SourceMissingError || e instanceof SourceMismatchError) return 'missing';
+        throw e;
+      }
+      const text = new TextDecoder('utf-8').decode(bytes);
+      g = format === 'embl' ? parseEmbl(text) : format === 'gff3' ? parseGff3(text) : parseGenbank(text);
+      if (this.parsed.size >= 4) this.parsed.delete(this.parsed.keys().next().value as string);
+      this.parsed.set(digest, g);
+    }
+    return g;
+  }
+
+  /** The features of one record at `state`, each carried from the imported sequence through the committed edits. */
+  private entries(oc: OpenCase, state: CaseState, steps: ReturnType<typeof pathBetween>, recordId: string, features: GenbankFeature[], counts: Record<FeatureStatus, number>, budget: { total: number; truncated: boolean }): FeatureEntry[] {
+    const col = (seq: number): number | null => this.cases.columnOfSeq(oc, state, recordId, seq);
+    const out: FeatureEntry[] = [];
+    for (const [index, f] of features.entries()) {
+      if (budget.total >= MAX_FEATURES) { budget.truncated = true; break; }
+      budget.total++;
+      const quals = f.qualifiers.slice(0, MAX_QUALIFIERS).map((q) => ({ name: q.name, value: q.value === null ? null : q.value.length > MAX_VALUE ? `${q.value.slice(0, MAX_VALUE)}…` : q.value }));
+      const base = { index, key: f.key, location: f.location, line: f.line, qualifiers: quals, qualifiersTruncated: f.qualifiers.length > MAX_QUALIFIERS };
+      if (!f.parsed.ok) {
+        counts.unreadable++;
+        out.push({ ...base, operator: null, parts: [], status: 'unreadable', reason: f.parsed.reason });
+        continue;
+      }
+      let worst: FeatureStatus = 'unchanged';
+      const rank: Record<FeatureStatus, number> = { unchanged: 0, moved: 1, edited: 2, unplaced: 3, unreadable: 4 };
+      const parts: FeaturePart[] = f.parsed.parts.map((p) => {
+        const common = { originalStart: p.start, originalEnd: p.end, strand: p.strand, startPartial: p.startPartial, endPartial: p.endPartial, betweenBases: p.betweenBases, remote: p.remote };
+        if (p.remote !== null) return { ...common, start: null, end: null, columnStart: null, columnEnd: null };
+        const first = p.start - 1;
+        const last = p.betweenBases ? p.start - 1 : p.end - 1;
+        const m = mapInterval(steps, recordId, first, last);
+        const status: FeatureStatus = m ? m.status : 'unplaced';
+        if (rank[status] > rank[worst]) worst = status;
+        if (!m) return { ...common, start: null, end: null, columnStart: null, columnEnd: null };
+        return { ...common, start: m.first, end: m.last + 1, columnStart: col(m.first), columnEnd: col(m.last) };
+      });
+      counts[worst]++;
+      out.push({ ...base, operator: f.parsed.operator, parts, status: worst, reason: null });
+    }
+    return out;
   }
 }

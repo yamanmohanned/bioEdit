@@ -339,13 +339,32 @@ export interface FeatureEntry {
   qualifiersTruncated: boolean;
 }
 export interface FeatureRecord {
+  /** Null for the annotation of the file the case was opened from; the id of an attached annotation file otherwise. */
+  annotationId: string | null;
+  /** File name of the annotation this record's features come from. */
+  sourceName: string | null;
   recordId: string;
   header: string;
   locus: string;
   topology: 'linear' | 'circular' | null;
   features: FeatureEntry[];
 }
+/** An annotation file attached to a case after it was made (GFF3). Its bytes are kept unchanged in the case. */
+export interface AttachedAnnotation {
+  annotationId: string;
+  fileName: string;
+  format: string;
+  size: number;
+  digest: string;
+  attachedAt: string;
+  featureCount: number;
+  sequences: { seqid: string; recordId: string; header: string | null; checked: 'sequence' | 'length' | 'none'; by: 'name' | 'chosen' | 'only' }[];
+  /** Why its features cannot be shown now (the stored copy is missing or damaged). */
+  problem: string | null;
+}
 export interface FeatureList {
+  /** Annotation files attached to the case, in the order they were attached. */
+  attachments: AttachedAnnotation[];
   available: boolean;
   /** Why there is nothing to show (not a GenBank case, copy missing, disagreement with the case). */
   reason: string | null;
@@ -647,3 +666,32 @@ export interface TraceScf {
   warnings: string[];
 }
 export type TraceOpenResult = TraceAbif | TraceScf | TraceFastq;
+
+/** One sequence name of an annotation file to be attached, and the record of the case it would be tied to. */
+export interface AnnotationSequencePreview {
+  seqid: string;
+  featureCount: number;
+  /** The end of the file's ##sequence-region for this name, when it has one. */
+  declaredLength: number | null;
+  /** The file carries the sequence itself (a ##FASTA section). */
+  hasSequence: boolean;
+  recordId: string | null;
+  by: 'name' | 'chosen' | 'only' | null;
+  checked: 'sequence' | 'length' | 'none' | null;
+  /** Why this name cannot be tied to the chosen record; the attachment cannot be made while it stands. */
+  problem: string | null;
+  /** Features of this name that end past the end of the chosen record (they will be shown as unreadable). */
+  beyond: number;
+}
+export interface AnnotationPreview {
+  previewId: string;
+  fileName: string;
+  size: number;
+  digest: string;
+  issues: ImportIssue[];
+  sequences: AnnotationSequencePreview[];
+  records: { id: string; header: string; length: number }[];
+  /** The same file is already attached to this case. */
+  alreadyAttached: boolean;
+  canAttach: boolean;
+}

@@ -96,7 +96,7 @@ describe('case schema 2 → 3 (bookmark anchors)', () => {
     db.run("INSERT INTO revision(id,seq,parent_id,kind,summary,patches_json,seq_edits_json,effects_json,author,content_digest,created_at) VALUES('r0',0,NULL,'import','x','[]','[]','[]','system','d','t')");
     db.run("INSERT INTO case_head(id,revision_id,updated_at) VALUES(1,'r0','t')");
     db.run("INSERT INTO bookmark(id,record_id,seq_pos,last_column,status,note,created_revision,created_at) VALUES('ok1','a',4,4,'ok','n','r0','t1'),('cc1','a',5,5,'content-changed','n','r0','t2'),('lost','a',2,2,'unresolved','n','r0','t3')");
-    expect(migrate(db, CASE_MIGRATIONS, s.backups)).toEqual({ from: 2, to: 3 });
+    expect(migrate(db, CASE_MIGRATIONS, s.backups)).toEqual({ from: 2, to: CASE_MIGRATIONS.length });
     const rows = db.all<{ id: string; anchor_revision: string | null; seq_pos: number }>('SELECT id,anchor_revision,seq_pos FROM bookmark ORDER BY id');
     expect(rows).toEqual([
       { id: 'cc1', anchor_revision: 'r0', seq_pos: 5 },
@@ -104,5 +104,17 @@ describe('case schema 2 → 3 (bookmark anchors)', () => {
       { id: 'ok1', anchor_revision: 'r0', seq_pos: 4 },
     ]);
     expect(readdirSync(s.backups).length).toBe(1); // a copy was written before the upgrade
+  });
+
+  it('adds the annotation table to a version-3 case without touching its data', () => {
+    const s = scratch();
+    const db = s.open();
+    migrate(db, CASE_MIGRATIONS.filter((m) => m.version <= 3), s.backups);
+    db.run("INSERT INTO meta(key,value) VALUES('alias','kept')");
+    expect(migrate(db, CASE_MIGRATIONS, s.backups)).toEqual({ from: 3, to: 4 });
+    expect(db.get<{ value: string }>("SELECT value FROM meta WHERE key='alias'")?.value).toBe('kept');
+    db.run("INSERT INTO annotation(id,digest,size,file_name,format,parser_version,mapping_json,issues_json,attached_at,removed_at) VALUES('a1','d',1,'f.gff3','gff3','gff3-1','[]','[]','t',NULL)");
+    expect(db.all('SELECT id FROM annotation')).toEqual([{ id: 'a1' }]);
+    expect(readdirSync(s.backups).length).toBe(1);
   });
 });

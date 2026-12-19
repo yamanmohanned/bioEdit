@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   activeSession, beginDraft, copySelection, isBlock, setMode, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
   protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepDifference, stepMark, stepMatch, store,
-  toggleMarks, togglePinCase, openCase, useStore, loadProviders, pickAndPreview, isAnnotated, gotoRange, stepRun,
+  toggleMarks, togglePinCase, openCase, useStore, loadProviders, pickAndPreview, gotoRange, stepRun,
 } from './store';
 import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
 import { Inspector, focusGrid } from './components/Inspector';
-import { BatchDialog, CloseDraftDialog, ExportDialog, GotoDialog, ImportDialog, AboutDialog, RenameCaseDialog } from './components/Dialogs';
+import { AttachAnnotationDialog, BatchDialog, CloseDraftDialog, ExportDialog, GotoDialog, ImportDialog, AboutDialog, RenameCaseDialog } from './components/Dialogs';
 import { TraceDialog } from './components/TraceViewer';
 import { AnalysisDialog } from './components/AnalysisDialog';
 import { BookmarksPanel, ChecksDialog, CommandPalette, FeaturesPanel, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
@@ -100,7 +100,7 @@ export function App() {
       case 'prev-mark': if (cur) void stepMark(cur.caseId, 'previous'); break;
       case 'history': if (cur) setPanel('history'); break;
       case 'bookmarks': if (cur) setPanel('bookmarks'); break;
-      case 'features': if (cur && isAnnotated(cur.summary.source.format)) setPanel('features'); break;
+      case 'features': if (cur) setPanel('features'); break;
       case 'changes': if (cur) setPanel('review'); break;
       case 'text': if (cur) setPanel('text'); break;
       case 'help': setPanel('help'); break;
@@ -192,7 +192,7 @@ export function App() {
     { id: 'backup-create', label: 'Save a backup of this case…', run: () => runCommand('backup-create'), enabled: !!s },
     { id: 'backup-restore', label: 'Restore a case from a backup…', run: () => runCommand('backup-restore') },
     { id: 'bookmarks', label: 'Bookmarks', run: () => runCommand('bookmarks'), enabled: !!s },
-    { id: 'features', label: 'Annotated features (GenBank, EMBL, GFF3)', run: () => runCommand('features'), enabled: !!s && isAnnotated(s.summary.source.format) },
+    { id: 'features', label: 'Annotated features and attached GFF3 files', run: () => runCommand('features'), enabled: !!s },
     { id: 'changes', label: 'List changes against the original', run: () => runCommand('changes'), enabled: !!s },
     { id: 'text', label: 'Plain text view', run: () => runCommand('text'), enabled: !!s },
     { id: 'back', label: 'Back to the previous location', run: () => runCommand('back'), enabled: !!s },
@@ -346,6 +346,7 @@ export function App() {
       {panel === 'about' && <AboutDialog onClose={() => { setPanel(null); focusGrid(); }} />}
       <TraceDialog />
       {importing && <ImportDialog />}
+      <AttachAnnotationDialog />
       {batch && <BatchDialog />}
       {exporting && <ExportDialog />}
       <CloseDraftDialog />

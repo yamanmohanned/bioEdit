@@ -4,7 +4,7 @@ import type { ImportIssue, ViewStateInput } from '@seqstudio/contracts';
 import { makeState, type AlphabetKind, type CaseState, type Effect, type Patch, type RevisionNode, type SeqEdit } from '@seqstudio/domain';
 import { Db, migrate, type Migration } from './sqlite.js';
 
-export const CASE_SCHEMA_VERSION = 3;
+export const CASE_SCHEMA_VERSION = 4;
 
 export const CASE_MIGRATIONS: Migration[] = [
   {
@@ -74,6 +74,18 @@ ALTER TABLE bookmark ADD COLUMN anchor_revision TEXT;
 UPDATE bookmark SET anchor_revision = (SELECT revision_id FROM case_head WHERE id = 1) WHERE status <> 'unresolved';
 `,
   },
+  {
+    version: 4,
+    // Annotation files attached to a case after it was made (GFF3). The file's bytes live in the case's source store under their
+    // digest and are never changed; this row says which file, which of its sequence names were matched to which records, and how
+    // each match was checked. Removing an attachment only marks the row, so the record of what was attached stays.
+    sql: `
+CREATE TABLE annotation(
+  id TEXT PRIMARY KEY, digest TEXT NOT NULL, size INTEGER NOT NULL, file_name TEXT NOT NULL, format TEXT NOT NULL,
+  parser_version TEXT NOT NULL, mapping_json TEXT NOT NULL, issues_json TEXT NOT NULL,
+  attached_at TEXT NOT NULL, removed_at TEXT);
+`,
+  },
 ];
 
 export interface CaseMeta {
@@ -125,6 +137,29 @@ export interface InheritedRow {
   parentRevision: string;
   parentStart: number;
   parentEnd: number;
+}
+
+/** How a sequence name of an attached annotation file was tied to a record of the case. */
+export interface AnnotationMapping {
+  seqid: string;
+  recordId: string;
+  /** sequence: the file carries the sequence and it equals the record's. length: the file's ##sequence-region length equals the record's. none: nothing in the file could be checked. */
+  checked: 'sequence' | 'length' | 'none';
+  /** name: the names are equal. chosen: the person tied them. only: the one sequence of the file and the one record of the case. */
+  by: 'name' | 'chosen' | 'only';
+}
+
+export interface AnnotationRow {
+  id: string;
+  digest: string;
+  size: number;
+  fileName: string;
+  format: string;
+  parserVersion: string;
+  mapping: AnnotationMapping[];
+  issues: ImportIssue[];
+  attachedAt: string;
+  removedAt: string | null;
 }
 
 export interface ProtectionRow {
@@ -251,6 +286,30 @@ export class CaseStore {
   removeProtection(id: string): boolean {
     const before = this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM protection WHERE id=?', id);
     this.db.run('DELETE FROM protection WHERE id=?', id);
+    return Number(before?.n ?? 0) > 0;
+  }
+
+  annotations(includeRemoved = false): AnnotationRow[] {
+    return this.db
+      .all<{ id: string; digest: string; size: number; file_name: string; format: string; parser_version: string; mapping_json: string; issues_json: string; attached_at: string; removed_at: string | null }>(
+        `SELECT * FROM annotation ${includeRemoved ? '' : 'WHERE removed_at IS NULL '}ORDER BY attached_at, id`,
+      )
+      .map((r) => ({
+        id: r.id, digest: r.digest, size: Number(r.size), fileName: r.file_name, format: r.format, parserVersion: r.parser_version,
+        mapping: JSON.parse(r.mapping_json) as AnnotationMapping[], issues: JSON.parse(r.issues_json) as ImportIssue[],
+        attachedAt: r.attached_at, removedAt: r.removed_at,
+      }));
+  }
+  addAnnotation(a: AnnotationRow): void {
+    this.db.run(
+      'INSERT INTO annotation(id,digest,size,file_name,format,parser_version,mapping_json,issues_json,attached_at,removed_at) VALUES(?,?,?,?,?,?,?,?,?,NULL)',
+      a.id, a.digest, a.size, a.fileName, a.format, a.parserVersion, JSON.stringify(a.mapping), JSON.stringify(a.issues), a.attachedAt,
+    );
+  }
+  /** Marks an attachment as removed. Returns false when there is no such active attachment. */
+  removeAnnotation(id: string, at: string): boolean {
+    const before = this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM annotation WHERE id=? AND removed_at IS NULL', id);
+    this.db.run('UPDATE annotation SET removed_at=? WHERE id=? AND removed_at IS NULL', at, id);
     return Number(before?.n ?? 0) > 0;
   }
 

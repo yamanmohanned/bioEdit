@@ -3,6 +3,7 @@ import type {
   AppError, AppInfo, BackupResult, BatchItem, BookmarkView, BulkPreviewView, CaseListItem, CaseSummary, CommitResult, ComparisonView, CopyPreview, CopyResult, ExportResult,
   HistoryEntry, ImportPreview, LaunchFiles, MarkStep, MarkWindow, MatchPage, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, ProtectionView,
   Readout, ReviewItemView, MotifResultView, ProviderInfo, RowStep, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, TraceOpenResult, ViewStateInput,
+  AnnotationPreview,
 } from '@seqstudio/contracts';
 import { ApiError, api, bridge } from './api';
 import { stepColumn } from './navigation';
@@ -224,6 +225,10 @@ export interface State {
   fatal: AppError | null;
   /** Sequencing traces and FASTQ files opened for viewing. Read-only: no case is created and the files are never written. */
   trace: TraceView | null;
+  /** An annotation file chosen to be attached to a case, with the ties between its sequence names and the case's records. */
+  attach: { caseId: string; preview: AnnotationPreview; choices: Record<string, string | null>; busy: boolean; error: AppError | null } | null;
+  /** Counts attachments made and removed, so the feature list is read again. */
+  annotationTick: number;
 }
 
 function loadSettings(): Settings {
@@ -244,7 +249,7 @@ class Store {
     info: null, cases: [], tabs: [], active: null, sessions: {}, settings: loadSettings(), panel: null, importing: null, batch: null, batchRunning: false, batchAlphabet: 'unknown',
     exporting: null, providers: [], toasts: [],
     focusMode: false, overviewFilter: { changes: true, pending: true, deferred: true, accepted: true, modified: true, reversed: true, bookmarks: true }, inspectorOpen: true, gutterWidth: 184,
-    paneHeight: 0, dockWidth: 0, pinnedTabs: [], closing: null, panelFocus: null, loading: false, fatal: null, trace: null,
+    paneHeight: 0, dockWidth: 0, pinnedTabs: [], closing: null, panelFocus: null, loading: false, fatal: null, trace: null, attach: null, annotationTick: 0,
   };
   private listeners = new Set<() => void>();
   private toastId = 1;
@@ -396,6 +401,57 @@ export async function pickAndPreview(): Promise<void> {
     const r = await api<PickOpenResult>('files.pickOpen', { multiple: true });
     if (r.cancelled) return;
     await previewGrants(r.grants.map((g) => g.grantId), r.grants.map((g) => g.name));
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
+}
+
+/** Choose a GFF3 file and show how its sequence names would be tied to this case's records. Nothing is attached until it is confirmed. */
+export async function pickAnnotation(caseId: string): Promise<void> {
+  try {
+    const r = await api<PickOpenResult>('files.pickOpen', { multiple: false });
+    if (r.cancelled || !r.grants[0]) return;
+    const preview = await api<AnnotationPreview>('annotation.preview', { caseId, grantId: r.grants[0].grantId });
+    store.set({ attach: { caseId, preview, choices: {}, busy: false, error: null } });
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
+}
+
+export async function chooseAnnotationRecord(seqid: string, recordId: string | null): Promise<void> {
+  const a = store.state.attach;
+  if (!a) return;
+  const choices = { ...a.choices, [seqid]: recordId };
+  store.set({ attach: { ...a, choices, busy: true, error: null } });
+  try {
+    const preview = await api<AnnotationPreview>('annotation.check', { caseId: a.caseId, previewId: a.preview.previewId, choices });
+    const cur = store.state.attach;
+    if (cur) store.set({ attach: { ...cur, preview, choices, busy: false } });
+  } catch (e) {
+    const cur = store.state.attach;
+    if (cur) store.set({ attach: { ...cur, busy: false, error: errorOf(e) } });
+  }
+}
+
+export async function commitAnnotation(): Promise<void> {
+  const a = store.state.attach;
+  if (!a || a.busy) return;
+  store.set({ attach: { ...a, busy: true, error: null } });
+  try {
+    const r = await api<{ annotationId: string; sequences: number; features: number }>('annotation.attach', { caseId: a.caseId, previewId: a.preview.previewId, choices: a.choices });
+    store.set({ attach: null, annotationTick: store.state.annotationTick + 1 });
+    store.toast('info', `Attached ${a.preview.fileName}: ${r.features} annotation line${r.features === 1 ? '' : 's'} on ${r.sequences} sequence${r.sequences === 1 ? '' : 's'}.`);
+  } catch (e) {
+    const cur = store.state.attach;
+    if (cur) store.set({ attach: { ...cur, busy: false, error: errorOf(e) } });
+  }
+}
+
+export async function removeAnnotation(caseId: string, annotationId: string): Promise<void> {
+  try {
+    await api('annotation.remove', { caseId, annotationId });
+    store.set({ annotationTick: store.state.annotationTick + 1 });
+    store.toast('info', 'The annotation was detached from this case. Its stored copy of the file is kept.');
   } catch (e) {
     store.toast('error', errorOf(e).message, errorOf(e).action);
   }
@@ -1364,8 +1420,6 @@ export function setPanel(panel: Panel): void {
   store.set({ panel: store.state.panel === panel ? null : panel });
 }
 
-/** True for cases opened from a file that carries annotation (GenBank, EMBL, GFF3). */
-export const isAnnotated = (format: string): boolean => format === 'genbank' || format === 'embl' || format === 'gff3';
 
 /** Select a range of columns of one record (an annotated feature, say) and bring it into view. */
 export function gotoRange(caseId: string, m: { recordId: string; col: number; colEnd: number }): void {
