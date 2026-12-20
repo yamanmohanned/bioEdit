@@ -2,11 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { clampScroll, fullyVisibleColumns, hitTest, scrollToCenter, scrollToReveal, visibleRange } from '../geometry';
 import type { Viewport } from '../geometry';
 import {
-  drawDeletionMarks, drawEvidence, drawMatches, drawOverview, drawProtections, drawRuler, drawSelection, drawText, measureCell, readPalette, setup,
+  drawDeletionMarks, drawEvidence, drawFeatureTrack, drawMatches, drawOverview, drawProtections, drawRuler, drawSelection, drawText, measureCell, readPalette, setup,
 } from '../render';
 import { moveRowTo } from '../quick';
 import type { DeletionMarkDraw, EvidenceMark, Frame, MatchDraw, ProtectionDraw } from '../render';
-import { extendBlock, gotoMark, loadMarks, marksOf, pinnedRows, pushNav, rowIndexOf, searchIsCurrent, select, selectionRows, setScroll, store, togglePinRow, useStore } from '../store';
+import { buildTrack, coveringAt, describeItem, itemAt } from '../feature-track';
+import type { TrackHit } from '../feature-track';
+import { extendBlock, gotoMark, gotoRange, loadFeatureTrack, loadMarks, marksOf, pinnedRows, pushNav, rowIndexOf, searchIsCurrent, select, selectionRows, setScroll, store, togglePinRow, useStore } from '../store';
 import type { Session } from '../store';
 import type { DeletionMarkView } from '@seqstudio/contracts';
 import { Name } from './Name';
@@ -58,6 +60,9 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const ovCv = useRef<HTMLCanvasElement>(null);
   const srcCv = useRef<HTMLCanvasElement>(null);
   const pinCvs = useRef<(HTMLCanvasElement | null)[]>([]);
+  const trackCv = useRef<HTMLCanvasElement>(null);
+  const [trackHover, setTrackHover] = useState<{ x: number; y: number; hit: TrackHit } | null>(null);
+  const annotationTick = useStore((x) => x.annotationTick);
   const [size, setSize] = useState({ w: 600, h: 300, ov: 600 });
   const ovWrap = useRef<HTMLDivElement>(null);
   const [popover, setPopover] = useState<{ x: number; items: ReturnType<typeof marksOf> } | null>(null);
@@ -74,6 +79,24 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const selRow = s.sel ? rowIndexOf(s, s.sel.recordId) : -1;
   const blockRows = selectionRows(s);
   const pins = useMemo(() => pinnedRows(s), [s.pinned, s.summary.records]);
+  // The feature track follows the selected record. It is drawn only from an answer for this revision; while a newer one is on its
+  // way nothing is drawn, so a feature is never shown at the place it had before an edit.
+  const trackRecord = s.sel?.recordId ?? s.summary.records[0]?.id ?? null;
+  const trackReady = s.showFeatures && s.featureList !== null && s.featureList.revision === s.summary.revision;
+  const track = useMemo(() => buildTrack(trackReady ? s.featureList : null, trackRecord), [trackReady, s.featureList, trackRecord]);
+  const lastLanes = useRef(1);
+  if (trackReady) lastLanes.current = Math.max(1, track.lanes);
+  const laneH = Math.max(16, Math.round(m.cellH * 0.8));
+  const trackH = 4 + (trackReady ? Math.max(1, track.lanes) : lastLanes.current) * laneH;
+  const trackNote = !s.showFeatures ? '' : !trackReady ? (s.featureList ? 'Updating the features…' : 'Reading the annotation…')
+    : !s.featureList?.available ? `${s.featureList?.reason ?? 'There is no annotation.'} Attach a GFF3 file in Annotated features (Ctrl+Alt+G).`
+    : track.items.length === 0 ? (track.total === 0 ? 'This record has no features.' : `No feature of this record has a place in this revision (${track.notPlaced} cannot be placed; see Annotated features).`)
+    : '';
+  useEffect(() => {
+    if (!s.showFeatures) return undefined;
+    const t = setTimeout(() => { void loadFeatureTrack(s.caseId); }, 60);
+    return () => clearTimeout(t);
+  }, [s.caseId, s.showFeatures, s.summary.revision, annotationTick]);
   const evidence = useMemo(() => evidenceOf(s), [s.compare, s.review, s.bookmarks, s.summary.records]);
   const total = { w: Math.max(1, cols * m.cellW), h: Math.max(1, rows * m.cellH) };
   const rowOf = useMemo(() => new Map(s.summary.records.map((r, i) => [r.id, i] as const)), [s.summary.records]);
@@ -226,6 +249,12 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       srcCv.current.style.height = `${m.cellH}px`;
       drawText(ctx, { ...frame, vp: sv }, { tiles: s.sourceTiles, referenceRow: null, dim: false, diffColumns: null, activeRow: null, pad: 0 });
     }
+    if (trackCv.current && s.showFeatures) {
+      const ctx = setup(trackCv.current, size.w, trackH, dpr);
+      trackCv.current.style.width = `${size.w}px`;
+      trackCv.current.style.height = `${trackH}px`;
+      if (trackReady && !trackNote) drawFeatureTrack(ctx, frame, track, { laneH, hoverId: trackHover?.hit.item.id ?? null, activeCol: s.sel ? s.sel.col : null });
+    }
     // Pinned rows: each is drawn as its own one-row view of the same text, so what it shows is always what the grid would show
     // for that row (dimming against the reference, selection, matches, protections, review marks and bookmarks included).
     pins.forEach((p, i) => {
@@ -322,6 +351,27 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
     try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch { /* not captured */ }
   };
 
+  // The feature track: hover names a feature, a click selects the columns of the part under the pointer.
+  const trackHit = (e: { clientX: number; clientY: number }, el: HTMLElement): TrackHit | null => {
+    if (!trackReady || trackNote) return null;
+    const r = el.getBoundingClientRect();
+    const col = Math.floor((e.clientX - r.left + vpPos.left) / m.cellW);
+    const lane = Math.floor((e.clientY - r.top - 2) / laneH);
+    return col < 0 || col >= cols || lane < 0 ? null : itemAt(track, col, lane);
+  };
+  const onTrackMove = (e: React.PointerEvent) => {
+    const hit = trackHit(e, e.currentTarget as HTMLElement);
+    if (!hit) { if (trackHover) setTrackHover(null); return; }
+    setTrackHover({ x: e.clientX, y: e.clientY, hit });
+  };
+  const onTrackClick = (e: React.MouseEvent) => {
+    const hit = trackHit(e, e.currentTarget as HTMLElement);
+    if (!hit || !trackRecord) return;
+    const p = hit.item.parts[hit.part] ?? hit.item.parts[0];
+    if (p) gotoRange(s.caseId, { recordId: trackRecord, col: p.c0, colEnd: p.c1 - 1 });
+    scroller.current?.focus({ preventScroll: true });
+  };
+
   const onOverviewClick = (e: React.MouseEvent) => {
     const el = scroller.current;
     if (!el) return;
@@ -360,6 +410,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
     if (!sel || selRow < 0) return '';
     const rec = s.summary.records[selRow];
     const parts = [`Record ${selRow + 1} of ${rows}, ${describedName(rec?.header ?? '')}`, readText];
+    if (trackReady && !trackNote) for (const f of coveringAt(track, sel.col).slice(0, 4)) parts.push(`Feature: ${describeItem(f)}`);
     if (sel.colEnd > sel.col) parts.push(`Selection covers alignment columns ${sel.col + 1} to ${sel.colEnd + 1}`);
     if (s.readout?.ambiguous) parts.push('Ambiguous symbol, kept as it is');
     for (const it of s.review) {
@@ -422,6 +473,26 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
               </div>
             );
           })}
+        </div>
+      ) : null}
+      {s.showFeatures ? (
+        <div className="trackrow" role="group" aria-label={`Feature track of ${describedName(s.summary.records.find((r) => r.id === trackRecord)?.header ?? '')}${trackReady && !trackNote ? `: ${track.items.length} features${track.hidden ? `, ${track.hidden} without room` : ''}${track.notPlaced ? `, ${track.notPlaced} cannot be placed` : ''}` : ''}`} data-testid="feature-track" data-features={trackReady ? track.items.length : -1} data-hidden={track.hidden} data-not-placed={track.notPlaced}>
+          <div className="tracklabel" style={{ width: gutterWidth }} title={`Features of the selected record (read-only). "source" features are not drawn.${track.hidden ? ` ${track.hidden} more have no room here; see Annotated features.` : ''}${track.notPlaced ? ` ${track.notPlaced} cannot be placed in this revision.` : ''}`}>
+            <span className="name">Features · <Name text={s.summary.records.find((r) => r.id === trackRecord)?.header ?? ''} /></span>
+            {track.hidden > 0 ? <span className="tag" data-testid="track-hidden">+{track.hidden} hidden</span> : null}
+            {track.notPlaced > 0 ? <span className="tag" data-testid="track-not-placed">{track.notPlaced} not placed</span> : null}
+          </div>
+          <div className="trackpin" style={{ height: trackH }} onPointerMove={onTrackMove} onPointerLeave={() => setTrackHover(null)} onClick={onTrackClick}>
+            <canvas ref={trackCv} data-layer="features" aria-hidden="true" />
+            {trackNote ? <div className="trackmsg" data-testid="track-note">{trackNote}</div> : null}
+          </div>
+          {trackHover ? (
+            <div className="track-tip" role="tooltip" data-testid="track-tip" style={{ left: Math.min(trackHover.x + 12, Math.max(0, window.innerWidth - 300)), top: trackHover.y + 16 }}>
+              <strong>{trackHover.hit.item.key}{trackHover.hit.item.label ? ` ${trackHover.hit.item.label}` : ''}</strong>
+              <div className="sub">{describeItem(trackHover.hit.item).split(': ').slice(1).join(': ')}</div>
+              <div className="sub">In the file: {trackHover.hit.item.location}</div>
+            </div>
+          ) : null}
         </div>
       ) : null}
       <div className="editor-main">

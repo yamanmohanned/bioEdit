@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   activeSession, beginDraft, copySelection, isBlock, setMode, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
   protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepDifference, stepMark, stepMatch, store,
-  toggleMarks, togglePinCase, togglePinRow, openCase, useStore, loadProviders, pickAndPreview, gotoRange, stepRun,
+  toggleMarks, togglePinCase, togglePinRow, toggleFeatureTrack, openCase, useStore, loadProviders, pickAndPreview, gotoRange, stepRun,
 } from './store';
 import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
@@ -74,6 +74,7 @@ export function App() {
       case 'export-report': if (cur) void exportCopy('change-report'); break;
       case 'export-report-full': if (cur) void exportCopy('change-report', { includeSymbols: true, includeHeaders: true }); break;
       case 'goto': if (cur) setPanel('goto'); break;
+      case 'toggle-features': if (cur) toggleFeatureTrack(cur.caseId); break;
       case 'sort-rows': if (cur) setPanel('sort'); break;
       case 'pin-row': if (cur) togglePinRow(cur.caseId); break;
       case 'pin-reference': if (cur?.referenceId) togglePinRow(cur.caseId, cur.referenceId); else store.toast('info', 'No reference record is chosen.', 'Choose one in the View menu.'); break;
@@ -145,6 +146,7 @@ export function App() {
   const commands: Command[] = useMemo(() => [
     { id: 'open', label: 'Open a file', run: () => runCommand('open') },
     { id: 'goto', label: 'Go to a position', run: () => runCommand('goto'), enabled: !!s },
+    { id: 'toggle-features', label: 'Show or hide the feature track above the grid', run: () => runCommand('toggle-features'), enabled: !!s },
     { id: 'sort-rows', label: 'Sort rows…', run: () => runCommand('sort-rows'), enabled: !!s && s.summary.records.length > 1 },
     { id: 'pin-row', label: 'Pin or unpin the selected row above the grid', run: () => runCommand('pin-row'), enabled: !!s?.sel },
     { id: 'pin-reference', label: 'Pin or unpin the reference row above the grid', run: () => runCommand('pin-reference'), enabled: !!s?.referenceId },

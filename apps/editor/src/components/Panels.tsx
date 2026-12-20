@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FeatureEntry, FeatureList, FeaturePart, FeatureStatus } from '@seqstudio/contracts';
 import { api } from '../api';
 import {
-  addBookmark, commitBulkAction, gotoMark, gotoRange, loadHistory, loadProviders, makeUnalignedCopy, OVERVIEW_KEYS, previewUnalignedCopy, patchSearch, previewBulkAction, previewGapColumns,
+  addBookmark, commitBulkAction, toggleFeatureTrack, gotoMark, gotoRange, loadHistory, loadProviders, makeUnalignedCopy, OVERVIEW_KEYS, previewUnalignedCopy, patchSearch, previewBulkAction, previewGapColumns,
   protectSelection, removeProtection, restoreRevision, runFind, runReview, searchIsCurrent, setAcknowledged, setPanel, stepMatch, store, toggleExcluded,
   updateSettings, captureSelectionScope, useStore, refreshSide, setLayout, pickAnnotation, removeAnnotation,
 } from '../store';
@@ -14,6 +14,7 @@ import { EffectLine, focusGrid } from './Inspector';
 import { Name } from './Name';
 import { Icon } from './Icons';
 import { displayName } from '../alias';
+import { FEATURE_STATUS_WORDS, featureLabel } from '../feature-track';
 
 function Side({ title, onClose, children, testid }: { title: string; onClose: () => void; children: React.ReactNode; testid: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -373,9 +374,7 @@ export function BookmarksPanel({ s }: { s: Session }) {
   );
 }
 
-const FEATURE_STATUS: Record<FeatureStatus, string> = {
-  unchanged: 'in place', moved: 'moved, intact', edited: 'edited inside', unplaced: 'cannot be placed', unreadable: 'location unreadable',
-};
+const FEATURE_STATUS = FEATURE_STATUS_WORDS;
 const FEATURE_STATUS_HELP: Record<FeatureStatus, string> = {
   unchanged: 'Same place as in the original file; nothing inside it was edited.',
   moved: 'The same symbols, at a new place because of edits before it.',
@@ -390,11 +389,6 @@ function partText(p: FeaturePart): string {
   const a = `${p.startPartial ? '<' : ''}${p.start + 1}`;
   const b = `${p.endPartial ? '>' : ''}${p.end}`;
   return `${a}${p.betweenBases ? '^' : '..'}${b}${p.strand === -1 ? ' (reverse strand)' : ''}`;
-}
-
-function featureLabel(f: FeatureEntry): string {
-  const q = (n: string) => f.qualifiers.find((x) => x.name === n)?.value;
-  return q('gene') ?? q('locus_tag') ?? q('product') ?? q('label') ?? q('note') ?? '';
 }
 
 export function FeaturesPanel({ s }: { s: Session }) {
@@ -419,6 +413,7 @@ export function FeaturesPanel({ s }: { s: Session }) {
       {error && <div className="notice error" role="alert">{error}</div>}
       <div className="row" style={{ margin: '.4rem 0' }}>
         <button type="button" onClick={() => void pickAnnotation(s.caseId)} data-testid="attach-annotation">Attach a GFF3 file…</button>
+        <label className="row"><input type="checkbox" checked={s.showFeatures} onChange={() => toggleFeatureTrack(s.caseId)} data-testid="features-track-toggle" /> Show as a track above the grid</label>
       </div>
       {list && list.attachments.length > 0 && (
         <ul className="cmdlist" data-testid="attachments">

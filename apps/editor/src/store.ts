@@ -3,7 +3,7 @@ import type {
   AppError, AppInfo, BackupResult, BatchItem, BookmarkView, BulkPreviewView, CaseListItem, CaseSummary, CommitResult, ComparisonView, CopyPreview, CopyResult, ExportResult,
   HistoryEntry, ImportPreview, LaunchFiles, MarkStep, MarkWindow, MatchPage, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, ProtectionView,
   Readout, ReviewItemView, MotifResultView, ProviderInfo, RowStep, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, TraceOpenResult, ViewStateInput,
-  AnnotationPreview,
+  AnnotationPreview, FeatureList,
 } from '@seqstudio/contracts';
 import { ApiError, api, bridge } from './api';
 import { stepColumn } from './navigation';
@@ -124,6 +124,9 @@ export interface Session {
   /** Deletion marks near the viewport, and whether they are drawn. */
   marks: MarkWindow | null;
   showMarks: boolean;
+  /** The feature track above the grid, and the annotation it was drawn from (only used while it is shown). */
+  showFeatures: boolean;
+  featureList: FeatureList | null;
   markFocus: string | null;
   protections: ProtectionView[];
   /** What typing does. Every tab starts in Navigate, also after a restart. */
@@ -657,7 +660,7 @@ function makeSession(summary: CaseSummary): Session {
     tiles: new TileCache(fetchTiles(() => store.state.sessions[caseId]?.summary.revision ?? summary.revision), bump, rows, cols),
     sourceTiles: new TileCache(fetchTiles(() => store.state.sessions[caseId]?.summary.sourceRevision ?? summary.sourceRevision), bump, rows, cols),
     tick: 0, reviewSel: null, focusRevision: null, scrollReq: null,
-    generation: ++sessionCounter, search: freshSearch(), marks: null, showMarks: view.showMarks ?? true, markFocus: null, protections: [],
+    generation: ++sessionCounter, search: freshSearch(), marks: null, showMarks: view.showMarks ?? true, showFeatures: view.showFeatures ?? false, featureList: null, markFocus: null, protections: [],
     mode: 'navigation', quickBusy: 0, changed: false,
   };
 }
@@ -908,7 +911,7 @@ function viewOf(s: Session): ViewStateInput {
   return {
     recordId: s.sel?.recordId ?? null, column: s.sel?.col ?? null, columnEnd: s.sel?.colEnd ?? null,
     scrollRow: Math.round(s.scroll.top), scrollColumn: Math.round(s.scroll.left), zoom: s.zoom, pinnedRecordIds: s.pinned.slice(0, 50),
-    referenceId: s.referenceId, dimMatching: s.dim, showMarks: s.showMarks,
+    referenceId: s.referenceId, dimMatching: s.dim, showMarks: s.showMarks, showFeatures: s.showFeatures,
     draft: s.sel && isWorthKeeping(s) ? s.draft : null,
   };
 }
@@ -1812,6 +1815,38 @@ export function toggleMarks(caseId: string): void {
   if (!s) return;
   store.patchSession(caseId, { showMarks: !s.showMarks });
   schedulePersist(caseId);
+}
+
+/** Show or hide the feature track above the grid. The choice is part of the case's view. */
+export function toggleFeatureTrack(caseId: string): void {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  store.patchSession(caseId, { showFeatures: !s.showFeatures, featureList: s.showFeatures ? null : s.featureList });
+  schedulePersist(caseId);
+}
+
+/**
+ * Read the annotation for the feature track at the current revision. The answer is used only if the tab, the revision and the
+ * newest request still match, so a late answer never paints features at the place they had before an edit.
+ */
+const featureGens = new Map<string, number>();
+export async function loadFeatureTrack(caseId: string): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s || !s.showFeatures) return;
+  const revision = s.summary.revision;
+  const generation = s.generation;
+  const mine = (featureGens.get(caseId) ?? 0) + 1;
+  featureGens.set(caseId, mine);
+  try {
+    const list = await api<FeatureList>('features.list', { caseId, revision });
+    const now = store.state.sessions[caseId];
+    if (!now || now.generation !== generation || now.summary.revision !== revision || mine !== featureGens.get(caseId) || !now.showFeatures) return;
+    store.patchSession(caseId, { featureList: list });
+  } catch (e) {
+    const now = store.state.sessions[caseId];
+    if (now && now.generation === generation && mine === featureGens.get(caseId)) store.patchSession(caseId, { featureList: null });
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
 }
 
 /** Visit the next or previous deletion mark in reading order. Works even when the marks are hidden. */

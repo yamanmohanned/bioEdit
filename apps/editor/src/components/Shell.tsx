@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-  closeTab, doRedo, doUndo, togglePinRow, isBlock, moveTab, openCase, openPanel, locateOriginal, pickAndPreview, previewGrants, restoreBackup, selectionRows, setMode, setReference, setZoom, store, stepMark,
+  closeTab, doRedo, doUndo, togglePinRow, toggleFeatureTrack, isBlock, moveTab, openCase, openPanel, locateOriginal, pickAndPreview, previewGrants, restoreBackup, selectionRows, setMode, setReference, setZoom, store, stepMark,
   switchTab, toggleMarks, togglePinTab, updateSettings, useStore,
 } from '../store';
 import type { Session, Settings } from '../store';
@@ -326,6 +326,7 @@ function ViewMenuBody({ s, onCommand }: { s: Session; onCommand: (id: string) =>
       <label className="row"><input type="checkbox" checked={!!s.referenceId && s.pinned.includes(s.referenceId)} disabled={!s.referenceId} onChange={() => s.referenceId && togglePinRow(s.caseId, s.referenceId)} data-testid="pin-reference" /> Keep the reference row above the grid</label>
       <label className="row"><input type="checkbox" checked={s.dim} disabled={!s.referenceId} onChange={(e) => store.patchSession(s.caseId, { dim: e.target.checked })} data-testid="dim-matching" /> Dim symbols that match the reference</label>
       <label className="row"><input type="checkbox" checked={s.pinSource} onChange={(e) => store.patchSession(s.caseId, { pinSource: e.target.checked })} data-testid="pin-source" /> Show the original of the selected record</label>
+      <label className="row"><input type="checkbox" checked={s.showFeatures} onChange={() => toggleFeatureTrack(s.caseId)} data-testid="view-features" /> Show the feature track above the grid</label>
       <label className="row"><input type="checkbox" checked={s.showMarks} onChange={() => toggleMarks(s.caseId)} data-testid="view-marks" /> Show deletion marks</label>
       <label className="row"><input type="checkbox" checked={inspectorOpen} onChange={(e) => store.set({ inspectorOpen: e.target.checked })} data-testid="toggle-inspector" /> Show the review pane</label>
       <div className="row" style={{ marginTop: '.5rem' }}>

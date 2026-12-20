@@ -35,6 +35,7 @@ export const BINDABLE: Bindable[] = [
   { id: 'prev-diff', label: 'Previous difference from the reference row', key: 'Shift+F7' },
   { id: 'analysis', label: 'Analyse and align…', key: 'Ctrl+Alt+A' },
   { id: 'features', label: 'Annotated features and attached GFF3 files', key: 'Ctrl+Alt+G' },
+  { id: 'toggle-features', label: 'Show or hide the feature track above the grid', key: 'Ctrl+Alt+T' },
   { id: 'mode-quick', label: 'Quick edit on or off', key: 'Ctrl+Alt+E' },
   { id: 'mode-review', label: 'Review mode on or off', key: 'Ctrl+Alt+R' },
   { id: 'undo', label: 'Undo', key: 'Ctrl+Z' },

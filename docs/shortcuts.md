@@ -11,6 +11,7 @@ the table below has no duplicate binding and that the refusal rules hold. The ke
 | --- | --- |
 | Ctrl+O | Open a file |
 | Ctrl+G | Go to a position: a column, a sequence position, or a record (row number or part of its name); `100-250` selects a range, `+50` / `-50` move from the selected cell |
+| Ctrl+Alt+T | Show or hide the feature track above the grid (the features of the selected record, read-only; also in the View menu and the Annotated features panel) |
 | Ctrl+Alt+S | Sort rows: by name (s2 before s10), order in the file, length, share of gaps, ambiguity codes, or identity to a reference record; shows what it will do first and writes one revision that Undo takes back |
 | Ctrl+Alt+P | Pin or unpin the selected row above the grid (at most six); the View menu also pins the reference row |
 | Ctrl+F | Find |

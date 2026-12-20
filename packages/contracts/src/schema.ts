@@ -69,6 +69,8 @@ const viewState = z.object({
   referenceId: id.nullable().optional(),
   dimMatching: z.boolean().optional(),
   showMarks: z.boolean().optional(),
+  /** The feature track above the grid is shown. */
+  showFeatures: z.boolean().optional(),
   filters: z.array(z.string().max(40)).max(10).optional(),
   /**
    * An unfinished edit. It is never a revision: it is kept beside the view so that a restart or a crash returns the

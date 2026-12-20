@@ -1,6 +1,7 @@
 import type { Metrics, Viewport } from './geometry';
 import { visibleRange } from './geometry';
 import type { TileCache } from './tiles';
+import type { TrackLayout } from './feature-track';
 
 export interface Palette {
   paper: string; ink: string; faint: string; grid: string; teal: string; amber: string; gap: string;
@@ -482,5 +483,103 @@ export function drawProtections(ctx: CanvasRenderingContext2D, f: Frame, items: 
     if (k.level === 'caution') ctx.setLineDash([5, 3]);
     ctx.strokeRect(x0 + 0.5, y + 0.5, x1 - x0 - 1, m.cellH - 1);
     ctx.setLineDash([]);
+  }
+}
+
+export interface TrackOptions {
+  laneH: number;
+  /** The feature under the pointer. */
+  hoverId: string | null;
+  /** The alignment column of the selected cell; features over it are drawn heavier. */
+  activeCol: number | null;
+}
+
+/** Colour of a feature by what it is. Meaning is also in its label; colour only helps tell kinds apart. */
+function trackColor(key: string, pal: Palette): string {
+  const k = key.toLowerCase();
+  if (k === 'cds') return pal.teal;
+  if (k === 'gene') return pal.ink;
+  if (k === 'exon' || k === 'mrna' || k === 'trna' || k === 'rrna' || k === 'ncrna') return pal.amber;
+  return pal.faint;
+}
+
+/**
+ * The feature track. One bar per placed part, a thin line across the gap between the parts of a join, a small arrow at the end
+ * the strand points to, the name inside when it fits. A feature with symbols edited inside has a dashed outline. Only what is in
+ * the viewport is drawn.
+ */
+export function drawFeatureTrack(ctx: CanvasRenderingContext2D, f: Frame, layout: TrackLayout, o: TrackOptions): void {
+  const { m, vp, pal } = f;
+  const barH = Math.max(6, o.laneH - 4);
+  const size = Math.max(9, Math.round(barH * 0.66));
+  ctx.font = `${size}px ${MONO}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  const x = (c: number) => c * m.cellW - vp.scrollLeft;
+  for (const it of layout.items) {
+    if (it.lane < 0) continue;
+    const xs = x(it.c0), xe = x(it.c1);
+    if (xe < 0 || xs > vp.width) continue;
+    const y = 2 + it.lane * o.laneH + 1;
+    const color = trackColor(it.key, pal);
+    const active = o.activeCol !== null && it.parts.some((p) => o.activeCol! >= p.c0 && o.activeCol! < p.c1);
+    const hover = o.hoverId === it.id;
+    // the line across the gaps of a join
+    if (it.parts.length > 1) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.setLineDash(it.operator === 'order' ? [3, 3] : []);
+      ctx.beginPath();
+      for (let i = 1; i < it.parts.length; i++) {
+        const a = x((it.parts[i - 1] as { c1: number }).c1), b = x((it.parts[i] as { c0: number }).c0);
+        if (b < 0 || a > vp.width) continue;
+        ctx.moveTo(Math.max(a, -2), Math.round(y + barH / 2) + 0.5);
+        ctx.lineTo(Math.min(b, vp.width + 2), Math.round(y + barH / 2) + 0.5);
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    let labelled = false;
+    it.parts.forEach((p, i) => {
+      const x0 = x(p.c0), x1 = x(p.c1);
+      if (x1 < 0 || x0 > vp.width) return;
+      const w = Math.max(2, x1 - x0 - 1);
+      ctx.globalAlpha = hover ? 0.42 : 0.26;
+      ctx.fillStyle = color;
+      ctx.fillRect(x0, y, w, barH);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = active || hover ? 2.5 : 1.5;
+      ctx.setLineDash(it.status === 'edited' ? [3, 2] : []);
+      ctx.strokeRect(x0 + 0.5, y + 0.5, Math.max(1, w - 1), barH - 1);
+      ctx.setLineDash([]);
+      // the arrow sits at the 3' end of the last part (forward) or of the first part (reverse)
+      const arrow = it.strand === 1 && i === it.parts.length - 1 ? 1 : it.strand === -1 && i === 0 ? -1 : 0;
+      const aw = Math.min(7, Math.floor(w / 3));
+      if (arrow !== 0 && aw >= 3) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        if (arrow === 1) { ctx.moveTo(x0 + w - aw, y + 2); ctx.lineTo(x0 + w - 1, y + barH / 2); ctx.lineTo(x0 + w - aw, y + barH - 2); }
+        else { ctx.moveTo(x0 + aw, y + 2); ctx.lineTo(x0 + 1, y + barH / 2); ctx.lineTo(x0 + aw, y + barH - 2); }
+        ctx.closePath();
+        ctx.fill();
+      }
+      // the name goes in the first part that is wide enough, starting at the visible left edge of it
+      if (!labelled && w > 36) {
+        const text = `${it.key}${it.label ? ` ${it.label}` : ''}`;
+        const left = Math.max(x0, 0) + 4 + (arrow === -1 ? aw : 0);
+        const room = x0 + w - left - 4 - (arrow === 1 ? aw : 0);
+        if (room > 14) {
+          let t = text;
+          while (t.length > 1 && ctx.measureText(t).width > room) t = t.slice(0, -1);
+          if (t.length < text.length) t = `${t.slice(0, -1)}…`;
+          if (ctx.measureText(t).width <= room) {
+            ctx.fillStyle = pal.ink;
+            ctx.fillText(t, left, y + barH / 2 + 0.5);
+            labelled = true;
+          }
+        }
+      }
+    });
   }
 }

@@ -48,6 +48,10 @@ describe('Attach a GFF3 file to a case', () => {
     await expect(s.page.getByTestId('attachment')).toContainText('ok.gff3');
     await expect(s.page.getByTestId('attachment')).toContainText('2 features on 1 record');
     await expect(s.page.getByTestId('features-counts')).toContainText('2 in place');
+    // the attached features can be shown as a track above the grid, for the selected record
+    await s.page.getByTestId('features-track-toggle').check();
+    await expect(s.page.getByTestId('feature-track')).toHaveAttribute('data-features', '2');
+    await expect(s.page.getByTestId('feature-track')).toContainText('first');
     await expect(s.page.getByTestId('feature-item').nth(1)).toContainText('complement(25..40)');
     await s.page.getByTestId('features-filter').fill('rev product');
     await expect(s.page.getByTestId('feature-item')).toHaveCount(1);
@@ -69,6 +73,7 @@ describe('Attach a GFF3 file to a case', () => {
     await s.page.getByTestId('attachment-remove-confirm').click();
     await expect(s.page.getByTestId('attachment')).toHaveCount(0);
     await expect(s.page.getByTestId('features-none')).toBeVisible();
+    await expect(s.page.getByTestId('track-note')).toContainText('has no annotation of its own');
     expect(await activeRows(s)).toEqual([SEQ, 'TTTTGGGGCCCCAAAATTTT']);
   });
 
@@ -87,5 +92,7 @@ describe('Attach a GFF3 file to a case', () => {
     await expect(s.page.getByTestId('attachment')).toContainText('odd.gff3');
     await expect(s.page.getByTestId('attachment')).toContainText('contig_7 → other');
     await expect(s.page.getByTestId('feature-item')).toHaveCount(1);
+    // the track follows the selected record: the first record has no features, the second has one
+    await expect(s.page.getByTestId('track-note')).toContainText('This record has no features');
   });
 });

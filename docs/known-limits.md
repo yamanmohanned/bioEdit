@@ -30,6 +30,13 @@ Each item is a limit of this release or something that was **not tested**. Nothi
   by one key at a time with *Sort rows* (Ctrl+Alt+S: name, order in the file, length, share of gaps, ambiguity codes,
   identity to a reference). A sort is one revision that Undo takes back. Rows can not be hidden or filtered: every part of
   the editor treats the row number as the record's place in the case, and a hidden-row view is not built.
+- **The feature track** (Ctrl+Alt+T) draws the features of the selected record above the grid, aligned with the columns, from the
+  file the case was opened from and from attached GFF3 files. It is read-only: hover names a feature, a click selects the
+  columns of the part under the pointer, and the active cell's spoken text names the features over it. It never draws `source`
+  features, shows six rows at most (the rest are counted in the label, and all are in *Annotated features*), draws only
+  features that have a place in the revision (the others are counted as "not placed"), and draws nothing for a moment after an
+  edit while the new places are read, rather than showing a feature where it used to be. A join is drawn as parts with a line
+  across the gap; a feature edited inside has a dashed outline. Features of other records are not shown at the same time.
 - **Pinned rows** (Ctrl+Alt+P, the View menu, or the "×" on the row) keep up to six records above the grid while it scrolls.
   The strip is at most 30% of the window height and scrolls beyond that; on a small window a few pinned rows leave little
   room for the grid, so unpin what is not needed. Pinning is part of the view, stored with the case, never exported.
