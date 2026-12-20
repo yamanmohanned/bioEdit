@@ -99,7 +99,8 @@ Scope decisions for what the study encountered, including what this release does
 | Search | preserve | Search panel with both coordinates; W02 |
 | Batch open | new need from the plan | Batch dialog, stoppable; W07 |
 | GenBank | sequence import | Opens the sequences; annotations named as not carried; original kept byte for byte (format matrix) |
-| NBRF, MSF, GFF | defer | Named and refused; see the format matrix in the handoff (EMBL now opens as sequences, like GenBank) |
+| Annotation export (GenBank, EMBL, GFF3) | new need from the plan | *Export* menu or palette: the features of the opening file and of attached GFF3 files, carried to the revision on screen, written with the sequences (GFF3 also without); what was left out is named in the result; the file is read back and compared (EV-U39, EV-U42) |
+| NBRF, MSF | defer | Named and refused; see the format matrix in the handoff (EMBL now opens as sequences, like GenBank) |
 | FASTQ | defer (plan: after core formats) | Named and refused: quality scores cannot yet stay tied to positions |
 | ABIF, SCF traces (T-ABI, T-SCF, B-03, B-04, B-13) | read-only viewer | Opened for viewing only; SCF checked against the format description, not against real files; no trace is invented |
 | `.bio` project, XML, `.pmd` | investigate | Not analysed in the study; no sample |

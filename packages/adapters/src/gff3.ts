@@ -179,7 +179,10 @@ export function placeGff3Feature(f: Gff3Feature, length: number, topology: 'line
   if (phases.some((p) => p !== '.')) qualifiers.push({ name: 'phase', value: phases.join(',') });
   if (f.strand === '?') qualifiers.push({ name: 'strand', value: 'unknown (?)' });
   qualifiers.push(...f.attrs);
-  return { key: f.type, location, line: f.line, qualifiers, parsed: parseLocation(location, length, topology) };
+  return {
+    key: f.type, location, line: f.line, qualifiers, parsed: parseLocation(location, length, topology),
+    gff: { source: f.source, score: f.score, strand: f.strand, phases: parts.map((p) => p.phase), attrs: f.attrs.map((a) => ({ ...a })) },
+  };
 }
 
 export function parseGff3(text: string): GenbankParse {

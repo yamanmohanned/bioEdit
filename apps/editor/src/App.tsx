@@ -70,6 +70,8 @@ export function App() {
       case 'export': if (cur) void exportCopy('aligned-fasta'); break;
       case 'export-clustal': case 'export-phylip': if (cur) void exportCopy(id === 'export-clustal' ? 'clustal' : 'phylip'); break;
       case 'export-nexus': if (cur) void exportCopy('nexus'); break;
+      case 'export-gff3': if (cur) void exportCopy('gff3'); break;
+      case 'export-gff3-features': if (cur) void exportCopy('gff3', { withSequences: false }); break;
       case 'export-genbank': case 'export-embl': if (cur) void exportCopy(id === 'export-genbank' ? 'genbank' : 'embl'); break;
       case 'export-clustal-first': case 'export-phylip-first': if (cur) void exportCopy(id === 'export-clustal-first' ? 'clustal' : 'phylip', { nameMode: 'first-word' }); break;
       case 'export-original': if (cur) void exportCopy('original-copy'); break;
@@ -206,6 +208,8 @@ export function App() {
     { id: 'export-nexus', label: 'Export NEXUS matrix…', run: () => runCommand('export-nexus'), enabled: !!s?.summary.aligned },
     { id: 'export-genbank', label: 'Export GenBank flat file with features…', run: () => runCommand('export-genbank'), enabled: !!s && (s.summary.alphabet === 'dna' || s.summary.alphabet === 'protein') },
     { id: 'export-embl', label: 'Export EMBL flat file with features…', run: () => runCommand('export-embl'), enabled: !!s && s.summary.alphabet === 'dna' },
+    { id: 'export-gff3', label: 'Export GFF3 file with features and sequences…', run: () => runCommand('export-gff3'), enabled: !!s && s.summary.alphabet !== 'protein' },
+    { id: 'export-gff3-features', label: 'Export GFF3 annotation only (features, no sequences)…', run: () => runCommand('export-gff3-features'), enabled: !!s && s.summary.alphabet !== 'protein' },
     { id: 'export-phylip', label: 'Export PHYLIP alignment…', run: () => runCommand('export-phylip'), enabled: !!s?.summary.aligned },
     { id: 'export-phylip-first', label: 'Export PHYLIP alignment using the first word of each name…', run: () => runCommand('export-phylip-first'), enabled: !!s?.summary.aligned },
     { id: 'export-original', label: 'Export a copy of the original…', run: () => runCommand('export-original'), enabled: !!s },

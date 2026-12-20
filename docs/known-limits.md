@@ -67,6 +67,18 @@ Each item is a limit of this release or something that was **not tested**. Nothi
   (`u`), an unspecified alphabet and, for EMBL, protein are refused. The files are not ready to submit to a sequence database:
   no `source` feature is added and nothing checks vocabularies or taxonomy. Across formats only the organism is carried from the
   header. The modern EMBL `ID` line is written even when the opened file used the old one.
+- **GFF3 export** (*Export → GFF3 file, with features and sequences*, or *annotation only, no sequences*) writes the features of the
+  revision on screen at the places the feature view gives them, one line per part. A feature with no place, an unreadable location,
+  a part on another sequence, an uncertain position `(a.b)` or parts on both strands is left out and named. Types are the file's or
+  the GenBank key, not Sequence Ontology terms. A CDS phase is worked out from `/codon_start` and the part lengths; a GFF3 feature
+  keeps its own. GFF3 has no open ends, flags or `order()`: they are written as NCBI writes them (`partial=true` with
+  `start_range`/`end_range`, `tag=true`, a join) and counted in the result. Parts that are not ascending on `+` (or descending on
+  `-`), such as a join across the origin, are written in ascending order, so their order is lost (7 of 553 features of the real
+  test files). The topology of a circular record is carried only on a feature that spans it (`Is_circular=true`). No `Parent`
+  links are made. A position held in `Target`, `Gap`, `start_range` or `end_range` of an imported GFF3 feature is not
+  recomputed after an edit. Protein cases are refused. An attribute word with no `=` in an imported file is skipped on import
+  (named there), so it is not exported. BCBio-GFF 0.7.1 cannot read an empty attribute column or a sequence named `.`: a feature
+  with no qualifier gets an `ID`, and a record named `.` is called `record` plus its number.
 - **Export rollback** keeps the old destination as a hard link while the new file is checked, and falls back to a copy on drives
   without hard links. The fallback is tested only through a fault-injection seam, not on such a drive.
 - **End-to-end and package tests need a large virtual screen** on a headless machine:

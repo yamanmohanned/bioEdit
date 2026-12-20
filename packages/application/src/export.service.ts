@@ -9,6 +9,7 @@ import type { BackupResult, ExportCheck, ExportResult } from '@seqstudio/contrac
 import { CaseManager, contentDigest } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
 import { FlatExportService } from './flat-export.service.js';
+import { Gff3ExportService } from './gff3-export.service.js';
 import { GrantService } from './grants.service.js';
 import { CLOCK, IDS, type Clock, type IdSource } from './tokens.js';
 
@@ -25,6 +26,7 @@ export class ExportService {
     @Inject(CaseManager) private readonly cases: CaseManager,
     @Inject(GrantService) private readonly grants: GrantService,
     @Inject(FlatExportService) private readonly flat: FlatExportService,
+    @Inject(Gff3ExportService) private readonly gff3: Gff3ExportService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(IDS) private readonly ids: IdSource,
     @Inject(WRITE_OPS) private readonly ops: WriteOps | null,
@@ -32,11 +34,11 @@ export class ExportService {
 
   run(args: {
     caseId: string; requestId: string; revision?: string | undefined; grantId: string;
-    kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip' | 'nexus' | 'genbank' | 'embl'; nameMode?: 'whole' | 'first-word' | undefined; includeSymbols?: boolean | undefined;
-    includeHeaders?: boolean | undefined; overwrite?: boolean | undefined;
+    kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip' | 'nexus' | 'genbank' | 'embl' | 'gff3'; nameMode?: 'whole' | 'first-word' | undefined; includeSymbols?: boolean | undefined;
+    includeHeaders?: boolean | undefined; overwrite?: boolean | undefined; withSequences?: boolean | undefined;
   }): ExportResult {
     const oc = this.cases.load(args.caseId);
-    const hash = sha256(JSON.stringify(['export', args.caseId, args.revision ?? null, args.grantId, args.kind, args.nameMode ?? 'whole', args.includeSymbols ?? false, args.includeHeaders ?? false, args.overwrite ?? false]));
+    const hash = sha256(JSON.stringify(['export', args.caseId, args.revision ?? null, args.grantId, args.kind, args.nameMode ?? 'whole', args.includeSymbols ?? false, args.includeHeaders ?? false, args.overwrite ?? false, ...(args.kind === 'gff3' ? [args.withSequences ?? true] : [])]));
     const prior = oc.store.request(args.requestId);
     if (prior) {
       if (prior.payloadHash !== hash) throw new AppFailure('REQUEST_REUSED', 'That request ID was already used for a different export.');
@@ -53,9 +55,13 @@ export class ExportService {
     let state: CaseState | null = null;
     let names: string[] | null = null;
     let flatBuild: ReturnType<FlatExportService['build']> | null = null;
+    let gffBuild: ReturnType<Gff3ExportService['build']> | null = null;
     if (args.kind === 'genbank' || args.kind === 'embl') {
       flatBuild = this.flat.build(oc, revision, args.kind);
       data = flatBuild.data;
+    } else if (args.kind === 'gff3') {
+      gffBuild = this.gff3.build(oc, revision, args.withSequences ?? true);
+      data = gffBuild.data;
     } else if (args.kind === 'original-copy') {
       data = oc.sources.read(src.digest);
     } else if (args.kind === 'aligned-fasta') {
@@ -94,6 +100,7 @@ export class ExportService {
       // The written bytes are read back with this program's reader and compared with what was meant.
       checks.push(...this.flat.verify(written, flatBuild, args.kind));
     }
+    if (gffBuild) checks.push(...this.gff3.verify(written, gffBuild));
     if (state) {
       // A fresh reader parses what was written and compares it with the revision's content.
       const back = parseFasta(written);
@@ -126,7 +133,7 @@ export class ExportService {
     }
     const result: ExportResult = {
       fileName: basename(dest), bytes: w.bytes, digest: w.digest, revision, verified: checks.every((c) => c.passed), sourceUnchanged, checks,
-      ...(flatBuild ? { notes: flatBuild.notes } : {}),
+      ...(flatBuild ? { notes: flatBuild.notes } : gffBuild ? { notes: gffBuild.notes } : {}),
     };
     const exportId = `x-${this.ids.next()}`;
     oc.store.db.tx(() => {

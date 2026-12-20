@@ -21,6 +21,17 @@ export interface GenbankFeature {
   key: string; location: string; line: number; qualifiers: { name: string; value: string | null }[]; parsed: GenbankLocation;
   /** Names of quoted qualifiers that never reached a closing quotation mark; their value is the text as read, without the opening one. */
   unclosed?: string[];
+  /**
+   * Set on a feature read from GFF3: the columns and attributes as the file gave them, so that writing it again does not have to guess
+   * which entries of `qualifiers` came from a column (source, score, phase, strand) and which were attributes.
+   */
+  gff?: {
+    source: string; score: string; strand: '+' | '-' | '.' | '?';
+    /** One phase per part, in ascending order of position (the order of the parts in the location text read as written). */
+    phases: string[];
+    /** The attribute column, one entry per value, as decoded. */
+    attrs: { name: string; value: string | null }[];
+  };
 }
 
 export interface GenbankRecord {
