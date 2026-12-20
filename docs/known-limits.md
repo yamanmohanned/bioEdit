@@ -44,6 +44,13 @@ Each item is a limit of this release or something that was **not tested**. Nothi
   is open; collapse the pane with its toggle. At 911 × 512 (150% display scale) the grid is small when a panel is docked.
 - **Bookmark anchors** are mapped through edits when the edit is made; an anchor that became `unresolved` stays so after undo.
   It keeps its last column and never changes a sequence.
+- **GenBank and EMBL export** writes the sequence of the revision on screen with the features that still have a place there.
+  A feature that lost an end symbol, an unreadable location, a key longer than 15 characters or an uncertain position `(a.b)`
+  moved by an edit is left out and named in the result, never trimmed or guessed. A feature edited inside loses its
+  `/translation` and gets a note. ACCESSION and VERSION are written only for a record that is still the imported one. RNA
+  (`u`), an unspecified alphabet and, for EMBL, protein are refused. The files are not ready to submit to a sequence database:
+  no `source` feature is added and nothing checks vocabularies or taxonomy. Across formats only the organism is carried from the
+  header. The modern EMBL `ID` line is written even when the opened file used the old one.
 - **Export rollback** keeps the old destination as a hard link while the new file is checked, and falls back to a copy on drives
   without hard links. The fallback is tested only through a fault-injection seam, not on such a drive.
 - **End-to-end and package tests need a large virtual screen** on a headless machine:

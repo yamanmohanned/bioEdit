@@ -15,3 +15,4 @@ export * from './scf.js';
 export * from './genbank.js';
 export * from './embl.js';
 export * from './gff3.js';
+export * from './flatfile.js';

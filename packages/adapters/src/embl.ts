@@ -63,6 +63,7 @@ function readRecord(lines: Line[], terminated: boolean, issues: ImportIssue[]): 
   const acLines = join('AC');
   const acc = (acLines[0]?.split(/[;\s]+/)[0] ?? '') || null;
   const accession = acc && acc !== '.' ? acc : null;
+  const accessions = acLines.join(' ').split(/[;\s]+/).filter((a) => a !== '');
   const svLine = join('SV')[0]?.split(/\s+/)[0] ?? null;
   const version = svLine ?? (svInId ? `${accession ?? name}.${svInId}` : null);
   const description = join('DE').join(' ');
@@ -102,11 +103,21 @@ function readRecord(lines: Line[], terminated: boolean, issues: ImportIssue[]): 
   for (const f of features) if (!f.parsed.ok) warn(issues, 'EMBL_LOCATION', `The ${f.key} feature “${f.location.length > 60 ? f.location.slice(0, 57) + '…' : f.location}” cannot be used: ${f.parsed.reason}.`, f.line);
   if (issues.filter((x) => x.severity === 'error').length > startErrors) return null;
 
+  // header lines as written, grouped by line code, for writing the record back out in EMBL
+  const rebuilt = new Set(['ID', 'AC', 'SV', 'DE', 'FH', 'FT', 'SQ', 'XX', 'CO']);
+  const headerRaw: { code: string; lines: string[] }[] = [];
+  const sqIndex = sqAt >= 0 ? sqAt : lines.length;
+  for (const l of lines.slice(1, sqIndex)) {
+    if (rebuilt.has(l.code) || l.code.trim() === '') continue;
+    const last = headerRaw[headerRaw.length - 1];
+    if (last && last.code === l.code) last.lines.push(l.raw);
+    else headerRaw.push({ code: l.code, lines: [l.raw] });
+  }
   const other = [...new Set(lines.map((l) => l.code).filter((c) => !['ID', 'AC', 'SV', 'DE', 'FH', 'FT', 'SQ', 'XX', 'CO'].includes(c) && c.trim() !== ''))];
   const date = /\b(\d{1,2}-[A-Za-z]{3}-\d{4})\b/.exec(join('DT')[0] ?? '')?.[1] ?? null;
   return {
-    id: version ?? accession ?? name, locus: name, accession, version, description, moleculeType: mol, topology: topology ?? null, division, date,
-    declaredLength: declared, unit, organism, seq, features, line: idLine.no, otherSections: other,
+    id: version ?? accession ?? name, locus: name, accession, accessions, version, description, moleculeType: mol, topology: topology ?? null, division, date,
+    declaredLength: declared, unit, organism, seq, features, line: idLine.no, otherSections: other, headerRaw,
   };
 }
 

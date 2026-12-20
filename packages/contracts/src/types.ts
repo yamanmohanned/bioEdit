@@ -388,6 +388,8 @@ export interface ExportResult {
   verified: boolean;
   sourceUnchanged: boolean;
   checks: ExportCheck[];
+  /** What was written and what was left out, in plain words (flat-file exports). */
+  notes?: string[];
 }
 
 export interface BackupResult { fileName: string; bytes: number; digest: string; verified: boolean }

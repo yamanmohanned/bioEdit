@@ -187,6 +187,15 @@ export function ExportDialog() {
       {ex.result && (
         <>
           <div className="sub"><Name text={ex.result.fileName} /> · {fmtBytes(ex.result.bytes)} · revision {ex.result.revision.slice(0, 8)}</div>
+          {ex.result.notes && ex.result.notes.length > 0 && (
+            <>
+              <div className="sub" style={{ fontWeight: 600, marginTop: 8 }}>What was written</div>
+              <ul className="issues" data-testid="export-notes">
+                {ex.result.notes.map((t, i) => <li key={i}>{t}</li>)}
+              </ul>
+            </>
+          )}
+          <div className="sub" style={{ fontWeight: 600, marginTop: 8 }}>Checks</div>
           <ul className="issues" data-testid="export-checks">
             {ex.result.checks.map((c, i) => <li key={i} className={c.passed ? '' : 'error'}><span className="sev">{c.passed ? 'Passed' : 'Failed'}</span>{c.name}<div className="sub">{c.detail}</div></li>)}
           </ul>

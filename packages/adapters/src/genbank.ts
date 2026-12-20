@@ -17,13 +17,19 @@ export type GenbankLocation =
   | { ok: true; operator: 'join' | 'order' | 'bond' | null; parts: GenbankLocationPart[]; strand: 1 | -1 | 0; text: string }
   | { ok: false; reason: string; text: string };
 
-export interface GenbankFeature { key: string; location: string; line: number; qualifiers: { name: string; value: string | null }[]; parsed: GenbankLocation }
+export interface GenbankFeature {
+  key: string; location: string; line: number; qualifiers: { name: string; value: string | null }[]; parsed: GenbankLocation;
+  /** Names of quoted qualifiers that never reached a closing quotation mark; their value is the text as read, without the opening one. */
+  unclosed?: string[];
+}
 
 export interface GenbankRecord {
   /** The identifier: the VERSION value when present, else the first accession, else the LOCUS name. */
   id: string;
   locus: string;
   accession: string | null;
+  /** Every accession of the record, the first being `accession`. */
+  accessions?: string[];
   version: string | null;
   description: string;
   moleculeType: string | null;
@@ -39,6 +45,11 @@ export interface GenbankRecord {
   line: number;
   /** Header sections that are read and not carried into a case (REFERENCE, COMMENT, ...), by keyword. */
   otherSections: string[];
+  /**
+   * Those header sections exactly as written (keyword line and continuation lines), kept so a record can be written back out in the
+   * same format without losing them. Fields the writer rebuilds (LOCUS, DEFINITION, ACCESSION, VERSION, BASE COUNT) are not in it.
+   */
+  headerRaw?: { code: string; lines: string[] }[];
 }
 
 export interface GenbankParse { records: GenbankRecord[]; issues: ImportIssue[] }
@@ -163,7 +174,7 @@ export function parseLocation(text: string, length: number | null, topology: 'li
 
 // ---------------------------------------------------------------------------------------------------------------- records
 
-interface Section { keyword: string; line: number; lines: { text: string; no: number }[] }
+interface Section { keyword: string; line: number; lines: { text: string; no: number }[]; raw: string[] }
 
 export function splitFeatureTable(sec: { lines: { text: string; no: number }[] }, length: number | null, topology: 'linear' | 'circular' | null, issues: ImportIssue[]): GenbankFeature[] {
   const out: GenbankFeature[] = [];
@@ -174,7 +185,12 @@ export function splitFeatureTable(sec: { lines: { text: string; no: number }[] }
     if (!cur) return;
     const open = cur.quals.find((q) => q.open);
     if (open) warn(issues, 'GBK_QUALIFIER', `A quoted qualifier (/${open.name}) of the ${cur.key} feature that starts here has no closing quotation mark.`, cur.line);
-    out.push({ key: cur.key, location: cur.loc, line: cur.line, qualifiers: cur.quals.map((q) => ({ name: q.name, value: q.value })), parsed: parseLocation(cur.loc, length, topology) });
+    const unclosed = cur.quals.filter((q) => q.open).map((q) => q.name);
+    out.push({
+      key: cur.key, location: cur.loc, line: cur.line,
+      qualifiers: cur.quals.map((q) => ({ name: q.name, value: q.open ? unquote(q.raw) : q.value })), parsed: parseLocation(cur.loc, length, topology),
+      ...(unclosed.length > 0 ? { unclosed } : {}),
+    });
     cur = null;
   };
   for (const { text, no } of sec.lines) {
@@ -257,9 +273,9 @@ export function parseGenbank(text: string): GenbankParse {
       if (/^LOCUS\s/.test(ln) && i > start) break; // the next record starts without a terminator
       if (!/^\s/.test(ln) && ln !== '') {
         const m = /^(\S+)\s*(.*)$/.exec(ln)!;
-        cur = { keyword: m[1] as string, line: i + 1, lines: [{ text: m[2] as string, no: i + 1 }] };
+        cur = { keyword: m[1] as string, line: i + 1, lines: [{ text: m[2] as string, no: i + 1 }], raw: [ln] };
         sections.push(cur);
-      } else if (cur) cur.lines.push({ text: ln, no: i + 1 });
+      } else if (cur) { cur.lines.push({ text: ln, no: i + 1 }); cur.raw.push(ln); }
     }
     const first = sections[0] as Section;
     const rec = readRecord(sections, first.line, terminated, issues);
@@ -291,7 +307,8 @@ function readRecord(sections: Section[], lineNo: number, terminated: boolean, is
   const sec = (k: string) => sections.find((s) => s.keyword === k);
   const defn = text(sec('DEFINITION'));
   const description = (defn ?? '').replace(/\.$/, '');
-  const acc = text(sec('ACCESSION'))?.split(/\s+/)[0] || null;
+  const accs = (text(sec('ACCESSION')) ?? '').split(/\s+/).filter((a) => a !== '');
+  const acc = accs[0] || null;
   const versionLine = text(sec('VERSION'));
   const version = versionLine ? (versionLine.split(/\s+/)[0] || null) : null;
   const orgSec = sec('SOURCE');
@@ -328,8 +345,16 @@ function readRecord(sections: Section[], lineNo: number, terminated: boolean, is
 
   const other = [...new Set(sections.map((s) => s.keyword).filter((k) => !['LOCUS', 'DEFINITION', 'ACCESSION', 'VERSION', 'FEATURES', 'ORIGIN', 'CONTIG'].includes(k)))];
   const id = version ?? acc ?? locus;
-  return { id, locus, accession: acc, version, description, moleculeType: mol, topology: topology ?? null, division, date, declaredLength, unit, organism, seq, features, line: lineNo, otherSections: other };
+  const rebuilt = new Set(['LOCUS', 'DEFINITION', 'ACCESSION', 'VERSION', 'FEATURES', 'ORIGIN', 'CONTIG', 'BASE']);
+  const headerRaw = sections.filter((x) => !rebuilt.has(x.keyword)).map((x) => ({ code: x.keyword, lines: trimBlankTail(x.raw) }));
+  return { id, locus, accession: acc, accessions: accs, version, description, moleculeType: mol, topology: topology ?? null, division, date, declaredLength, unit, organism, seq, features, line: lineNo, otherSections: other, headerRaw };
 }
+
+const trimBlankTail = (lines: string[]): string[] => {
+  let n = lines.length;
+  while (n > 1 && (lines[n - 1] as string).trim() === '') n--;
+  return lines.slice(0, n);
+};
 
 /** Counts of features by key, most frequent first, for a short loss notice. */
 export function featureSummary(rec: GenbankRecord): string {
