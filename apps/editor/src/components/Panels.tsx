@@ -4,7 +4,7 @@ import { api } from '../api';
 import {
   addBookmark, commitBulkAction, toggleFeatureTrack, gotoMark, gotoRange, loadHistory, loadProviders, makeUnalignedCopy, OVERVIEW_KEYS, previewUnalignedCopy, patchSearch, previewBulkAction, previewGapColumns,
   protectSelection, removeProtection, restoreRevision, runFind, runReview, searchIsCurrent, setAcknowledged, setPanel, stepMatch, store, toggleExcluded,
-  updateSettings, captureSelectionScope, useStore, refreshSide, setLayout, pickAnnotation, removeAnnotation,
+  updateSettings, captureSelectionScope, useStore, refreshSide, setLayout, pickAnnotation, removeAnnotation, rowViewOf,
 } from '../store';
 import type { OverviewKey, SearchScopeKind, SearchState, Session } from '../store';
 import { Modal, GotoDialog } from './Dialogs';
@@ -587,7 +587,8 @@ export function TextView({ s }: { s: Session }) {
     void api<{ rows: string[] }>('case.window', { caseId: s.caseId, revision: s.summary.revision, rowStart: Math.max(0, row - 3), rowEnd: Math.min(s.summary.records.length, row + 4), colStart: c0, colEnd: c1 })
       .then((w) => {
         const base = Math.max(0, row - 3);
-        setText(w.rows.map((r, i) => `${displayName(s.summary.records[base + i]?.header ?? '').slice(0, 24).padEnd(24)} ${r}`).join('\n'));
+        const view = rowViewOf(s); // hidden records are left out of the neighbours shown here
+        setText(w.rows.flatMap((r, i) => (view.isShown(base + i) ? [`${displayName(s.summary.records[base + i]?.header ?? '').slice(0, 24).padEnd(24)} ${r}`] : [])).join('\n'));
       });
     if (sel && row >= 0) {
       void api<{ rows: string[] }>('case.window', { caseId: s.caseId, revision: s.summary.revision, rowStart: row, rowEnd: row + 1, colStart: sel.col, colEnd: Math.min(sel.colEnd + 1, sel.col + SELECTION_LIMIT, s.summary.width) })

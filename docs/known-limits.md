@@ -28,8 +28,16 @@ Each item is a limit of this release or something that was **not tested**. Nothi
   offer the button. A 48 MiB, 1,000 × 50,000 alignment takes about 4 s to preview and about 6 s to first paint here.
 - **Rows** are moved one at a time (Alt+Shift+Up/Down, the "Move row" form, or dragging a name in Quick edit) and sorted
   by one key at a time with *Sort rows* (Ctrl+Alt+S: name, order in the file, length, share of gaps, ambiguity codes,
-  identity to a reference). A sort is one revision that Undo takes back. Rows can not be hidden or filtered: every part of
-  the editor treats the row number as the record's place in the case, and a hidden-row view is not built.
+  identity to a reference). A sort is one revision that Undo takes back.
+- **Hidden rows** (*Filter rows…*, Ctrl+Alt+J; Ctrl+Alt+K hides the selected rows, Ctrl+Alt+O shows only them, Ctrl+Alt+U
+  shows all) are a view setting: no revision is written and the records stay in the case, in every export, in Find and
+  replace, in analysis and in changes that apply to all records, so hiding a row does not protect it (use *Lock the selected
+  range* for that). A filter is applied once, to the records at that moment, and is not re-evaluated after edits; a new
+  filter replaces the old one; the conditions are name, length, share of gaps, ambiguity codes and identity to a
+  reference. A multi-row paste is refused when it would also write into a hidden record; a block copies only its shown
+  rows; whatever selects a hidden record (Go to, a search match, a bookmark) shows it again. Find, the review list and the
+  overview strip still count hidden records. More than 50,000 hidden records are used until the case is closed and are not
+  stored with it.
 - **The feature track** (Ctrl+Alt+T) draws the features of the selected record above the grid, aligned with the columns, from the
   file the case was opened from and from attached GFF3 files. It is read-only: hover names a feature, a click selects the
   columns of the part under the pointer, and the active cell's spoken text names the features over it. It never draws `source`

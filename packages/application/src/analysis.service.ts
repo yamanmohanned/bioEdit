@@ -2,9 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { existsSync, rmSync } from 'node:fs';
 import { CaseStore, SourceStore, findMafft, runMafft, serializeFasta, sha256, FASTA_PARSER_VERSION } from '@seqstudio/adapters';
 import {
-  alignPair, centreStar, columnStats, composition, consensus, findOrfs, identityMatrix, makeState, translate, ungap, type CaseState, type SeqRecord,
+  alignPair, centreStar, columnStats, composition, consensus, findOrfs, identityMatrix, makeState, recordMeasures, translate, ungap, type CaseState, type SeqRecord,
 } from '@seqstudio/domain';
-import type { AlignResult, AnalysisResult, AnalysisTable, EngineInfo, Request } from '@seqstudio/contracts';
+import type { AlignResult, AnalysisResult, AnalysisTable, EngineInfo, Request, RowMeasures } from '@seqstudio/contracts';
 import { CaseManager, contentDigest } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
 import { CLOCK, type Clock } from './tokens.js';
@@ -36,6 +36,25 @@ export class AnalysisService {
 
   private digest(recs: SeqRecord[]): string {
     return sha256(recs.map((r) => `${r.header.length}:${r.header}${r.row.length}:${r.row}`).join('\n'));
+  }
+
+  /**
+   * The values a row filter compares, for one stored revision, computed by the same functions Sort uses. Nothing is written,
+   * and the answer names the revision and the records it is for so a caller can drop it when the case has moved on.
+   */
+  measures(caseId: string, revision: string, referenceId?: string): RowMeasures {
+    const oc = this.cases.load(caseId);
+    const rev = revision === 'head' ? oc.history.head : revision;
+    const state = this.cases.stateOf(oc, rev);
+    if (referenceId !== undefined) {
+      if (!state.aligned) throw new AppFailure('UNSUPPORTED', 'Identity needs an alignment. These records are not aligned.');
+      if (!state.records.some((r) => r.id === referenceId)) throw new AppFailure('UNKNOWN_RECORD', 'The reference record does not exist in this revision.');
+    }
+    const m = recordMeasures(state, referenceId);
+    return {
+      caseId, revision: rev, recordIds: state.records.map((r) => r.id), symbols: [...m.symbols],
+      gapShare: m.gapShare && [...m.gapShare], ambiguous: m.ambiguous && [...m.ambiguous], identity: m.identity && [...m.identity],
+    };
   }
 
   run(caseId: string, revision: string, req: RunReq): AnalysisResult {

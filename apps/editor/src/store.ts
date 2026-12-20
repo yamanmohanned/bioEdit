@@ -3,7 +3,7 @@ import type {
   AppError, AppInfo, BackupResult, BatchItem, BookmarkView, BulkPreviewView, CaseListItem, CaseSummary, CommitResult, ComparisonView, CopyPreview, CopyResult, ExportResult,
   HistoryEntry, ImportPreview, LaunchFiles, MarkStep, MarkWindow, MatchPage, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, ProtectionView,
   Readout, ReviewItemView, MotifResultView, ProviderInfo, RowStep, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, TraceOpenResult, ViewStateInput,
-  AnnotationPreview, FeatureList,
+  AnnotationPreview, FeatureList, RowMeasures,
 } from '@seqstudio/contracts';
 import { ApiError, api, bridge } from './api';
 import { stepColumn } from './navigation';
@@ -14,6 +14,8 @@ import { displayName } from './alias';
 import { copyText } from './clipboard';
 import { symbolFor, type EditorMode } from './quick-logic';
 import { MAX_PINNED_ROWS, livePins, togglePin, type SortOperation } from './rows-logic';
+import { MAX_STORED_HIDDEN, buildRowView, identityRowView, liveHidden, type RowView } from './row-view';
+import { applyFilter, neededMeasures, type FilterCriteria, type FilterOutcome, type FilterValues } from './row-filter';
 
 export interface Settings {
   theme: 'light' | 'dark';
@@ -95,6 +97,8 @@ export interface Session {
   scroll: { left: number; top: number };
   zoom: number;
   pinned: string[];
+  /** Records hidden from the grid. They stay in the case and in every operation on it; only the view skips them. */
+  hidden: string[];
   referenceId: string | null;
   dim: boolean;
   pinSource: boolean;
@@ -178,7 +182,7 @@ export function freshSearch(): SearchState {
   };
 }
 
-export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort';
+export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter';
 
 export type OverviewKey = 'changes' | 'pending' | 'deferred' | 'accepted' | 'modified' | 'reversed' | 'bookmarks';
 export const OVERVIEW_KEYS: { key: OverviewKey; label: string }[] = [
@@ -273,7 +277,7 @@ class Store {
   patchSession(caseId: string, patch: Partial<Session>): void {
     const s = this.state.sessions[caseId];
     if (!s) return;
-    this.state = { ...this.state, sessions: { ...this.state.sessions, [caseId]: { ...s, ...patch } } };
+    this.state = { ...this.state, sessions: { ...this.state.sessions, [caseId]: { ...s, ...revealSelected(s, patch) } } };
     this.emit();
   }
   /**
@@ -629,7 +633,7 @@ export async function openExisting(caseId: string): Promise<void> {
 
 // ---------------------------------------------------------------- sessions
 
-const DEFAULT_VIEW: ViewStateInput = { recordId: null, column: null, scrollRow: 0, scrollColumn: 0, zoom: 1, pinnedRecordIds: [] };
+const DEFAULT_VIEW: ViewStateInput = { recordId: null, column: null, scrollRow: 0, scrollColumn: 0, zoom: 1, pinnedRecordIds: [], hiddenRecordIds: [] };
 
 function makeSession(summary: CaseSummary): Session {
   const caseId = summary.caseId;
@@ -652,7 +656,10 @@ function makeSession(summary: CaseSummary): Session {
     ? { ...view.draft, target: view.draft.target && summary.records.some((r) => r.id === view.draft!.target!.recordId) ? { ...view.draft.target } : { recordId: sel.recordId, col: sel.col, colEnd: sel.colEnd } }
     : null;
   return {
-    caseId, summary, sel, scroll: { left: 0, top: 0 }, zoom: view.zoom, pinned: view.pinnedRecordIds, referenceId: view.referenceId ?? null,
+    caseId, summary, sel, scroll: { left: 0, top: 0 }, zoom: view.zoom, pinned: view.pinnedRecordIds,
+    // The selected record is never hidden, so a stored view that disagrees with itself shows the record rather than hiding it.
+    hidden: liveHidden(view.hiddenRecordIds ?? [], new Set(summary.records.map((r) => r.id))).filter((id) => id !== sel?.recordId),
+    referenceId: view.referenceId ?? null,
     dim: view.dimMatching ?? false, pinSource: false, compare: null, overview: null, bookmarks: [], review: [], history: null, readout: null,
     draft: recovered, preview: null, error: null, nav: [],
     status: recovered ? 'Unfinished edit recovered' : summary.saveStatus === 'saved-locally' ? 'Saved locally' : 'Save failed',
@@ -911,6 +918,8 @@ function viewOf(s: Session): ViewStateInput {
   return {
     recordId: s.sel?.recordId ?? null, column: s.sel?.col ?? null, columnEnd: s.sel?.colEnd ?? null,
     scrollRow: Math.round(s.scroll.top), scrollColumn: Math.round(s.scroll.left), zoom: s.zoom, pinnedRecordIds: s.pinned.slice(0, 50),
+    // A filter too large to keep is used until the case is closed and is not stored; the case then opens with every row shown.
+    hiddenRecordIds: (() => { const live = liveHidden(s.hidden, new Set(s.summary.records.map((r) => r.id))); return live.length <= MAX_STORED_HIDDEN ? live : []; })(),
     referenceId: s.referenceId, dimMatching: s.dim, showMarks: s.showMarks, showFeatures: s.showFeatures,
     draft: s.sel && isWorthKeeping(s) ? s.draft : null,
   };
@@ -938,6 +947,46 @@ export function persistView(caseId: string | null): Promise<unknown> {
 
 export function rowIndexOf(s: Session, recordId: string): number {
   return s.summary.records.findIndex((r) => r.id === recordId);
+}
+
+const viewCache = new WeakMap<object, { hidden: readonly string[]; view: RowView; set: ReadonlySet<string> }>();
+function viewEntry(s: Pick<Session, 'summary' | 'hidden'>): { view: RowView; set: ReadonlySet<string> } {
+  const key = s.summary.records;
+  const hit = viewCache.get(key);
+  if (hit && hit.hidden === s.hidden) return hit;
+  // With nothing hidden (the usual case) a commit on a large case does not pay for a list of every id.
+  const view = s.hidden.length === 0 ? identityRowView(s.summary.records.length) : buildRowView(s.summary.records.map((r) => r.id), s.hidden);
+  const made = { hidden: s.hidden, view, set: new Set(s.hidden) as ReadonlySet<string> };
+  viewCache.set(key, made);
+  return made;
+}
+
+/** Which records the grid shows, and the place of each among them. Cheap to ask for again: it is kept until the records or the hidden list change. */
+export function rowViewOf(s: Pick<Session, 'summary' | 'hidden'>): RowView {
+  return viewEntry(s).view;
+}
+
+/**
+ * A record that is selected is never hidden: whatever selects a hidden record (a search match, a bookmark, a feature, Go to, Back)
+ * shows it again and says so, so that no edit can land on a row the person cannot see. Applied to every change of selection.
+ */
+function revealSelected(s: Session, patch: Partial<Session>): Partial<Session> {
+  const sel = patch.sel;
+  const list = patch.hidden ?? s.hidden;
+  if (!sel || list.length === 0) return patch;
+  const hidden = patch.hidden ? new Set(patch.hidden) : viewEntry(s).set;
+  const records = (patch.summary ?? s.summary).records;
+  const back = new Set<string>();
+  if (hidden.has(sel.recordId)) back.add(sel.recordId);
+  const anchor = sel.rowAnchor !== undefined ? records[sel.rowAnchor]?.id : undefined;
+  if (anchor && hidden.has(anchor)) back.add(anchor);
+  if (back.size === 0) return patch;
+  const names = [...back].map((id) => displayName(records.find((r) => r.id === id)?.header ?? id));
+  queueMicrotask(() => {
+    store.toast('info', back.size === 1 ? `"${names[0]}" was hidden; it is shown again because it was selected.` : `${back.size} hidden rows are shown again because they were selected.`);
+    schedulePersist(s.caseId);
+  });
+  return { ...patch, hidden: list.filter((id) => !back.has(id)) };
 }
 
 export function select(caseId: string, recordId: string, col: number, extend = false): void {
@@ -970,10 +1019,14 @@ export function extendBlock(caseId: string, recordId: string, col: number): void
 export function moveSelection(caseId: string, dRow: number, dCol: number, extend: boolean, big = false): void {
   const s = store.state.sessions[caseId];
   if (!s || s.summary.records.length === 0) return;
-  const cur = s.sel ?? rangeSelection((s.summary.records[0] as { id: string }).id, 0, 0);
+  // Rows are counted among the shown records: with a filter on, Up and Down step over the hidden ones.
+  const view = rowViewOf(s);
+  const first = view.record(0);
+  if (first < 0) return;
+  const cur = s.sel ?? rangeSelection((s.summary.records[first] as { id: string }).id, 0, 0);
   if (extend && dRow !== 0) {
     // Shift+Up / Shift+Down grow or shrink the block by rows; the columns stay as they are.
-    const to = Math.max(0, Math.min(s.summary.records.length - 1, rowIndexOf(s, cur.recordId) + dRow));
+    const to = view.step(rowIndexOf(s, cur.recordId), dRow);
     extendBlock(caseId, (s.summary.records[to] as { id: string }).id, cur.focus);
     requestScroll(caseId, 'reveal');
     return;
@@ -984,7 +1037,7 @@ export function moveSelection(caseId: string, dRow: number, dCol: number, extend
     requestScroll(caseId, 'reveal');
     return;
   }
-  const row = Math.max(0, Math.min(s.summary.records.length - 1, rowIndexOf(s, cur.recordId) + dRow));
+  const row = view.step(rowIndexOf(s, cur.recordId), dRow);
   const rec = s.summary.records[row] as { id: string };
   if (extend && dRow === 0) {
     // The anchor stays; the focus moves. Moving back toward the anchor shrinks the range, past it flips the range.
@@ -1054,14 +1107,16 @@ export async function copySelection(caseId: string, withNames: boolean): Promise
     return;
   }
   const cols = s.sel.colEnd - s.sel.col + 1;
-  const count = rows.last - rows.first + 1;
+  // A block copies the rows that are shown: a record hidden between its first and last row is not copied.
+  const view = rowViewOf(s);
+  const count = view.between(rows.first, rows.last).length;
   if (cols * count > COPY_CELL_LIMIT) {
     store.toast('error', `That block is ${(cols * count).toLocaleString('en-US')} cells; at most ${COPY_CELL_LIMIT.toLocaleString('en-US')} can be copied at once.`, 'Select a smaller block, or export the case instead.');
     return;
   }
   try {
     const w = await api<{ rows: string[] }>('case.window', { caseId, revision: s.summary.revision, rowStart: rows.first, rowEnd: rows.last + 1, colStart: s.sel.col, colEnd: s.sel.colEnd + 1 });
-    const lines = w.rows.map((r, i) => (withNames ? `${displayName((s.summary.records[rows.first + i] as { header: string }).header)}\t${r}` : r));
+    const lines = w.rows.flatMap((r, i) => (view.isShown(rows.first + i) ? [withNames ? `${displayName((s.summary.records[rows.first + i] as { header: string }).header)}\t${r}` : r] : []));
     const ok = await copyText(lines.join('\n'));
     store.toast(ok ? 'info' : 'error', ok ? `Copied ${count} ${count === 1 ? 'row' : 'rows'} × ${cols} ${cols === 1 ? 'column' : 'columns'}${withNames ? ' with names' : ''}.` : 'The clipboard is not available.', ok ? undefined : 'Select the text in the Text view and copy it from there.');
   } catch (e) {
@@ -1903,6 +1958,99 @@ export function togglePinRow(caseId: string, recordId?: string): void {
   schedulePersist(caseId);
 }
 
+// ---------------------------------------------------------------- hiding and filtering rows
+
+/**
+ * Hide exactly these records, replacing what was hidden before. The case itself is untouched: the records stay in it, in exports
+ * and in every operation on the whole case. Refused when no record would be left. The selection, if it was on a record that is
+ * now hidden, moves to the nearest shown record in the same column.
+ */
+export function setHiddenRows(caseId: string, hiddenIds: readonly string[], message?: string): boolean {
+  const s = store.state.sessions[caseId];
+  if (!s) return false;
+  const present = new Set(s.summary.records.map((r) => r.id));
+  const next = liveHidden(hiddenIds, present);
+  if (next.length >= present.size) {
+    store.toast('info', 'At least one record has to stay shown.', 'Choose conditions that some record meets, or show all rows.');
+    return false;
+  }
+  const patch: Partial<Session> = { hidden: next };
+  const anchorId = s.sel?.rowAnchor !== undefined ? s.summary.records[s.sel.rowAnchor]?.id : undefined;
+  // A selection with an end on a hidden record is replaced by one cell on the nearest shown record.
+  if (s.sel && (next.includes(s.sel.recordId) || (anchorId !== undefined && next.includes(anchorId)))) {
+    const view = buildRowView(s.summary.records.map((r) => r.id), next);
+    const row = view.nearest(rowIndexOf(s, s.sel.recordId));
+    const rec = s.summary.records[row];
+    if (rec) patch.sel = rangeSelection(rec.id, s.sel.col, s.sel.col);
+    patch.preview = null;
+  }
+  store.patchSession(caseId, patch);
+  schedulePersist(caseId);
+  if (patch.sel) void refreshReadout(caseId);
+  const shown = present.size - next.length;
+  store.toast('info', message ?? (next.length === 0 ? `All ${present.size} rows are shown.` : `Showing ${shown} of ${present.size} records. The ${next.length} hidden ${next.length === 1 ? 'record is' : 'records are'} still in the case.`));
+  return true;
+}
+
+/** The rows of the selection that are shown: one for an ordinary selection, several for a block. */
+export function selectedRowIds(s: Session): string[] {
+  const r = selectionRows(s);
+  if (!r) return [];
+  return rowViewOf(s).between(r.first, r.last).map((row) => (s.summary.records[row] as { id: string }).id);
+}
+
+/** Hide the selected rows, keeping the ones already hidden. */
+export function hideSelectedRows(caseId: string): boolean {
+  const s = store.state.sessions[caseId];
+  if (!s) return false;
+  const ids = selectedRowIds(s);
+  if (ids.length === 0) { store.toast('info', 'Select a row first.', 'Click a cell, then hide its row.'); return false; }
+  return setHiddenRows(caseId, [...s.hidden, ...ids]);
+}
+
+/** Hide every record except the selected rows. */
+export function showOnlySelectedRows(caseId: string): boolean {
+  const s = store.state.sessions[caseId];
+  if (!s) return false;
+  const keep = new Set(selectedRowIds(s));
+  if (keep.size === 0) { store.toast('info', 'Select a row first.', 'Click a cell, then show only its row.'); return false; }
+  return setHiddenRows(caseId, s.summary.records.filter((r) => !keep.has(r.id)).map((r) => r.id));
+}
+
+export function showAllRows(caseId: string): void {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  if (s.hidden.length === 0) { store.toast('info', 'All rows are already shown.'); return; }
+  store.patchSession(caseId, { hidden: [] });
+  schedulePersist(caseId);
+  store.toast('info', `All ${s.summary.records.length} rows are shown.`);
+}
+
+/** The values a filter compares, from the application layer, tied to the revision they were computed for. */
+export interface FilterData { revision: string; values: FilterValues }
+
+export async function loadFilterData(caseId: string, referenceId: string | null): Promise<FilterData | { error: string }> {
+  const s = store.state.sessions[caseId];
+  if (!s) return { error: 'This case is not open.' };
+  try {
+    const m = await api<RowMeasures>('analysis.measures', { caseId, revision: s.summary.revision, ...(referenceId ? { referenceId } : {}) });
+    const map = <T,>(list: readonly T[] | null) => (list ? new Map(m.recordIds.map((id, i) => [id, list[i] as T] as const)) : null);
+    return { revision: m.revision, values: { gapShare: map(m.gapShare), ambiguous: map(m.ambiguous), identity: map(m.identity) } };
+  } catch (e) {
+    return { error: errorOf(e).message };
+  }
+}
+
+/** What a set of conditions would show, for the dialog. Nothing changes until `setHiddenRows` is called with its `hidden` list. */
+export function previewRowFilter(s: Session, criteria: FilterCriteria, values: FilterValues): FilterOutcome {
+  return applyFilter(s.summary.records, values, criteria);
+}
+
+export function needsMeasures(criteria: FilterCriteria): boolean {
+  const n = neededMeasures(criteria);
+  return n.gapShare || n.ambiguous || n.identity;
+}
+
 export type SortRequest = Pick<SortOperation, 'by' | 'direction'> & { referenceId?: string | undefined };
 
 export type SortPreview = { ok: true; preview: PreviewResult } | { ok: false; message: string; action?: string | undefined };
@@ -2014,8 +2162,9 @@ export function startMoveRow(caseId: string, by: -1 | 1): void {
   const s = store.state.sessions[caseId];
   if (!s?.sel) return;
   const from = s.summary.records.findIndex((r) => r.id === s.sel!.recordId);
-  const to = from + by;
-  if (from < 0 || to < 0 || to >= s.summary.records.length) {
+  // The record changes places with the next shown record, so with a filter on the move is always visible.
+  const to = from < 0 ? -1 : rowViewOf(s).step(from, by);
+  if (from < 0 || to < 0 || to === from) {
     store.toast('info', by < 0 ? 'This record is already the first row.' : 'This record is already the last row.');
     return;
   }

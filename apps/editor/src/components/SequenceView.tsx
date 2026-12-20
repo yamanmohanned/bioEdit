@@ -8,7 +8,7 @@ import { moveRowTo } from '../quick';
 import type { DeletionMarkDraw, EvidenceMark, Frame, MatchDraw, ProtectionDraw } from '../render';
 import { buildTrack, coveringAt, describeItem, itemAt } from '../feature-track';
 import type { TrackHit } from '../feature-track';
-import { extendBlock, gotoMark, gotoRange, loadFeatureTrack, loadMarks, marksOf, pinnedRows, pushNav, rowIndexOf, searchIsCurrent, select, selectionRows, setScroll, store, togglePinRow, useStore } from '../store';
+import { extendBlock, gotoMark, gotoRange, loadFeatureTrack, loadMarks, marksOf, pinnedRows, pushNav, rowIndexOf, rowViewOf, searchIsCurrent, select, selectionRows, setPanel, setScroll, showAllRows, store, togglePinRow, useStore } from '../store';
 import type { Session } from '../store';
 import type { DeletionMarkView } from '@seqstudio/contracts';
 import { Name } from './Name';
@@ -73,11 +73,18 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const RULER_H = Math.round(RULER_BASE * settings.textScale);
   const m = useMemo(() => measureCell(fontPx, settings.density), [fontPx, settings.density]);
   const pal = useMemo(() => readPalette(), [settings.theme, settings.contrast]);
-  const rows = s.summary.records.length;
+  // `rv` says which records are shown. Everything drawn in the grid is placed by `rows` (the places on screen); everything the
+  // application layer knows is placed by the record's row in the case. Pinned rows are drawn from the record's own row.
+  const rv = rowViewOf(s);
+  const records = s.summary.records.length;
+  const rows = rv.count;
   const cols = s.summary.width;
   const refRow = s.referenceId ? rowIndexOf(s, s.referenceId) : -1;
   const selRow = s.sel ? rowIndexOf(s, s.sel.recordId) : -1;
+  const selDisp = selRow >= 0 ? rv.display(selRow) : -1;
   const blockRows = selectionRows(s);
+  const blockShown = blockRows ? rv.between(blockRows.first, blockRows.last) : null;
+  const blockDisp = blockShown && blockShown.length > 0 ? { first: rv.display(blockShown[0] as number), count: blockShown.length } : null;
   const pins = useMemo(() => pinnedRows(s), [s.pinned, s.summary.records]);
   // The feature track follows the selected record. It is drawn only from an answer for this revision; while a newer one is on its
   // way nothing is drawn, so a feature is never shown at the place it had before an edit.
@@ -138,9 +145,17 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
     return out;
   }, [s.protections, rowOf]);
   const [hoverMark, setHoverMark] = useState<{ x: number; y: number; mark: DeletionMarkView } | null>(null);
+  // The layers that name a record row, moved to the place the record has on screen (hidden records draw nothing).
+  const onScreen = <T extends { row: number }>(items: readonly T[]): T[] =>
+    (rv.filtered ? items.flatMap((it) => { const d = rv.display(it.row); return d < 0 ? [] : [{ ...it, row: d }]; }) : (items as T[]));
+  const gridEvidence = useMemo(() => onScreen(evidence), [evidence, rv]);
+  const gridDeletions = useMemo(() => onScreen(deletionMarks), [deletionMarks, rv]);
+  const gridMatches = useMemo(() => onScreen(matchDraws), [matchDraws, rv]);
+  const gridProtections = useMemo(() => onScreen(protectionDraws), [protectionDraws, rv]);
 
   const vp: Viewport = { scrollLeft: vpPos.left, scrollTop: vpPos.top, width: size.w, height: size.h };
   const frame: Frame = { m, vp, rows, cols, fontPx, dpr, pal, alphabet: s.summary.alphabet };
+  const rowAt = rv.filtered ? rv.record : undefined;
 
   // size of the sequence area
   useLayoutEffect(() => {
@@ -193,16 +208,16 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
     const cur: Viewport = { scrollLeft: el.scrollLeft, scrollTop: el.scrollTop, width: el.clientWidth, height: el.clientHeight };
     let next = { scrollLeft: cur.scrollLeft, scrollTop: cur.scrollTop };
     if (req.kind === 'exact') next = clampScroll(m, { ...cur, scrollLeft: req.left ?? 0, scrollTop: req.top ?? 0 }, rows, cols);
-    else if (s.sel && selRow >= 0) {
+    else if (s.sel && selDisp >= 0) {
       next = req.kind === 'center'
-        ? scrollToCenter(m, cur, selRow, s.sel.col, rows, cols)
-        : scrollToReveal(m, cur, selRow, s.sel.col, rows, cols, 1);
+        ? scrollToCenter(m, cur, selDisp, s.sel.col, rows, cols)
+        : scrollToReveal(m, cur, selDisp, s.sel.col, rows, cols, 1);
     }
     el.scrollLeft = next.scrollLeft;
     el.scrollTop = next.scrollTop;
     setVpPos({ left: el.scrollLeft, top: el.scrollTop });
     setScroll(s.caseId, el.scrollLeft, el.scrollTop);
-  }, [s.scrollReq, m, rows, cols, s.sel, selRow, s.caseId]);
+  }, [s.scrollReq, m, rows, cols, s.sel, selDisp, s.caseId]);
 
   // ------------------------------------------------------------- drawing
   const t0 = useRef(0);
@@ -212,22 +227,22 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       const ctx = setup(textCv.current, size.w, size.h, dpr);
       textCv.current.style.width = `${size.w}px`;
       textCv.current.style.height = `${size.h}px`;
-      drawText(ctx, frame, { tiles: s.tiles, referenceRow: refRow >= 0 ? refRow : null, dim: s.dim, diffColumns: s.diffColumns, activeRow: selRow >= 0 ? selRow : null, pad: 0 });
+      drawText(ctx, frame, { tiles: s.tiles, referenceRow: refRow >= 0 ? refRow : null, dim: s.dim, diffColumns: s.diffColumns, activeRow: selDisp >= 0 ? selDisp : null, pad: 0, ...(rowAt ? { rowAt } : {}) });
     }
     if (selCv.current) {
       const ctx = setup(selCv.current, size.w, size.h, dpr);
       selCv.current.style.width = `${size.w}px`;
       selCv.current.style.height = `${size.h}px`;
-      drawSelection(ctx, frame, s.sel && selRow >= 0 ? { rowIndex: blockRows?.first ?? selRow, rowCount: blockRows ? blockRows.last - blockRows.first + 1 : 1, col: s.sel.col, colEnd: s.sel.colEnd, focusCol: s.sel.focus, focused } : null);
+      drawSelection(ctx, frame, s.sel && selDisp >= 0 ? { rowIndex: blockDisp?.first ?? selDisp, rowCount: blockDisp?.count ?? 1, col: s.sel.col, colEnd: s.sel.colEnd, focusCol: s.sel.focus, focused } : null);
     }
     if (evCv.current) {
       const ctx = setup(evCv.current, size.w, size.h, dpr);
       evCv.current.style.width = `${size.w}px`;
       evCv.current.style.height = `${size.h}px`;
-      drawProtections(ctx, frame, protectionDraws);
-      drawMatches(ctx, frame, matchDraws);
-      drawDeletionMarks(ctx, frame, deletionMarks);
-      drawEvidence(ctx, frame, evidence);
+      drawProtections(ctx, frame, gridProtections);
+      drawMatches(ctx, frame, gridMatches);
+      drawDeletionMarks(ctx, frame, gridDeletions);
+      drawEvidence(ctx, frame, gridEvidence);
     }
     if (rulerCv.current) {
       const ctx = setup(rulerCv.current, size.w, RULER_H, dpr);
@@ -261,7 +276,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       const cv = pinCvs.current[i];
       if (!cv) return;
       const pv: Viewport = { scrollLeft: vpPos.left, scrollTop: p.row * m.cellH, width: size.w, height: m.cellH };
-      const pf: Frame = { ...frame, vp: pv };
+      const pf: Frame = { ...frame, rows: records, vp: pv };
       const ctx = setup(cv, size.w, m.cellH, dpr);
       cv.style.width = `${size.w}px`;
       cv.style.height = `${m.cellH}px`;
@@ -284,7 +299,9 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
     if (!el) return null;
     const r = el.getBoundingClientRect();
     const cur: Viewport = { scrollLeft: el.scrollLeft, scrollTop: el.scrollTop, width: el.clientWidth, height: el.clientHeight };
-    return hitTest(m, cur, e.clientX - r.left - el.clientLeft, e.clientY - r.top - el.clientTop, rows, cols);
+    const hit = hitTest(m, cur, e.clientX - r.left - el.clientLeft, e.clientY - r.top - el.clientTop, rows, cols);
+    // A place on screen, turned into the record's row in the case.
+    return hit ? { row: rv.record(hit.row), col: hit.col } : null;
   };
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
@@ -397,11 +414,14 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   // tab, the revision and the newest request before it is used.
   useEffect(() => {
     const t = setTimeout(() => {
-      void loadMarks(s.caseId, { rowStart: Math.max(0, v.r0 - 4), rowEnd: v.r1 + 4, colStart: Math.max(0, v.c0 - 40), colEnd: v.c1 + 40 });
+      // The marks are asked for by the record's row in the case: the span from the first to the last record on screen.
+      const lo = rv.record(Math.max(0, v.r0 - 4));
+      const hi = rv.record(Math.min(rows - 1, v.r1 + 3));
+      void loadMarks(s.caseId, { rowStart: Math.max(0, lo), rowEnd: Math.max(0, hi) + 1, colStart: Math.max(0, v.c0 - 40), colEnd: v.c1 + 40 });
     }, 140);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.caseId, s.summary.revision, v.r0, v.r1, v.c0, v.c1]);
+  }, [s.caseId, s.summary.revision, v.r0, v.r1, v.c0, v.c1, rv]);
   const sel = s.sel;
   const marks = marksOf(s);
   const readText = s.readout?.text ?? '';
@@ -409,7 +429,8 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const activeCellText = (() => {
     if (!sel || selRow < 0) return '';
     const rec = s.summary.records[selRow];
-    const parts = [`Record ${selRow + 1} of ${rows}, ${describedName(rec?.header ?? '')}`, readText];
+    const parts = [`Record ${selRow + 1} of ${records}, ${describedName(rec?.header ?? '')}`, readText];
+    if (rv.filtered) parts.push(`Row ${selDisp + 1} of ${rows} shown; ${records - rows} hidden`);
     if (trackReady && !trackNote) for (const f of coveringAt(track, sel.col).slice(0, 4)) parts.push(`Feature: ${describeItem(f)}`);
     if (sel.colEnd > sel.col) parts.push(`Selection covers alignment columns ${sel.col + 1} to ${sel.colEnd + 1}`);
     if (s.readout?.ambiguous) parts.push('Ambiguous symbol, kept as it is');
@@ -451,6 +472,15 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
         <div className="srcrow" data-testid="source-strip">
           <div className="ov-label" style={{ width: gutterWidth }} title={displayName(s.summary.records[selRow]?.header ?? '')}>Original · <Name text={s.summary.records[selRow]?.header ?? ''} /></div>
           <div className="srcpin"><canvas ref={srcCv} /></div>
+        </div>
+      ) : null}
+      {rv.filtered ? (
+        <div className="filterbar" role="status" aria-live="polite" data-testid="row-filter-bar" data-shown={rows} data-total={records} data-hidden={records - rows}>
+          <span data-testid="row-filter-count"><strong>{rows}</strong> of {records} records shown, {records - rows} hidden</span>
+          <span className="sub">Hidden records are still in the case. Exports, Find and replace, analysis and changes to columns include them.</span>
+          <span className="grow" />
+          <button type="button" onClick={() => setPanel('filter')} data-testid="row-filter-change">Change filter…</button>
+          <button type="button" onClick={() => showAllRows(s.caseId)} data-testid="show-all-rows">Show all rows</button>
         </div>
       ) : null}
       {pins.length > 0 ? (
@@ -504,10 +534,10 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
             className="scroller"
             tabIndex={0}
             role="grid"
-            aria-label={`Sequence grid, ${rows} records, ${cols} alignment columns`}
+            aria-label={rv.filtered ? `Sequence grid, ${rows} of ${records} records shown, ${cols} alignment columns` : `Sequence grid, ${rows} records, ${cols} alignment columns`}
             aria-rowcount={rows}
             aria-colcount={cols}
-            aria-activedescendant={sel && selRow >= 0 ? 'active-cell' : undefined}
+            aria-activedescendant={sel && selDisp >= 0 ? 'active-cell' : undefined}
             data-testid="sequence-grid"
             data-cell-w={m.cellW}
             data-cell-h={m.cellH}
@@ -538,7 +568,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
             ) : null}
             {/* The focused cell, exposed to assistive technology without mirroring the whole grid. */}
             {sel && selRow >= 0 ? (
-              <div role="row" aria-rowindex={selRow + 1} className="sr">
+              <div role="row" aria-rowindex={selDisp + 1} className="sr">
                 <div role="gridcell" id="active-cell" aria-colindex={sel.col + 1} aria-selected="true" data-testid="active-cell">{activeCellText}</div>
               </div>
             ) : null}
@@ -555,10 +585,13 @@ function Gutter({ s, m, top, first, last, width }: { s: Session; m: { cellH: num
   const [drag, setDrag] = useState<{ recordId: string; from: number; over: number } | null>(null);
   const press = useRef<{ recordId: string; from: number; y: number; moved: boolean; told: boolean } | null>(null);
   const rowsEl = useRef<HTMLDivElement>(null);
+  const rv = rowViewOf(s);
+  // Where a drop lands: the record row of the shown row under the pointer, so the record takes the place of a record on screen.
   const targetRow = (clientY: number): number => {
     const r = rowsEl.current?.getBoundingClientRect();
     if (!r) return 0;
-    return Math.max(0, Math.min(s.summary.records.length - 1, Math.floor((clientY - r.top + top) / m.cellH)));
+    const display = Math.max(0, Math.min(rv.count - 1, Math.floor((clientY - r.top + top) / m.cellH)));
+    return Math.max(0, rv.record(display));
   };
   const onDown = (e: React.PointerEvent, recordId: string, from: number) => {
     if (e.button !== 0) return;
@@ -585,7 +618,8 @@ function Gutter({ s, m, top, first, last, width }: { s: Session; m: { cellH: num
   };
   const items = [];
   const pinnedIds = new Set(pinnedRows(s).map((p) => p.id));
-  for (let r = Math.max(0, first - 1); r < Math.min(s.summary.records.length, last + 1); r++) {
+  for (let d = Math.max(0, first - 1); d < Math.min(rv.count, last + 1); d++) {
+    const r = rv.record(d);
     const rec = s.summary.records[r];
     if (!rec) continue;
     const br = selectionRows(s);
@@ -598,7 +632,7 @@ function Gutter({ s, m, top, first, last, width }: { s: Session; m: { cellH: num
         type="button"
         tabIndex={-1}
         className={`glabel${active ? ' active' : ''}`}
-        style={{ top: r * m.cellH - top, height: m.cellH }}
+        style={{ top: d * m.cellH - top, height: m.cellH }}
         title={displayName(rec.header)}
         data-record={rec.id}
         onClick={() => select(s.caseId, rec.id, s.sel?.col ?? 0)}
@@ -616,10 +650,10 @@ function Gutter({ s, m, top, first, last, width }: { s: Session; m: { cellH: num
   }
   return (
     <div className="gutter" style={{ width }} data-testid="gutter">
-      <div className="gh"><span>Records · {s.summary.records.length}</span><span>length</span></div>
+      <div className="gh"><span>Records · {rv.filtered ? `${rv.count} of ${s.summary.records.length}` : s.summary.records.length}</span><span>length</span></div>
       <div className="rows" ref={rowsEl}>
         {items}
-        {drag && <div className="drop-line" data-testid="drop-line" data-over={drag.over} style={{ top: (drag.over > drag.from ? drag.over + 1 : drag.over) * m.cellH - top }} />}
+        {drag && <div className="drop-line" data-testid="drop-line" data-over={drag.over} style={{ top: (drag.over > drag.from ? rv.display(drag.over) + 1 : rv.display(drag.over)) * m.cellH - top }} />}
       </div>
       <GutterResize />
     </div>

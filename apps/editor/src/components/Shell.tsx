@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-  closeTab, doRedo, doUndo, togglePinRow, toggleFeatureTrack, isBlock, moveTab, openCase, openPanel, locateOriginal, pickAndPreview, previewGrants, restoreBackup, selectionRows, setMode, setReference, setZoom, store, stepMark,
+  closeTab, doRedo, doUndo, togglePinRow, toggleFeatureTrack, isBlock, moveTab, openCase, openPanel, locateOriginal, pickAndPreview, previewGrants, restoreBackup, rowViewOf, selectionRows, setMode, setReference, setZoom, store, stepMark,
   switchTab, toggleMarks, togglePinTab, updateSettings, useStore,
 } from '../store';
 import type { Session, Settings } from '../store';
@@ -334,6 +334,10 @@ function ViewMenuBody({ s, onCommand }: { s: Session; onCommand: (id: string) =>
       <div className="row" style={{ marginTop: '.5rem' }}>
         <button type="button" onClick={() => onCommand('sort-rows')} disabled={s.summary.records.length < 2} data-testid="open-sort">Sort rows…</button>
         <button type="button" onClick={() => onCommand('pin-row')} disabled={!s.sel} data-testid="pin-selected">Pin or unpin the selected row</button>
+        <button type="button" onClick={() => onCommand('filter-rows')} disabled={s.summary.records.length < 2} data-testid="open-filter">Filter rows…</button>
+        <button type="button" onClick={() => onCommand('hide-rows')} disabled={!s.sel || s.summary.records.length < 2} data-testid="hide-selected">Hide the selected rows</button>
+        <button type="button" onClick={() => onCommand('show-only-rows')} disabled={!s.sel || s.summary.records.length < 2} data-testid="show-only-selected">Show only the selected rows</button>
+        <button type="button" onClick={() => onCommand('show-all-rows')} disabled={s.hidden.length === 0} data-testid="show-all-menu">Show all rows</button>
         <button type="button" onClick={() => onCommand('run-checks')} data-testid="open-checks">Review places…</button>
         <button type="button" onClick={() => onCommand('bookmarks')}>Bookmarks</button>
         <button type="button" onClick={() => onCommand('changes')}>Changes</button>
@@ -405,6 +409,7 @@ export function StatusBar({ s, columns }: { s: Session | null; columns: number }
   const exportingNow = useStore((x) => !!x.exporting?.busy && !x.exporting.result && !x.exporting.error);
   const saveBad = s?.summary.saveStatus === 'save-failed' || s?.status === 'Save failed';
   const rows = s?.summary.records.length ?? 0;
+  const hiddenRows = s ? rows - rowViewOf(s).count : 0;
   const rowIndex = s?.sel ? s.summary.records.findIndex((r) => r.id === s.sel!.recordId) : -1;
   const block = s && isBlock(s) ? selectionRows(s) : null;
   const search = s?.search;
@@ -423,12 +428,12 @@ export function StatusBar({ s, columns }: { s: Session | null; columns: number }
       {s ? (
         <>
           {showCase && <span className="st-item" data-testid="st-case" title="Case"><Name text={s.summary.alias} /></span>}
-          <span className="st-item" data-testid="st-row">{rowIndex >= 0 ? `Row ${(rowIndex + 1).toLocaleString('en-US')} of ${rows.toLocaleString('en-US')}` : `${rows.toLocaleString('en-US')} rows`}</span>
+          <span className="st-item" data-testid="st-row">{(rowIndex >= 0 ? `Row ${(rowIndex + 1).toLocaleString('en-US')} of ${rows.toLocaleString('en-US')}` : `${rows.toLocaleString('en-US')} rows`) + (hiddenRows > 0 ? ` · ${hiddenRows.toLocaleString('en-US')} hidden` : '')}</span>
           <span className="st-item" data-testid="st-col">
             {s.sel
               ? (s.sel.colEnd > s.sel.col ? `Columns ${s.sel.col + 1}–${s.sel.colEnd + 1}` : `Column ${(s.sel.col + 1).toLocaleString('en-US')}`)
               : `${s.summary.width.toLocaleString('en-US')} columns`}
-            {block ? ` · ${block.last - block.first + 1} rows × ${s.sel!.colEnd - s.sel!.col + 1} columns` : ''}
+            {block ? ` · ${rowViewOf(s as Session).between(block.first, block.last).length} rows × ${s.sel!.colEnd - s.sel!.col + 1} columns` : ''}
             {s.readout && s.sel && s.sel.col === s.sel.colEnd ? (s.readout.sequence !== null ? ` · Sequence ${s.readout.sequence.toLocaleString('en-US')}` : ' · gap') : ''}
           </span>
           {matches !== null && <span className="st-item" data-testid="st-matches">{matches.toLocaleString('en-US')}{moreMatches ? '+' : ''} {matches === 1 && !moreMatches ? 'match' : 'matches'}</span>}

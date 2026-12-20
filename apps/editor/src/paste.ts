@@ -4,7 +4,7 @@
  * takes back whole. Nothing is written by the paste itself, in any mode. Ctrl+V replaces the symbols under the pasted block;
  * Ctrl+Shift+V inserts one row of symbols before the selected column.
  */
-import { requestPreview, schedulePersist, selectionRows, store } from './store';
+import { requestPreview, rowViewOf, schedulePersist, selectionRows, store } from './store';
 import { describeBlock, parsePaste } from './paste-logic';
 
 /** Stage the pasted text. Returns true when the key press was taken (even when it was refused with an explanation). */
@@ -31,6 +31,17 @@ export function pasteText(caseId: string, raw: string, insert: boolean): boolean
   }
   const top = s.summary.records[rows.first];
   if (!top) return true;
+  if (!insert && parsed.rows.length > 1) {
+    // The pasted rows go into the records that follow the first one in the case. A hidden record among them would be changed
+    // without being seen, so the paste is refused until those rows are shown.
+    const view = rowViewOf(s);
+    const last = Math.min(s.summary.records.length, rows.first + parsed.rows.length);
+    for (let r = rows.first; r < last; r++) {
+      if (view.isShown(r)) continue;
+      store.toast('info', `The ${parsed.rows.length} pasted rows would also be written into hidden records, so nothing was pasted.`, 'Show all rows (Ctrl+Alt+U), or paste one row at a time.');
+      return true;
+    }
+  }
   const col = s.sel.col;
   const width = Math.max(...parsed.rows.map((r) => r.length));
   if (insert) {

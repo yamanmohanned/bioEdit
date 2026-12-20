@@ -57,6 +57,8 @@ describe('GenBank and EMBL export', () => {
     await s.page.keyboard.press('Control+Alt+e'); // quick edit
     await clickCell(s.page, 0, 0);
     await s.page.keyboard.press('Delete');
+    // Enter applies the effect that was shown; pressed before it is shown it would be ignored.
+    await expect(s.page.getByTestId('edit-chip')).toHaveAttribute('data-state', 'confirming');
     await s.page.keyboard.press('Enter');
     await expect.poll(async () => (await activeRows(s))[0]).toBe(rowsBefore[0]?.slice(1));
     await s.page.keyboard.press('Control+Alt+e');

@@ -53,6 +53,21 @@ export function naturalCompare(a: string, b: string): number {
   return a === b ? 0 : a < b ? -1 : 1;
 }
 
+/** The share of a row's columns that are gaps (0 for an empty row). */
+export function gapShare(row: string): number {
+  if (row.length === 0) return 0;
+  let g = 0;
+  for (let i = 0; i < row.length; i++) if (row[i] === GAP) g++;
+  return g / row.length;
+}
+
+/** How many symbols of a row are ambiguity codes of the alphabet. */
+export function ambiguousCount(alphabet: CaseState['alphabet'], row: string): number {
+  let n = 0;
+  for (let i = 0; i < row.length; i++) if (isAmbiguousSymbol(alphabet, row[i] as string)) n++;
+  return n;
+}
+
 /** The identity of a row to the reference row, or null when no column has a symbol in both. */
 export function identityTo(reference: string, row: string): number | null {
   let both = 0, same = 0;
@@ -90,8 +105,8 @@ export function sortedOrder(state: CaseState, spec: SortSpec): SortResult {
       case 'name': value = r.header; break;
       case 'file': { const n = /^r(\d+)$/.exec(r.id); value = n ? Number(n[1]) : Number.MAX_SAFE_INTEGER; break; }
       case 'length': value = ungap(r.row).length; break;
-      case 'gaps': { let g = 0; for (let i = 0; i < r.row.length; i++) if (r.row[i] === GAP) g++; value = r.row.length === 0 ? 0 : g / r.row.length; break; }
-      case 'ambiguous': { let n = 0; for (let i = 0; i < r.row.length; i++) if (isAmbiguousSymbol(state.alphabet, r.row[i] as string)) n++; value = n; break; }
+      case 'gaps': value = gapShare(r.row); break;
+      case 'ambiguous': value = ambiguousCount(state.alphabet, r.row); break;
       case 'identity': value = identityTo(refRow, r.row); break;
     }
     return { id: r.id, index, value };

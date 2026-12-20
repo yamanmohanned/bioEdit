@@ -14,6 +14,10 @@ the table below has no duplicate binding and that the refusal rules hold. The ke
 | Ctrl+Alt+T | Show or hide the feature track above the grid (the features of the selected record, read-only; also in the View menu and the Annotated features panel) |
 | Ctrl+Alt+S | Sort rows: by name (s2 before s10), order in the file, length, share of gaps, ambiguity codes, or identity to a reference record; shows what it will do first and writes one revision that Undo takes back |
 | Ctrl+Alt+P | Pin or unpin the selected row above the grid (at most six); the View menu also pins the reference row |
+| Ctrl+Alt+J | Filter rows: show only the records whose name, length, share of gaps, ambiguity codes or identity to a reference meet every condition; shows how many would remain first; writes no revision |
+| Ctrl+Alt+K | Hide the selected rows (at least one record always stays shown) |
+| Ctrl+Alt+O | Show only the selected rows |
+| Ctrl+Alt+U | Show all rows |
 | Ctrl+F | Find |
 | Ctrl+Alt+H | Find and replace |
 | Ctrl+Alt+F | Find a motif with IUPAC codes (opens Find with the motif option) |

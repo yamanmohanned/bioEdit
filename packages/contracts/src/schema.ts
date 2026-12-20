@@ -66,6 +66,8 @@ const viewState = z.object({
   scrollColumn: int,
   zoom: z.number().min(0.5).max(4),
   pinnedRecordIds: z.array(id).max(50),
+  /** Records the person hid from the grid. They stay in the case, in exports and in every operation; only the view skips them. */
+  hiddenRecordIds: z.array(id).max(50_000).optional(),
   referenceId: id.nullable().optional(),
   dimMatching: z.boolean().optional(),
   showMarks: z.boolean().optional(),
@@ -211,6 +213,8 @@ export const channels = {
     ]),
   }),
   'analysis.engines': z.object({}),
+  /** Per-record values a row filter can use, for one stored revision. Read-only. */
+  'analysis.measures': z.object({ ...caseRef, revision: uuidish, referenceId: id.optional() }),
   'trace.open': z.object({ grantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional() }),
   'analysis.align': z.object({
     ...caseRef,

@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ImportPreview, PreviewResult } from '@seqstudio/contracts';
 import {
-  cancelClosing, chooseAnnotationRecord, closeTab, commitAnnotation, commitImport, commitSort, previewSort, openBatch, openExisting, renameCase, revalidateImport, setBatchAlphabet, stopBatch, store, useStore,
+  cancelClosing, chooseAnnotationRecord, closeTab, commitAnnotation, commitImport, commitSort, loadFilterData, needsMeasures, previewRowFilter, previewSort, openBatch, openExisting, renameCase, revalidateImport,
+  rowViewOf, setBatchAlphabet, setHiddenRows, showAllRows, stopBatch, store, useStore,
 } from '../store';
+import type { FilterData } from '../store';
+import { criteriaProblem, isEmpty, neededMeasures } from '../row-filter';
+import type { FilterCriteria } from '../row-filter';
 import { api } from '../api';
 import { Name } from './Name';
 import { displayName } from '../alias';
@@ -301,6 +305,124 @@ export function SortDialog({ caseId, onClose }: { caseId: string; onClose: () =>
           {check.state === 'refused' && <span data-testid="sort-refused">{check.message}{check.action ? ` ${check.action}` : ''}</span>}
         </div>
         <div className="sub">Only the order of the rows changes. Names, symbols and gaps stay as they are. Records that compare equal keep their order. Undo puts the rows back in one step.</div>
+      </div>
+    </Modal>
+  );
+}
+
+const numberOrNull = (text: string): number | null => (text.trim() === '' ? null : Number(text));
+
+/**
+ * Show only the records that meet every condition. The conditions are checked against all the records of the case; the result
+ * replaces the filter that was on. The case itself is not touched: hidden records stay in it and in every operation on it.
+ */
+export function FilterDialog({ caseId, onClose }: { caseId: string; onClose: () => void }) {
+  const s = useStore((x) => x.sessions[caseId]);
+  const [name, setName] = useState('');
+  const [mode, setMode] = useState<'contains' | 'excludes'>('contains');
+  const [text, setText] = useState({ lenMin: '', lenMax: '', gapMin: '', gapMax: '', idMin: '', idMax: '', ambMin: '', ambMax: '' });
+  const [ref, setRef] = useState(s?.referenceId ?? s?.sel?.recordId ?? s?.summary.records[0]?.id ?? '');
+  const [data, setData] = useState<{ key: string; data: FilterData | { error: string } } | null>(null);
+  const set = (k: keyof typeof text) => (e: React.ChangeEvent<HTMLInputElement>) => setText((t) => ({ ...t, [k]: e.target.value }));
+  const criteria: FilterCriteria = {
+    name: { text: name, mode },
+    length: { min: numberOrNull(text.lenMin), max: numberOrNull(text.lenMax) },
+    gapPercent: { min: numberOrNull(text.gapMin), max: numberOrNull(text.gapMax) },
+    identityPercent: { min: numberOrNull(text.idMin), max: numberOrNull(text.idMax) },
+    ambiguous: { min: numberOrNull(text.ambMin), max: numberOrNull(text.ambMax) },
+  };
+  const need = neededMeasures(criteria);
+  const revision = s?.summary.revision ?? '';
+  // The values come from the application layer, for this revision (and this reference when identity is asked for).
+  const wanted = needsMeasures(criteria) ? `${revision}|${need.identity ? ref : ''}` : null;
+  useEffect(() => {
+    if (!wanted || data?.key === wanted) return undefined;
+    let current = true;
+    void loadFilterData(caseId, need.identity ? ref : null).then((d) => { if (current) setData({ key: wanted, data: d }); });
+    return () => { current = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caseId, wanted]);
+  const problem = criteriaProblem(criteria);
+  const loaded = data && data.key === wanted ? data.data : null;
+  const outcome = useMemo(() => {
+    if (!s || problem || isEmpty(criteria)) return null;
+    if (wanted && (!loaded || 'error' in loaded)) return null;
+    const values = loaded && !('error' in loaded) ? loaded.values : { gapShare: null, ambiguous: null, identity: null };
+    return previewRowFilter(s, criteria, values);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s?.summary.records, problem, wanted, loaded, name, mode, text]);
+  if (!s) return null;
+  const aligned = s.summary.aligned;
+  const total = s.summary.records.length;
+  const ready = !!outcome && !outcome.unavailable && outcome.shown.length > 0;
+  const apply = () => {
+    if (!outcome || !ready) return;
+    if (setHiddenRows(caseId, outcome.hidden)) onClose();
+  };
+  const verdict = (() => {
+    if (problem) return <span data-testid="filter-problem">{problem}</span>;
+    if (isEmpty(criteria)) return <span className="sub">Set at least one condition to see how many records meet it.</span>;
+    if (wanted && !loaded) return <span className="sub">Reading the values…</span>;
+    if (loaded && 'error' in loaded) return <span data-testid="filter-problem">{loaded.error}</span>;
+    if (!outcome) return null;
+    if (outcome.unavailable) return <span data-testid="filter-problem">{outcome.unavailable}</span>;
+    return (
+      <>
+        <strong data-testid="filter-count">{outcome.shown.length} of {total} records meet the conditions</strong>
+        <div className="sub">{outcome.hidden.length === 0 ? 'Every record meets them, so nothing would be hidden.' : `${outcome.hidden.length} would be hidden.`}</div>
+        {outcome.noValue > 0 && <div className="sub" data-testid="filter-no-value">{outcome.noValue} {outcome.noValue === 1 ? 'record has' : 'records have'} no value to compare (no column shared with the reference) and would be hidden.</div>}
+        {outcome.shown.length === 0 && <div data-testid="filter-none">No record meets them, so there would be nothing to show. Loosen a condition.</div>}
+      </>
+    );
+  })();
+  const range = (label: string, unit: string, minKey: keyof typeof text, maxKey: keyof typeof text, id: string, disabled?: string) => (
+    <div className="field">
+      <label htmlFor={`${id}-min`}>{label}{unit ? ` (${unit})` : ''}</label>
+      <div className="row">
+        <input id={`${id}-min`} type="number" min={0} inputMode="decimal" placeholder="at least" aria-label={`${label}, at least`} value={text[minKey]} onChange={set(minKey)} disabled={!!disabled} data-testid={`${id}-min`} />
+        <input id={`${id}-max`} type="number" min={0} inputMode="decimal" placeholder="at most" aria-label={`${label}, at most`} value={text[maxKey]} onChange={set(maxKey)} disabled={!!disabled} data-testid={`${id}-max`} />
+      </div>
+      {disabled && <span className="sub">{disabled}</span>}
+    </div>
+  );
+  return (
+    <Modal
+      title="Filter rows"
+      onClose={onClose}
+      testid="filter-dialog"
+      footer={<>
+        <button type="button" onClick={onClose}>Cancel</button>
+        {rowViewOf(s).filtered && <button type="button" onClick={() => { showAllRows(caseId); onClose(); }} data-testid="filter-show-all">Show all rows</button>}
+        <button type="button" className="primary" disabled={!ready} onClick={apply} data-testid="filter-apply">Apply filter</button>
+      </>}
+    >
+      <div className="stack">
+        <div className="sub">Show only the records that meet every condition you set. Hidden records stay in the case. Applying replaces the filter that is on now.</div>
+        <div className="field">
+          <label htmlFor="filter-name">Name</label>
+          <div className="row">
+            <select aria-label="Name condition" value={mode} onChange={(e) => setMode(e.target.value as 'contains' | 'excludes')} data-testid="filter-name-mode">
+              <option value="contains">contains</option>
+              <option value="excludes">does not contain</option>
+            </select>
+            <input id="filter-name" data-autofocus type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="for example forward, reverse" data-testid="filter-name" />
+          </div>
+          <span className="sub">Any case. Separate several names with commas.</span>
+        </div>
+        {range('Length without gaps', 'symbols', 'lenMin', 'lenMax', 'filter-length')}
+        {range('Share of gaps', '%', 'gapMin', 'gapMax', 'filter-gaps', aligned ? undefined : 'Needs an alignment; these records are not aligned.')}
+        {range('Ambiguity codes', 'symbols', 'ambMin', 'ambMax', 'filter-amb', s.summary.alphabet === 'unknown' ? 'Ambiguity codes are only known for DNA, RNA and protein.' : undefined)}
+        {range('Identity to a reference record', '%', 'idMin', 'idMax', 'filter-identity', aligned ? undefined : 'Needs an alignment; these records are not aligned.')}
+        {aligned && (
+          <div className="field">
+            <label htmlFor="filter-ref">Reference record for identity</label>
+            <select id="filter-ref" value={ref} onChange={(e) => setRef(e.target.value)} data-testid="filter-ref">
+              {s.summary.records.map((r) => <option key={r.id} value={r.id}>{displayName(r.header)}</option>)}
+            </select>
+          </div>
+        )}
+        <div className="card" aria-live="polite" data-testid="filter-preview">{verdict}</div>
+        <div className="sub">Only the view changes. Hidden records are still in the case, in exports, in Find and replace, in analysis and in changes to columns. A record you select, or a search match you go to, is shown again.</div>
       </div>
     </Modal>
   );

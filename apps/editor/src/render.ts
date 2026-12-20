@@ -62,18 +62,27 @@ function isAmbiguous(alphabet: string, ch: string): boolean {
 
 export interface TextOptions {
   tiles: TileCache;
+  /** The reference record's row in the case (not its place on screen). */
   referenceRow: number | null;
   dim: boolean;
   diffColumns: Set<number> | null;
+  /** The row to band, as a place on screen. */
   activeRow: number | null;
   pad: number;
+  /**
+   * With some records hidden: the record row shown at a place on screen. The frame's rows are then places on screen, and the text
+   * of each is read from the tile of its own record. Without it a place on screen is the record row.
+   */
+  rowAt?: (display: number) => number;
 }
 
 /** Layer 1: symbols, row band, column grouping. Gaps are a bar, ambiguous symbols carry a dotted underline. */
 export function drawText(ctx: CanvasRenderingContext2D, f: Frame, o: TextOptions): void {
   const { m, vp, pal } = f;
   const v = visibleRange(m, vp, f.rows, f.cols);
-  o.tiles.ensure(v.r0, v.r1, Math.max(0, v.c0 - 16), Math.min(f.cols, v.c1 + 16));
+  const c0 = Math.max(0, v.c0 - 16), c1 = Math.min(f.cols, v.c1 + 16);
+  if (o.rowAt) for (let d = v.r0; d < v.r1; d++) { const rr = o.rowAt(d); if (rr >= 0) o.tiles.ensure(rr, rr + 1, c0, c1); }
+  else o.tiles.ensure(v.r0, v.r1, c0, c1);
   if (o.activeRow !== null && o.activeRow >= v.r0 && o.activeRow < v.r1) {
     ctx.fillStyle = pal.band;
     ctx.fillRect(0, o.activeRow * m.cellH - vp.scrollTop, vp.width, m.cellH);
@@ -96,7 +105,9 @@ export function drawText(ctx: CanvasRenderingContext2D, f: Frame, o: TextOptions
   const base = Math.round(m.cellH / 2 + f.fontPx * 0.34);
   const ref = o.referenceRow !== null ? o.tiles.slice(o.referenceRow, v.c0, v.c1) : null;
   for (let r = v.r0; r < v.r1; r++) {
-    const line = o.tiles.slice(r, v.c0, v.c1);
+    const rec = o.rowAt ? o.rowAt(r) : r;
+    if (rec < 0) continue;
+    const line = o.tiles.slice(rec, v.c0, v.c1);
     if (line === null) {
       ctx.fillStyle = pal.grid;
       ctx.fillRect(0, r * m.cellH - vp.scrollTop + m.cellH / 2 - 1, vp.width, 2);
@@ -118,7 +129,7 @@ export function drawText(ctx: CanvasRenderingContext2D, f: Frame, o: TextOptions
       color = u === 'A' ? pal.a : u === 'C' ? pal.c : u === 'G' ? pal.g : u === 'T' || u === 'U' ? pal.t : pal.ink;
       if (f.alphabet === 'protein') color = pal.ink;
       let matchesRef = false;
-      if (o.dim && ref !== null && r !== o.referenceRow && ref[i] === ch && !(o.diffColumns?.has(col))) matchesRef = true;
+      if (o.dim && ref !== null && rec !== o.referenceRow && ref[i] === ch && !(o.diffColumns?.has(col))) matchesRef = true;
       if (matchesRef) color = pal.dim;
       if (color !== last) {
         ctx.fillStyle = color;

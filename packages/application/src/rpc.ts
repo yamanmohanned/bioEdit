@@ -99,6 +99,7 @@ export class StudioFacade {
       'analysis.run': h<'analysis.run'>((r) => this.analysis.run(r.caseId, r.revision, r.request)),
       'trace.open': h<'trace.open'>((r) => this.traces.open(r.grantId, r.encoding)),
       'analysis.engines': h<'analysis.engines'>(() => this.analysis.engines()),
+      'analysis.measures': h<'analysis.measures'>((r) => this.analysis.measures(r.caseId, r.revision, r.referenceId)),
       'analysis.align': h<'analysis.align'>((r) => this.analysis.align(r)),
       'export.run': h<'export.run'>((r) => this.exports.run(r)),
       'backup.create': h<'backup.create'>((r) => this.exports.createBackup(r.caseId, r.grantId)),

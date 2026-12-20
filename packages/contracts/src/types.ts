@@ -82,6 +82,21 @@ export interface BatchItem {
   caseId?: string;
 }
 
+/**
+ * Values for filtering the rows of a case, one entry per record in the order of the revision they were computed for. A list is
+ * null when the measure does not exist for the case (gaps and identity need an alignment, ambiguity codes need a known alphabet,
+ * identity needs a reference); a record with no value for a measure (no column shared with the reference) holds null.
+ */
+export interface RowMeasures {
+  caseId: string;
+  revision: string;
+  recordIds: string[];
+  symbols: number[];
+  gapShare: number[] | null;
+  ambiguous: number[] | null;
+  identity: (number | null)[] | null;
+}
+
 export interface RecordMeta {
   id: string;
   header: string;

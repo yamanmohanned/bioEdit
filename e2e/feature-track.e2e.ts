@@ -78,6 +78,8 @@ describe('Feature track', () => {
     await s.page.keyboard.press('Control+Alt+e');
     await clickCell(s.page, 0, 0);
     await s.page.keyboard.press('Delete');
+    // Enter pressed before the preview is staged is lost, so wait for the confirming chip first
+    await expect(s.page.getByTestId('edit-chip')).toHaveAttribute('data-state', 'confirming');
     await s.page.keyboard.press('Enter');
     await expect.poll(async () => (await activeRows(s))[0]).toBe(rowsBefore[0]?.slice(1));
     // gene is now columns 3..18, so column 3 is covered and column 19 is not

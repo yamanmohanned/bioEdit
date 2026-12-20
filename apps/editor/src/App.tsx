@@ -5,11 +5,12 @@ import {
   activeSession, beginDraft, copySelection, isBlock, setMode, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
   protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepDifference, stepMark, stepMatch, store,
   toggleMarks, togglePinCase, togglePinRow, toggleFeatureTrack, openCase, useStore, loadProviders, pickAndPreview, gotoRange, stepRun,
+  hideSelectedRows, rowViewOf, showAllRows, showOnlySelectedRows,
 } from './store';
 import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
 import { Inspector, focusGrid } from './components/Inspector';
-import { AttachAnnotationDialog, BatchDialog, CloseDraftDialog, ExportDialog, GotoDialog, ImportDialog, AboutDialog, RenameCaseDialog, SortDialog } from './components/Dialogs';
+import { AttachAnnotationDialog, BatchDialog, CloseDraftDialog, ExportDialog, FilterDialog, GotoDialog, ImportDialog, AboutDialog, RenameCaseDialog, SortDialog } from './components/Dialogs';
 import { TraceDialog } from './components/TraceViewer';
 import { AnalysisDialog } from './components/AnalysisDialog';
 import { BookmarksPanel, ChecksDialog, CommandPalette, FeaturesPanel, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
@@ -78,6 +79,10 @@ export function App() {
       case 'toggle-features': if (cur) toggleFeatureTrack(cur.caseId); break;
       case 'sort-rows': if (cur) setPanel('sort'); break;
       case 'pin-row': if (cur) togglePinRow(cur.caseId); break;
+      case 'filter-rows': if (cur) setPanel('filter'); break;
+      case 'hide-rows': if (cur) hideSelectedRows(cur.caseId); break;
+      case 'show-only-rows': if (cur) showOnlySelectedRows(cur.caseId); break;
+      case 'show-all-rows': if (cur) showAllRows(cur.caseId); break;
       case 'pin-reference': if (cur?.referenceId) togglePinRow(cur.caseId, cur.referenceId); else store.toast('info', 'No reference record is chosen.', 'Choose one in the View menu.'); break;
       // Find always opens the panel and puts the cursor in the Find box; it never closes it.
       case 'search': if (cur) openPanel('search', 'find'); break;
@@ -149,6 +154,10 @@ export function App() {
     { id: 'goto', label: 'Go to a position', run: () => runCommand('goto'), enabled: !!s },
     { id: 'toggle-features', label: 'Show or hide the feature track above the grid', run: () => runCommand('toggle-features'), enabled: !!s },
     { id: 'sort-rows', label: 'Sort rows…', run: () => runCommand('sort-rows'), enabled: !!s && s.summary.records.length > 1 },
+    { id: 'filter-rows', label: 'Filter rows…', run: () => runCommand('filter-rows'), enabled: !!s && s.summary.records.length > 1 },
+    { id: 'hide-rows', label: 'Hide the selected rows', run: () => runCommand('hide-rows'), enabled: !!s?.sel && s.summary.records.length > 1 },
+    { id: 'show-only-rows', label: 'Show only the selected rows', run: () => runCommand('show-only-rows'), enabled: !!s?.sel && s.summary.records.length > 1 },
+    { id: 'show-all-rows', label: 'Show all rows', run: () => runCommand('show-all-rows'), enabled: !!s && s.hidden.length > 0 },
     { id: 'pin-row', label: 'Pin or unpin the selected row above the grid', run: () => runCommand('pin-row'), enabled: !!s?.sel },
     { id: 'pin-reference', label: 'Pin or unpin the reference row above the grid', run: () => runCommand('pin-reference'), enabled: !!s?.referenceId },
     { id: 'search', label: 'Find', run: () => runCommand('search'), enabled: !!s },
@@ -250,9 +259,11 @@ export function App() {
         cycleTab(e.shiftKey ? -1 : 1);
         return;
       }
-      if (!cur || typing || !inGrid(e.target) || store.state.panel === 'goto' || store.state.panel === 'sort') return;
+      if (!cur || typing || !inGrid(e.target) || store.state.panel === 'goto' || store.state.panel === 'sort' || store.state.panel === 'filter') return;
       const id = cur.caseId;
-      const rows = cur.summary.records.length;
+      // Ctrl+Up, Ctrl+Down, Ctrl+Home and Ctrl+End go to the first and last row that is shown.
+      const view = rowViewOf(cur);
+      const firstShown = view.record(0), lastShown = view.record(view.count - 1);
       const width = cur.summary.width;
       const sel = cur.sel;
       const rowOf = sel ? cur.summary.records.findIndex((r) => r.id === sel.recordId) : 0;
@@ -262,12 +273,12 @@ export function App() {
       switch (key) {
         case 'ArrowLeft': handled(); moveSelection(id, 0, -1, e.shiftKey, mod); break;
         case 'ArrowRight': handled(); moveSelection(id, 0, 1, e.shiftKey, mod); break;
-        case 'ArrowUp': handled(); if (mod) selectRow(cur, 0); else moveSelection(id, -1, 0, e.shiftKey); break;
-        case 'ArrowDown': handled(); if (mod) selectRow(cur, rows - 1); else moveSelection(id, 1, 0, e.shiftKey); break;
+        case 'ArrowUp': handled(); if (mod) selectRow(cur, firstShown); else moveSelection(id, -1, 0, e.shiftKey); break;
+        case 'ArrowDown': handled(); if (mod) selectRow(cur, lastShown); else moveSelection(id, 1, 0, e.shiftKey); break;
         case 'PageUp': handled(); moveSelection(id, -8, 0, false); break;
         case 'PageDown': handled(); moveSelection(id, 8, 0, false); break;
-        case 'Home': handled(); if (mod) { selectRow(cur, 0, 0); } else select(id, cur.summary.records[Math.max(0, rowOf)]?.id ?? '', 0); requestScroll(id, 'reveal'); break;
-        case 'End': handled(); if (mod) { selectRow(cur, rows - 1, width - 1); } else select(id, cur.summary.records[Math.max(0, rowOf)]?.id ?? '', width - 1); requestScroll(id, 'reveal'); break;
+        case 'Home': handled(); if (mod) { selectRow(cur, firstShown, 0); } else select(id, cur.summary.records[Math.max(0, rowOf)]?.id ?? '', 0); requestScroll(id, 'reveal'); break;
+        case 'End': handled(); if (mod) { selectRow(cur, lastShown, width - 1); } else select(id, cur.summary.records[Math.max(0, rowOf)]?.id ?? '', width - 1); requestScroll(id, 'reveal'); break;
         case 'Enter': case 'F2': handled(); if (e.repeat) break; if (!sel) select(id, cur.summary.records[0]?.id ?? '', 0); beginDraft(id, 'overwrite'); break;
         case 'Insert': handled(); if (e.repeat) break; beginDraft(id, 'insert'); break;
         // A held Delete must not open a new delete edit over and over.
@@ -303,7 +314,7 @@ export function App() {
     const onPasteKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'v' || e.key === 'V')) insertPaste = e.shiftKey; };
     const onPaste = (e: ClipboardEvent) => {
       const cur = activeSession(store.state);
-      if (!cur || isTyping(e.target) || !inGrid(e.target) || store.state.panel === 'goto' || store.state.panel === 'sort') return;
+      if (!cur || isTyping(e.target) || !inGrid(e.target) || store.state.panel === 'goto' || store.state.panel === 'sort' || store.state.panel === 'filter') return;
       e.preventDefault();
       pasteText(cur.caseId, e.clipboardData?.getData('text/plain') ?? '', insertPaste);
       insertPaste = false;
@@ -351,6 +362,7 @@ export function App() {
       {panel === 'rename-case' && s && <RenameCaseDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'goto' && s && <GotoDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} onGo={(rec, col, colEnd) => { if (colEnd !== undefined && colEnd !== col) gotoRange(s.caseId, { recordId: rec, col, colEnd }); else { pushNav(s.caseId); gotoMark(s.caseId, { recordId: rec, col }, false); } setPanel(null); setTimeout(focusGrid, 0); }} />}
       {panel === 'sort' && s && <SortDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
+      {panel === 'filter' && s && <FilterDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'checks' && s && <ChecksDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'commands' && <CommandPalette commands={commands} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'switcher' && <SwitcherHost />}
