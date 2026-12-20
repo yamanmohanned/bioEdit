@@ -18,6 +18,8 @@ the table below has no duplicate binding and that the refusal rules hold. The ke
 | Ctrl+Alt+K | Hide the selected rows (at least one record always stays shown) |
 | Ctrl+Alt+O | Show only the selected rows |
 | Ctrl+Alt+U | Show all rows |
+| Ctrl+Alt+Q | Residue groups: tint the residues by purine or pyrimidine, strong or weak pairing, amino or keto (DNA, RNA) or by side-chain chemistry, hydropathy or charge (protein); shows counts for the selected row and the whole case; a view, writes no revision |
+| Ctrl+F9 / Ctrl+Shift+F9 | Next / previous stretch of the highlighted residue groups in this row (selects it) |
 | Ctrl+F | Find |
 | Ctrl+Alt+H | Find and replace |
 | Ctrl+Alt+F | Find a motif with IUPAC codes (opens Find with the motif option) |

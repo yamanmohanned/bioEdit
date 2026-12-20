@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { existsSync, readFileSync } from 'node:fs';
 import { sha256 } from '@seqstudio/adapters';
-import { isAmbiguousSymbol, describeColumn, readoutText, findMotif, referenceDifferences, searchState, stepInRow, sequenceToColumn } from '@seqstudio/domain';
+import { isAmbiguousSymbol, describeColumn, readoutText, findMotif, referenceDifferences, searchState, stepGroupRun, stepInRow, sequenceToColumn } from '@seqstudio/domain';
 import type {
   BookmarkView, CaseListItem, CaseSummary, MotifResultView, OverviewData, Readout, RowStep, SearchResult, SourceCheck, ViewStateInput, WindowData,
 } from '@seqstudio/contracts';
@@ -146,6 +146,14 @@ export class ViewService {
     const oc = this.cases.load(caseId);
     const state = this.cases.stateOf(oc, revision === 'head' ? oc.history.head : revision);
     const stop = stepInRow(state, recordId, from, direction, kind);
+    return { stop: stop ? { start: stop.start, end: stop.end, wrapped: stop.wrapped } : null };
+  }
+
+  /** Next or previous stretch of the chosen residue groups along one row. Navigation only. */
+  stepGroups(caseId: string, revision: string, recordId: string, from: number, direction: 1 | -1, schemeId: string, groupIds: string[]): RowStep {
+    const oc = this.cases.load(caseId);
+    const state = this.cases.stateOf(oc, revision === 'head' ? oc.history.head : revision);
+    const stop = stepGroupRun(state, recordId, from, direction, schemeId, groupIds);
     return { stop: stop ? { start: stop.start, end: stop.end, wrapped: stop.wrapped } : null };
   }
 

@@ -5,7 +5,7 @@ import {
   activeSession, beginDraft, copySelection, isBlock, setMode, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
   protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepDifference, stepMark, stepMatch, store,
   toggleMarks, togglePinCase, togglePinRow, toggleFeatureTrack, openCase, useStore, loadProviders, pickAndPreview, gotoRange, stepRun,
-  hideSelectedRows, rowViewOf, showAllRows, showOnlySelectedRows,
+  hideSelectedRows, rowViewOf, showAllRows, showOnlySelectedRows, stepGroups,
 } from './store';
 import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
@@ -13,7 +13,7 @@ import { Inspector, focusGrid } from './components/Inspector';
 import { AttachAnnotationDialog, BatchDialog, CloseDraftDialog, ExportDialog, FilterDialog, GotoDialog, ImportDialog, AboutDialog, RenameCaseDialog, SortDialog } from './components/Dialogs';
 import { TraceDialog } from './components/TraceViewer';
 import { AnalysisDialog } from './components/AnalysisDialog';
-import { BookmarksPanel, ChecksDialog, CommandPalette, FeaturesPanel, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
+import { BookmarksPanel, ChecksDialog, CommandPalette, FeaturesPanel, GroupsPanel, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
 import type { Command } from './components/Panels';
 import { effectiveBindings, eventBinding, lookup } from './keymap';
 import { EditChipView, EmptyState, FatalScreen, ModeSwitch, NoticeBanner, StatusBar, TabStrip, Toolbar } from './components/Shell';
@@ -111,6 +111,8 @@ export function App() {
       case 'history': if (cur) setPanel('history'); break;
       case 'bookmarks': if (cur) setPanel('bookmarks'); break;
       case 'features': if (cur) setPanel('features'); break;
+      case 'residue-groups': if (cur) { if (store.state.panel === 'groups') { setPanel(null); focusGrid(); } else setPanel('groups'); } break;
+      case 'next-group': case 'prev-group': if (cur) void stepGroups(cur.caseId, id === 'next-group' ? 1 : -1); break;
       case 'changes': if (cur) setPanel('review'); break;
       case 'text': if (cur) setPanel('text'); break;
       case 'help': setPanel('help'); break;
@@ -188,6 +190,9 @@ export function App() {
     { id: 'prev-gap', label: 'Previous run of gaps in this row', run: () => runCommand('prev-gap'), enabled: !!s?.summary.aligned },
     { id: 'next-ambiguous', label: 'Next ambiguity code in this row', run: () => runCommand('next-ambiguous'), enabled: !!s && s.summary.alphabet !== 'unknown' },
     { id: 'prev-ambiguous', label: 'Previous ambiguity code in this row', run: () => runCommand('prev-ambiguous'), enabled: !!s && s.summary.alphabet !== 'unknown' },
+    { id: 'residue-groups', label: 'Residue groups: tint residues by what they have in common', run: () => runCommand('residue-groups'), enabled: !!s && s.summary.alphabet !== 'unknown' },
+    { id: 'next-group', label: 'Next stretch of the highlighted residue groups in this row', run: () => runCommand('next-group'), enabled: !!s && s.summary.alphabet !== 'unknown' },
+    { id: 'prev-group', label: 'Previous stretch of the highlighted residue groups in this row', run: () => runCommand('prev-group'), enabled: !!s && s.summary.alphabet !== 'unknown' },
     { id: 'next-diff', label: 'Next difference from the reference row', run: () => runCommand('next-diff'), enabled: !!s },
     { id: 'prev-diff', label: 'Previous difference from the reference row', run: () => runCommand('prev-diff'), enabled: !!s },
     { id: 'next-review', label: 'Next place to review', run: () => runCommand('next-review'), enabled: !!s },
@@ -326,7 +331,7 @@ export function App() {
   }, [runCommand]);
 
   if (fatal) return <FatalScreen />;
-  const docked = panel === 'history' || panel === 'search' || panel === 'bookmarks' || panel === 'features' || panel === 'review' || panel === 'text' || panel === 'help';
+  const docked = panel === 'history' || panel === 'search' || panel === 'bookmarks' || panel === 'features' || panel === 'groups' || panel === 'review' || panel === 'text' || panel === 'help';
   return (
     <div className="app" data-testid="app" data-build={info?.buildKind ?? ''} data-columns={columns}>
       <TabStrip />
@@ -351,6 +356,7 @@ export function App() {
               {panel === 'search' && <SearchPanel s={s} />}
               {panel === 'bookmarks' && <BookmarksPanel s={s} />}
               {panel === 'features' && <FeaturesPanel s={s} />}
+              {panel === 'groups' && <GroupsPanel s={s} />}
               {panel === 'review' && <ReviewPanel s={s} />}
               {panel === 'text' && <TextView s={s} />}
               {panel === 'help' && <HelpPanel />}

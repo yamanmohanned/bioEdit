@@ -2,10 +2,13 @@ import type { Metrics, Viewport } from './geometry';
 import { visibleRange } from './geometry';
 import type { TileCache } from './tiles';
 import type { TrackLayout } from './feature-track';
+import { GROUP_TINT_ALPHA, type GroupPaint } from './residue-groups';
 
 export interface Palette {
   paper: string; ink: string; faint: string; grid: string; teal: string; amber: string; gap: string;
   a: string; c: string; g: string; t: string; selFill: string; band: string; dim: string; bg2: string; danger: string;
+  /** The tints of residue groups, in the order of a scheme's groups. */
+  groups: string[];
 }
 
 export function readPalette(root: HTMLElement = document.documentElement): Palette {
@@ -15,6 +18,7 @@ export function readPalette(root: HTMLElement = document.documentElement): Palet
     paper: v('--paper'), ink: v('--ink'), faint: v('--faint'), grid: v('--grid'), teal: v('--teal'), amber: v('--amber'), gap: v('--gap'),
     a: v('--sym-a'), c: v('--sym-c'), g: v('--sym-g'), t: v('--sym-t'), selFill: v('--sel-fill'), band: v('--band'), dim: v('--dim'),
     bg2: v('--bg2'), danger: v('--danger'),
+    groups: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => v(`--grp-${n}`)),
   };
 }
 
@@ -74,6 +78,8 @@ export interface TextOptions {
    * of each is read from the tile of its own record. Without it a place on screen is the record row.
    */
   rowAt?: (display: number) => number;
+  /** Tints for residue groups: a symbol in a highlighted group gets its group's colour behind it and is written in the ink colour. */
+  paint?: GroupPaint | null;
 }
 
 /** Layer 1: symbols, row band, column grouping. Gaps are a bar, ambiguous symbols carry a dotted underline. */
@@ -114,6 +120,20 @@ export function drawText(ctx: CanvasRenderingContext2D, f: Frame, o: TextOptions
       continue;
     }
     const y = r * m.cellH - vp.scrollTop;
+    const paint = o.paint ?? null;
+    if (paint && showGlyph) {
+      // behind the letters, one wash per cell; a lighter wash than the letters' own colour so that the letters keep their contrast
+      ctx.globalAlpha = GROUP_TINT_ALPHA;
+      let washed = -2;
+      for (let i = 0; i < line.length; i++) {
+        const code = (line[i] as string).charCodeAt(0);
+        const gi = code < 128 ? (paint.index[code] as number) : -1;
+        if (gi < 0) continue;
+        if (gi !== washed) { ctx.fillStyle = pal.groups[gi] as string; washed = gi; }
+        ctx.fillRect(Math.floor((v.c0 + i) * m.cellW - vp.scrollLeft), y + 1, Math.ceil(m.cellW), m.cellH - 2);
+      }
+      ctx.globalAlpha = 1;
+    }
     let last = '';
     for (let i = 0; i < line.length; i++) {
       const ch = line[i] as string;
@@ -121,6 +141,7 @@ export function drawText(ctx: CanvasRenderingContext2D, f: Frame, o: TextOptions
       const x = col * m.cellW - vp.scrollLeft;
       if (ch === '-') {
         ctx.fillStyle = pal.gap;
+        last = pal.gap; // the fill colour changed, so the next letter must set its own even if it matches the one before the gap
         ctx.fillRect(Math.round(x + m.cellW * 0.28), Math.round(y + m.cellH / 2), Math.max(2, Math.round(m.cellW * 0.44)), 2);
         continue;
       }
@@ -128,6 +149,12 @@ export function drawText(ctx: CanvasRenderingContext2D, f: Frame, o: TextOptions
       const u = ch.toUpperCase();
       color = u === 'A' ? pal.a : u === 'C' ? pal.c : u === 'G' ? pal.g : u === 'T' || u === 'U' ? pal.t : pal.ink;
       if (f.alphabet === 'protein') color = pal.ink;
+      if (paint) {
+        const code = ch.charCodeAt(0);
+        const gi = code < 128 ? (paint.index[code] as number) : -1;
+        // painted: the letter is plain ink on the wash; zoomed out, where no letters are drawn, the cell takes the group's colour itself
+        if (gi >= 0) color = showGlyph ? pal.ink : (pal.groups[gi] as string);
+      }
       let matchesRef = false;
       if (o.dim && ref !== null && rec !== o.referenceRow && ref[i] === ch && !(o.diffColumns?.has(col))) matchesRef = true;
       if (matchesRef) color = pal.dim;

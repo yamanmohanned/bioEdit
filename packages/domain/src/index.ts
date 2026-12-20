@@ -21,3 +21,4 @@ export * from './analysis/seq.js';
 export * from './analysis/stats.js';
 export * from './analysis/align.js';
 export * from './analysis/msa.js';
+export * from './residue-groups.js';

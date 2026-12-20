@@ -29,6 +29,14 @@ Each item is a limit of this release or something that was **not tested**. Nothi
 - **Rows** are moved one at a time (Alt+Shift+Up/Down, the "Move row" form, or dragging a name in Quick edit) and sorted
   by one key at a time with *Sort rows* (Ctrl+Alt+S: name, order in the file, length, share of gaps, ambiguity codes,
   identity to a reference). A sort is one revision that Undo takes back.
+- **Residue groups** (*Residue groups*, Ctrl+Alt+Q; Ctrl+F9 and Ctrl+Shift+F9 walk the stretches) tint the grid by a
+  fixed list of six groupings: purine or pyrimidine, strong or weak pairing and amino or keto for DNA and RNA; side-chain
+  chemistry, hydropathy and charge near pH 7 for protein. They are a view: no revision is written and exports are
+  unchanged. The memberships are conventions, not measurements (histidine and tryptophan are the two residues that
+  published schemes place differently, and the panel states the choice); an ambiguity code counts in a group only when
+  every residue it can stand for is in it; "any letters" cases have no groups; groups cannot be defined by the user; the
+  source strip, the compare views, the text view and exports are not tinted; colour is the only visual cue between groups
+  (the panel and the announced cell text name them); the walk follows one row.
 - **Hidden rows** (*Filter rows…*, Ctrl+Alt+J; Ctrl+Alt+K hides the selected rows, Ctrl+Alt+O shows only them, Ctrl+Alt+U
   shows all) are a view setting: no revision is written and the records stay in the case, in every export, in Find and
   replace, in analysis and in changes that apply to all records, so hiding a row does not protect it (use *Lock the selected

@@ -8,9 +8,10 @@ import { moveRowTo } from '../quick';
 import type { DeletionMarkDraw, EvidenceMark, Frame, MatchDraw, ProtectionDraw } from '../render';
 import { buildTrack, coveringAt, describeItem, itemAt } from '../feature-track';
 import type { TrackHit } from '../feature-track';
-import { extendBlock, gotoMark, gotoRange, loadFeatureTrack, loadMarks, marksOf, pinnedRows, pushNav, rowIndexOf, rowViewOf, searchIsCurrent, select, selectionRows, setPanel, setScroll, showAllRows, store, togglePinRow, useStore } from '../store';
+import { extendBlock, gotoMark, gotoRange, groupPaintOf, groupSchemeOf, loadFeatureTrack, loadMarks, marksOf, pinnedRows, pushNav, rowIndexOf, rowViewOf, searchIsCurrent, select, selectionRows, setPanel, setScroll, showAllRows, store, togglePinRow, useStore } from '../store';
 import type { Session } from '../store';
 import type { DeletionMarkView } from '@seqstudio/contracts';
+import { groupOfLetter } from '../residue-groups';
 import { Name } from './Name';
 import { describedName, displayName } from '../alias';
 
@@ -76,6 +77,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   // `rv` says which records are shown. Everything drawn in the grid is placed by `rows` (the places on screen); everything the
   // application layer knows is placed by the record's row in the case. Pinned rows are drawn from the record's own row.
   const rv = rowViewOf(s);
+  const paint = groupPaintOf(s);
   const records = s.summary.records.length;
   const rows = rv.count;
   const cols = s.summary.width;
@@ -227,7 +229,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       const ctx = setup(textCv.current, size.w, size.h, dpr);
       textCv.current.style.width = `${size.w}px`;
       textCv.current.style.height = `${size.h}px`;
-      drawText(ctx, frame, { tiles: s.tiles, referenceRow: refRow >= 0 ? refRow : null, dim: s.dim, diffColumns: s.diffColumns, activeRow: selDisp >= 0 ? selDisp : null, pad: 0, ...(rowAt ? { rowAt } : {}) });
+      drawText(ctx, frame, { tiles: s.tiles, referenceRow: refRow >= 0 ? refRow : null, dim: s.dim, diffColumns: s.diffColumns, activeRow: selDisp >= 0 ? selDisp : null, pad: 0, paint, ...(rowAt ? { rowAt } : {}) });
     }
     if (selCv.current) {
       const ctx = setup(selCv.current, size.w, size.h, dpr);
@@ -280,7 +282,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       const ctx = setup(cv, size.w, m.cellH, dpr);
       cv.style.width = `${size.w}px`;
       cv.style.height = `${m.cellH}px`;
-      drawText(ctx, pf, { tiles: s.tiles, referenceRow: refRow >= 0 ? refRow : null, dim: s.dim, diffColumns: s.diffColumns, activeRow: selRow === p.row ? p.row : null, pad: 0 });
+      drawText(ctx, pf, { tiles: s.tiles, referenceRow: refRow >= 0 ? refRow : null, dim: s.dim, diffColumns: s.diffColumns, activeRow: selRow === p.row ? p.row : null, pad: 0, paint });
       drawProtections(ctx, pf, protectionDraws);
       drawMatches(ctx, pf, matchDraws);
       drawDeletionMarks(ctx, pf, deletionMarks);
@@ -434,6 +436,9 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
     if (trackReady && !trackNote) for (const f of coveringAt(track, sel.col).slice(0, 4)) parts.push(`Feature: ${describeItem(f)}`);
     if (sel.colEnd > sel.col) parts.push(`Selection covers alignment columns ${sel.col + 1} to ${sel.colEnd + 1}`);
     if (s.readout?.ambiguous) parts.push('Ambiguous symbol, kept as it is');
+    const scheme = groupSchemeOf(s);
+    const grp = scheme ? groupOfLetter(scheme, s.readout?.symbol ?? null) : null;
+    if (scheme && grp) parts.push(`${scheme.label}: ${grp.label}`);
     for (const it of s.review) {
       if (it.recordId !== sel.recordId || !it.alignment) continue;
       if (sel.col >= it.alignment.start && sel.col < Math.max(it.alignment.end, it.alignment.start + 1)) parts.push(`Review: ${it.title}, ${it.status}`);

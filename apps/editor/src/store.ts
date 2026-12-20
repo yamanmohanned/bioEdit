@@ -3,7 +3,7 @@ import type {
   AppError, AppInfo, BackupResult, BatchItem, BookmarkView, BulkPreviewView, CaseListItem, CaseSummary, CommitResult, ComparisonView, CopyPreview, CopyResult, ExportResult,
   HistoryEntry, ImportPreview, LaunchFiles, MarkStep, MarkWindow, MatchPage, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, ProtectionView,
   Readout, ReviewItemView, MotifResultView, ProviderInfo, RowStep, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, TraceOpenResult, ViewStateInput,
-  AnnotationPreview, FeatureList, RowMeasures,
+  AnnotationPreview, FeatureList, GroupComposition, GroupSchemeView, RowMeasures,
 } from '@seqstudio/contracts';
 import { ApiError, api, bridge } from './api';
 import { stepColumn } from './navigation';
@@ -16,6 +16,7 @@ import { symbolFor, type EditorMode } from './quick-logic';
 import { MAX_PINNED_ROWS, livePins, togglePin, type SortOperation } from './rows-logic';
 import { MAX_STORED_HIDDEN, buildRowView, identityRowView, liveHidden, type RowView } from './row-view';
 import { applyFilter, neededMeasures, type FilterCriteria, type FilterOutcome, type FilterValues } from './row-filter';
+import { buildGroupPaint, resolveGroups, toggledGroups, type GroupPaint } from './residue-groups';
 
 export interface Settings {
   theme: 'light' | 'dark';
@@ -101,6 +102,13 @@ export interface Session {
   hidden: string[];
   referenceId: string | null;
   dim: boolean;
+  /**
+   * Residue groups. The scheme the grid is tinted by (null for none) and the groups of it that are highlighted (null until the
+   * scheme is known: every group). The schemes of the case's alphabet arrive once; an unknown name is dropped when they do.
+   */
+  groupScheme: string | null;
+  groupsOn: string[] | null;
+  groupDefs: GroupSchemeView[] | null;
   pinSource: boolean;
   compare: ComparisonView | null;
   overview: OverviewData | null;
@@ -182,7 +190,7 @@ export function freshSearch(): SearchState {
   };
 }
 
-export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter';
+export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter' | 'groups';
 
 export type OverviewKey = 'changes' | 'pending' | 'deferred' | 'accepted' | 'modified' | 'reversed' | 'bookmarks';
 export const OVERVIEW_KEYS: { key: OverviewKey; label: string }[] = [
@@ -660,7 +668,7 @@ function makeSession(summary: CaseSummary): Session {
     // The selected record is never hidden, so a stored view that disagrees with itself shows the record rather than hiding it.
     hidden: liveHidden(view.hiddenRecordIds ?? [], new Set(summary.records.map((r) => r.id))).filter((id) => id !== sel?.recordId),
     referenceId: view.referenceId ?? null,
-    dim: view.dimMatching ?? false, pinSource: false, compare: null, overview: null, bookmarks: [], review: [], history: null, readout: null,
+    dim: view.dimMatching ?? false, groupScheme: view.residueScheme ?? null, groupsOn: view.residueGroups ?? null, groupDefs: null, pinSource: false, compare: null, overview: null, bookmarks: [], review: [], history: null, readout: null,
     draft: recovered, preview: null, error: null, nav: [],
     status: recovered ? 'Unfinished edit recovered' : summary.saveStatus === 'saved-locally' ? 'Saved locally' : 'Save failed',
     diffColumns: null,
@@ -709,6 +717,7 @@ async function loadCase(caseId: string, activate: boolean): Promise<void> {
       tabs: store.state.tabs.includes(caseId) ? store.state.tabs : [...store.state.tabs, caseId],
       ...(activate || !store.state.active ? { active: caseId, panel: null } : {}),
     });
+    if (session.groupScheme) void loadGroupSchemes(caseId);
     await refreshSide(caseId);
     if (session.sel) await refreshReadout(caseId);
   } catch (e) {
@@ -921,6 +930,7 @@ function viewOf(s: Session): ViewStateInput {
     // A filter too large to keep is used until the case is closed and is not stored; the case then opens with every row shown.
     hiddenRecordIds: (() => { const live = liveHidden(s.hidden, new Set(s.summary.records.map((r) => r.id))); return live.length <= MAX_STORED_HIDDEN ? live : []; })(),
     referenceId: s.referenceId, dimMatching: s.dim, showMarks: s.showMarks, showFeatures: s.showFeatures,
+    residueScheme: s.groupScheme, ...(s.groupsOn ? { residueGroups: s.groupsOn.slice(0, 40) } : {}),
     draft: s.sel && isWorthKeeping(s) ? s.draft : null,
   };
 }
@@ -2024,6 +2034,107 @@ export function showAllRows(caseId: string): void {
   store.patchSession(caseId, { hidden: [] });
   schedulePersist(caseId);
   store.toast('info', `All ${s.summary.records.length} rows are shown.`);
+}
+
+// ---------------------------------------------------------------- residue groups (a view of the sequence, never an edit)
+
+const schemeCache = new Map<string, Promise<GroupSchemeView[]>>();
+
+/** The schemes for the case's alphabet. They are constants of the program, so one answer per alphabet is kept. */
+export function loadGroupSchemes(caseId: string): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return Promise.resolve();
+  const generation = s.generation;
+  const alphabet = s.summary.alphabet;
+  let job = schemeCache.get(alphabet);
+  if (!job) {
+    job = api<GroupSchemeView[]>('groups.schemes', { alphabet });
+    schemeCache.set(alphabet, job);
+    job.catch(() => schemeCache.delete(alphabet));
+  }
+  return job.then((defs) => {
+    const now = store.state.sessions[caseId];
+    if (!now || now.generation !== generation) return;
+    const known = now.groupScheme ? defs.find((d) => d.id === now.groupScheme) : undefined;
+    // A saved scheme that this alphabet does not have is dropped; a saved choice of groups is cut down to the ones that exist.
+    store.patchSession(caseId, known
+      ? { groupDefs: defs, groupsOn: resolveGroups(known, now.groupsOn) }
+      : { groupDefs: defs, groupScheme: null, groupsOn: null });
+  }).catch(() => { /* the panel says so when it is opened */ });
+}
+
+export function groupSchemeOf(s: Session): GroupSchemeView | null {
+  return s.groupScheme && s.groupDefs ? s.groupDefs.find((d) => d.id === s.groupScheme) ?? null : null;
+}
+
+const paintMemo = new Map<string, { scheme: GroupSchemeView; on: string[]; paint: GroupPaint }>();
+/** The tint table for what is highlighted, or null when nothing is. Rebuilt only when the scheme or the choice changes. */
+export function groupPaintOf(s: Session): GroupPaint | null {
+  const scheme = groupSchemeOf(s);
+  if (!scheme || !s.groupsOn || s.groupsOn.length === 0) return null;
+  const hit = paintMemo.get(s.caseId);
+  if (hit && hit.scheme === scheme && hit.on === s.groupsOn) return hit.paint;
+  const paint = buildGroupPaint(scheme, s.groupsOn);
+  paintMemo.set(s.caseId, { scheme, on: s.groupsOn, paint });
+  return paint;
+}
+
+/** Choose the scheme the grid is tinted by (null for none). Every group of it starts highlighted. Only the view changes. */
+export async function chooseGroupScheme(caseId: string, schemeId: string | null): Promise<void> {
+  let s = store.state.sessions[caseId];
+  if (!s) return;
+  if (schemeId !== null && !s.groupDefs) { await loadGroupSchemes(caseId); s = store.state.sessions[caseId]; if (!s) return; }
+  const scheme = schemeId === null ? null : s.groupDefs?.find((d) => d.id === schemeId) ?? null;
+  if (schemeId !== null && !scheme) { store.toast('error', 'That grouping does not exist for this kind of sequence.', 'Choose one from the list.'); return; }
+  store.patchSession(caseId, { groupScheme: scheme ? scheme.id : null, groupsOn: scheme ? scheme.groups.map((g) => g.id) : null });
+  schedulePersist(caseId);
+}
+
+/** Highlight or stop highlighting one group of the scheme. */
+export function toggleGroup(caseId: string, groupId: string): void {
+  const s = store.state.sessions[caseId];
+  const scheme = s && groupSchemeOf(s);
+  if (!s || !scheme) return;
+  store.patchSession(caseId, { groupsOn: toggledGroups(scheme, s.groupsOn ?? [], groupId) });
+  schedulePersist(caseId);
+}
+
+/** Highlight every group of the scheme, or none. */
+export function setAllGroups(caseId: string, on: boolean): void {
+  const s = store.state.sessions[caseId];
+  const scheme = s && groupSchemeOf(s);
+  if (!s || !scheme) return;
+  store.patchSession(caseId, { groupsOn: on ? scheme.groups.map((g) => g.id) : [] });
+  schedulePersist(caseId);
+}
+
+/** How many symbols of each group the case holds, and the selected record holds, for the scheme in use. Read-only. */
+export function groupComposition(caseId: string): Promise<GroupComposition | null> {
+  const s = store.state.sessions[caseId];
+  if (!s || !s.groupScheme) return Promise.resolve(null);
+  return api<GroupComposition>('groups.composition', { caseId, revision: s.summary.revision, schemeId: s.groupScheme, ...(s.sel ? { recordId: s.sel.recordId } : {}) });
+}
+
+/** Go to the next or previous stretch of the highlighted groups along the row of the selected cell. Navigation only. */
+export async function stepGroups(caseId: string, dir: 1 | -1): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  const scheme = groupSchemeOf(s);
+  if (!scheme || !s.groupsOn || s.groupsOn.length === 0) { store.toast('info', 'Choose a grouping and at least one group first.', 'Open Residue groups from the View menu.'); return; }
+  if (!s.sel) { store.toast('info', 'Select a cell first.', 'The walk runs along the row of the selected cell.'); return; }
+  try {
+    const r = await api<RowStep>('groups.step', { caseId, revision: s.summary.revision, recordId: s.sel.recordId, from: dir === 1 ? s.sel.colEnd : s.sel.col, direction: dir === 1 ? 'next' : 'previous', schemeId: scheme.id, groupIds: s.groupsOn });
+    const now = store.state.sessions[caseId];
+    if (!now || now.summary.revision !== s.summary.revision) return;
+    const names = scheme.groups.filter((g) => s.groupsOn?.includes(g.id)).map((g) => g.label).join(', ');
+    if (!r.stop) { store.toast('info', `This row has no ${names}.`); return; }
+    gotoRange(caseId, { recordId: s.sel.recordId, col: r.stop.start, colEnd: r.stop.end - 1 });
+    const len = r.stop.end - r.stop.start;
+    store.toast('info', `${names}: ${len === 1 ? 'column' : 'columns'} ${r.stop.start + 1}${len === 1 ? '' : `–${r.stop.end}`}${r.stop.wrapped ? ` (came round to the ${dir === 1 ? 'first' : 'last'} one in this row)` : ''}.`);
+  } catch (e) {
+    const err = errorOf(e);
+    store.toast('error', err.message, err.action);
+  }
 }
 
 /** The values a filter compares, from the application layer, tied to the revision they were computed for. */

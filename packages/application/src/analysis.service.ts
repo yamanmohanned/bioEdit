@@ -2,9 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { existsSync, rmSync } from 'node:fs';
 import { CaseStore, SourceStore, findMafft, runMafft, serializeFasta, sha256, FASTA_PARSER_VERSION } from '@seqstudio/adapters';
 import {
-  alignPair, centreStar, columnStats, composition, consensus, findOrfs, identityMatrix, makeState, recordMeasures, translate, ungap, type CaseState, type SeqRecord,
+  alignPair, centreStar, columnStats, composition, consensus, countGroups, findOrfs, findScheme, identityMatrix, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
+  type AlphabetKind, type CaseState, type SeqRecord,
 } from '@seqstudio/domain';
-import type { AlignResult, AnalysisResult, AnalysisTable, EngineInfo, Request, RowMeasures } from '@seqstudio/contracts';
+import type { AlignResult, AnalysisResult, AnalysisTable, EngineInfo, GroupComposition, GroupSchemeView, Request, RowMeasures } from '@seqstudio/contracts';
 import { CaseManager, contentDigest } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
 import { CLOCK, type Clock } from './tokens.js';
@@ -54,6 +55,37 @@ export class AnalysisService {
     return {
       caseId, revision: rev, recordIds: state.records.map((r) => r.id), symbols: [...m.symbols],
       gapShare: m.gapShare && [...m.gapShare], ambiguous: m.ambiguous && [...m.ambiguous], identity: m.identity && [...m.identity],
+    };
+  }
+
+  /** The residue-group schemes for an alphabet, each with the symbols of every group. Constants of the program: no case is read. */
+  groupSchemes(alphabet: AlphabetKind): GroupSchemeView[] {
+    return schemesFor(alphabet).map((s) => {
+      const symbols = symbolsByGroup(alphabet, s);
+      return { id: s.id, label: s.label, note: s.note, groups: s.groups.map((g) => ({ id: g.id, label: g.label, members: g.members, symbols: symbols[g.id] ?? '' })) };
+    });
+  }
+
+  /** Counts of each group over a stored revision, for the whole case and for one record. Read-only. */
+  groupComposition(caseId: string, revision: string, schemeId: string, recordId?: string): GroupComposition {
+    const oc = this.cases.load(caseId);
+    const rev = revision === 'head' ? oc.history.head : revision;
+    const state = this.cases.stateOf(oc, rev);
+    const scheme = findScheme(state.alphabet, schemeId);
+    if (!scheme) throw new AppFailure('UNSUPPORTED', state.alphabet === 'unknown' ? 'Groups are only known for DNA, RNA and protein. This case uses "any letters".' : 'That group scheme does not exist for this kind of sequence.');
+    let record: SeqRecord | null = null;
+    if (recordId !== undefined) {
+      record = state.records.find((r) => r.id === recordId) ?? null;
+      if (!record) throw new AppFailure('UNKNOWN_RECORD', 'That record does not exist in this revision.');
+    }
+    const all = countGroups(state.alphabet, scheme, state.records.map((r) => r.row));
+    const one = record ? countGroups(state.alphabet, scheme, [record.row]) : null;
+    return {
+      caseId, revision: rev, schemeId, recordId: record?.id ?? null,
+      groups: scheme.groups.map((g, i) => ({ id: g.id, label: g.label, case: (all.groups[i] as { count: number }).count, record: one ? (one.groups[i] as { count: number }).count : null })),
+      unclassified: { case: all.unclassified, record: one ? one.unclassified : null },
+      gaps: { case: all.gaps, record: one ? one.gaps : null },
+      residues: { case: all.residues, record: one ? one.residues : null },
     };
   }
 

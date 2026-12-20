@@ -283,6 +283,7 @@ export function Toolbar({ s, onCommand }: { s: Session | null; onCommand: (id: s
               <MenuItem icon="edit" disabled={!hasSel} hint={!hasSel ? 'Select a cell first' : undefined} onClick={() => { close(); onCommand('move-row'); }}>Move the selected record to another row…</MenuItem>
               <MenuItem icon="bookmark" disabled={!s} onClick={() => { close(); onCommand('bookmarks'); }}>Bookmarks</MenuItem>
               <MenuItem icon="text" disabled={!s} onClick={() => { close(); onCommand('features'); }}>Annotated features</MenuItem>
+              <MenuItem icon="text" disabled={!s || s.summary.alphabet === 'unknown'} hint={s && s.summary.alphabet === 'unknown' ? 'Needs a DNA, RNA or protein case' : undefined} onClick={() => { close(); onCommand('residue-groups'); }}>Residue groups</MenuItem>
               <MenuItem icon="text" disabled={!s} onClick={() => { close(); onCommand('text'); }}>Plain text view</MenuItem>
               <MenuItem icon="find" onClick={() => { close(); onCommand('commands'); }}>Command search</MenuItem>
               <MenuItem icon="keyboard" onClick={() => { close(); onCommand('help'); }}>Keyboard shortcuts</MenuItem>
@@ -320,6 +321,7 @@ function SettingsBody() {
 
 function ViewMenuBody({ s, onCommand }: { s: Session; onCommand: (id: string) => void }) {
   const inspectorOpen = useStore((x) => x.inspectorOpen);
+  const panel = useStore((x) => x.panel);
   return (
     <>
       <div className="field"><label htmlFor="v-ref">Reference record</label>
@@ -338,6 +340,7 @@ function ViewMenuBody({ s, onCommand }: { s: Session; onCommand: (id: string) =>
         <button type="button" onClick={() => onCommand('hide-rows')} disabled={!s.sel || s.summary.records.length < 2} data-testid="hide-selected">Hide the selected rows</button>
         <button type="button" onClick={() => onCommand('show-only-rows')} disabled={!s.sel || s.summary.records.length < 2} data-testid="show-only-selected">Show only the selected rows</button>
         <button type="button" onClick={() => onCommand('show-all-rows')} disabled={s.hidden.length === 0} data-testid="show-all-menu">Show all rows</button>
+        <button type="button" onClick={() => onCommand('residue-groups')} disabled={s.summary.alphabet === 'unknown'} aria-pressed={panel === 'groups'} title={s.summary.alphabet === 'unknown' ? 'Needs a DNA, RNA or protein case' : 'Tint residues by what they have in common (Ctrl+Alt+Q)'} data-testid="open-groups">Residue groups</button>
         <button type="button" onClick={() => onCommand('run-checks')} data-testid="open-checks">Review places…</button>
         <button type="button" onClick={() => onCommand('bookmarks')}>Bookmarks</button>
         <button type="button" onClick={() => onCommand('changes')}>Changes</button>

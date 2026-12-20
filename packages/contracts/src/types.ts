@@ -97,6 +97,32 @@ export interface RowMeasures {
   identity: (number | null)[] | null;
 }
 
+/**
+ * A way of splitting the residues of an alphabet into groups that share a property. `symbols` lists every symbol (upper case)
+ * that falls in the group, ambiguity codes included, so a caller can draw without knowing the rules. Read-only.
+ */
+export interface GroupSchemeView {
+  id: string;
+  label: string;
+  note: string;
+  groups: { id: string; label: string; members: string; symbols: string }[];
+}
+
+/**
+ * How many symbols of each group of a scheme a stored revision holds, over the whole case and over one record. Counts are of
+ * symbols without gaps; `unclassified` are symbols that are in no group (ambiguity codes that straddle groups, stop signs).
+ */
+export interface GroupComposition {
+  caseId: string;
+  revision: string;
+  schemeId: string;
+  recordId: string | null;
+  groups: { id: string; label: string; case: number; record: number | null }[];
+  unclassified: { case: number; record: number | null };
+  gaps: { case: number; record: number | null };
+  residues: { case: number; record: number | null };
+}
+
 export interface RecordMeta {
   id: string;
   header: string;

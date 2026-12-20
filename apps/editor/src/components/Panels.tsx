@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FeatureEntry, FeatureList, FeaturePart, FeatureStatus } from '@seqstudio/contracts';
+import type { FeatureEntry, FeatureList, FeaturePart, FeatureStatus, GroupComposition } from '@seqstudio/contracts';
 import { api } from '../api';
 import {
   addBookmark, commitBulkAction, toggleFeatureTrack, gotoMark, gotoRange, loadHistory, loadProviders, makeUnalignedCopy, OVERVIEW_KEYS, previewUnalignedCopy, patchSearch, previewBulkAction, previewGapColumns,
   protectSelection, removeProtection, restoreRevision, runFind, runReview, searchIsCurrent, setAcknowledged, setPanel, stepMatch, store, toggleExcluded,
   updateSettings, captureSelectionScope, useStore, refreshSide, setLayout, pickAnnotation, removeAnnotation, rowViewOf,
+  chooseGroupScheme, groupComposition, groupSchemeOf, loadGroupSchemes, setAllGroups, stepGroups, toggleGroup,
 } from '../store';
 import type { OverviewKey, SearchScopeKind, SearchState, Session } from '../store';
 import { Modal, GotoDialog } from './Dialogs';
@@ -15,6 +16,7 @@ import { Name } from './Name';
 import { Icon } from './Icons';
 import { displayName } from '../alias';
 import { FEATURE_STATUS_WORDS, featureLabel } from '../feature-track';
+import { GROUP_COLOURS, shareText } from '../residue-groups';
 
 function Side({ title, onClose, children, testid }: { title: string; onClose: () => void; children: React.ReactNode; testid: string }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -389,6 +391,94 @@ function partText(p: FeaturePart): string {
   const a = `${p.startPartial ? '<' : ''}${p.start + 1}`;
   const b = `${p.endPartial ? '>' : ''}${p.end}`;
   return `${a}${p.betweenBases ? '^' : '..'}${b}${p.strand === -1 ? ' (reverse strand)' : ''}`;
+}
+
+/**
+ * Residue groups: tint the residues of the grid by what they have in common, count them, and walk from one stretch of a group to
+ * the next. A way of looking at the sequence: nothing here writes to the case.
+ */
+export function GroupsPanel({ s }: { s: Session }) {
+  const [comp, setComp] = useState<GroupComposition | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const scheme = groupSchemeOf(s);
+  const recordId = s.sel?.recordId ?? null;
+  useEffect(() => { void loadGroupSchemes(s.caseId); }, [s.caseId]);
+  useEffect(() => {
+    if (!scheme) { setComp(null); setError(null); return; }
+    let live = true;
+    groupComposition(s.caseId)
+      .then((r) => { if (live) { setComp(r); setError(null); } })
+      .catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : 'The groups could not be counted.'); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.caseId, s.summary.revision, scheme?.id, recordId]);
+  const ready = s.groupDefs !== null;
+  const none = ready && (s.groupDefs as unknown[]).length === 0;
+  const on = s.groupsOn ?? [];
+  const record = comp?.recordId ? s.summary.records.find((r) => r.id === comp.recordId) : undefined;
+  return (
+    <Side title="Residue groups" onClose={() => setPanel(null)} testid="groups-panel">
+      <p className="sub" data-testid="groups-intro">Tint the residues by what they have in common. This only changes how the sequence is drawn: nothing is written to the case and no revision is made.</p>
+      {error && <div className="notice error" role="alert">{error}</div>}
+      {none && <div className="card" data-testid="groups-none">Groups are known for DNA, RNA and protein. This case uses “any letters”, so there is nothing to group.</div>}
+      {!none && (
+        <div className="field">
+          <label htmlFor="grp-scheme">Group residues by</label>
+          <select id="grp-scheme" data-autofocus data-testid="groups-scheme" value={s.groupScheme ?? ''} disabled={!ready}
+            onChange={(e) => void chooseGroupScheme(s.caseId, e.target.value === '' ? null : e.target.value)}>
+            <option value="">No grouping</option>
+            {(s.groupDefs ?? []).map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+          </select>
+        </div>
+      )}
+      {scheme && (
+        <>
+          <p className="sub" data-testid="groups-note">{scheme.note}</p>
+          <div className="row" style={{ margin: '.4rem 0' }}>
+            <button type="button" onClick={() => setAllGroups(s.caseId, true)} data-testid="groups-all">Highlight all</button>
+            <button type="button" onClick={() => setAllGroups(s.caseId, false)} data-testid="groups-off">Highlight none</button>
+          </div>
+          <table className="t" data-testid="groups-table" aria-label={`Groups of ${scheme.label}`}>
+            <thead><tr><th scope="col">Highlight</th><th scope="col">Members</th><th scope="col">{record ? 'This row' : 'This row (select a cell)'}</th><th scope="col">Whole case</th></tr></thead>
+            <tbody>
+              {scheme.groups.map((g, i) => {
+                const row = comp?.groups.find((x) => x.id === g.id);
+                const checked = on.includes(g.id);
+                return (
+                  <tr key={g.id} data-testid="group-item" data-group={g.id} data-on={checked ? 'true' : 'false'}>
+                    <td>
+                      <label className="row">
+                        <input type="checkbox" checked={checked} onChange={() => toggleGroup(s.caseId, g.id)} data-testid={`group-${g.id}`} />
+                        <span className="grp-swatch" aria-hidden="true" style={{ ['--c' as string]: `var(--grp-${(i % GROUP_COLOURS) + 1})` }} />
+                        <span>{g.label}</span>
+                      </label>
+                    </td>
+                    <td><code>{g.symbols}</code></td>
+                    <td data-testid="group-record">{row && row.record !== null && comp ? shareText(row.record, comp.residues.record ?? 0) : '–'}</td>
+                    <td data-testid="group-case">{row && comp ? shareText(row.case, comp.residues.case) : '–'}</td>
+                  </tr>
+                );
+              })}
+              {comp && (
+                <tr data-testid="group-unclassified">
+                  <td>In no group</td><td className="sub">gaps are not counted</td>
+                  <td data-testid="group-record">{comp.unclassified.record !== null ? shareText(comp.unclassified.record, comp.residues.record ?? 0) : '–'}</td>
+                  <td data-testid="group-case">{shareText(comp.unclassified.case, comp.residues.case)}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+          {comp && <p className="sub" data-testid="groups-basis">Counts are of residues without gaps: {comp.residues.case.toLocaleString('en-US')} in the case{comp.residues.record !== null ? `, ${comp.residues.record.toLocaleString('en-US')} in the selected row` : ''}; {comp.gaps.case.toLocaleString('en-US')} gap{comp.gaps.case === 1 ? '' : 's'} left out.</p>}
+          <p className="sub" data-testid="groups-rule">An ambiguity code is put in a group only when every residue it can stand for is in it: R is a purine, N is not certainly anything. Highlighted letters are drawn in the ink colour on the tint.</p>
+          <div className="row" style={{ margin: '.4rem 0' }}>
+            <button type="button" onClick={() => void stepGroups(s.caseId, -1)} disabled={on.length === 0 || !s.sel} data-testid="groups-prev" title="Previous stretch of the highlighted groups in this row (Ctrl+Shift+F9)">Previous stretch</button>
+            <button type="button" onClick={() => void stepGroups(s.caseId, 1)} disabled={on.length === 0 || !s.sel} data-testid="groups-next" title="Next stretch of the highlighted groups in this row (Ctrl+F9)">Next stretch</button>
+          </div>
+          <p className="sub">A stretch is neighbouring cells in the highlighted groups; a gap or any other letter ends it. The walk selects it.</p>
+        </>
+      )}
+    </Side>
+  );
 }
 
 export function FeaturesPanel({ s }: { s: Session }) {

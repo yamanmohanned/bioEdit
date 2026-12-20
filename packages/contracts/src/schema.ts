@@ -5,6 +5,8 @@ export const CONTRACT_VERSION = '1.0.0';
 const id = z.string().min(1).max(80);
 const uuidish = z.string().min(1).max(80).regex(/^[A-Za-z0-9._:-]+$/);
 const int = z.number().int().min(0).max(2_000_000_000);
+/** The name of a residue-group scheme or of one of its groups. */
+const groupName = z.string().min(1).max(40).regex(/^[a-z][a-z0-9-]*$/);
 const alphabet = z.enum(['dna', 'rna', 'protein', 'unknown']);
 
 export const operationSchema = z.discriminatedUnion('kind', [
@@ -68,6 +70,9 @@ const viewState = z.object({
   pinnedRecordIds: z.array(id).max(50),
   /** Records the person hid from the grid. They stay in the case, in exports and in every operation; only the view skips them. */
   hiddenRecordIds: z.array(id).max(50_000).optional(),
+  /** The residue-group scheme the grid is coloured by, and the groups of it that are highlighted. A name that no longer exists is ignored on load. */
+  residueScheme: groupName.nullable().optional().catch(null),
+  residueGroups: z.array(groupName).max(40).optional().catch(undefined),
   referenceId: id.nullable().optional(),
   dimMatching: z.boolean().optional(),
   showMarks: z.boolean().optional(),
@@ -215,6 +220,12 @@ export const channels = {
   'analysis.engines': z.object({}),
   /** Per-record values a row filter can use, for one stored revision. Read-only. */
   'analysis.measures': z.object({ ...caseRef, revision: uuidish, referenceId: id.optional() }),
+  /** The residue-group schemes for an alphabet (constants of the program, no case needed). */
+  'groups.schemes': z.object({ alphabet }),
+  /** Counts per group over a stored revision. Read-only. */
+  'groups.composition': z.object({ ...caseRef, revision: uuidish, schemeId: groupName, recordId: id.optional() }),
+  /** The next or previous stretch of the chosen groups along one row. Navigation only. */
+  'groups.step': z.object({ ...caseRef, revision: uuidish, recordId: id, from: int, direction: z.enum(['next', 'previous']), schemeId: groupName, groupIds: z.array(groupName).min(1).max(40) }),
   'trace.open': z.object({ grantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional() }),
   'analysis.align': z.object({
     ...caseRef,
