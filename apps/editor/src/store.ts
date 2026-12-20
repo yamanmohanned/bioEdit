@@ -13,6 +13,7 @@ import type { Overrides } from './keymap';
 import { displayName } from './alias';
 import { copyText } from './clipboard';
 import { symbolFor, type EditorMode } from './quick-logic';
+import { MAX_PINNED_ROWS, livePins, togglePin, type SortOperation } from './rows-logic';
 
 export interface Settings {
   theme: 'light' | 'dark';
@@ -174,7 +175,7 @@ export function freshSearch(): SearchState {
   };
 }
 
-export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis';
+export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort';
 
 export type OverviewKey = 'changes' | 'pending' | 'deferred' | 'accepted' | 'modified' | 'reversed' | 'bookmarks';
 export const OVERVIEW_KEYS: { key: OverviewKey; label: string }[] = [
@@ -1846,6 +1847,62 @@ export async function stepMark(caseId: string, direction: 'next' | 'previous'): 
 export async function setReference(caseId: string, recordId: string | null): Promise<void> {
   store.patchSession(caseId, { referenceId: recordId, dim: recordId ? (store.state.sessions[caseId]?.dim ?? false) : false });
   await refreshReference(caseId);
+}
+
+/** The pinned rows of a case that exist in its current revision, with their row numbers (zero-based). */
+export function pinnedRows(s: Session): { id: string; row: number }[] {
+  const present = new Set(s.summary.records.map((r) => r.id));
+  return livePins(s.pinned, present).map((id) => ({ id, row: rowIndexOf(s, id) }));
+}
+
+/** Pin the record (default: the selected one) above the grid, or unpin it. Only the view changes; the content never does. */
+export function togglePinRow(caseId: string, recordId?: string): void {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  const id = recordId ?? s.sel?.recordId;
+  if (!id) { store.toast('info', 'Select a row first.', 'Click a cell, then pin its row.'); return; }
+  const { next, result } = togglePin(s.pinned, new Set(s.summary.records.map((r) => r.id)), id);
+  if (result === 'full') { store.toast('info', `At most ${MAX_PINNED_ROWS} rows can be pinned.`, 'Unpin one first.'); return; }
+  if (result === 'unknown') return;
+  store.patchSession(caseId, { pinned: next });
+  schedulePersist(caseId);
+}
+
+export type SortRequest = Pick<SortOperation, 'by' | 'direction'> & { referenceId?: string | undefined };
+
+export type SortPreview = { ok: true; preview: PreviewResult } | { ok: false; message: string; action?: string | undefined };
+
+/** What sorting would do, from the application layer. Nothing is written. A refusal is returned as words for the dialog. */
+export async function previewSort(caseId: string, req: SortRequest): Promise<SortPreview> {
+  const s = store.state.sessions[caseId];
+  if (!s) return { ok: false, message: 'This case is not open.' };
+  try {
+    const operation: SortOperation = { kind: 'sortRecords', by: req.by, direction: req.direction, ...(req.by === 'identity' && req.referenceId ? { referenceId: req.referenceId } : {}) };
+    const preview = await api<PreviewResult>('edit.preview', { caseId, baseRevision: s.summary.revision, operation });
+    return { ok: true, preview };
+  } catch (e) {
+    const err = errorOf(e);
+    return { ok: false, message: err.message, action: err.action };
+  }
+}
+
+/** Write a previewed sort as one revision. Undo puts the rows back in one step. */
+export async function commitSort(caseId: string, preview: PreviewResult): Promise<boolean> {
+  const s = store.state.sessions[caseId];
+  if (!s) return false;
+  try {
+    await ownWrite(caseId, async () => {
+      const r = await api<CommitResult>('edit.commit', { caseId, requestId: requestId(), previewId: preview.previewId, baseRevision: preview.baseRevision });
+      await applyResult(caseId, r, false);
+      store.patchSession(caseId, { changed: true });
+    });
+    store.toast('info', `${preview.summary}. Undo puts the rows back.`);
+    return true;
+  } catch (e) {
+    const err = errorOf(e);
+    store.toast('error', err.message, err.action);
+    return false;
+  }
 }
 
 export async function addBookmark(caseId: string, note: string): Promise<void> {

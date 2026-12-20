@@ -9,6 +9,7 @@ import {
   type Patch,
   type SeqEdit,
 } from './patch.js';
+import { SORT_LABELS, sortedOrder, type SortKey } from './sort.js';
 import { findRecordIndex, getRecord, ungap, type CaseState } from './state.js';
 
 export type Operation =
@@ -20,7 +21,8 @@ export type Operation =
   | { kind: 'slide'; recordId: string; start: number; end: number; delta: number }
   | { kind: 'removeGapColumns'; start: number; end: number }
   | { kind: 'renameRecord'; recordId: string; header: string }
-  | { kind: 'moveRecord'; recordId: string; toIndex: number };
+  | { kind: 'moveRecord'; recordId: string; toIndex: number }
+  | { kind: 'sortRecords'; by: SortKey; direction: 'asc' | 'desc'; referenceId?: string };
 
 export type OperationKind = Operation['kind'] | 'restore' | 'bulkDelete' | 'bulkReplace' | 'removeAllGapColumns';
 
@@ -103,6 +105,8 @@ export function planOperation(state: CaseState, op: Operation): Plan {
       return planRename(state, op);
     case 'moveRecord':
       return planMove(state, op);
+    case 'sortRecords':
+      return planSort(state, op);
   }
 }
 
@@ -488,6 +492,26 @@ function planMove(state: CaseState, op: Extract<Operation, { kind: 'moveRecord' 
     seqEdits: [],
     effects: [],
     warnings: ['Changes row order only.'],
+    widthDelta: 0,
+  };
+}
+
+function planSort(state: CaseState, op: Extract<Operation, { kind: 'sortRecords' }>): Plan {
+  const { order, withoutValue } = sortedOrder(state, { by: op.by, direction: op.direction, referenceId: op.referenceId });
+  const ids = state.records.map((r) => r.id);
+  if (order.every((id, i) => id === ids[i])) throw new DomainError('NOOP', 'The records are already in this order.');
+  const way = op.by === 'name' ? (op.direction === 'asc' ? 'A to Z' : 'Z to A')
+    : op.by === 'file' ? (op.direction === 'asc' ? 'as in the file' : 'last to first')
+    : op.direction === 'asc' ? 'lowest first' : 'highest first';
+  const warnings = ['Changes row order only.'];
+  if (withoutValue > 0) warnings.push(`${withoutValue} record${withoutValue === 1 ? ' has' : 's have'} no value to sort by and ${withoutValue === 1 ? 'is' : 'are'} placed last.`);
+  return {
+    kind: 'sortRecords',
+    summary: `Sort records by ${SORT_LABELS[op.by]} (${way})`,
+    patches: [{ t: 'order', before: ids, after: [...order] }],
+    seqEdits: [],
+    effects: [],
+    warnings,
     widthDelta: 0,
   };
 }

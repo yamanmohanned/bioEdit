@@ -46,9 +46,9 @@ export const GAP_ONLY_NOTES: readonly string[] = [
  */
 export function quickDecision(p: QuickPreview): { apply: true } | { apply: false; reason: string } {
   const gapOnly = p.kind === 'slide' || (p.kind === 'insertGaps' && p.operation?.strategy === 'consume-gaps');
-  if (p.kind !== 'overwrite' && p.kind !== 'moveRecord' && !gapOnly) return { apply: false, reason: 'This kind of change always needs a preview and a confirmation.' };
+  if (p.kind !== 'overwrite' && p.kind !== 'moveRecord' && p.kind !== 'sortRecords' && !gapOnly) return { apply: false, reason: 'This kind of change always needs a preview and a confirmation.' };
   // Moving a record changes no symbol and its only note ("Changes row order only.") is not a warning; it is reversible.
-  if (p.kind === 'moveRecord') return { apply: true };
+  if (p.kind === 'moveRecord' || p.kind === 'sortRecords') return { apply: true };
   const other = p.warnings.find((w) => !(gapOnly && GAP_ONLY_NOTES.includes(w)));
   if (other !== undefined) return { apply: false, reason: other };
   if (p.widthDelta !== 0) return { apply: false, reason: 'The alignment width would change.' };

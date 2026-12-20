@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-  closeTab, doRedo, doUndo, isBlock, moveTab, openCase, openPanel, locateOriginal, pickAndPreview, previewGrants, restoreBackup, selectionRows, setMode, setReference, setZoom, store, stepMark,
+  closeTab, doRedo, doUndo, togglePinRow, isBlock, moveTab, openCase, openPanel, locateOriginal, pickAndPreview, previewGrants, restoreBackup, selectionRows, setMode, setReference, setZoom, store, stepMark,
   switchTab, toggleMarks, togglePinTab, updateSettings, useStore,
 } from '../store';
 import type { Session, Settings } from '../store';
@@ -323,11 +323,14 @@ function ViewMenuBody({ s, onCommand }: { s: Session; onCommand: (id: string) =>
       <div className="field"><label htmlFor="v-ref">Reference record</label>
         <select id="v-ref" value={s.referenceId ?? ''} onChange={(e) => void setReference(s.caseId, e.target.value || null)} data-testid="reference-select">
           <option value="">None</option>{s.summary.records.map((r) => <option key={r.id} value={r.id}>{displayName(r.header)}</option>)}</select></div>
+      <label className="row"><input type="checkbox" checked={!!s.referenceId && s.pinned.includes(s.referenceId)} disabled={!s.referenceId} onChange={() => s.referenceId && togglePinRow(s.caseId, s.referenceId)} data-testid="pin-reference" /> Keep the reference row above the grid</label>
       <label className="row"><input type="checkbox" checked={s.dim} disabled={!s.referenceId} onChange={(e) => store.patchSession(s.caseId, { dim: e.target.checked })} data-testid="dim-matching" /> Dim symbols that match the reference</label>
       <label className="row"><input type="checkbox" checked={s.pinSource} onChange={(e) => store.patchSession(s.caseId, { pinSource: e.target.checked })} data-testid="pin-source" /> Show the original of the selected record</label>
       <label className="row"><input type="checkbox" checked={s.showMarks} onChange={() => toggleMarks(s.caseId)} data-testid="view-marks" /> Show deletion marks</label>
       <label className="row"><input type="checkbox" checked={inspectorOpen} onChange={(e) => store.set({ inspectorOpen: e.target.checked })} data-testid="toggle-inspector" /> Show the review pane</label>
       <div className="row" style={{ marginTop: '.5rem' }}>
+        <button type="button" onClick={() => onCommand('sort-rows')} disabled={s.summary.records.length < 2} data-testid="open-sort">Sort rows…</button>
+        <button type="button" onClick={() => onCommand('pin-row')} disabled={!s.sel} data-testid="pin-selected">Pin or unpin the selected row</button>
         <button type="button" onClick={() => onCommand('run-checks')} data-testid="open-checks">Review places…</button>
         <button type="button" onClick={() => onCommand('bookmarks')}>Bookmarks</button>
         <button type="button" onClick={() => onCommand('changes')}>Changes</button>

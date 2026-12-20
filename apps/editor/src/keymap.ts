@@ -8,6 +8,8 @@ export interface Bindable { id: string; label: string; key: string }
 export const BINDABLE: Bindable[] = [
   { id: 'open', label: 'Open a file', key: 'Ctrl+O' },
   { id: 'goto', label: 'Go to a position', key: 'Ctrl+G' },
+  { id: 'sort-rows', label: 'Sort rows…', key: 'Ctrl+Alt+S' },
+  { id: 'pin-row', label: 'Pin or unpin the selected row above the grid', key: 'Ctrl+Alt+P' },
   { id: 'search', label: 'Find', key: 'Ctrl+F' },
   { id: 'motif', label: 'Find a motif (IUPAC codes)', key: 'Ctrl+Alt+F' },
   { id: 'replace', label: 'Find and replace', key: 'Ctrl+Alt+H' },

@@ -83,7 +83,7 @@ Scope decisions for what the study encountered, including what this release does
 | Degap | simplify | Remove columns that are all gaps only (`removeGapColumns`) |
 | Undo, redo, depth (T-UNDO-01, E13) | repair | Revision tree, unlimited, persistent; A01 |
 | Save and Save As to the source (T-IO-02) | deliberately differ | Export to a new path only; F02 |
-| Sort by title, reorder rows (E8) | simplify | `moveRecord` operation; **no row-reorder control in the interface** (known limit) |
+| Sort by title, reorder rows (E8) | preserve | `moveRecord` (drag in Quick edit, Alt+Shift+Up/Down) and `sortRecords` (Ctrl+Alt+S: name in natural order, file order, length, gaps, ambiguity codes, identity to a reference); one revision each, Undo restores the order (EV-U24, EV-U37) |
 | Rename sequences | preserve | `renameRecord`; duplicate names allowed, internal IDs distinct (W02) |
 | Anchors (help, untested) | preserve the idea | Bookmarks (W06); locks and groups deferred |
 | Grab & Drag, right-click gap operations (not tested) | defer | Insert/Gaps/Slide modes exist; pointer drag editing not built |

@@ -4,12 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   activeSession, beginDraft, copySelection, isBlock, setMode, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
   protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepDifference, stepMark, stepMatch, store,
-  toggleMarks, togglePinCase, openCase, useStore, loadProviders, pickAndPreview, gotoRange, stepRun,
+  toggleMarks, togglePinCase, togglePinRow, openCase, useStore, loadProviders, pickAndPreview, gotoRange, stepRun,
 } from './store';
 import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
 import { Inspector, focusGrid } from './components/Inspector';
-import { AttachAnnotationDialog, BatchDialog, CloseDraftDialog, ExportDialog, GotoDialog, ImportDialog, AboutDialog, RenameCaseDialog } from './components/Dialogs';
+import { AttachAnnotationDialog, BatchDialog, CloseDraftDialog, ExportDialog, GotoDialog, ImportDialog, AboutDialog, RenameCaseDialog, SortDialog } from './components/Dialogs';
 import { TraceDialog } from './components/TraceViewer';
 import { AnalysisDialog } from './components/AnalysisDialog';
 import { BookmarksPanel, ChecksDialog, CommandPalette, FeaturesPanel, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
@@ -74,6 +74,9 @@ export function App() {
       case 'export-report': if (cur) void exportCopy('change-report'); break;
       case 'export-report-full': if (cur) void exportCopy('change-report', { includeSymbols: true, includeHeaders: true }); break;
       case 'goto': if (cur) setPanel('goto'); break;
+      case 'sort-rows': if (cur) setPanel('sort'); break;
+      case 'pin-row': if (cur) togglePinRow(cur.caseId); break;
+      case 'pin-reference': if (cur?.referenceId) togglePinRow(cur.caseId, cur.referenceId); else store.toast('info', 'No reference record is chosen.', 'Choose one in the View menu.'); break;
       // Find always opens the panel and puts the cursor in the Find box; it never closes it.
       case 'search': if (cur) openPanel('search', 'find'); break;
       case 'replace': if (cur) openPanel('search', 'replace'); break;
@@ -142,6 +145,9 @@ export function App() {
   const commands: Command[] = useMemo(() => [
     { id: 'open', label: 'Open a file', run: () => runCommand('open') },
     { id: 'goto', label: 'Go to a position', run: () => runCommand('goto'), enabled: !!s },
+    { id: 'sort-rows', label: 'Sort rows…', run: () => runCommand('sort-rows'), enabled: !!s && s.summary.records.length > 1 },
+    { id: 'pin-row', label: 'Pin or unpin the selected row above the grid', run: () => runCommand('pin-row'), enabled: !!s?.sel },
+    { id: 'pin-reference', label: 'Pin or unpin the reference row above the grid', run: () => runCommand('pin-reference'), enabled: !!s?.referenceId },
     { id: 'search', label: 'Find', run: () => runCommand('search'), enabled: !!s },
     { id: 'replace', label: 'Find and replace', run: () => runCommand('replace'), enabled: !!s },
     { id: 'find-next', label: 'Next match', run: () => runCommand('find-next'), enabled: !!s },
@@ -239,7 +245,7 @@ export function App() {
         cycleTab(e.shiftKey ? -1 : 1);
         return;
       }
-      if (!cur || typing || !inGrid(e.target) || store.state.panel === 'goto') return;
+      if (!cur || typing || !inGrid(e.target) || store.state.panel === 'goto' || store.state.panel === 'sort') return;
       const id = cur.caseId;
       const rows = cur.summary.records.length;
       const width = cur.summary.width;
@@ -292,7 +298,7 @@ export function App() {
     const onPasteKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'v' || e.key === 'V')) insertPaste = e.shiftKey; };
     const onPaste = (e: ClipboardEvent) => {
       const cur = activeSession(store.state);
-      if (!cur || isTyping(e.target) || !inGrid(e.target) || store.state.panel === 'goto') return;
+      if (!cur || isTyping(e.target) || !inGrid(e.target) || store.state.panel === 'goto' || store.state.panel === 'sort') return;
       e.preventDefault();
       pasteText(cur.caseId, e.clipboardData?.getData('text/plain') ?? '', insertPaste);
       insertPaste = false;
@@ -339,6 +345,7 @@ export function App() {
       <StatusBar s={s} columns={columns} />
       {panel === 'rename-case' && s && <RenameCaseDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'goto' && s && <GotoDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} onGo={(rec, col, colEnd) => { if (colEnd !== undefined && colEnd !== col) gotoRange(s.caseId, { recordId: rec, col, colEnd }); else { pushNav(s.caseId); gotoMark(s.caseId, { recordId: rec, col }, false); } setPanel(null); setTimeout(focusGrid, 0); }} />}
+      {panel === 'sort' && s && <SortDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'checks' && s && <ChecksDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'commands' && <CommandPalette commands={commands} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'switcher' && <SwitcherHost />}

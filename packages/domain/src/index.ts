@@ -13,6 +13,7 @@ export * from './provenance.js';
 export * from './ops.js';
 export * from './patch.js';
 export * from './scan.js';
+export * from './sort.js';
 export * from './search.js';
 export * from './state.js';
 export * from './analysis/seq.js';

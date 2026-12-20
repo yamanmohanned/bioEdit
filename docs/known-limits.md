@@ -26,10 +26,13 @@ Each item is a limit of this release or something that was **not tested**. Nothi
 
 - **No Cancel control while a file is being read.** The parsing worker can be cancelled and is tested; the window does not
   offer the button. A 48 MiB, 1,000 × 50,000 alignment takes about 4 s to preview and about 6 s to first paint here.
-- **Rows are reordered by a command, not by dragging.** "Move row" (Alt+Shift+Up/Down, or the form with a row number) goes
-  through the same preview and confirmation as any edit.
-- **Pinned rows** are stored and restored but not drawn: there is no control that pins a row (pinning a *case* or a *tab* is a
-  command). The reference row (View menu) works.
+- **Rows** are moved one at a time (Alt+Shift+Up/Down, the "Move row" form, or dragging a name in Quick edit) and sorted
+  by one key at a time with *Sort rows* (Ctrl+Alt+S: name, order in the file, length, share of gaps, ambiguity codes,
+  identity to a reference). A sort is one revision that Undo takes back. Rows can not be hidden or filtered: every part of
+  the editor treats the row number as the record's place in the case, and a hidden-row view is not built.
+- **Pinned rows** (Ctrl+Alt+P, the View menu, or the "×" on the row) keep up to six records above the grid while it scrolls.
+  The strip is at most 30% of the window height and scrolls beyond that; on a small window a few pinned rows leave little
+  room for the grid, so unpin what is not needed. Pinning is part of the view, stored with the case, never exported.
 - **Large text on a small window.** At 200% text on a 768 px high window only two rows of the sequence fit while the review pane
   is open; collapse the pane with its toggle. At 911 × 512 (150% display scale) the grid is small when a panel is docked.
 - **Bookmark anchors** are mapped through edits when the edit is made; an anchor that became `unresolved` stays so after undo.

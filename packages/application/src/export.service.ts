@@ -155,7 +155,7 @@ export class ExportService {
     };
     const label: Record<string, string> = {
       overwrite: 'Overwrite', overwriteBlock: 'Paste block', insertSymbols: 'Insert symbols', deleteSymbols: 'Delete symbols', insertGaps: 'Insert gaps', slide: 'Slide',
-      removeGapColumns: 'Remove gap columns', renameRecord: 'Rename record', moveRecord: 'Move record', bulkDelete: 'Delete matches',
+      removeGapColumns: 'Remove gap columns', renameRecord: 'Rename record', moveRecord: 'Move record', sortRecords: 'Sort records', bulkDelete: 'Delete matches',
       bulkReplace: 'Replace matches', removeAllGapColumns: 'Remove all-gap columns', restore: 'Restore revision', review: 'Review decision',
     };
     let before = oc.rootState;

@@ -53,6 +53,7 @@ export const operationSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('removeGapColumns'), start: int, end: int }),
   z.object({ kind: z.literal('renameRecord'), recordId: id, header: z.string().max(4000) }),
   z.object({ kind: z.literal('moveRecord'), recordId: id, toIndex: int }),
+  z.object({ kind: z.literal('sortRecords'), by: z.enum(['name', 'file', 'length', 'gaps', 'ambiguous', 'identity']), direction: z.enum(['asc', 'desc']), referenceId: id.optional() }),
 ]);
 export type OperationInput = z.infer<typeof operationSchema>;
 

@@ -6,7 +6,7 @@ import {
 } from '../render';
 import { moveRowTo } from '../quick';
 import type { DeletionMarkDraw, EvidenceMark, Frame, MatchDraw, ProtectionDraw } from '../render';
-import { extendBlock, gotoMark, loadMarks, marksOf, pushNav, rowIndexOf, searchIsCurrent, select, selectionRows, setScroll, store, useStore } from '../store';
+import { extendBlock, gotoMark, loadMarks, marksOf, pinnedRows, pushNav, rowIndexOf, searchIsCurrent, select, selectionRows, setScroll, store, togglePinRow, useStore } from '../store';
 import type { Session } from '../store';
 import type { DeletionMarkView } from '@seqstudio/contracts';
 import { Name } from './Name';
@@ -57,6 +57,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const rulerCv = useRef<HTMLCanvasElement>(null);
   const ovCv = useRef<HTMLCanvasElement>(null);
   const srcCv = useRef<HTMLCanvasElement>(null);
+  const pinCvs = useRef<(HTMLCanvasElement | null)[]>([]);
   const [size, setSize] = useState({ w: 600, h: 300, ov: 600 });
   const ovWrap = useRef<HTMLDivElement>(null);
   const [popover, setPopover] = useState<{ x: number; items: ReturnType<typeof marksOf> } | null>(null);
@@ -72,6 +73,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const refRow = s.referenceId ? rowIndexOf(s, s.referenceId) : -1;
   const selRow = s.sel ? rowIndexOf(s, s.sel.recordId) : -1;
   const blockRows = selectionRows(s);
+  const pins = useMemo(() => pinnedRows(s), [s.pinned, s.summary.records]);
   const evidence = useMemo(() => evidenceOf(s), [s.compare, s.review, s.bookmarks, s.summary.records]);
   const total = { w: Math.max(1, cols * m.cellW), h: Math.max(1, rows * m.cellH) };
   const rowOf = useMemo(() => new Map(s.summary.records.map((r, i) => [r.id, i] as const)), [s.summary.records]);
@@ -224,6 +226,24 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       srcCv.current.style.height = `${m.cellH}px`;
       drawText(ctx, { ...frame, vp: sv }, { tiles: s.sourceTiles, referenceRow: null, dim: false, diffColumns: null, activeRow: null, pad: 0 });
     }
+    // Pinned rows: each is drawn as its own one-row view of the same text, so what it shows is always what the grid would show
+    // for that row (dimming against the reference, selection, matches, protections, review marks and bookmarks included).
+    pins.forEach((p, i) => {
+      const cv = pinCvs.current[i];
+      if (!cv) return;
+      const pv: Viewport = { scrollLeft: vpPos.left, scrollTop: p.row * m.cellH, width: size.w, height: m.cellH };
+      const pf: Frame = { ...frame, vp: pv };
+      const ctx = setup(cv, size.w, m.cellH, dpr);
+      cv.style.width = `${size.w}px`;
+      cv.style.height = `${m.cellH}px`;
+      drawText(ctx, pf, { tiles: s.tiles, referenceRow: refRow >= 0 ? refRow : null, dim: s.dim, diffColumns: s.diffColumns, activeRow: selRow === p.row ? p.row : null, pad: 0 });
+      drawProtections(ctx, pf, protectionDraws);
+      drawMatches(ctx, pf, matchDraws);
+      drawDeletionMarks(ctx, pf, deletionMarks);
+      drawEvidence(ctx, pf, evidence);
+      const inBlock = blockRows ? p.row >= blockRows.first && p.row <= blockRows.last : selRow === p.row;
+      if (s.sel && inBlock) drawSelection(ctx, pf, { rowIndex: p.row, rowCount: 1, col: s.sel.col, colEnd: s.sel.colEnd, focusCol: s.sel.focus, focused });
+    });
     t0.current = performance.now() - start;
     (window as unknown as { __lastPaintMs?: number }).__lastPaintMs = t0.current;
   });
@@ -281,6 +301,25 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
     } catch {
       /* not captured */
     }
+  };
+
+  // A click or drag on a pinned row selects in that row, as it does in the grid.
+  const pinDrag = useRef<string | null>(null);
+  const pinCol = (e: { clientX: number }, el: HTMLElement) => Math.max(0, Math.min(cols - 1, Math.floor((e.clientX - el.getBoundingClientRect().left + vpPos.left) / m.cellW)));
+  const onPinDown = (e: React.PointerEvent, recordId: string) => {
+    if (e.button !== 0 || cols === 0) return;
+    select(s.caseId, recordId, pinCol(e, e.currentTarget as HTMLElement), e.shiftKey);
+    pinDrag.current = recordId;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    scroller.current?.focus({ preventScroll: true });
+  };
+  const onPinMove = (e: React.PointerEvent) => {
+    if (!pinDrag.current || !(e.buttons & 1)) return;
+    select(s.caseId, pinDrag.current, pinCol(e, e.currentTarget as HTMLElement), true);
+  };
+  const onPinUp = (e: React.PointerEvent) => {
+    pinDrag.current = null;
+    try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch { /* not captured */ }
   };
 
   const onOverviewClick = (e: React.MouseEvent) => {
@@ -361,6 +400,28 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
         <div className="srcrow" data-testid="source-strip">
           <div className="ov-label" style={{ width: gutterWidth }} title={displayName(s.summary.records[selRow]?.header ?? '')}>Original · <Name text={s.summary.records[selRow]?.header ?? ''} /></div>
           <div className="srcpin"><canvas ref={srcCv} /></div>
+        </div>
+      ) : null}
+      {pins.length > 0 ? (
+        <div className="pinrows" role="group" aria-label={`Pinned rows, ${pins.length}`} data-testid="pinned-rows">
+          {pins.map((p, i) => {
+            const rec = s.summary.records[p.row];
+            const name = rec?.header ?? '';
+            return (
+              <div key={p.id} className="pinrow" style={{ height: m.cellH }} data-testid="pinned-row" data-record={p.id} data-row={p.row + 1}>
+                <div className="pinlabel" style={{ width: gutterWidth }}>
+                  <button type="button" className="pinname" title={`${displayName(name)} (row ${p.row + 1}). Click to select this row.`} onClick={() => select(s.caseId, p.id, s.sel?.col ?? 0)} data-testid="pinned-name">
+                    <span className="name"><Name text={name} /></span>
+                    {s.referenceId === p.id ? <span className="tag">ref</span> : null}
+                  </button>
+                  <button type="button" className="pinoff" aria-label={`Unpin ${displayName(name)}`} title="Unpin this row" onClick={() => togglePinRow(s.caseId, p.id)} data-testid="unpin-row">×</button>
+                </div>
+                <div className="pinpin" onPointerDown={(e) => onPinDown(e, p.id)} onPointerMove={onPinMove} onPointerUp={onPinUp} onPointerCancel={() => { pinDrag.current = null; }} aria-hidden="true">
+                  <canvas ref={(el) => { pinCvs.current[i] = el; }} data-layer="pinned" />
+                </div>
+              </div>
+            );
+          })}
         </div>
       ) : null}
       <div className="editor-main">
@@ -452,12 +513,14 @@ function Gutter({ s, m, top, first, last, width }: { s: Session; m: { cellH: num
     if (p?.moved && d && d.over !== d.from) void moveRowTo(s.caseId, d.recordId, d.over);
   };
   const items = [];
+  const pinnedIds = new Set(pinnedRows(s).map((p) => p.id));
   for (let r = Math.max(0, first - 1); r < Math.min(s.summary.records.length, last + 1); r++) {
     const rec = s.summary.records[r];
     if (!rec) continue;
     const br = selectionRows(s);
     const active = s.sel?.recordId === rec.id || (!!br && r >= br.first && r <= br.last);
     const isRef = s.referenceId === rec.id;
+    const isPinned = pinnedIds.has(rec.id);
     items.push(
       <button
         key={rec.id}
@@ -475,6 +538,7 @@ function Gutter({ s, m, top, first, last, width }: { s: Session; m: { cellH: num
       >
         <span className="name"><Name text={rec.header} /></span>
         {isRef ? <span className="tag">ref</span> : null}
+        {isPinned ? <span className="tag" title="Pinned above the grid">pin</span> : null}
         <span className="n mono">{rec.symbols}</span>
       </button>,
     );

@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ImportPreview } from '@seqstudio/contracts';
+import type { ImportPreview, PreviewResult } from '@seqstudio/contracts';
 import {
-  cancelClosing, chooseAnnotationRecord, closeTab, commitAnnotation, commitImport, openBatch, openExisting, renameCase, revalidateImport, setBatchAlphabet, stopBatch, store, useStore,
+  cancelClosing, chooseAnnotationRecord, closeTab, commitAnnotation, commitImport, commitSort, previewSort, openBatch, openExisting, renameCase, revalidateImport, setBatchAlphabet, stopBatch, store, useStore,
 } from '../store';
 import { api } from '../api';
 import { Name } from './Name';
 import { displayName } from '../alias';
 import { parseGoto, recordsNamed } from '../goto-logic';
 import type { GotoCoord } from '../goto-logic';
+import { directionLabels, sortChoices } from '../rows-logic';
+import type { SortKey } from '../rows-logic';
 import { BrandMark } from './Brand';
 
 function useTrap(active: boolean) {
@@ -218,6 +220,78 @@ export function RenameCaseDialog({ caseId, onClose }: { caseId: string; onClose:
           <span className="sub">This name labels the tab and the case list. The original file, the sequences and the history are not changed.</span>
         </div>
         {err && <div className="note error" role="alert" data-testid="rename-case-error">{err}</div>}
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Sort the records of the case. The application layer checks the sort first and says what it would do; the rows are only
+ * reordered after the button is pressed, as one revision, and Undo puts them back.
+ */
+export function SortDialog({ caseId, onClose }: { caseId: string; onClose: () => void }) {
+  const s = useStore((x) => x.sessions[caseId]);
+  const [key, setKey] = useState<SortKey>('name');
+  const [direction, setDirection] = useState<'asc' | 'desc'>('asc');
+  const [ref, setRef] = useState(s?.referenceId ?? s?.sel?.recordId ?? s?.summary.records[0]?.id ?? '');
+  const [check, setCheck] = useState<{ state: 'busy' } | { state: 'ok'; preview: PreviewResult } | { state: 'refused'; message: string; action?: string | undefined }>({ state: 'busy' });
+  const [working, setWorking] = useState(false);
+  const revision = s?.summary.revision ?? '';
+  useEffect(() => {
+    let current = true;
+    setCheck({ state: 'busy' });
+    void previewSort(caseId, { by: key, direction, referenceId: ref }).then((r) => {
+      if (!current) return;
+      setCheck(r.ok ? { state: 'ok', preview: r.preview } : { state: 'refused', message: r.message, action: r.action });
+    });
+    return () => { current = false; };
+  }, [caseId, key, direction, ref, revision]);
+  if (!s) return null;
+  const choices = sortChoices({ aligned: s.summary.aligned, alphabet: s.summary.alphabet, records: s.summary.records.length });
+  const words = directionLabels(key);
+  const apply = async () => {
+    if (check.state !== 'ok' || working) return;
+    setWorking(true);
+    const done = await commitSort(caseId, check.preview);
+    setWorking(false);
+    if (done) onClose();
+  };
+  const notes = check.state === 'ok' ? check.preview.warnings.filter((w) => w !== 'Changes row order only.') : [];
+  return (
+    <Modal
+      title="Sort rows"
+      onClose={onClose}
+      testid="sort-dialog"
+      footer={<><button type="button" onClick={onClose}>Cancel</button><button type="button" className="primary" disabled={check.state !== 'ok' || working} onClick={() => void apply()} data-testid="sort-apply">Sort rows</button></>}
+    >
+      <div className="stack">
+        <div className="field">
+          <label htmlFor="sort-key">Sort by</label>
+          <select id="sort-key" data-autofocus value={key} onChange={(e) => setKey(e.target.value as SortKey)} data-testid="sort-key">
+            {choices.map((c) => <option key={c.key} value={c.key} disabled={!!c.unavailable}>{c.label}{c.unavailable ? ' (not available)' : ''}</option>)}
+          </select>
+          {choices.filter((c) => c.unavailable).map((c) => <span key={c.key} className="sub" data-testid={`sort-unavailable-${c.key}`}>{c.label}: {c.unavailable}</span>)}
+        </div>
+        <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+          <legend className="sub">Direction</legend>
+          <label className="row"><input type="radio" name="sort-dir" checked={direction === 'asc'} onChange={() => setDirection('asc')} data-testid="sort-dir-asc" /> {words.asc}</label>
+          <label className="row"><input type="radio" name="sort-dir" checked={direction === 'desc'} onChange={() => setDirection('desc')} data-testid="sort-dir-desc" /> {words.desc}</label>
+        </fieldset>
+        {key === 'identity' && (
+          <div className="field">
+            <label htmlFor="sort-ref">Reference record</label>
+            <select id="sort-ref" value={ref} onChange={(e) => setRef(e.target.value)} data-testid="sort-ref">
+              {s.summary.records.map((r) => <option key={r.id} value={r.id}>{displayName(r.header)}</option>)}
+            </select>
+            <span className="sub">Share of the columns where both records hold a symbol (not a gap) in which the two symbols are the same.</span>
+          </div>
+        )}
+        <div className="card" aria-live="polite" data-testid="sort-preview">
+          {check.state === 'busy' && <span className="sub">Checking…</span>}
+          {check.state === 'ok' && <><strong>{check.preview.summary}</strong>{notes.map((n, i) => <div key={i} className="sub" data-testid="sort-note">{n}</div>)}</>}
+          {check.state === 'refused' && <span data-testid="sort-refused">{check.message}{check.action ? ` ${check.action}` : ''}</span>}
+        </div>
+        <div className="sub">Only the order of the rows changes. Names, symbols and gaps stay as they are. Records that compare equal keep their order. Undo puts the rows back in one step.</div>
       </div>
     </Modal>
   );
