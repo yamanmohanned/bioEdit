@@ -132,3 +132,4 @@ items in the next step list in `handoff.md`.
   remote search. It was validated on Linux with BLAST+ 2.12.0 only; on Windows a database path with non-ASCII letters is refused, and a
   Windows run with BLAST+ installed has not been done. A result belongs to one revision and is marked stale after an edit. The database
   check compares file sizes and does not detect corruption inside a file of the right size.
+- **Trees.** Distance trees only (neighbour joining, UPGMA): not maximum likelihood, not Bayesian. The bootstrap resamples columns of one alignment; its percentages say how stable a split is under resampling, not whether it is true. Equal distances can be merged in a different order by other programs. The Newick reader reads the first tree of a file and shows inner-node numbers as written (it cannot know whether they are shares or percentages). Quoted names are written back with Newick quoting; underscores are not turned into spaces.

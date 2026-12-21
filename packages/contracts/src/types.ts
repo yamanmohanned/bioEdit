@@ -665,7 +665,35 @@ export interface AnalysisResult {
   /** A tree result: the tree itself, for drawing. A leaf has a name and no children; the root has no branch length. */
   tree?: TreeView;
 }
-export interface TreeView { name: string | null; length: number | null; children: TreeView[] }
+export interface TreeView {
+  name: string | null;
+  length: number | null;
+  children: TreeView[];
+  /** Support of the split above an inner node: a bootstrap percentage when the program computed it, otherwise the number as written in the file. */
+  support?: number | null;
+  /** The record of the open case this leaf is, when the program could tell. */
+  recordId?: string;
+}
+
+/** A Newick file read against the open case. */
+export interface TreeImport {
+  fileName: string;
+  fileSha256: string;
+  treesInFile: number;
+  tree: TreeView;
+  /** The tree written again as Newick text (names quoted where needed). */
+  newick: string;
+  leaves: number;
+  /** Leaves that are not the name of any record of the case. */
+  unmatched: string[];
+  /** Records of the case that are not leaves of the tree. */
+  missingRecords: string[];
+  hasLengths: boolean;
+  hasSupport: boolean;
+  negativeLengths: number;
+  polytomies: number;
+  warnings: string[];
+}
 
 export interface EngineInfo {
   id: 'centre-star' | 'mafft';
@@ -737,6 +765,7 @@ export interface BlastResult {
 }
 
 export interface BlastSaveResult { fileName: string; bytes: number; sha256: string }
+export type TreeSaveResult = BlastSaveResult;
 
 export interface AlignResult {
   caseId: string;

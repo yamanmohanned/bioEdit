@@ -18,6 +18,8 @@ export interface TreeNode {
   /** Length of the branch above this node; null at the root. */
   length: number | null;
   children: TreeNode[];
+  /** Support of the split above an inner node, as written or computed (a percentage for a bootstrap); absent when there is none. */
+  support?: number | null;
 }
 
 export type TreeMethod = 'nj' | 'upgma';
@@ -133,14 +135,18 @@ export function newickLabel(name: string): string {
   return /^[A-Za-z0-9._-]+$/.test(name) ? name : `'${name.replace(/'/g, "''")}'`;
 }
 
+/** A branch length smaller than this in absolute value is rounding noise of the arithmetic, not a length. */
+export const NEGLIGIBLE = 1e-12;
+
 const num = (v: number): string => {
+  if (Math.abs(v) < NEGLIGIBLE) return '0'; // rounding noise (and -0) is written as 0, never as "-0" or "-1e-17"
   const s = Number(v.toPrecision(10)).toString();
   return /e/i.test(s) ? Number(v.toPrecision(10)).toFixed(12).replace(/0+$/, '').replace(/\.$/, '') : s;
 };
 
 export function toNewick(root: TreeNode): string {
   const w = (n: TreeNode): string => {
-    const label = n.name === null ? '' : newickLabel(n.name);
+    const label = n.children.length && n.support !== undefined && n.support !== null ? num(Math.round(n.support * 10) / 10) : n.name === null ? '' : newickLabel(n.name);
     const body = n.children.length ? `(${n.children.map(w).join(',')})` : '';
     return `${body}${label}${n.length === null ? '' : `:${num(n.length)}`}`;
   };
@@ -153,7 +159,7 @@ export function leaves(root: TreeNode): string[] {
 
 /** Branches with a negative length (neighbour joining on noisy distances). */
 export function negativeBranches(root: TreeNode): number {
-  return (root.length !== null && root.length < 0 ? 1 : 0) + root.children.reduce((s, c) => s + negativeBranches(c), 0);
+  return (root.length !== null && root.length < -NEGLIGIBLE ? 1 : 0) + root.children.reduce((s, c) => s + negativeBranches(c), 0);
 }
 
 /** The tree as an indented outline, one node per line: inner nodes as `+`, leaves as `-`, each with the length of its branch. */

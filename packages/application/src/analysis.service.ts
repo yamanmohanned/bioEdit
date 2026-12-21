@@ -2,10 +2,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { existsSync, rmSync } from 'node:fs';
 import { CaseStore, SourceStore, findMafft, runMafft, serializeFasta, sha256, FASTA_PARSER_VERSION } from '@seqstudio/adapters';
 import {
-  buildTree, negativeBranches, outline, toNewick, codonTable, columnStats, composition, consensus, countGroups, findOrfs, findScheme, identityMatrix, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
-  type AlphabetKind, type CaseState, type SeqRecord,
+  applySupport, bootstrap, buildTree, distances, modelsFor, negativeBranches, siteTable, type BootstrapResult, type DistanceModel, outline, toNewick, codonTable, columnStats, composition, consensus, countGroups, findOrfs, findScheme, identityMatrix, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
+  type AlphabetKind, type CaseState, type SeqRecord, type TreeNode,
 } from '@seqstudio/domain';
-import type { AlignResult, AnalysisResult, AnalysisTable, EngineInfo, GroupComposition, GroupSchemeView, Request, RowMeasures } from '@seqstudio/contracts';
+import type { AlignResult, AnalysisResult, TreeView, AnalysisTable, EngineInfo, GroupComposition, GroupSchemeView, Request, RowMeasures } from '@seqstudio/contracts';
 import { JobCancelled, runDomainJob } from '@seqstudio/workers';
 import { CaseManager, contentDigest } from './case-manager.service.js';
 import { JobService, type JobContext } from './jobs.service.js';
@@ -13,6 +13,27 @@ import { AppFailure } from './errors.js';
 import { CLOCK, type Clock } from './tokens.js';
 
 const ROW_CAP = 20_000;
+const modelText = (m: DistanceModel): string => ({ p: 'p-distance', jc: 'Jukes-Cantor', k2p: 'Kimura two-parameter', poisson: 'Poisson-corrected' }[m]);
+
+/** nucleotide when nearly every residue is a nucleotide code, protein otherwise */
+function moleculeOf(rows: string[]): 'nucleotide' | 'protein' {
+  let nuc = 0, all = 0;
+  for (const r of rows) for (const ch of r) {
+    const c = ch.toUpperCase();
+    if (c === '-' || c === '*' || c === '.') continue;
+    all++;
+    if ('ACGTUN'.includes(c)) nuc++;
+  }
+  return all > 0 && nuc / all >= 0.9 ? 'nucleotide' : 'protein';
+}
+
+/** The tree for the page, with the record each leaf is. */
+function withRecordIds(n: TreeNode, ids: Map<string, string>): TreeView {
+  const v: TreeView = { name: n.name, length: n.length, children: n.children.map((c) => withRecordIds(c, ids)) };
+  if (n.support !== undefined && n.support !== null && n.children.length) v.support = n.support;
+  if (!n.children.length && n.name !== null && ids.has(n.name)) v.recordId = ids.get(n.name) as string;
+  return v;
+}
 type RunReq = Request<'analysis.run'>['request'];
 
 /**
@@ -139,19 +160,24 @@ export class AnalysisService {
         if (!state.aligned) throw new AppFailure('UNSUPPORTED', 'A tree needs an alignment.', 'Align the records first (Tools, Align).');
         const recs = this.pick(state, req.recordIds);
         if (recs.length < 2) throw new AppFailure('OUT_OF_RANGE', 'Choose at least two records.');
-        const ident = identityMatrix(recs.map((r) => r.row), { denominator: 'compared', caseSensitive: req.caseSensitive ?? false });
-        const names = recs.map((r) => name(r));
-        const dist: number[][] = [];
-        for (let i = 0; i < recs.length; i++) {
-          dist.push([]);
-          for (let j = 0; j < recs.length; j++) {
-            const v = (ident[i] as (number | null)[])[j] ?? null;
-            if (v === null) {
-              throw new AppFailure('UNSUPPORTED', `"${names[i]}" and "${names[j]}" have no column where both rows have a residue, so their distance cannot be worked out.`, 'Leave one of them out, or align the records again.');
-            }
-            (dist[i] as number[]).push(i === j ? 0 : 1 - v / 100);
-          }
+        if (req.bootstrap && recs.length < 4) throw new AppFailure('OUT_OF_RANGE', 'A bootstrap needs at least four records: a tree of fewer has no inner split to support.');
+        const molecule = moleculeOf(recs.map((r) => r.row));
+        const model: DistanceModel = req.model ?? 'p';
+        const deletion = req.deletion ?? 'pairwise';
+        if (!modelsFor(molecule).includes(model)) {
+          throw new AppFailure('UNSUPPORTED', `The ${modelText(model)} distance is for ${molecule === 'nucleotide' ? 'protein' : 'nucleotide'} sequences, and these records read as ${molecule === 'nucleotide' ? 'nucleotides' : 'protein'}.`, `Choose ${modelsFor(molecule).map(modelText).join(' or ')}.`);
         }
+        const names = recs.map((r) => name(r));
+        const sites = siteTable(recs.map((r) => r.row), molecule, deletion);
+        if (sites.columns.length === 0) {
+          throw new AppFailure('UNSUPPORTED', 'Every column has a gap or an ambiguity code in some row, so complete deletion leaves nothing to compare.', 'Use pairwise deletion, or leave out the rows with the most gaps.');
+        }
+        const m = distances(sites, sites.columns, model);
+        if (m.undefinedPair) {
+          const { i, j, reason } = m.undefinedPair;
+          throw new AppFailure('UNSUPPORTED', `The distance between "${names[j]}" and "${names[i]}" (${modelText(model)}) does not exist: ${reason}.`, model === 'p' ? 'Leave one of them out, or align the records again.' : 'Use the plain proportion of differences, leave one of them out, or align the records again.');
+        }
+        const dist = m.d;
         // distinct labels: a repeated name would make the tree ambiguous, so repeats get their row number
         const counts = new Map<string, number>();
         for (const n of names) counts.set(n, (counts.get(n) ?? 0) + 1);
@@ -159,15 +185,43 @@ export class AnalysisService {
         const tree = buildTree(req.method, labels, dist);
         const methodText = req.method === 'nj' ? 'neighbour joining (Saitou and Nei 1987)' : 'UPGMA (average linkage)';
         const negative = negativeBranches(tree);
+        const warnings: string[] = [];
+        let boot: BootstrapResult | null = null;
+        if (req.bootstrap) {
+          boot = await bootstrap(sites, model, req.method, labels, tree, req.bootstrap.replicates, req.bootstrap.seed, {
+            check: () => job.check(), progress: (d, n) => job.progress(d, n), yieldNow: () => job.yieldNow(),
+          });
+          if (boot.valid === 0) throw new AppFailure('UNSUPPORTED', 'In every bootstrap replicate some distance did not exist, so no support could be worked out.', 'Use the plain proportion of differences or pairwise deletion.');
+          applySupport(tree, labels, boot);
+          if (boot.failed > 0) warnings.push(`${boot.failed} of ${boot.replicates} replicates were left out because a distance did not exist in them; the support is the share of the other ${boot.valid}.`);
+        }
+        const leafIds = new Map(labels.map((l, i) => [l, (recs[i] as SeqRecord).id] as const));
+        const view = withRecordIds(tree, leafIds);
+        const molText = molecule === 'nucleotide' ? 'nucleotide' : 'protein';
+        const distText = {
+          p: 'the proportion of compared sites at which the two rows differ (p-distance, no correction for multiple changes at a site)',
+          jc: 'the Jukes-Cantor (1969) distance, -3/4 ln(1 - 4p/3), where p is the proportion of compared sites that differ',
+          k2p: 'the Kimura (1980) two-parameter distance, -1/2 ln(1 - 2P - Q) - 1/4 ln(1 - 2Q), where P and Q are the proportions of compared sites that differ by a transition and by a transversion',
+          poisson: 'the Poisson-corrected distance, -ln(1 - p), where p is the proportion of compared sites that differ',
+        }[model];
+        const delText = deletion === 'pairwise'
+          ? `A site is compared for two rows only when both hold an unambiguous ${molText} residue (pairwise deletion): gaps and ambiguity codes take the site out for that pair only.`
+          : `Columns in which any chosen row has a gap or an ambiguity code are left out for every pair (complete deletion): ${sites.columns.length} of ${sites.width} columns are used.`;
         return done({
-          task: 'tree', inputDigest: this.digest(recs), algorithm: `distance tree by ${methodText}`, parameters: { method: req.method, caseSensitive: req.caseSensitive ?? false, records: recs.length },
-          definition: `Distance = 1 - identity, where identity is the share of identical columns among the columns where both rows have a residue (gaps are never compared). The tree is built from these distances by ${methodText}. `
+          task: 'tree', inputDigest: this.digest(recs), algorithm: `distance tree by ${methodText}`,
+          parameters: { method: req.method, model, deletion, records: recs.length, molecule: molText, columnsUsed: sites.columns.length, ...(boot ? { bootstrapReplicates: boot.replicates, bootstrapSeed: boot.seed, bootstrapValid: boot.valid } : {}) },
+          definition: `Distance = ${distText}. ${delText} The tree is built from these distances by ${methodText}. `
             + (req.method === 'nj' ? 'Neighbour joining gives an unrooted tree (written with a three-way split at the top); the position of a root is not claimed. ' : 'UPGMA gives a rooted tree and assumes the same rate of change in every branch. ')
-            + 'Branch lengths are in substitutions per compared column (as a fraction). This is a description of the distances in this alignment, not a tested phylogeny: there are no bootstrap values and no model correction for multiple changes at one site.'
+            + 'Branch lengths are in expected substitutions per site under the chosen distance. '
+            + (boot
+              ? `Numbers on inner nodes are bootstrap percentages (Felsenstein 1985): ${boot.replicates} replicates, columns drawn with replacement, random generator mulberry32 with seed ${boot.seed}; each is the share of valid replicates whose tree contains the same split. A split with high support is stable under resampling of the columns of this alignment; it is not a probability that the split is true. `
+              : 'There are no bootstrap values. ')
+            + 'This is a distance tree, not a maximum-likelihood or Bayesian tree, and it describes this alignment; it is not a tested phylogeny.'
             + (negative > 0 ? ` ${negative} branch${negative === 1 ? ' has' : 'es have'} a negative length: the distances do not fit a tree well. The lengths are shown as computed.` : ''),
+          warnings,
           table: table(['Record', ...labels], dist.map((row, i) => [labels[i] as string, ...row.map((v) => round(v, 4))])),
           blocks: [{ title: 'Newick', text: toNewick(tree) }, { title: 'Outline (branch length in brackets)', text: outline(tree) }],
-          tree,
+          tree: view,
         });
       }
       case 'columns': {

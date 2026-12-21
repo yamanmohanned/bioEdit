@@ -4,6 +4,7 @@ import { AnalysisService } from './analysis.service.js';
 import { JobService } from './jobs.service.js';
 import { TraceService } from './trace.service.js';
 import { BlastService } from './blast.service.js';
+import { TreeFileService } from './tree-file.service.js';
 import { BulkService } from './bulk.service.js';
 import { CaseManager } from './case-manager.service.js';
 import { EditService } from './edit.service.js';
@@ -43,6 +44,7 @@ export class StudioFacade {
     @Inject(AnalysisService) private readonly analysis: AnalysisService,
     @Inject(TraceService) private readonly traces: TraceService,
     @Inject(BlastService) private readonly blast: BlastService,
+    @Inject(TreeFileService) private readonly treeFiles: TreeFileService,
     @Inject(JobService) private readonly jobs: JobService,
     @Inject(BUILD) private readonly build: BuildInfo,
   ) {
@@ -111,6 +113,8 @@ export class StudioFacade {
       'analysis.engines': h<'analysis.engines'>(() => this.analysis.engines()),
       'analysis.blastStatus': h<'analysis.blastStatus'>(() => this.blast.status()),
       'analysis.blast': h<'analysis.blast'>((r) => this.blast.run(r)),
+      'analysis.treeImport': h<'analysis.treeImport'>((r) => this.treeFiles.import(r.caseId, r.grantId)),
+      'analysis.treeSave': h<'analysis.treeSave'>((r) => this.treeFiles.save(r.newick, r.saveGrantId, r.overwrite ?? false)),
       'analysis.blastSave': h<'analysis.blastSave'>((r) => this.blast.save(r.resultId, r.saveGrantId, r.overwrite ?? false)),
       'analysis.measures': h<'analysis.measures'>((r) => this.analysis.measures(r.caseId, r.revision, r.referenceId)),
       'groups.schemes': h<'groups.schemes'>((r) => this.analysis.groupSchemes(r.alphabet)),

@@ -1,5 +1,6 @@
 import { TreeDrawing } from './TreeDrawing';
 import { BlastTab } from './BlastTab';
+import { TreeImportPanel, TreeSave, goToRecord } from './TreeTools';
 import { useEffect, useMemo, useState } from 'react';
 import type { AlignResult, AnalysisResult, AppError, EngineInfo } from '@seqstudio/contracts';
 import { api, ApiError } from '../api';
@@ -67,6 +68,10 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
   const [gapExtend, setGapExtend] = useState(protein ? 1 : 2);
   const [matrix, setMatrix] = useState<'BLOSUM62' | 'BLOSUM45' | 'BLOSUM80' | 'PAM250'>('BLOSUM62');
   const [treeMethod, setTreeMethod] = useState<'nj' | 'upgma'>('nj');
+  const [treeModel, setTreeModel] = useState<'p' | 'jc' | 'k2p' | 'poisson'>('p');
+  const [deletion, setDeletion] = useState<'pairwise' | 'complete'>('pairwise');
+  const [bootReps, setBootReps] = useState(0);
+  const [bootSeed, setBootSeed] = useState(1);
   const [engines, setEngines] = useState<EngineInfo[]>([]);
   const [engine, setEngine] = useState<'centre-star' | 'mafft'>('centre-star');
   const [alias, setAlias] = useState('');
@@ -82,13 +87,14 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
   const recordOptions = useMemo(() => recs.map((r, i) => <option key={r.id} value={r.id}>{`${i + 1}. ${displayName(r.header)}`}</option>), [recs]);
 
   const run = async () => {
+    if (tab === 'tree' && bootReps > 0 && bootReps < 10) { setError({ code: 'BAD_REQUEST', message: 'A bootstrap needs at least 10 replicates.' }); return; }
     setBusy(true); setError(null); setResult(null);
     try {
       const request =
         tab === 'composition' ? { task: 'composition' } :
         tab === 'identity' ? { task: 'identity', denominator } :
         tab === 'columns' ? { task: 'columns', threshold, gapShare } :
-        tab === 'tree' ? { task: 'tree', method: treeMethod } :
+        tab === 'tree' ? { task: 'tree', method: treeMethod, model: treeModel, deletion, ...(bootReps > 0 ? { bootstrap: { replicates: bootReps, seed: bootSeed } } : {}) } :
         tab === 'translate' ? { task: 'translate', recordId, code, frame, strand } :
         tab === 'codons' ? { task: 'codons', recordId, code, frame } :
         tab === 'orfs' ? { task: 'orfs', recordId, code, minAminoAcids: minAa, strands: ['+', '-'], allowOpenEnd: openEnd } :
@@ -143,11 +149,31 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
             </select></div>
         )}
         {tab === 'tree' && (
-          <div className="field"><label htmlFor="an-tree-method">Method</label>
-            <select id="an-tree-method" value={treeMethod} onChange={(e) => setTreeMethod(e.target.value as typeof treeMethod)} data-testid="an-tree-method">
-              <option value="nj">Neighbour joining (unrooted)</option>
-              <option value="upgma">UPGMA (rooted, equal rates)</option>
-            </select></div>
+          <div className="stack">
+            <div className="row">
+              <div className="field"><label htmlFor="an-tree-method">Method</label>
+                <select id="an-tree-method" value={treeMethod} onChange={(e) => setTreeMethod(e.target.value as typeof treeMethod)} data-testid="an-tree-method">
+                  <option value="nj">Neighbour joining (unrooted)</option>
+                  <option value="upgma">UPGMA (rooted, equal rates)</option>
+                </select></div>
+              <div className="field"><label htmlFor="an-tree-model">Distance</label>
+                <select id="an-tree-model" value={protein ? (treeModel === 'poisson' ? 'poisson' : 'p') : (treeModel === 'poisson' ? 'p' : treeModel)} onChange={(e) => setTreeModel(e.target.value as typeof treeModel)} data-testid="an-tree-model">
+                  <option value="p">p-distance (proportion of differences)</option>
+                  {!protein && <option value="jc">Jukes-Cantor</option>}
+                  {!protein && <option value="k2p">Kimura two-parameter</option>}
+                  {protein && <option value="poisson">Poisson correction</option>}
+                </select></div>
+              <div className="field"><label htmlFor="an-tree-deletion">Gaps and ambiguity codes</label>
+                <select id="an-tree-deletion" value={deletion} onChange={(e) => setDeletion(e.target.value as typeof deletion)} data-testid="an-tree-deletion">
+                  <option value="pairwise">leave the site out for that pair (pairwise)</option>
+                  <option value="complete">leave the column out for every pair (complete)</option>
+                </select></div>
+              {num('Bootstrap replicates (0 = none)', bootReps, (n) => setBootReps(Math.max(0, Math.min(1000, Math.trunc(n)))), 0, 1000, 10, 'bootreps')}
+              {bootReps > 0 && num('Bootstrap seed', bootSeed, (n) => setBootSeed(Math.max(0, Math.min(2147483647, Math.trunc(n)))), 0, 2147483647, 1, 'bootseed')}
+            </div>
+            {bootReps > 0 && bootReps < 10 && <div className="notice" data-testid="an-boot-note">A bootstrap needs at least 10 replicates; use 100 or more for support values worth reading.</div>}
+            <TreeImportPanel s={s} onClose={onClose} />
+          </div>
         )}
         {tab === 'columns' && <div className="row">{num('Consensus threshold', threshold, setThreshold, 0.3, 1, 0.05, 'threshold')}{num('Gap share', gapShare, setGapShare, 0, 1, 0.05, 'gapshare')}</div>}
         {(tab === 'translate' || tab === 'codons' || tab === 'orfs') && (
@@ -223,7 +249,8 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
                 {(result.table.rows.length > ROW_LIMIT || result.table.truncated) && <div className="sub">{`Showing the first ${ROW_LIMIT} rows${result.table.truncated ? ' of the first 20,000 computed' : ''}. Copy as tab-separated text to get every row${result.table.truncated ? ' that was computed' : ''}.`}</div>}
               </div>
             )}
-            {result.tree && <TreeDrawing tree={result.tree} />}
+            {result.tree && <TreeDrawing tree={result.tree} onLeaf={(id) => { goToRecord(s.caseId, id); onClose(); }} supportNote={`Numbers on inner nodes are bootstrap percentages (${String(result.parameters['bootstrapValid'] ?? '')} valid replicates, seed ${String(result.parameters['bootstrapSeed'] ?? '')}): the share of resamplings of the alignment columns that give the same split.`} />}
+            {result.tree && result.blocks[0] && <div className="row"><TreeSave newick={result.blocks[0].text} suggested={`${s.summary.alias.replace(/[^A-Za-z0-9._-]+/g, '-')}.tree.nwk`} /></div>}
             {result.blocks.map((b, i) => (<div key={i}><div className="lbl sub">{b.title}</div><pre className="seqtext" data-testid={`an-block-${i}`}>{b.text}</pre></div>))}
           </div>
         )}

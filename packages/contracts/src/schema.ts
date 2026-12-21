@@ -164,7 +164,7 @@ export const channels = {
   'app.info': z.object({}),
   'files.pickOpen': z.object({ multiple: z.boolean().optional(), kind: z.enum(['sequence', 'blast-database', 'fasta', 'newick']).optional() }),
   'files.takeLaunch': z.object({}),
-  'files.pickSave': z.object({ suggestedName: z.string().max(200), kind: z.enum(['fasta', 'report', 'backup', 'case', 'clustal', 'phylip', 'stockholm', 'msf', 'nexus', 'genbank', 'embl', 'gff3', 'fastq', 'blast']) }),
+  'files.pickSave': z.object({ suggestedName: z.string().max(200), kind: z.enum(['fasta', 'report', 'backup', 'case', 'clustal', 'phylip', 'stockholm', 'msf', 'nexus', 'genbank', 'embl', 'gff3', 'fastq', 'blast', 'newick']) }),
   'cases.list': z.object({}),
   'cases.open': z.object({ ...caseRef }),
   'cases.rename': z.object({ ...caseRef, alias: z.string().min(1).max(120) }),
@@ -266,7 +266,15 @@ export const channels = {
     request: z.discriminatedUnion('task', [
       z.object({ task: z.literal('composition'), recordIds: z.array(id).max(5000).optional() }),
       z.object({ task: z.literal('identity'), recordIds: z.array(id).max(300).optional(), denominator: z.enum(['compared', 'shorter', 'alignment']), caseSensitive: z.boolean().optional() }),
-      z.object({ task: z.literal('tree'), recordIds: z.array(id).max(300).optional(), method: z.enum(['nj', 'upgma']), caseSensitive: z.boolean().optional() }),
+      z.object({
+        task: z.literal('tree'), recordIds: z.array(id).max(300).optional(), method: z.enum(['nj', 'upgma']),
+        /** The distance: `p` (default), `jc` and `k2p` for nucleotides, `poisson` for protein. */
+        model: z.enum(['p', 'jc', 'k2p', 'poisson']).optional(),
+        /** What to do with a column that has a gap or an ambiguity code in some row: leave it out for that pair (default) or for every pair. */
+        deletion: z.enum(['pairwise', 'complete']).optional(),
+        /** Bootstrap: columns are drawn with replacement `replicates` times from the generator seeded with `seed`. */
+        bootstrap: z.object({ replicates: z.number().int().min(10).max(1000), seed: z.number().int().min(0).max(2_147_483_647) }).optional(),
+      }),
       z.object({ task: z.literal('columns'), recordIds: z.array(id).max(5000).optional(), threshold: z.number().min(0.3).max(1).optional(), gapShare: z.number().min(0).max(1).optional() }),
       z.object({ task: z.literal('translate'), recordId: id, code: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(11)]), frame: z.union([z.literal(1), z.literal(2), z.literal(3)]), strand: z.enum(['+', '-']) }),
       z.object({ task: z.literal('codons'), recordId: id, code: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(11)]), frame: z.union([z.literal(1), z.literal(2), z.literal(3)]) }),
@@ -312,6 +320,10 @@ export const channels = {
       geneticCode: z.number().int().optional(),
     }),
   }),
+  /** Reads a Newick file the person chose (a file grant) and says which of its leaves are records of the case. Nothing is written. */
+  'analysis.treeImport': z.object({ ...caseRef, grantId: uuidish }),
+  /** Writes Newick text as a file. The text is read again as a tree, and the file is read back, before it is reported saved. */
+  'analysis.treeSave': z.object({ newick: z.string().min(1).max(5_000_000), saveGrantId: uuidish, overwrite: z.boolean().optional() }),
   'analysis.blastSave': z.object({ resultId: uuidish, saveGrantId: uuidish, overwrite: z.boolean().optional() }),
   'analysis.align': z.object({
     ...caseRef,

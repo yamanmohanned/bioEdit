@@ -20,7 +20,7 @@ export interface IdSource {
 /** The native dialogs. The shell implements this; paths never leave trusted code. */
 export interface DialogPort {
   pickOpen(multiple: boolean, kind?: 'sequence' | 'blast-database' | 'fasta' | 'newick'): Promise<string[] | null>;
-  pickSave(suggestedName: string, kind: 'fasta' | 'report' | 'backup' | 'case' | 'clustal' | 'phylip' | 'stockholm' | 'msf' | 'nexus' | 'genbank' | 'embl' | 'gff3' | 'fastq' | 'blast'): Promise<string | null>;
+  pickSave(suggestedName: string, kind: 'fasta' | 'report' | 'backup' | 'case' | 'clustal' | 'phylip' | 'stockholm' | 'msf' | 'nexus' | 'genbank' | 'embl' | 'gff3' | 'fastq' | 'blast' | 'newick'): Promise<string | null>;
 }
 
 export interface BuildInfo {

@@ -7,6 +7,7 @@ import { JobService } from './jobs.service.js';
 import { AnalysisService } from './analysis.service.js';
 import { TraceService } from './trace.service.js';
 import { BlastService } from './blast.service.js';
+import { TreeFileService } from './tree-file.service.js';
 import { BulkService } from './bulk.service.js';
 import { CaseManager } from './case-manager.service.js';
 import { EditService } from './edit.service.js';
@@ -83,7 +84,7 @@ class FeatureModule {}
 class ImportModule {}
 @Module({ providers: [EditService, BulkService, MarksService], exports: [EditService, BulkService, MarksService] })
 class EditingModule {}
-@Module({ imports: [ImportModule], providers: [AnalysisService, TraceService, BlastService], exports: [AnalysisService, TraceService, BlastService] })
+@Module({ imports: [ImportModule], providers: [AnalysisService, TraceService, BlastService, TreeFileService], exports: [AnalysisService, TraceService, BlastService, TreeFileService] })
 class AnalysisModule {}
 @Module({ imports: [EditingModule], providers: [ReviewService], exports: [ReviewService] })
 class ReviewModule {}

@@ -13,6 +13,10 @@ export interface DrawnNode {
   leaf: boolean;
   /** Branches between the root and this node. */
   steps: number;
+  /** Support of the split above an inner node, when there is one. */
+  support: number | null;
+  /** The record of the open case that this leaf is, when known. */
+  recordId: string | null;
 }
 export interface TreeLayout {
   nodes: DrawnNode[];
@@ -32,8 +36,8 @@ export function layoutTree(root: TreeView): TreeLayout {
   const walk = (t: TreeView, parent: number | null, x: number, steps: number): number => {
     const id = nodes.length;
     const len = t.length === null ? 0 : Math.max(0, t.length);
-    if (t.length !== null && t.length < 0) negative++;
-    const node: DrawnNode = { id, parent, children: [], name: t.name, length: t.length, x: x + len, y: 0, leaf: t.children.length === 0, steps };
+    if (t.length !== null && t.length < -1e-12) negative++;
+    const node: DrawnNode = { id, parent, children: [], name: t.name, length: t.length, x: x + len, y: 0, leaf: t.children.length === 0, steps, support: t.children.length > 0 && t.support !== undefined && t.support !== null ? t.support : null, recordId: t.recordId ?? null };
     nodes.push(node);
     if (node.leaf) { node.y = row++; return id; }
     for (const c of t.children) node.children.push(walk(c, id, node.x, steps + 1));
