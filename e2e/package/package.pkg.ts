@@ -8,7 +8,7 @@ import { _electron as electron } from 'playwright-core';
 import type { ElectronApplication, Page } from 'playwright-core';
 import { expect } from '@playwright/test';
 import { execFile } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -41,6 +41,21 @@ async function start(files: string[], netlog?: string, executable = exe, data = 
 }
 async function call<T>(page: Page, channel: string, payload: Record<string, unknown> = {}): Promise<{ ok: boolean; data?: T; error?: { code: string } }> {
   return page.evaluate(([c, p]) => (window as unknown as { studio: { invoke(c: string, p: unknown): Promise<never> } }).studio.invoke(c as string, p), [channel, payload] as const);
+}
+
+/**
+ * Copies a folder file by file. `fs.cpSync` is not used here: on Windows it turned a destination folder named with Arabic letters
+ * into a folder with garbled letters (measured on the hosted runner, `scripts/win-copy-probe.mjs`), so the copy did not exist
+ * where the test then looked for it. Plain `mkdirSync` and `copyFileSync` keep the letters.
+ */
+function copyTree(from: string, to: string): void {
+  mkdirSync(to, { recursive: true });
+  for (const name of readdirSync(from)) {
+    const a = join(from, name);
+    const b = join(to, name);
+    if (statSync(a).isDirectory()) copyTree(a, b);
+    else copyFileSync(a, b);
+  }
 }
 
 describe('packaged program', () => {
@@ -177,7 +192,7 @@ describe('packaged program', () => {
 
   it('runs from a copy in a folder with spaces and Arabic letters (portable use, clean profile)', async () => {
     const copy = join(work, `${arabicWord(1)} ${arabicWord(2)} with spaces`);
-    cpSync(folder, copy, { recursive: true });
+    copyTree(folder, copy);
     const portableExe = join(copy, process.platform === 'win32' ? 'SequenceStudio.exe' : 'SequenceStudio');
     const file = writeText(join(work, 'clean run', `${arabicWord(4)}.fasta`), A01);
     const { app, page } = await start([file], undefined, portableExe, join(work, 'clean profile'));

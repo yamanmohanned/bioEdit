@@ -34,7 +34,7 @@ Skipped on Windows, all conditional: 5 unit files / 239 tests need the Biopython
 
 ### Still failing on Windows (open)
 
-`e2e/package/package.pkg.ts` "runs from a copy in a folder with spaces and Arabic letters": the program started from a folder made by Node's `fs.cpSync` exits at once with "The system cannot find the path specified." (exit code 1) before it has a window. Folders made by `Copy-Item` or `robocopy`, with Arabic letters, work. See section 4 for the investigation state.
+`e2e/package/package.pkg.ts` "runs from a copy in a folder with spaces and Arabic letters" failed in runs 7 and 8 because of `fs.cpSync` (section 4). It is re-run with the corrected copy in the next run; until that run is read it is not counted as passing.
 
 ### Installer (NSIS, unsigned) on the runner
 
@@ -72,6 +72,6 @@ Skipped on Windows, all conditional: 5 unit files / 239 tests need the Biopython
 Windows version and build, scaling and monitor layout, the program version from *About*, the exact steps, a screenshot at the
 actual scaling, and the file `…/user data/logs` if present. Do not report a fix from the Linux tests.
 
-## 4. Open investigation: Node copy of the packaged folder (next run, `8a8b933`, diagnostics)
+## 4. The Arabic-folder packaged test: cause found (test harness, not the program)
 
-Run 8 showed that the packaged test fails only when the copy is made by `fs.cpSync`. `scripts/win-copy-probe.mjs` (variants L1 ASCII and L2 Arabic in `scripts/win-launch-diagnostics.ps1`) copies the folder with `cpSync`, compares file count, link count, bytes and names with the source, and launches the copy. Its result is recorded in `release-gates.md` once the run is read. Until that is understood the packaged-test failure stays open and is not hidden: the gate `verify:package` is reported as failing on Windows.
+Probes `L1` to `L4` (`scripts/win-copy-probe.mjs`) on the runner: a copy of the packaged folder made by Node's `fs.cpSync` into an ASCII folder is complete (3,153 files, 386,892,435 bytes, 0 missing) and starts, also when its longest path is over 260 characters. The same call with a destination named with Arabic letters created **no folder with those letters**; the parent folder instead held a folder with garbled letters (code points `d8 b9 d9 ...`). So `fs.cpSync` on this Node version mishandles non-ASCII destination names on Windows, the test looked for the copy where it was not, and the launch failed with "The system cannot find the path specified". The program was never run from a copy in that case. The packaged test now copies file by file (`copyTree` with `mkdirSync` and `copyFileSync`, which keep the letters). `Copy-Item` and `robocopy` copies into Arabic-named folders always worked, and since `trust.ts` the program draws from them. No product code calls `fs.cpSync`; `scripts/build.mjs` and `scripts/package.mjs` do, so building from a checkout whose path has non-English letters on Windows is **not verified** (recorded in `known-limits.md`).
