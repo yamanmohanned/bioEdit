@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TraceAbif, TraceFastq, TraceScf } from '@seqstudio/contracts';
 import { closeTraceView, loadTrace, useStore } from '../store';
 import { Modal } from './Dialogs';
+import { useDevicePixelRatio } from '../hooks';
 import { copyText } from '../clipboard';
 import { binMeans, bucketMax, centreOn, clampStart, nearestBase, qualitySummary } from '../trace-math';
 
@@ -64,6 +65,7 @@ function AbifView({ t }: { t: TraceAbif | TraceScf }) {
   const [start, setStart] = useState(0);
   const [sel, setSel] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const dpr = useDevicePixelRatio();
   const peaks = t.peakPositions;
   const viewSamples = width / zoom;
   const q = useMemo(() => (t.quality ? qualitySummary(t.quality) : null), [t.quality]);
@@ -103,9 +105,8 @@ function AbifView({ t }: { t: TraceAbif | TraceScf }) {
   useEffect(() => {
     const c = canvas.current;
     if (!c) return;
-    const dpr = window.devicePixelRatio || 1;
-    c.width = Math.floor(width * dpr);
-    c.height = Math.floor(H * dpr);
+    c.width = Math.max(1, Math.round(width * dpr));
+    c.height = Math.max(1, Math.round(H * dpr));
     c.style.width = `${width}px`;
     c.style.height = `${H}px`;
     const g = c.getContext('2d');
@@ -154,7 +155,7 @@ function AbifView({ t }: { t: TraceAbif | TraceScf }) {
         g.beginPath(); g.moveTo(px + 0.5, TOP - 6); g.lineTo(px + 0.5, TOP - 2); g.stroke();
       }
     }
-  }, [t, width, zoom, start, sel, peaks, yMax, viewSamples]);
+  }, [t, width, zoom, start, sel, peaks, yMax, viewSamples, dpr]);
 
   const onPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();

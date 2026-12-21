@@ -1,3 +1,5 @@
+import { flushSync } from 'react-dom';
+import { useDevicePixelRatio } from '../hooks';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { clampScroll, fullyVisibleColumns, hitTest, scrollToCenter, scrollToReveal, visibleRange } from '../geometry';
 import type { Viewport } from '../geometry';
@@ -69,7 +71,8 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const [popover, setPopover] = useState<{ x: number; items: ReturnType<typeof marksOf> } | null>(null);
   const [vpPos, setVpPos] = useState({ left: s.scroll.left, top: s.scroll.top });
   const [focused, setFocused] = useState(false);
-  const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1;
+  // follows the display: moving the window to another screen, changing Windows display scaling or the page zoom changes it
+  const dpr = useDevicePixelRatio();
   const fontPx = Math.max(8, Math.round(16 * s.zoom * settings.textScale));
   const RULER_H = Math.round(RULER_BASE * settings.textScale);
   const m = useMemo(() => measureCell(fontPx, settings.density), [fontPx, settings.density]);
@@ -168,7 +171,8 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       return p.w === el.clientWidth && p.h === el.clientHeight && p.ov === ov ? p : { w: el.clientWidth, h: el.clientHeight, ov };
     });
     measure();
-    const ro = new ResizeObserver(measure);
+    // Re-render before the frame is painted: a canvas that keeps its old size for one frame shows stretched or empty symbols.
+    const ro = new ResizeObserver(() => flushSync(measure));
     ro.observe(el);
     return () => ro.disconnect();
   }, []);

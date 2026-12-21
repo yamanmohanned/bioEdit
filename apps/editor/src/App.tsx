@@ -30,6 +30,17 @@ function inGrid(t: EventTarget | null): boolean {
   return !!(t as HTMLElement | null)?.closest?.('[data-testid="sequence-grid"]');
 }
 
+/** Dialogs that hold the keyboard until they are closed. */
+const DIALOG_PANELS = new Set(['goto', 'sort', 'filter', 'rename-case']);
+
+/**
+ * Open a dialog from its shortcut. Unlike a toolbar toggle it never closes the dialog: a shortcut typed while the dialog is open
+ * (or while the one that just ran is still closing) used to shut it, and the key looked ignored.
+ */
+function openDialog(panel: Parameters<typeof setPanel>[0]): void {
+  if (store.state.panel !== panel) setPanel(panel);
+}
+
 /** Keys that decide the outcome of a Quick edit still being written: they wait until it has settled (see `quickSettled`). */
 const SETTLE_KEYS = new Set(['Enter', 'F2', 'Escape', 'Insert', 'Delete', 'Backspace', ' ']);
 
@@ -82,11 +93,11 @@ export function App() {
       case 'export-original': if (cur) void exportCopy('original-copy'); break;
       case 'export-report': if (cur) void exportCopy('change-report'); break;
       case 'export-report-full': if (cur) void exportCopy('change-report', { includeSymbols: true, includeHeaders: true }); break;
-      case 'goto': if (cur) setPanel('goto'); break;
+      case 'goto': if (cur) openDialog('goto'); break;
       case 'toggle-features': if (cur) toggleFeatureTrack(cur.caseId); break;
-      case 'sort-rows': if (cur) setPanel('sort'); break;
+      case 'sort-rows': if (cur) openDialog('sort'); break;
       case 'pin-row': if (cur) togglePinRow(cur.caseId); break;
-      case 'filter-rows': if (cur) setPanel('filter'); break;
+      case 'filter-rows': if (cur) openDialog('filter'); break;
       case 'hide-rows': if (cur) hideSelectedRows(cur.caseId); break;
       case 'show-only-rows': if (cur) showOnlySelectedRows(cur.caseId); break;
       case 'show-all-rows': if (cur) showAllRows(cur.caseId); break;
@@ -109,7 +120,7 @@ export function App() {
       case 'slide-left': case 'slide-right': if (cur?.sel) slideSelection(cur.caseId, id === 'slide-left' ? -1 : 1); break;
       case 'move-row-up': case 'move-row-down': if (cur?.sel) startMoveRow(cur.caseId, id === 'move-row-up' ? -1 : 1); break;
       case 'move-row': if (cur?.sel) beginDraft(cur.caseId, 'move'); break;
-      case 'rename-case': if (cur) setPanel('rename-case'); break;
+      case 'rename-case': if (cur) openDialog('rename-case'); break;
       case 'protect-lock': if (cur?.sel) void protectSelection(cur.caseId, 'lock'); break;
       case 'protect-caution': if (cur?.sel) void protectSelection(cur.caseId, 'caution'); break;
       case 'retarget-draft': if (cur?.draft) retargetDraft(cur.caseId); break;
@@ -274,6 +285,13 @@ export function App() {
         e.preventDefault();
         if (e.repeat && NO_REPEAT.has(cmd)) return;
         runCommand(cmd);
+        return;
+      }
+      // Escape closes a dialog even in the moment between the dialog being asked for and it being on screen to hear the key.
+      if (key === 'Escape' && !e.defaultPrevented && DIALOG_PANELS.has(String(store.state.panel))) {
+        e.preventDefault();
+        setPanel(null);
+        focusGrid();
         return;
       }
       if (mod && !e.altKey && key === 'Tab' && cur) {

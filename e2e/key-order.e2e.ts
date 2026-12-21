@@ -48,3 +48,35 @@ describe('keys typed without a pause', () => {
     expect((await activeRows(s))[0]).toBe(ROW);
   });
 });
+
+describe('dialog shortcuts typed without a pause', () => {
+  const work = makeWork();
+  let s: Session;
+  beforeAll(async () => { s = await launch({ profile: join(work, 'profile'), work }); await openAligned(s, writeText(join(work, 'in', 'd.fasta'), FASTA)); });
+  afterAll(async () => { await s?.close(); cleanup(work); });
+  const dialog = () => s.page.getByTestId('goto-dialog');
+
+  it('Ctrl+G typed while Go to is open keeps it open (it used to toggle it shut)', async () => {
+    await clickCell(s.page, 0, 0);
+    await s.page.keyboard.press('Control+g');
+    await s.page.keyboard.press('Control+g');
+    await expect(dialog()).toBeVisible(); // an even number of presses: a toggle would have shut it
+    await s.page.getByTestId('goto-value').fill('4');
+    await s.page.keyboard.press('Enter');
+    await expect(dialog()).toHaveCount(0);
+  });
+
+  it('Escape that arrives in the same instant as Ctrl+G, before the dialog is on screen, still closes it (20 trials)', async () => {
+    for (let i = 0; i < 20; i++) {
+      // both key events are dispatched in one task, so the dialog cannot have been drawn when Escape is heard
+      await s.page.evaluate(() => {
+        const key = (k: string, ctrl: boolean) => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, ctrlKey: ctrl, bubbles: true, cancelable: true }));
+        (document.querySelector('[data-testid="sequence-grid"]') as HTMLElement | null)?.focus();
+        key('g', true);
+        key('Escape', false);
+      });
+      await expect(dialog()).toHaveCount(0);
+      await expect.poll(() => s.page.evaluate(() => document.activeElement?.closest('[data-testid="sequence-grid"]') !== null)).toBe(true);
+    }
+  });
+});
