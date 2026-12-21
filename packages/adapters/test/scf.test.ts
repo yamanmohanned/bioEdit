@@ -99,3 +99,71 @@ describe('SCF reader', () => {
     expect(c.comments).toEqual([]);
   });
 });
+
+/**
+ * Real files. Four SCF files (versions 2.00 and 3.00) from the BioPerl test data are read here and compared with the output of
+ * the Staden io_lib reader (`scf_dump`, io_lib 1.15), a reader written independently of this one. The files are not stored in
+ * this repository: set SEQSTUDIO_SCF_DIR to the folder holding them. Their licence is the BioPerl licence; whether the
+ * chromatograms were produced by a sequencing instrument is not stated by that project, so they establish that the reader
+ * agrees with an independent implementation on real files, not that it covers every instrument. See docs/real-data-validation.md.
+ */
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const SCF_DIR = process.env['SEQSTUDIO_SCF_DIR'];
+const haveDump = spawnSync('scf_dump', ['-h'], { encoding: 'utf8' }).error === undefined;
+const files: { name: string; version: string; samples: number; bases: number }[] = [
+  { name: 'version2.scf', version: '2.00', samples: 14107, bases: 1106 },
+  { name: 'version3.scf', version: '3.00', samples: 14107, bases: 1106 },
+  { name: '13-pilE-F.scf', version: '3.00', samples: 8665, bases: 427 },
+  { name: 'chad100.scf', version: '2.00', samples: 8893, bases: 761 },
+];
+
+interface Dump { header: Record<string, string>; bases: { base: string; pos: number; prob: number[] }[]; traces: number[][]; comments: string }
+
+function readDump(path: string): Dump {
+  const out = execFileSync('scf_dump', [path], { encoding: 'latin1', maxBuffer: 1 << 28 });
+  const header: Record<string, string> = {};
+  const bases: Dump['bases'] = [];
+  const traces: number[][] = [];
+  let comments = '';
+  let section = '';
+  for (const line of out.split('\n')) {
+    const m = /^\[(\w+)\]$/.exec(line);
+    if (m) { section = m[1] as string; if (section.endsWith('_Trace')) traces.push([]); continue; }
+    if (section === 'Header') { const h = /^(\S+)\s+# (\S+)$/.exec(line); if (h) header[h[2] as string] = h[1] as string; }
+    else if (section === 'Bases') { const b = /^(\S) (\d+) (\d+) (\d+) (\d+) (\d+)/.exec(line); if (b) bases.push({ base: b[1] as string, pos: Number(b[2]), prob: [3, 4, 5, 6].map((k) => Number(b[k])) }); }
+    else if (section.endsWith('_Trace')) { const t = /^(\d+)\t#/.exec(line); if (t) (traces[traces.length - 1] as number[]).push(Number(t[1])); }
+    else if (section === 'Comments') comments += line + '\n';
+  }
+  return { header, bases, traces, comments };
+}
+
+describe.skipIf(!SCF_DIR || !haveDump)('SCF reader on real files compared with Staden io_lib', () => {
+  for (const f of files) {
+    it(`${f.name}: header, base calls, peak positions, the four probabilities, the four traces and the comments agree`, () => {
+      const path = join(SCF_DIR as string, f.name);
+      expect(existsSync(path)).toBe(true);
+      const mine = parseScf(readFileSync(path));
+      const ref = readDump(path);
+      expect(mine.version).toBe(f.version);
+      expect(ref.header['version']).toBe(f.version);
+      expect(mine.sampleCount).toBe(f.samples);
+      expect(Number(ref.header['samples'])).toBe(f.samples);
+      expect(mine.bases.length).toBe(f.bases);
+      expect(ref.bases.length).toBe(f.bases);
+      expect(mine.sampleSize).toBe(Number(ref.header['sample_size']));
+      expect(mine.bases).toBe(ref.bases.map((b) => b.base).join(''));
+      expect(mine.peakPositions).toEqual(ref.bases.map((b) => b.pos));
+      // quality = probability of the called base, taken from the matching column of the reference
+      const order = ['A', 'C', 'G', 'T'];
+      expect(mine.quality).toEqual(ref.bases.map((b) => { const k = order.indexOf(b.base.toUpperCase()); return k < 0 ? 0 : (b.prob[k] as number); }));
+      expect(ref.traces.length).toBe(4);
+      expect(mine.channels.map((c) => c.samples)).toEqual(ref.traces);
+      const lines = (s: string) => s.split('\n').map((l) => l.replace(/\s+$/, '')).filter((l) => l !== '');
+      expect(mine.comments.map((c) => (c.key === '' ? c.value : `${c.key}=${c.value}`).replace(/\s+$/, '')).filter((l) => l !== '')).toEqual(lines(ref.comments));
+      expect([mine.clip.left, mine.clip.right]).toEqual([Number(ref.header['bases_left_clip']), Number(ref.header['bases_right_clip'])]);
+    });
+  }
+});

@@ -40,7 +40,7 @@ Result: **pass**.
 
 ## Not covered
 
-SCF and EMBL public samples: not chosen, not started. GenBank: the 48 GenBank test files of the Biopython 1.89 source distribution (real NCBI records and deliberately damaged files; Biopython License) are compared with Biopython in `genbank.test.ts` (see EV-U28). ABIF, FASTQ and alignment-format files are covered by the Biopython section below. No MAST alignment was used.
+SCF: four real files from the BioPerl repository (`t/data/13-pilE-F.scf`, `chad100.scf`, `version2.scf`, `version3.scf`; BioPerl licence; not stored here, `SEQSTUDIO_SCF_DIR`) compared with Staden io_lib 1.15 `scf_dump` (EV-U72). EMBL public samples: covered through the Biopython test files (EV-U30). GenBank: the 48 GenBank test files of the Biopython 1.89 source distribution (real NCBI records and deliberately damaged files; Biopython License) are compared with Biopython in `genbank.test.ts` (see EV-U28). ABIF, FASTQ and alignment-format files are covered by the Biopython section below. No MAST alignment was used.
 
 ## Public test files from Biopython 1.89 (added in session 2)
 
@@ -69,4 +69,4 @@ Added later (GFF3 export, EV-U42): with `SEQSTUDIO_GENBANK_DIR` and `SEQSTUDIO_E
 
 All downloaded files were checked again against the recorded SHA-256 values: Biopython 1.89 source distribution `d1cbe213...`, `KAT-alignment.fasta` `db89dd37c9bdd7b491968298128cb9233e53a11d2b55685961d83f9dd26dae4d`, `anolis-raw.fst` `c5e87e5c...`, gffutils 0.14 source distribution `0246a163...` (GFF3 files). With every `SEQSTUDIO_*` folder set, Biopython 1.89, BCBio-GFF 0.7.1, scipy 1.18.1 and MAFFT 7.505 available: 100 files, **1,292 tests passed, 0 skipped**; real-window e2e 52 files, **265 passed, 0 skipped**. The folders to give: `SEQSTUDIO_ABIF_DIR=<Tests>/Abi`, `SEQSTUDIO_FASTQ_DIR=<Tests>/Quality`, and `<Tests>` itself for the alignment, GenBank and EMBL variables.
 
-Not covered: SCF (no real file obtainable in the allowed sources), real Windows data paths (the runner has none of these files).
+Not covered: SCF 1-byte samples, version 3.10 and non-zero clip points on a real file (none found), SCF instrument provenance (not documented by the source), real Windows data paths (the runner has none of these files).
