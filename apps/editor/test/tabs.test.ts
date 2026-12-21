@@ -108,7 +108,9 @@ describe('each tab keeps its own view', () => {
       expect(!!s.draft).toBe(i % 2 === 0);
       if (s.draft) expect(s.draft.target).toMatchObject({ recordId: s.sel?.recordId, col: i });
     });
-  });
+    // 233 ms on Linux but 18 s on a hosted Windows runner and 31.7 s once under load (over the 30 s default). Which part is slow there
+    // (the 12 real imports or the 200 switches) has not been isolated; the budget only keeps a loaded runner from failing a correct test.
+  }, 120_000);
 
   it('cycles with Ctrl+Tab order and wraps, and pinned tabs stay together at the left', async () => {
     const ids: string[] = [];
