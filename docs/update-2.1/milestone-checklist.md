@@ -30,11 +30,11 @@ Branch `claude/kind-ritchie-hcpm0s`. Milestone 1 started at `fa1346a79a05b795d68
 | # | Item | State | What is left |
 | --- | --- | --- | --- |
 | M2-1 | SCF validation with real files | DONE (Linux, with stated limits) | 4 real SCF files (v2.00, v3.00) from the BioPerl repository compared with Staden io_lib 1.15; EV-U72. Not covered: 1-byte samples, v3.10, non-zero clip points, instrument provenance of the files (not stated by the source) |
-| M2-2 | FASTQ editing with quality preserved, trimming, QC | DONE (Linux; Windows run pending) | EV-U66 (QC, trimming), EV-U71 (base editing in the FASTQ viewer: substitution, insertion, deletion, trimming, undo/redo, declared-quality export, report). Quality is still not stored in a case: a FASTQ edited here is saved as FASTQ; opening reads as a case keeps sequences only. Edits live in the open viewer until saved. No adapter trimming, paired reads or compressed files |
-| M2-3 | Phylogenetic trees | DONE as distance trees (Linux; Windows run pending) | NJ, UPGMA; p, Jukes-Cantor, Kimura 2P, Poisson distances with pairwise or complete deletion; seeded bootstrap; Newick import, export and navigation (EV-U63, EV-U67, EV-U70). No maximum-likelihood or Bayesian method: not offered, not claimed |
+| M2-2 | FASTQ editing with quality preserved, trimming, QC | DONE (Linux; Windows unit and window tests passed in run 50901007453) | EV-U66 (QC, trimming), EV-U71 (base editing in the FASTQ viewer: substitution, insertion, deletion, trimming, undo/redo, declared-quality export, report). Quality is still not stored in a case: a FASTQ edited here is saved as FASTQ; opening reads as a case keeps sequences only. Edits live in the open viewer until saved. No adapter trimming, paired reads or compressed files |
+| M2-3 | Phylogenetic trees | DONE as distance trees (Linux; Windows unit and window tests passed in run 50901007453) | NJ, UPGMA; p, Jukes-Cantor, Kimura 2P, Poisson distances with pairwise or complete deletion; seeded bootstrap; Newick import, export and navigation (EV-U63, EV-U67, EV-U70). No maximum-likelihood or Bayesian method: not offered, not claimed |
 | M2-4 | BLAST workflow | DONE (Linux; Windows not run) | Analyse → BLAST+; local BLAST+ 2.12.0 compared with Biopython (EV-U69); `blast-design.md` |
 | M2-5 | Codon usage and protein matrices | DONE | EV-U56, EV-U57 |
 
 ## Not declared
 
-Release candidate: not declared (open: W3, D2, D3, D4, M2-1, M2-2). No pull request has been merged; the draft pull request is prepared from this branch and not merged.
+Release candidate: not declared (open: W3 real-hardware cases, D3, D4; Milestone 3 backlog in `milestone-3-backlog.md`). No pull request has been merged; the draft pull request is prepared from this branch and not merged.

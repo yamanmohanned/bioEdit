@@ -1,0 +1,61 @@
+# Milestone 3 backlog (implementation-ready)
+
+Written at the end of Milestone 2 work (branch `claude/kind-ritchie-hcpm0s`). Order is by value to a scientist's daily work, then by risk to
+data. Every item names what is built, the acceptance test, and the independent evidence required before it may be called verified. Nothing
+here is started. Rules that hold for every item: offline, no shell, strict IPC, originals immutable, English-only text, no claim beyond
+the evidence, a Windows run before an item is called Windows-verified.
+
+## A. Close the Windows evidence (blocks any release-candidate statement)
+
+| # | Work | Acceptance | Evidence |
+| --- | --- | --- | --- |
+| A1 | Owner runs W1 to W13 (`windows-validation.md` §2) on real hardware and records results in `release-gates.md` | every case PASS, or each failure recorded with Windows build, scaling, steps, screenshot | owner report; a CI result never replaces it |
+| A2 | Owner decision on code signing (certificate) and on the unsigned SmartScreen warning | signed installer smoke test on the runner | signature verified with `signtool verify` |
+| A3 | The owner's original "changes not immediately visible" report: reproduce on the owner's machine with `e2e/repaint.e2e.ts` and a screen recording | defect reproduced and fixed, or closed as not reproducible by the owner | direct evidence from the owner's machine only |
+| A4 | Build from a checkout whose path has non-English letters (`scripts/build.mjs`, `scripts/package.mjs` use `fs.cpSync`) | `pnpm build && pnpm package` succeeds in such a folder on the runner | new CI job with a non-ASCII checkout path |
+| A5 | BLAST+ on Windows: result of the CI step that installs BLAST+ (see `windows-validation.md`); non-ASCII database paths | BLAST+ unit, service and window tests run (not skipped) on Windows | CI log with test counts |
+
+## B. FASTQ as an editable case (EV-U71 follow-up)
+
+Today a FASTQ is edited in the viewer and saved as a *new FASTQ file*; quality is not stored inside a case, so edits do not persist across
+sessions and reads do not open in the grid.
+
+1. Store per-base quality next to the sequence in the case (schema version bump, migration with a backup, round trip tested). Acceptance: open FASTQ → edit → close → reopen keeps edits, measured quality and unknown quality distinct; undo/redo and case isolation tests extended; export writes the same file as the viewer save did (byte-compare).
+2. Remove a whole read; compressed FASTQ (`.gz`, using Node `zlib`, no new dependency); paired-end files kept in step (names, order, counts checked, a mismatch refused).
+3. Quality-aware operations on the case (trim by quality, filter by mean quality) reusing EV-U66 code; every operation records provenance.
+4. Evidence: Biopython `SeqIO` read-back of every written file; real files (Biopython `Quality/`, plus a public Illumina file with a stated licence).
+
+## C. BLAST+ follow-ups (EV-U69)
+
+1. Hits as ranges that follow edits (the same mechanism as feature positions), with the alignment-column ↔ ungapped-coordinate mapping already built; open a hit region as a new case (query and subject segments, provenance kept).
+2. Database management inside the program: `makeblastdb` through the same no-shell adapter, with version check and a size-based integrity check; list and remove databases the program built.
+3. Tabular/XML result import for searches run elsewhere (`outfmt 5` only, strict parser already exists).
+4. Evidence: compare with direct `blastn`/`blastp` on the same databases for every new path; Windows run (A5).
+
+## D. Trees (EV-U70 follow-up)
+
+1. Maximum likelihood is **not** to be written inside the program. Add an adapter for an installed IQ-TREE or RAxML-NG in the way BLAST+ and MAFFT are used (discovery, version check, no shell, progress, Stop, provenance, results labelled with the program and model). Acceptance: tree and support values equal the tool's own output file; the dialog says which program produced it.
+2. Rooting by an outgroup (explicit user choice), midpoint rooting labelled as an assumption; tree comparison (Robinson–Foulds, with the splits already computed for bootstrap); compare against Biopython `Phylo` and `dendropy` on shared inputs.
+3. Save the drawing as SVG and PNG (file write through the existing atomic writer); linked selection between a tree clade and alignment rows.
+4. Protein distance models beyond Poisson (JTT, WAG distances need published matrices stored with citation and checked against a reference implementation).
+
+## E. Formats and traces
+
+1. SCF: obtain real files with 1-byte samples, version 3.10 and non-zero clip points (EV-U72 limits); until then these stay "synthetic only".
+2. Trace base-call editing is not started; if done, base calls and traces stay separate from the original ABI/SCF file (immutable), every edit has provenance.
+3. GCG MSF from real GCG software; Stockholm with several alignments and markup lines (now reported as ignored); GenBank/EMBL annotation as a first-class part of the case (today it is read again from the kept original).
+4. Review of the 7 of 553 GFF3 features whose part order cannot be kept: decide between a custom attribute carrying the original order and the current counted loss.
+
+## F. Performance (numbers from `milestone-checklist.md` C2 and `benchmarks.md`)
+
+1. Identity matrix: 9.9 s for 200 × 20,000 on one thread. Work: typed-array comparison and a worker thread; acceptance: identical matrix to `identityMatrix` on the existing oracle cases, at least 5× faster on the profiled size.
+2. ORF scan 3.1 s at 10 Mb: give Stop only if the benchmark on a 100 Mb case exceeds 10 s.
+3. 1,000 × 50,000 first paint 3.8 s: profile import and tile build before changing anything.
+
+## G. Product work carried over from Milestone 1 and the first plan
+
+Project workspace; guided pipeline; reports with deterministic output; BioEdit command map; screen-reader testing (NVDA and Narrator) on Windows; colour-blind palettes check by the owner; persistent edit sessions. Each needs its own acceptance test before work starts; none is a prerequisite for A.
+
+## Order proposed
+
+A (owner side, in parallel with everything), then B1 (data safety), C1, D1, F1, then the rest. B1 changes the case schema and so needs the backup/restore tests of the existing release gates re-run first.
