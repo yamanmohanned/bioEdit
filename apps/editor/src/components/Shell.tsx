@@ -420,9 +420,22 @@ export function EditChipView({ s, compact }: { s: Session; compact: boolean }) {
  * The long tasks that are running, each with how far it is and a Stop button. Stopping ends the task at its next step with
  * nothing written. The bar is a real progress element, so a screen reader announces it, and the percentage is shown as text.
  */
+/** How long a task runs before the progress strip appears for it. */
+const JOB_STRIP_DELAY_MS = 350;
+
 export function JobStrip({ inline = false }: { inline?: boolean }) {
   const jobs = useStore((x) => x.jobs);
-  const list = Object.values(jobs);
+  // A task that ends within a moment (a search preview, a small export) never shows the strip: it would only make the layout jump.
+  const [, setTick] = useState(0);
+  const all = Object.values(jobs);
+  const now = Date.now();
+  const list = inline ? all : all.filter((j) => now - j.startedAt >= JOB_STRIP_DELAY_MS);
+  const nextDue = inline ? null : all.filter((j) => now - j.startedAt < JOB_STRIP_DELAY_MS).reduce<number | null>((m, j) => { const d = JOB_STRIP_DELAY_MS - (now - j.startedAt); return m === null || d < m ? d : m; }, null);
+  useEffect(() => {
+    if (nextDue === null) return undefined;
+    const t = setTimeout(() => setTick((n) => n + 1), nextDue + 5);
+    return () => clearTimeout(t);
+  }, [nextDue, all.length]);
   if (list.length === 0) return null;
   return (
     <div className={inline ? 'job-strip inline' : 'job-strip'} data-testid="job-strip">
