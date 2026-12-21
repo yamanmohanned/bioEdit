@@ -19,6 +19,11 @@ export interface PairwiseOptions {
   score?: (a: string, b: string) => number;
   /** Refuse inputs whose matrix would exceed this many cells (default 25,000,000). */
   maxCells?: number;
+  /**
+   * Called about a hundred times while the matrix is filled, with the rows done and the rows in all. It may throw to stop the
+   * work (a cancelled job): nothing is returned then, and nothing has been written anywhere.
+   */
+  onProgress?: (done: number, total: number) => void;
 }
 
 export interface PairwiseResult {
@@ -51,7 +56,9 @@ export function alignPair(a: string, b: string, opts: PairwiseOptions): Pairwise
     for (let j = 1; j <= m; j++) Y[j] = -(open + (j - 1) * ext);
   }
   let best = 0, bi = 0, bj = 0;
+  const every = Math.max(1, Math.floor(n / 100));
   for (let i = 1; i <= n; i++) {
+    if (opts.onProgress && (i % every === 0 || i === n)) opts.onProgress(i, n);
     for (let j = 1; j <= m; j++) {
       const k = i * w + j, d = (i - 1) * w + j - 1, u = (i - 1) * w + j, l = i * w + j - 1;
       const s = sc(A[i - 1] as string, B[j - 1] as string);

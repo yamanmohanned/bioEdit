@@ -2,11 +2,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import { existsSync, rmSync } from 'node:fs';
 import { CaseStore, SourceStore, findMafft, runMafft, serializeFasta, sha256, FASTA_PARSER_VERSION } from '@seqstudio/adapters';
 import {
-  alignPair, centreStar, columnStats, composition, consensus, countGroups, findOrfs, findScheme, identityMatrix, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
+  columnStats, composition, consensus, countGroups, findOrfs, findScheme, identityMatrix, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
   type AlphabetKind, type CaseState, type SeqRecord,
 } from '@seqstudio/domain';
 import type { AlignResult, AnalysisResult, AnalysisTable, EngineInfo, GroupComposition, GroupSchemeView, Request, RowMeasures } from '@seqstudio/contracts';
+import { JobCancelled, runDomainJob } from '@seqstudio/workers';
 import { CaseManager, contentDigest } from './case-manager.service.js';
+import { JobService, type JobContext } from './jobs.service.js';
 import { AppFailure } from './errors.js';
 import { CLOCK, type Clock } from './tokens.js';
 
@@ -23,6 +25,7 @@ export class AnalysisService {
   constructor(
     @Inject(CaseManager) private readonly cases: CaseManager,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(JobService) private readonly jobs: JobService,
   ) {}
 
   private pick(state: CaseState, ids: string[] | undefined): SeqRecord[] {
@@ -89,7 +92,12 @@ export class AnalysisService {
     };
   }
 
-  run(caseId: string, revision: string, req: RunReq): AnalysisResult {
+  /** A pairwise alignment is the one analysis that can take long: it runs in a worker thread, reports its progress and can be stopped. */
+  async run(caseId: string, revision: string, req: RunReq, jobId?: string): Promise<AnalysisResult> {
+    return this.jobs.run(jobId, req.task === 'pairwise' ? 'Aligning the two records' : 'Analysing', (job) => this.runTask(caseId, revision, req, job));
+  }
+
+  private async runTask(caseId: string, revision: string, req: RunReq, job: JobContext): Promise<AnalysisResult> {
     const t0 = Date.now();
     const oc = this.cases.load(caseId);
     const rev = revision === 'head' ? oc.history.head : revision;
@@ -173,8 +181,9 @@ export class AnalysisService {
         const sa = ungap(a.row), sb = ungap(b.row);
         let r;
         try {
-          r = alignPair(sa, sb, { mode: req.mode, match: req.match, mismatch: req.mismatch, gapOpen: req.gapOpen, gapExtend: req.gapExtend });
+          r = await runDomainJob({ kind: 'pairwise', a: sa, b: sb, options: { mode: req.mode, match: req.match, mismatch: req.mismatch, gapOpen: req.gapOpen, gapExtend: req.gapExtend } }, { signal: job.signal, onProgress: job.progress });
         } catch (e) {
+          if (e instanceof JobCancelled) throw e;
           throw new AppFailure('OUT_OF_RANGE', e instanceof Error ? e.message : 'The alignment failed.', 'Choose shorter records or a local alignment of a region.');
         }
         const pct = r.columns === 0 ? null : round((100 * r.identities) / r.columns, 2);
@@ -198,7 +207,11 @@ export class AnalysisService {
   }
 
   /** Align selected records into a NEW case. The records are taken gap-free from the chosen revision; the parent is never changed. */
-  async align(args: { caseId: string; revision: string; requestId: string; recordIds?: string[] | undefined; engine: 'centre-star' | 'mafft'; alias?: string | undefined }): Promise<AlignResult> {
+  async align(args: { caseId: string; revision: string; requestId: string; jobId?: string | undefined; recordIds?: string[] | undefined; engine: 'centre-star' | 'mafft'; alias?: string | undefined }): Promise<AlignResult> {
+    return this.jobs.run(args.jobId, args.engine === 'mafft' ? 'Aligning with MAFFT' : 'Aligning', (job) => this.alignTask(args, job));
+  }
+
+  private async alignTask(args: { caseId: string; revision: string; requestId: string; recordIds?: string[] | undefined; engine: 'centre-star' | 'mafft'; alias?: string | undefined }, job: JobContext): Promise<AlignResult> {
     const oc = this.cases.load(args.caseId);
     const revision = args.revision === 'head' ? oc.history.head : args.revision;
     const state = this.cases.stateOf(oc, revision);
@@ -221,16 +234,19 @@ export class AnalysisService {
       const loc = findMafft();
       if (!loc) throw new AppFailure('UNSUPPORTED', 'MAFFT is not installed on this computer.', 'Install MAFFT, or choose the built-in aligner.');
       try {
-        const run = await runMafft(loc, seqs);
+        job.progress(0, 1);
+        const run = await runMafft(loc, seqs, { signal: job.signal });
         rows = run.rows; engineName = 'MAFFT'; engineVersion = run.version; params = { argv: run.argv };
       } catch (e) {
+        if (job.signal.aborted) throw new JobCancelled();
         throw new AppFailure('ENGINE_FAILED', e instanceof Error ? e.message : 'MAFFT failed.', 'Nothing was created. Try the built-in aligner or fewer records.');
       }
     } else {
       try {
-        const r = centreStar(seqs);
+        const r = await runDomainJob({ kind: 'centreStar', seqs, options: {} }, { signal: job.signal, onProgress: job.progress });
         rows = r.rows; engineName = 'centre-star (built in)'; engineVersion = '1'; params = { ...r.params, centreRecord: recs[r.centre]?.id };
       } catch (e) {
+        if (e instanceof JobCancelled) throw e;
         throw new AppFailure('OUT_OF_RANGE', e instanceof Error ? e.message : 'The alignment failed.', 'Choose shorter records.');
       }
       warnings.push('Basic heuristic alignment: check it by eye before relying on it.');
@@ -239,6 +255,8 @@ export class AnalysisService {
     const width = rows[0]?.length ?? -1;
     const ok = rows.length === seqs.length && width > 0 && rows.every((r, i) => r.length === width && ungap(r) === seqs[i]);
     if (!ok) throw new AppFailure('ENGINE_FAILED', 'The alignment engine returned rows that do not match the input sequences. Nothing was created.', 'Try the other engine.');
+    // The last point at which a stop is honoured: from here on the new case is written, and a written case is complete or removed.
+    job.check();
     const out: SeqRecord[] = recs.map((r, i) => ({ id: r.id, header: this.cases.headerOf(oc, state, r.id), row: rows[i] as string }));
     const derived = makeState(state.alphabet, true, out);
     const childId = `c-${sha256(`${args.caseId}\u0000${args.requestId}`).slice(0, 16)}`;

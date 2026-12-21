@@ -6,6 +6,7 @@ import {
 } from '@seqstudio/adapters';
 import { detectAlphabet, makeState, type AlphabetKind, type SeqRecord } from '@seqstudio/domain';
 import { runParseJob } from '@seqstudio/workers';
+import { JobService, type JobContext } from './jobs.service.js';
 import type { BatchItem, ImportIssue, ImportPreview } from '@seqstudio/contracts';
 import { CaseManager, contentDigest } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
@@ -34,6 +35,7 @@ export class ImportService {
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(IDS) private readonly ids: IdSource,
     @Inject(FAULTS) private readonly faults: Faults | null,
+    @Inject(JobService) private readonly jobs: JobService,
   ) {}
 
   private prune(): void {
@@ -42,7 +44,7 @@ export class ImportService {
     while (this.previews.size > MAX_PREVIEWS) this.previews.delete(this.previews.keys().next().value as string);
   }
 
-  private async read(grantId: string): Promise<{ entry: PreviewEntry; previewId: string }> {
+  private async read(grantId: string, job?: JobContext): Promise<{ entry: PreviewEntry; previewId: string }> {
     const path = this.grants.resolve(grantId, 'open');
     let bytes: Buffer;
     try {
@@ -50,7 +52,11 @@ export class ImportService {
     } catch {
       throw new AppFailure('IO_ERROR', 'The file could not be read.', 'Check that it still exists and that you may open it.');
     }
-    const { parsed, digest } = await runParseJob(bytes);
+    job?.progress(1, 3);
+    const { parsed, digest } = await runParseJob(bytes, job ? { signal: job.signal } : {});
+    job?.progress(2, 3);
+    // a stop that came while the file was being read keeps the file out of the list of previews altogether
+    job?.check();
     const st = statSync(path);
     const entry: PreviewEntry = {
       bytes, parsed, digest, fileName: basename(path), originPath: path,
@@ -119,9 +125,14 @@ export class ImportService {
     };
   }
 
-  async preview(grantId: string): Promise<ImportPreview> {
-    const { entry, previewId } = await this.read(grantId);
-    return this.describe(previewId, entry, null, null);
+  /** Read, check and describe a file. It can be stopped; nothing is kept from a stopped read. */
+  async preview(grantId: string, jobId?: string): Promise<ImportPreview> {
+    return this.jobs.run(jobId, 'Reading the file', async (job) => {
+      const { entry, previewId } = await this.read(grantId, job);
+      const view = this.describe(previewId, entry, null, null);
+      job.progress(3, 3);
+      return view;
+    });
   }
 
   revalidate(previewId: string, aligned: boolean, alphabet: AlphabetKind): ImportPreview {

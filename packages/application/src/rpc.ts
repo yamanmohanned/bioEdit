@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { channels, isChannel, CONTRACT_VERSION, type AppInfo, type ChannelName, type Result } from '@seqstudio/contracts';
 import { AnalysisService } from './analysis.service.js';
+import { JobService } from './jobs.service.js';
 import { TraceService } from './trace.service.js';
 import { BulkService } from './bulk.service.js';
 import { CaseManager } from './case-manager.service.js';
@@ -40,6 +41,7 @@ export class StudioFacade {
     @Inject(MarksService) private readonly marks: MarksService,
     @Inject(AnalysisService) private readonly analysis: AnalysisService,
     @Inject(TraceService) private readonly traces: TraceService,
+    @Inject(JobService) private readonly jobs: JobService,
     @Inject(BUILD) private readonly build: BuildInfo,
   ) {
     const h = <C extends ChannelName>(fn: (r: ReqOf<C>) => unknown) => fn as unknown as Handler;
@@ -54,7 +56,8 @@ export class StudioFacade {
       'cases.pin': h<'cases.pin'>((r) => this.views.pin(r.caseId, r.pinned)),
       'cases.verifySource': h<'cases.verifySource'>((r) => this.views.verifySource(r.caseId)),
       'cases.locateSource': h<'cases.locateSource'>((r) => this.views.locateSource(r.caseId, r.grantId)),
-      'import.preview': h<'import.preview'>((r) => this.imports.preview(r.grantId)),
+      'import.preview': h<'import.preview'>((r) => this.imports.preview(r.grantId, r.jobId)),
+      'job.cancel': h<'job.cancel'>((r) => ({ cancelled: this.jobs.cancel(r.jobId) })),
       'import.revalidate': h<'import.revalidate'>((r) => this.imports.revalidate(r.previewId, r.aligned, r.alphabet)),
       'import.commit': h<'import.commit'>((r) => this.imports.commit(r.previewId, r.aligned, r.alphabet, r.alias)),
       'import.batch': h<'import.batch'>((r) => this.imports.batch(r.grantIds, r.commit, r.assumeAlphabet)),
@@ -97,7 +100,7 @@ export class StudioFacade {
       'bookmarks.update': h<'bookmarks.update'>((r) => this.views.updateBookmark(r.caseId, r.bookmarkId, r.note, r.resolved)),
       'bookmarks.relocate': h<'bookmarks.relocate'>((r) => this.views.relocateBookmark(r.caseId, r.revision, r.bookmarkId, r.recordId, r.column)),
       'bookmarks.delete': h<'bookmarks.delete'>((r) => this.views.deleteBookmark(r.caseId, r.bookmarkId)),
-      'analysis.run': h<'analysis.run'>((r) => this.analysis.run(r.caseId, r.revision, r.request)),
+      'analysis.run': h<'analysis.run'>((r) => this.analysis.run(r.caseId, r.revision, r.request, r.jobId)),
       'trace.open': h<'trace.open'>((r) => this.traces.open(r.grantId, r.encoding)),
       'analysis.engines': h<'analysis.engines'>(() => this.analysis.engines()),
       'analysis.measures': h<'analysis.measures'>((r) => this.analysis.measures(r.caseId, r.revision, r.referenceId)),

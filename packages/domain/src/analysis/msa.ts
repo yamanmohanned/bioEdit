@@ -19,17 +19,27 @@ export interface MsaResult {
   params: { algorithm: 'centre-star'; match: number; mismatch: number; gapOpen: number; gapExtend: number };
 }
 
-export function centreStar(seqs: string[], opts: Omit<PairwiseOptions, 'mode'> = {}): MsaResult {
+export interface CentreStarOptions extends Omit<PairwiseOptions, 'mode' | 'onProgress'> {
+  /** Called after each pairwise alignment with the alignments done and the alignments in all. It may throw to stop the work. */
+  onProgress?: (done: number, total: number) => void;
+}
+
+export function centreStar(seqs: string[], options: CentreStarOptions = {}): MsaResult {
+  const { onProgress, ...opts } = options;
   if (seqs.length === 0) throw new Error('Nothing to align.');
   if (seqs.some((s) => s.includes('-'))) throw new Error('Sequences must not contain gaps; remove them first.');
   const base = { ...opts, mode: 'global' as const };
+  const choose = seqs.length > 1 && seqs.length <= 12 ? seqs.length * (seqs.length - 1) : 0;
+  const all = choose + (seqs.length - 1);
+  let finished = 0;
+  const tick = () => { finished++; onProgress?.(finished, all); };
   let centre = 0;
   if (seqs.length > 12) centre = seqs.reduce((best, s, i) => (s.length > (seqs[best] as string).length ? i : best), 0);
   else if (seqs.length > 1) {
     let top = -Infinity;
     for (let i = 0; i < seqs.length; i++) {
       let total = 0;
-      for (let j = 0; j < seqs.length; j++) if (i !== j) total += alignPair(seqs[i] as string, seqs[j] as string, base).score;
+      for (let j = 0; j < seqs.length; j++) if (i !== j) { total += alignPair(seqs[i] as string, seqs[j] as string, base).score; tick(); }
       if (total > top) { top = total; centre = i; }
     }
   }
@@ -41,6 +51,7 @@ export function centreStar(seqs: string[], opts: Omit<PairwiseOptions, 'mode'> =
   for (let k = 0; k < seqs.length; k++) {
     if (k === centre) continue;
     const r = alignPair(c, seqs[k] as string, base);
+    tick();
     centreScore += r.score;
     const W = centreRow.length, P = r.alignedA.length;
     const next: string[][] = rows.map(() => []);

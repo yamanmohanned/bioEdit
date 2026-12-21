@@ -16,7 +16,7 @@ import { AnalysisDialog } from './components/AnalysisDialog';
 import { BookmarksPanel, ChecksDialog, CommandPalette, FeaturesPanel, GroupsPanel, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
 import type { Command } from './components/Panels';
 import { effectiveBindings, eventBinding, lookup } from './keymap';
-import { EditChipView, EmptyState, FatalScreen, ModeSwitch, NoticeBanner, StatusBar, TabStrip, Toolbar } from './components/Shell';
+import { EditChipView, EmptyState, JobStrip, FatalScreen, ModeSwitch, NoticeBanner, StatusBar, TabStrip, Toolbar } from './components/Shell';
 import { Icon } from './components/Icons';
 import { useRemWidth } from './hooks';
 
@@ -416,6 +416,7 @@ export function App() {
           ) : (panel === 'help' ? <HelpPanel /> : null)
         )}
       </div>
+      <JobStrip />
       <StatusBar s={s} columns={columns} />
       {panel === 'rename-case' && s && <RenameCaseDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'goto' && s && <GotoDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} onGo={(rec, col, colEnd) => { if (colEnd !== undefined && colEnd !== col) gotoRange(s.caseId, { recordId: rec, col, colEnd }); else { pushNav(s.caseId); gotoMark(s.caseId, { recordId: rec, col }, false); } setPanel(null); setTimeout(focusGrid, 0); }} />}

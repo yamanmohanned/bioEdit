@@ -163,7 +163,9 @@ export const channels = {
   'cases.pin': z.object({ ...caseRef, pinned: z.boolean() }),
   'cases.verifySource': z.object({ ...caseRef }),
   'cases.locateSource': z.object({ ...caseRef, grantId: uuidish }),
-  'import.preview': z.object({ grantId: uuidish }),
+  /** `jobId`, when given, names the job so that `job.cancel` can stop it and `job.progress` events can be matched to it. */
+  'import.preview': z.object({ grantId: uuidish, jobId: uuidish.optional() }),
+  'job.cancel': z.object({ jobId: uuidish }),
   'import.revalidate': z.object({ previewId: uuidish, aligned: z.boolean(), alphabet }),
   'import.commit': z.object({
     previewId: uuidish,
@@ -249,6 +251,7 @@ export const channels = {
   'analysis.run': z.object({
     ...caseRef,
     revision: uuidish,
+    jobId: uuidish.optional(),
     request: z.discriminatedUnion('task', [
       z.object({ task: z.literal('composition'), recordIds: z.array(id).max(5000).optional() }),
       z.object({ task: z.literal('identity'), recordIds: z.array(id).max(300).optional(), denominator: z.enum(['compared', 'shorter', 'alignment']), caseSensitive: z.boolean().optional() }),
@@ -272,6 +275,7 @@ export const channels = {
     ...caseRef,
     revision: uuidish,
     requestId: uuidish,
+    jobId: uuidish.optional(),
     recordIds: z.array(id).min(2).max(2000).optional(),
     engine: z.enum(['centre-star', 'mafft']),
     alias: z.string().min(1).max(120).optional(),

@@ -130,6 +130,12 @@ bdi { unicode-bidi: isolate; }
 .notice { display: flex; align-items: flex-start; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); background: var(--panel); border-bottom: 1px solid var(--line); border-left: 5px solid var(--danger); }
 .notice .icon { color: var(--danger); margin-top: .1rem; }
 .notice-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.job-strip { display: flex; flex-direction: column; gap: .25rem; padding: .25rem var(--sp-3); border-top: 1px solid var(--line); background: var(--bg2); font-size: var(--fs-sm); }
+.job-strip.inline { border: 1px solid var(--line); border-radius: var(--r, 4px); }
+.job-strip .job { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.job-strip .job-label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.job-strip progress { flex: 1 1 8rem; min-width: 4rem; max-width: 24rem; height: .6rem; }
+.job-strip .job-pct { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
 .statusbar { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--sp-4); padding: .125rem var(--sp-3); min-height: 1.75rem; border-top: 1px solid var(--line); background: var(--bg2); font-size: var(--fs-sm); color: var(--faint); min-width: 0; }
 .st-msg { flex: 1 1 14rem; min-width: 8rem; color: var(--ink); overflow-wrap: anywhere; }
 .st-item { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }

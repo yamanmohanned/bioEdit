@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   closeTab, doRedo, doUndo, togglePinRow, toggleFeatureTrack, isBlock, moveTab, openCase, openPanel, locateOriginal, pickAndPreview, previewGrants, restoreBackup, rowViewOf, selectionRows, setMode, setReference, setZoom, store, stepMark,
-  switchTab, toggleMarks, togglePinTab, updateSettings, useStore,
+  stopJob, switchTab, toggleMarks, togglePinTab, updateSettings, useStore,
 } from '../store';
 import type { Session, Settings } from '../store';
 import { bridge } from '../api';
@@ -410,6 +410,31 @@ export function EditChipView({ s, compact }: { s: Session; compact: boolean }) {
   if (compact && c.chip === 'ready') return <span className="st-chip-none" data-testid="edit-chip" data-state="ready" />;
   const label = compact ? (c.label.split(' · ')[0] as string) : c.label;
   return <span className={`st-chip chip-${c.chip}`} role="status" aria-live="polite" data-testid="edit-chip" data-state={c.chip} title={c.label}>{label}</span>;
+}
+
+/**
+ * The long tasks that are running, each with how far it is and a Stop button. Stopping ends the task at its next step with
+ * nothing written. The bar is a real progress element, so a screen reader announces it, and the percentage is shown as text.
+ */
+export function JobStrip({ inline = false }: { inline?: boolean }) {
+  const jobs = useStore((x) => x.jobs);
+  const list = Object.values(jobs);
+  if (list.length === 0) return null;
+  return (
+    <div className={inline ? 'job-strip inline' : 'job-strip'} data-testid="job-strip">
+      {list.map((j) => {
+        const pct = Math.max(0, Math.min(100, Math.round((100 * j.done) / Math.max(1, j.total))));
+        return (
+          <div key={j.jobId} className="job" data-testid="job" data-job={j.jobId}>
+            <span className="job-label" data-testid="job-label">{j.label}</span>
+            <progress max={100} value={pct} aria-label={j.label} data-testid="job-progress" />
+            <span className="job-pct" data-testid="job-pct">{j.stopping ? '' : `${pct}%`}</span>
+            <button type="button" onClick={() => void stopJob(j.jobId)} disabled={j.stopping} data-testid="job-stop" title="Stop. Nothing is changed or kept.">{j.stopping ? 'Stopping…' : 'Stop'}</button>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 export function StatusBar({ s, columns }: { s: Session | null; columns: number }) {

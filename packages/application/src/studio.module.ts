@@ -3,6 +3,7 @@ import { Global, Module, type DynamicModule, type OnModuleDestroy, Inject, Injec
 import { NestFactory } from '@nestjs/core';
 import { randomUUID } from 'node:crypto';
 import { ProfilePaths, type WriteOps } from '@seqstudio/adapters';
+import { JobService } from './jobs.service.js';
 import { AnalysisService } from './analysis.service.js';
 import { TraceService } from './trace.service.js';
 import { BulkService } from './bulk.service.js';
@@ -66,9 +67,9 @@ class CoreModule {
         { provide: EVENTS, useValue: new EventBus() },
         { provide: PROVIDER_LIST, useValue: o.providers ?? [] },
         { provide: REVIEW_TIMEOUT, useValue: o.reviewTimeoutMs ?? null },
-        CaseManager, GrantService, Lifecycle,
+        CaseManager, GrantService, Lifecycle, JobService,
       ],
-      exports: [PROFILE, CLOCK, IDS, DIALOGS, BUILD, FAULTS, WRITE_OPS, EVENTS, PROVIDER_LIST, REVIEW_TIMEOUT, CaseManager, GrantService],
+      exports: [PROFILE, CLOCK, IDS, DIALOGS, BUILD, FAULTS, WRITE_OPS, EVENTS, PROVIDER_LIST, REVIEW_TIMEOUT, CaseManager, GrantService, JobService],
     };
   }
 }

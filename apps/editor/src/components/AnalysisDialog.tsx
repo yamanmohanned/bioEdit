@@ -3,7 +3,8 @@ import type { AlignResult, AnalysisResult, AppError, EngineInfo } from '@seqstud
 import { api, ApiError } from '../api';
 import { copyText } from '../clipboard';
 import { displayName } from '../alias';
-import { openCase, refreshCases, requestId, store } from '../store';
+import { openCase, refreshCases, requestId, runJob, store } from '../store';
+import { JobStrip } from './Shell';
 import type { Session } from '../store';
 import { Modal } from './Dialogs';
 
@@ -18,7 +19,7 @@ const TABS: { id: Tab; label: string; needsAligned?: boolean }[] = [
   { id: 'align', label: 'Align records' },
 ];
 const ROW_LIMIT = 500;
-const asError = (e: unknown): AppError => (e instanceof ApiError ? e.error : { code: 'INTERNAL', message: 'The analysis could not run.' });
+const asError = (e: unknown): AppError => (e instanceof ApiError && e.error.code === 'CANCELLED' ? { code: 'CANCELLED', message: 'Stopped. Nothing was changed and no case was created.' } : e instanceof ApiError ? e.error : { code: 'INTERNAL', message: 'The analysis could not run.' });
 
 function tsv(r: AnalysisResult): string {
   const lines: string[] = [];
@@ -81,7 +82,7 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
         tab === 'translate' ? { task: 'translate', recordId, code, frame, strand } :
         tab === 'orfs' ? { task: 'orfs', recordId, code, minAminoAcids: minAa, strands: ['+', '-'], allowOpenEnd: openEnd } :
         { task: 'pairwise', aRecordId: recordId, bRecordId: bId, mode, match, mismatch, gapOpen, gapExtend };
-      setResult(await api<AnalysisResult>('analysis.run', { caseId: s.caseId, revision: s.summary.revision, request }));
+      setResult(await runJob('Analysing', (jobId) => api<AnalysisResult>('analysis.run', { caseId: s.caseId, revision: s.summary.revision, request, jobId })));
     } catch (e) {
       setError(asError(e));
     } finally {
@@ -92,7 +93,7 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
   const align = async () => {
     setBusy(true); setError(null); setAligned(null);
     try {
-      const r = await api<AlignResult>('analysis.align', { caseId: s.caseId, revision: s.summary.revision, requestId: requestId(), engine, ...(alias.trim() ? { alias: alias.trim() } : {}) });
+      const r = await runJob('Aligning', (jobId) => api<AlignResult>('analysis.align', { caseId: s.caseId, revision: s.summary.revision, requestId: requestId(), jobId, engine, ...(alias.trim() ? { alias: alias.trim() } : {}) }));
       setAligned(r);
       await refreshCases();
       await openCase(r.caseId);
@@ -176,7 +177,8 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
             : <button type="button" className="primary" disabled={busy || !!blocked || (!nucleotide && (tab === 'translate' || tab === 'orfs'))} onClick={() => void run()} data-testid="an-run">{busy ? 'Working…' : 'Run'}</button>}
           {result && <button type="button" onClick={() => void copyText(tsv(result)).then((ok) => { setCopied(ok); setTimeout(() => setCopied(false), 1500); })} data-testid="an-copy">{copied ? 'Copied' : 'Copy as tab-separated text'}</button>}
         </div>
-        {error && <div className="notice error" role="alert" data-testid="an-error"><strong>{error.message}</strong>{error.action && <div className="sub">{error.action}</div>}</div>}
+        {busy && <JobStrip inline />}
+        {error && <div className={error.code === 'CANCELLED' ? 'notice' : 'notice error'} role={error.code === 'CANCELLED' ? 'status' : 'alert'} data-testid="an-error"><strong>{error.message}</strong>{error.action && <div className="sub">{error.action}</div>}</div>}
         {aligned && (
           <div className="notice" role="status" data-testid="an-aligned">
             Aligned {aligned.records} records into {aligned.columns} columns with {aligned.engine} {aligned.engineVersion} in {aligned.elapsedMs} ms. Opened as a new case.

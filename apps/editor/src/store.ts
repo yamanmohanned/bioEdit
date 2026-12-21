@@ -216,6 +216,8 @@ export interface Toast { id: number; kind: 'info' | 'error'; message: string; ac
 /** A tab that is being closed while it holds an unfinished edit; the person chooses what happens to the draft. */
 export interface Closing { caseId: string; busy: boolean; error: AppError | null }
 
+export interface JobView { jobId: string; label: string; done: number; total: number; stopping: boolean; startedAt: number }
+
 export interface State {
   info: AppInfo | null;
   cases: CaseListItem[];
@@ -244,6 +246,8 @@ export interface State {
   /** Which part of the Find and replace panel to bring into view when it opens. */
   panelFocus: 'find' | 'replace' | 'gaps' | 'protect' | null;
   loading: boolean;
+  /** Long tasks of this window that are running, by job id. They report progress and can be stopped. */
+  jobs: Record<string, JobView>;
   fatal: AppError | null;
   /** Sequencing traces and FASTQ files opened for viewing. Read-only: no case is created and the files are never written. */
   trace: TraceView | null;
@@ -273,7 +277,7 @@ class Store {
     info: null, cases: [], tabs: [], active: null, sessions: {}, settings: loadSettings(), panel: null, importing: null, batch: null, batchRunning: false, batchAlphabet: 'unknown',
     exporting: null, providers: [], toasts: [],
     focusMode: false, overviewFilter: { changes: true, pending: true, deferred: true, accepted: true, modified: true, reversed: true, bookmarks: true }, inspectorOpen: true, gutterWidth: 184,
-    paneHeight: 0, dockWidth: 0, pinnedTabs: [], closing: null, panelFocus: null, loading: false, fatal: null, trace: null, attach: null, annotationTick: 0, featureEdit: null,
+    paneHeight: 0, dockWidth: 0, pinnedTabs: [], closing: null, panelFocus: null, loading: false, jobs: {}, fatal: null, trace: null, attach: null, annotationTick: 0, featureEdit: null,
   };
   private listeners = new Set<() => void>();
   private toastId = 1;
@@ -371,6 +375,10 @@ export async function init(): Promise<void> {
     });
     bridge().onEvent((e) => {
       if (e.channel === 'launch.files') void openLaunchFiles();
+      if (e.channel === 'job.progress') {
+        const j = store.state.jobs[e.jobId];
+        if (j && !j.stopping) store.set({ jobs: { ...store.state.jobs, [e.jobId]: { ...j, label: e.label, done: e.done, total: Math.max(1, e.total) } } });
+      }
       if (e.channel === 'case.changed') {
         const s = store.state.sessions[e.caseId];
         // This window's own commit, undo or restore announces itself too. It is already being applied, so it is not "another window".
@@ -381,6 +389,34 @@ export async function init(): Promise<void> {
   } catch (e) {
     store.set({ fatal: errorOf(e) });
   }
+}
+
+/**
+ * Run a long task with a name the application layer can report progress under and stop. The task is shown (with a Stop button)
+ * while it runs. A stopped task ends as a CANCELLED error, which callers show as a plain note, not as a failure.
+ */
+export async function runJob<T>(label: string, task: (jobId: string) => Promise<T>): Promise<T> {
+  const jobId = `j-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+  store.set({ jobs: { ...store.state.jobs, [jobId]: { jobId, label, done: 0, total: 1, stopping: false, startedAt: Date.now() } } });
+  try {
+    return await task(jobId);
+  } finally {
+    const { [jobId]: _gone, ...rest } = store.state.jobs;
+    store.set({ jobs: rest });
+  }
+}
+
+/** Ask a running task to stop. It ends at its next step with nothing written; the strip says so until it has. */
+export async function stopJob(jobId: string): Promise<void> {
+  const j = store.state.jobs[jobId];
+  if (!j || j.stopping) return;
+  store.set({ jobs: { ...store.state.jobs, [jobId]: { ...j, stopping: true, label: 'Stopping…' } } });
+  try { await api('job.cancel', { jobId }); } catch { /* the task may already be over */ }
+}
+
+/** True for the error a stopped task ends with. */
+export function wasStopped(e: unknown): boolean {
+  return errorOf(e).code === 'CANCELLED';
 }
 
 /** Files the program was started with arrive as an ordinary import preview, never as a silent open. */
@@ -536,11 +572,12 @@ export async function previewGrants(grantIds: string[], names?: string[]): Promi
   }
   store.set({ loading: true });
   try {
-    const p = await api<ImportPreview>('import.preview', { grantId: grantIds[0] });
+    const p = await runJob('Reading the file', (jobId) => api<ImportPreview>('import.preview', { grantId: grantIds[0], jobId }));
     store.set({ loading: false, importing: { previews: [p], index: 0, aligned: p.suggested.aligned, alphabet: p.detection.unambiguous ? p.suggested.alphabet : 'unknown', busy: false, error: null } });
   } catch (e) {
     store.set({ loading: false });
-    store.toast('error', errorOf(e).message, errorOf(e).action);
+    if (wasStopped(e)) store.toast('info', 'Stopped. The file was not opened and nothing was changed.');
+    else store.toast('error', errorOf(e).message, errorOf(e).action);
   }
 }
 
