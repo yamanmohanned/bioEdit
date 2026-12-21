@@ -73,6 +73,32 @@ export function identityMatrix(rows: string[], o: IdentityOptions = {}): (number
   return m;
 }
 
+/** Hooks of a long computation: `check` throws to stop it, `progress` reports pairs done of the total, `yieldNow` lets other work run. */
+export interface MatrixHooks { check?: () => void; progress?: (done: number, total: number) => void; yieldNow?: () => Promise<void> }
+
+/**
+ * The same matrix as `identityMatrix`, built so that it can be stopped and can report progress: `check` is called before every
+ * pair, and `progress` and `yieldNow` after every row of pairs. Nothing is returned when `check` throws.
+ */
+export async function identityMatrixJob(rows: string[], o: IdentityOptions = {}, hooks: MatrixHooks = {}): Promise<(number | null)[][]> {
+  const n = rows.length;
+  const m: (number | null)[][] = rows.map(() => rows.map(() => null));
+  const total = (n * (n + 1)) / 2;
+  let done = 0;
+  for (let i = 0; i < n; i++) {
+    for (let j = i; j < n; j++) {
+      hooks.check?.();
+      const v = pairwiseIdentity(rows[i] as string, rows[j] as string, o).percent;
+      (m[i] as (number | null)[])[j] = v;
+      (m[j] as (number | null)[])[i] = v;
+      done++;
+    }
+    hooks.progress?.(done, total);
+    await hooks.yieldNow?.();
+  }
+  return m;
+}
+
 export interface ColumnStat {
   /** Rows with a residue in this column. */
   residues: number;

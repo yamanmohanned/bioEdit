@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  GENETIC_CODES, alignPair, centreStar, codonUsage, columnStats, complement, composition, consensus, findOrfs, identityMatrix, pairwiseIdentity, reverseComplement,
+  GENETIC_CODES, alignPair, centreStar, codonUsage, columnStats, complement, composition, consensus, findOrfs, identityMatrix, identityMatrixJob, pairwiseIdentity, reverseComplement,
   scoreAlignment, toDna, toRna, translate, translateCodon,
 } from '../src/index';
 
@@ -274,4 +274,26 @@ describe('codon translation against Biopython 1.89 (all 3,375 IUPAC triples, tab
       for (const s of GENETIC_CODES[id].starts) expect(bp, s).toContain(s);
     });
   }
+});
+
+describe('identity matrix that can be stopped', () => {
+  const rows = ['ACGT-ACGTA', 'ACGA-ACG-A', 'TCGAAACGTT', '----ACGTAA', 'acgtnacgta'];
+  it('gives exactly the matrix of identityMatrix for every denominator and both case settings', async () => {
+    for (const denominator of ['compared', 'shorter', 'alignment'] as const) for (const caseSensitive of [false, true]) {
+      expect(await identityMatrixJob(rows, { denominator, caseSensitive })).toEqual(identityMatrix(rows, { denominator, caseSensitive }));
+    }
+  });
+  it('reports every pair once, ends at the total, and gives other work a turn after each row', async () => {
+    const seen: [number, number][] = [];
+    let yields = 0;
+    await identityMatrixJob(rows, {}, { progress: (d, t) => seen.push([d, t]), yieldNow: async () => { yields++; } });
+    expect(seen.map((x) => x[0])).toEqual([5, 9, 12, 14, 15]);
+    expect(new Set(seen.map((x) => x[1]))).toEqual(new Set([15]));
+    expect(yields).toBe(5);
+  });
+  it('stops at the first check that throws and returns nothing', async () => {
+    let calls = 0;
+    await expect(identityMatrixJob(rows, {}, { check: () => { if (++calls === 7) throw new Error('stopped'); } })).rejects.toThrow('stopped');
+    expect(calls).toBe(7);
+  });
 });

@@ -30,8 +30,10 @@ Each item is a limit of this release or something that was **not tested**. Nothi
   multiple alignment, MAFFT, the bulk replace preview and its confirmation, and export show progress and a Stop button (EV-U48,
   EV-U60). A stop heard before the write leaves nothing written; once the write has started (the point of no return of a bulk
   replace or an export) Stop is refused and the finished result is reported. Stopping a batch that is opening files keeps the
-  cases already made and lists the rest as not processed. The other analysis tasks (identity matrix of very large cases,
-  codon usage, ...) have neither. The bulk planner is fast (1.5 million edits in about 0.8 s here), so Stop there is
+  cases already made and lists the rest as not processed. The identity matrix, distance trees (bootstrap) and BLAST+ also show progress and Stop (EV-U73).
+  The other analysis tasks (composition, column statistics, translation, codon usage, ORFs) have neither; profiled on 10 Mb of random
+  sequence or a 200 × 20,000 alignment they take 0.3 s, 0.3 s, 0.8 s, 0.2 s and 3.1 s here, so Stop was judged not worth its cost. A single
+  pair of very long rows (tens of millions of columns) cannot be interrupted inside the pair, only between pairs. The bulk planner is fast (1.5 million edits in about 0.8 s here), so Stop there is
   tested at the service level, not by a real-window click. A 48 MiB, 1,000 × 50,000 alignment takes about 4 s to preview and about 6 s to first paint here.
 - **Windows file systems are covered by simulation only.** Retry of locked files, the copy fallback where hard links do not exist,
   and case-insensitive path protection are tested with injected platform calls, not on a real Windows machine (EV-U49, `windows-validation.md`).

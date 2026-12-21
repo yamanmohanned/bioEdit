@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { existsSync, rmSync } from 'node:fs';
 import { CaseStore, SourceStore, findMafft, runMafft, serializeFasta, sha256, FASTA_PARSER_VERSION } from '@seqstudio/adapters';
 import {
-  applySupport, bootstrap, buildTree, distances, modelsFor, negativeBranches, siteTable, type BootstrapResult, type DistanceModel, outline, toNewick, codonTable, columnStats, composition, consensus, countGroups, findOrfs, findScheme, identityMatrix, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
+  applySupport, bootstrap, buildTree, distances, modelsFor, negativeBranches, siteTable, type BootstrapResult, type DistanceModel, outline, toNewick, codonTable, columnStats, composition, consensus, countGroups, findOrfs, findScheme, identityMatrixJob, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
   type AlphabetKind, type CaseState, type SeqRecord, type TreeNode,
 } from '@seqstudio/domain';
 import type { AlignResult, AnalysisResult, TreeView, AnalysisTable, EngineInfo, GroupComposition, GroupSchemeView, Request, RowMeasures } from '@seqstudio/contracts';
@@ -148,7 +148,7 @@ export class AnalysisService {
         if (!state.aligned) throw new AppFailure('UNSUPPORTED', 'Identity needs an alignment.', 'Align the records first (Tools, Align).');
         const recs = this.pick(state, req.recordIds);
         if (recs.length < 2) throw new AppFailure('OUT_OF_RANGE', 'Choose at least two records.');
-        const m = identityMatrix(recs.map((r) => r.row), { denominator: req.denominator, caseSensitive: req.caseSensitive ?? false });
+        const m = await identityMatrixJob(recs.map((r) => r.row), { denominator: req.denominator, caseSensitive: req.caseSensitive ?? false }, { check: () => job.check(), progress: (d, t) => job.progress(d, t), yieldNow: () => job.yieldNow() });
         const denomText = { compared: 'columns where both rows have a residue', shorter: 'residues in the shorter row', alignment: 'columns where at least one row has a residue (a gap against a residue counts as different)' }[req.denominator];
         return done({
           task: 'identity', inputDigest: this.digest(recs), algorithm: 'pairwise identity of aligned rows', parameters: { denominator: req.denominator, caseSensitive: req.caseSensitive ?? false },

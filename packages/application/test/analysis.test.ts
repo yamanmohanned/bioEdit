@@ -199,3 +199,22 @@ describe('trace.open (read-only trace and FASTQ viewer)', () => {
     expect(await h.call('trace.open', { grantId: h.openGrant(fa2) })).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED' } });
   });
 });
+
+describe('identity of a large alignment', () => {
+  it('can be stopped, nothing is returned, and the same request then runs to the end on a smaller set', async () => {
+    h = await startHarness();
+    let seed = 5;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed >> 12; };
+    // 160 rows x 30,000 columns: about 12,800 pairs of 30,000 columns, several seconds of work
+    const rows = Array.from({ length: 160 }, () => Array.from({ length: 30000 }, () => 'ACGT'[rnd() % 4]).join(''));
+    const big = await open(h, fa(rows), true);
+    const request = { task: 'identity', denominator: 'compared' };
+    const running = h.call('analysis.run', { caseId: big.caseId, revision: big.summary.revision, request, jobId: 'job-id-stop' });
+    await new Promise((r) => setTimeout(r, 500));
+    expect(await h.call('job.cancel', { jobId: 'job-id-stop' })).toMatchObject({ ok: true });
+    expect(await running).toMatchObject({ ok: false, error: { code: 'CANCELLED' } });
+    const small = await open(h, fa(rows.slice(0, 4).map((r) => r.slice(0, 200))), true);
+    const r = await h.ok<AnalysisResult>('analysis.run', { caseId: small.caseId, revision: small.summary.revision, request });
+    expect(r.table?.rows).toHaveLength(4);
+  }, 60_000);
+});
