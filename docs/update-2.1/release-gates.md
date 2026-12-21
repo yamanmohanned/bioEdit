@@ -17,7 +17,7 @@ Branch `claude/kind-ritchie-hcpm0s`; the milestone started at `fa1346a79a05b795d
 | Owner's Windows "changes not immediately visible" | not reproduced | **NOT REPRODUCED, NOT CLAIMED FIXED** (the pixel regression test passes on the runner) | EV-U47, EV-U65 |
 | Signing | NOT DONE | NOT DONE | owner decision |
 
-**Release candidate: NOT declared.** Mandatory gates that are not green: the Windows hardware cases (W1 to W7, W9), B02 items still open (independent two-pane split view, a command map from BioEdit, screen-reader and user testing), the B01 remainder (see `requirements-matrix.md`). A Windows-ready or research-ready claim is not made.
+**Release candidate: NOT declared.** Mandatory gates that are not green: the Windows hardware cases (W1 to W7, W9), B02 items still open (independent two-pane split view, a command map from BioEdit, screen-reader and user testing), the B01 remainder (see `requirements-matrix.md`). A Windows-ready or research-ready claim is not made. (The numbers above are those of the end of Milestone 1; Milestone 2 additions are tested in their own files and listed in `milestone-checklist.md`.)
 
 ## Performance against the baseline (`docs/benchmarks.md`, Linux, software rendering)
 

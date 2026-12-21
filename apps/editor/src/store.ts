@@ -3,6 +3,7 @@ import type {
   AppError, AppInfo, BackupResult, BatchItem, BookmarkView, BulkPreviewView, CaseListItem, CaseSummary, CommitResult, ComparisonView, CopyPreview, CopyResult, ExportResult,
   HistoryEntry, ImportPreview, LaunchFiles, MarkStep, MarkWindow, MatchPage, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, ProtectionView,
   Readout, ReviewItemView, MotifResultView, ProviderInfo, RowStep, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, TraceOpenResult, ViewStateInput,
+  FastqSaveResult, FastqTrimParams, FastqTrimReport,
   AnnotationPreview, FeatureDraft, FeatureList, GroupComposition, GroupSchemeView, RowMeasures,
 } from '@seqstudio/contracts';
 import { ApiError, api, bridge } from './api';
@@ -212,7 +213,25 @@ export interface TraceView {
   index: number;
   loaded: Record<string, { result: TraceOpenResult | null; error: AppError | null }>;
   busy: boolean;
+  /** The trimming form of each FASTQ file: its settings, what trimming would do, and what was written. */
+  trims?: Record<string, TrimUi>;
 }
+
+export interface TrimUi {
+  params: FastqTrimParams;
+  report: FastqTrimReport | null;
+  /** The settings the report was made with; a report is only offered for saving while the settings still equal them. */
+  reportParams: FastqTrimParams | null;
+  busy: boolean;
+  error: AppError | null;
+  saved: FastqSaveResult | null;
+  /** The case that the trimmed reads were opened as, in words. */
+  note: string | null;
+}
+
+export const DEFAULT_TRIM: FastqTrimParams = { cut5: 0, cut3: 20, window: null, minLength: 30, maxN: null };
+const sameParams = (a: FastqTrimParams | null, b: FastqTrimParams): boolean => a !== null && JSON.stringify(a) === JSON.stringify(b);
+export const trimIsCurrent = (u: TrimUi): boolean => u.report !== null && sameParams(u.reportParams, u.params);
 
 export interface Toast { id: number; kind: 'info' | 'error'; message: string; action?: string }
 
@@ -549,6 +568,71 @@ export async function loadTrace(index: number, encoding?: 'phred33' | 'phred64')
   const now = store.state.trace;
   if (!now) return;
   store.set({ trace: { ...now, index: now.files[now.index]?.grantId === f.grantId ? index : now.index, busy: false, loaded: { ...now.loaded, [f.grantId]: entry } } });
+}
+
+function currentFastq(): { grantId: string; encoding: 'phred33' | 'phred64'; ui: TrimUi } | null {
+  const t = store.state.trace;
+  const f = t?.files[t.index];
+  const r = f && t ? t.loaded[f.grantId]?.result : null;
+  if (!t || !f || !r || r.kind !== 'fastq') return null;
+  return { grantId: f.grantId, encoding: r.encoding, ui: t.trims?.[f.grantId] ?? { params: DEFAULT_TRIM, report: null, reportParams: null, busy: false, error: null, saved: null, note: null } };
+}
+function putTrim(grantId: string, change: Partial<TrimUi>): void {
+  const t = store.state.trace;
+  if (!t) return;
+  const cur = t.trims?.[grantId] ?? { params: DEFAULT_TRIM, report: null, reportParams: null, busy: false, error: null, saved: null, note: null };
+  store.set({ trace: { ...t, trims: { ...(t.trims ?? {}), [grantId]: { ...cur, ...change } } } });
+}
+
+export function setTrimParams(params: FastqTrimParams): void {
+  const c = currentFastq();
+  if (c) putTrim(c.grantId, { params, saved: null, note: null });
+}
+
+/** Ask what trimming would do. Nothing is written. */
+export async function previewTrim(): Promise<void> {
+  const c = currentFastq();
+  if (!c) return;
+  const params = c.ui.params;
+  putTrim(c.grantId, { busy: true, error: null, saved: null, note: null });
+  try {
+    const report = await api<FastqTrimReport>('trace.fastqTrim', { grantId: c.grantId, encoding: c.encoding, params });
+    putTrim(c.grantId, { busy: false, report, reportParams: params });
+  } catch (e) {
+    putTrim(c.grantId, { busy: false, error: errorOf(e), report: null, reportParams: null });
+  }
+}
+
+/** Write the trimmed reads to a new FASTQ file chosen by the person. */
+export async function saveTrimmed(): Promise<void> {
+  const c = currentFastq();
+  if (!c || !trimIsCurrent(c.ui)) return;
+  const t = store.state.trace;
+  const name = t?.files[t.index]?.name ?? 'reads.fastq';
+  const stem = name.replace(/\.(fastq|fq)$/i, '');
+  putTrim(c.grantId, { busy: true, error: null, saved: null, note: null });
+  try {
+    const picked = await api<PickSaveResult>('files.pickSave', { suggestedName: `${stem}.trimmed.fastq`, kind: 'fastq' });
+    if (picked.cancelled) { putTrim(c.grantId, { busy: false }); return; }
+    const saved = await api<FastqSaveResult>('trace.fastqSave', { grantId: c.grantId, saveGrantId: picked.grant.grantId, encoding: c.encoding, params: c.ui.params });
+    putTrim(c.grantId, { busy: false, saved });
+  } catch (e) {
+    putTrim(c.grantId, { busy: false, error: errorOf(e) });
+  }
+}
+
+/** Offer the trimmed reads as a new case: the usual import preview opens, and nothing is stored until it is confirmed. */
+export async function trimToCase(): Promise<void> {
+  const c = currentFastq();
+  if (!c || !trimIsCurrent(c.ui)) return;
+  putTrim(c.grantId, { busy: true, error: null, saved: null, note: null });
+  try {
+    const p = await api<ImportPreview>('trace.fastqCase', { grantId: c.grantId, encoding: c.encoding, params: c.ui.params });
+    putTrim(c.grantId, { busy: false, note: 'The trimmed reads are shown as a new case to confirm. Quality values stay in the FASTQ file; the case holds the sequences.' });
+    store.set({ trace: null, importing: { previews: [p], index: 0, aligned: false, alphabet: p.detection.unambiguous ? p.suggested.alphabet : 'dna', busy: false, error: null } });
+  } catch (e) {
+    putTrim(c.grantId, { busy: false, error: errorOf(e) });
+  }
 }
 
 export function closeTraceView(): void {

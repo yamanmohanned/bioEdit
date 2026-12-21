@@ -136,6 +136,19 @@ export class ImportService {
     });
   }
 
+  /**
+   * Offer text that the program itself made (for example trimmed FASTQ reads written as FASTA) as an import preview. Nothing is stored
+   * until the preview is confirmed, exactly as for a file; the preview names no file on disk, so the case has no origin to protect.
+   */
+  stage(bytes: Buffer, fileName: string): ImportPreview {
+    const parsed = parseFasta(bytes);
+    const entry: PreviewEntry = { bytes, parsed, digest: sha256(bytes), fileName, originPath: null, originIdentity: null, createdAt: Date.now() };
+    const previewId = `p-${this.ids.next()}`;
+    this.prune();
+    this.previews.set(previewId, entry);
+    return this.describe(previewId, entry, null, null);
+  }
+
   revalidate(previewId: string, aligned: boolean, alphabet: AlphabetKind): ImportPreview {
     const e = this.previews.get(previewId);
     if (!e) throw new AppFailure('NOT_FOUND', 'That file preview has expired.', 'Choose the file again.');

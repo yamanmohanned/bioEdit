@@ -82,7 +82,7 @@ class FeatureModule {}
 class ImportModule {}
 @Module({ providers: [EditService, BulkService, MarksService], exports: [EditService, BulkService, MarksService] })
 class EditingModule {}
-@Module({ providers: [AnalysisService, TraceService], exports: [AnalysisService, TraceService] })
+@Module({ imports: [ImportModule], providers: [AnalysisService, TraceService], exports: [AnalysisService, TraceService] })
 class AnalysisModule {}
 @Module({ imports: [EditingModule], providers: [ReviewService], exports: [ReviewService] })
 class ReviewModule {}

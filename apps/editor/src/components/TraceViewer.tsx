@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TraceAbif, TraceFastq, TraceScf } from '@seqstudio/contracts';
 import { closeTraceView, loadTrace, useStore } from '../store';
 import { Modal } from './Dialogs';
+import { FastqTrim } from './FastqTrim';
 import { useDevicePixelRatio } from '../hooks';
 import { copyText } from '../clipboard';
 import { binMeans, bucketMax, centreOn, clampStart, nearestBase, qualitySummary } from '../trace-math';
@@ -33,7 +34,7 @@ export function TraceDialog() {
         </>
       }
     >
-      <p className="sub" style={{ marginTop: 0 }} data-testid="trace-readonly">Read-only view. The file is not changed and nothing is added to your cases.</p>
+      <p className="sub" style={{ marginTop: 0 }} data-testid="trace-readonly">Read-only view. The file is not changed and nothing is added to your cases unless you choose to open trimmed reads as a case.</p>
       {t.busy && <div role="status" data-testid="trace-busy">Reading the file…</div>}
       {entry?.error && (
         <div className="notice error" role="alert" data-testid="trace-error">
@@ -41,7 +42,7 @@ export function TraceDialog() {
         </div>
       )}
       {(result?.kind === 'abif' || result?.kind === 'scf') && <AbifView key={f?.grantId} t={result} />}
-      {result?.kind === 'fastq' && <FastqView key={f?.grantId} t={result} grantIndex={t.index} />}
+      {result?.kind === 'fastq' && <FastqView key={f?.grantId} t={result} grantIndex={t.index} grantId={f?.grantId ?? ''} />}
     </Modal>
   );
 }
@@ -246,7 +247,7 @@ function AbifView({ t }: { t: TraceAbif | TraceScf }) {
   );
 }
 
-function FastqView({ t, grantIndex }: { t: TraceFastq; grantIndex: number }) {
+function FastqView({ t, grantIndex, grantId }: { t: TraceFastq; grantIndex: number; grantId: string }) {
   const [read, setRead] = useState(0);
   const r = t.sample[read];
   const maxCount = Math.max(1, ...t.histogram);
@@ -289,6 +290,7 @@ function FastqView({ t, grantIndex }: { t: TraceFastq; grantIndex: number }) {
           <pre className="seqtext" data-testid="read-sequence">{r.sequence}</pre>
         </div>
       )}
+      {!t.truncated && <FastqTrim grantId={grantId} />}
     </div>
   );
 }

@@ -149,6 +149,13 @@ const bulkAction = z.discriminatedUnion('kind', [
 ]);
 const literalQuery = z.string().max(500);
 
+const fastqTrimParams = z.object({
+  cut5: z.number().int().min(0).max(93),
+  cut3: z.number().int().min(0).max(93),
+  window: z.object({ size: z.number().int().min(1).max(1000), minMean: z.number().min(0).max(93) }).nullable(),
+  minLength: z.number().int().min(1).max(10_000_000),
+  maxN: z.number().int().min(0).max(10_000_000).nullable(),
+});
 const caseRef = { caseId: uuidish };
 const edit = { ...caseRef, baseRevision: uuidish };
 
@@ -157,7 +164,7 @@ export const channels = {
   'app.info': z.object({}),
   'files.pickOpen': z.object({ multiple: z.boolean().optional() }),
   'files.takeLaunch': z.object({}),
-  'files.pickSave': z.object({ suggestedName: z.string().max(200), kind: z.enum(['fasta', 'report', 'backup', 'case', 'clustal', 'phylip', 'stockholm', 'msf', 'nexus', 'genbank', 'embl', 'gff3']) }),
+  'files.pickSave': z.object({ suggestedName: z.string().max(200), kind: z.enum(['fasta', 'report', 'backup', 'case', 'clustal', 'phylip', 'stockholm', 'msf', 'nexus', 'genbank', 'embl', 'gff3', 'fastq']) }),
   'cases.list': z.object({}),
   'cases.open': z.object({ ...caseRef }),
   'cases.rename': z.object({ ...caseRef, alias: z.string().min(1).max(120) }),
@@ -277,6 +284,12 @@ export const channels = {
   /** The next or previous stretch of the chosen groups along one row. Navigation only. */
   'groups.step': z.object({ ...caseRef, revision: uuidish, recordId: id, from: int, direction: z.enum(['next', 'previous']), schemeId: groupName, groupIds: z.array(groupName).min(1).max(40) }),
   'trace.open': z.object({ grantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional() }),
+  /** What trimming would do to a FASTQ file (read-only). */
+  'trace.fastqTrim': z.object({ grantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), params: fastqTrimParams }),
+  /** Write the trimmed reads to a new FASTQ file. The file that was read is never written. */
+  'trace.fastqSave': z.object({ grantId: uuidish, saveGrantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), params: fastqTrimParams, overwrite: z.boolean().optional() }),
+  /** Offer the trimmed reads as a new case: returns the import preview of the reads (nothing is stored until it is confirmed). */
+  'trace.fastqCase': z.object({ grantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), params: fastqTrimParams }),
   'analysis.align': z.object({
     ...caseRef,
     revision: uuidish,

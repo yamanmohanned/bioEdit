@@ -750,6 +750,52 @@ export interface TraceScf {
 }
 export type TraceOpenResult = TraceAbif | TraceScf | TraceFastq;
 
+/** Settings for trimming FASTQ reads (see `fastq-qc.ts` for the exact rules). */
+export interface FastqTrimParams {
+  cut5: number;
+  cut3: number;
+  window: { size: number; minMean: number } | null;
+  minLength: number;
+  maxN: number | null;
+}
+export interface FastqQcView {
+  reads: number;
+  bases: number;
+  minLength: number;
+  maxLength: number;
+  meanLength: number;
+  lengthHistogram: [number, number][];
+  lengthStep: number;
+  positionMeanQuality: number[];
+  positionReads: number[];
+  positionsShown: number;
+  readMeanQualityHistogram: number[];
+  gcPercent: number;
+  gcBases: number;
+  nCount: number;
+  readsWithN: number;
+  duplicateReads: number;
+  distinctSequences: number;
+  q20: number;
+  q30: number;
+}
+export interface FastqTrimChange { index: number; id: string; lengthIn: number; start: number; end: number; kept: boolean; reason: 'short' | 'too-many-n' | null }
+/** What trimming would do to a FASTQ file; nothing is written by asking. */
+export interface FastqTrimReport {
+  fileName: string;
+  sha256: string;
+  encoding: 'phred33' | 'phred64';
+  params: FastqTrimParams;
+  before: FastqQcView;
+  after: FastqQcView;
+  summary: { readsIn: number; readsKept: number; dropped: { short: number; 'too-many-n': number }; readsTrimmed: number; basesIn: number; basesKept: number; basesCut5: number; basesCut3: number; basesCutWindow: number };
+  /** The first reads that were cut or dropped, in file order. `changesTotal` is how many there are in all. */
+  changes: FastqTrimChange[];
+  changesTotal: number;
+  warnings: string[];
+}
+export interface FastqSaveResult { fileName: string; bytes: number; digest: string; reads: number; verified: boolean; sourceUnchanged: boolean; checks: ExportCheck[] }
+
 /** One sequence name of an annotation file to be attached, and the record of the case it would be tied to. */
 export interface AnnotationSequencePreview {
   seqid: string;
