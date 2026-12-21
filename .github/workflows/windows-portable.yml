@@ -68,6 +68,29 @@ jobs:
       - name: Build
         run: pnpm build
 
+      # BLAST+ is not part of the program and is not shipped. It is installed here only so that the BLAST+ tests run on Windows
+      # (adapter, service and window tests find it on PATH). If the download fails the step is allowed to fail and those tests are
+      # skipped with their reason; the final report states which of the two happened.
+      - name: Install BLAST+ from NCBI (tests only, not shipped)
+        id: blast
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          $v = '2.16.0'
+          $name = "ncbi-blast-$v+-x64-win64.tar.gz"
+          $base = "https://ftp.ncbi.nlm.nih.gov/blast/executables/blast+/$v"
+          curl.exe -fsSL --retry 3 -o $name "$base/$name"
+          curl.exe -fsSL --retry 3 -o "$name.md5" "$base/$name.md5"
+          $want = ((Get-Content "$name.md5" -Raw) -split '\s+')[0].ToLower()
+          $got = (Get-FileHash $name -Algorithm MD5).Hash.ToLower()
+          if ($want -ne $got) { throw "MD5 mismatch for $name (expected $want, got $got)" }
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/blast" | Out-Null
+          tar -xzf $name -C "$env:RUNNER_TEMP/blast"
+          $bin = (Get-ChildItem "$env:RUNNER_TEMP/blast" -Directory | Select-Object -First 1).FullName + '\bin'
+          & "$bin\blastn.exe" -version 2>&1 | Tee-Object ci-logs/blast-version.log
+          "$bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
       - name: Lint, type check and unit tests
         shell: pwsh
         run: |
