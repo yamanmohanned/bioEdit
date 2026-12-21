@@ -93,3 +93,16 @@ Probe 'P-localappdata-long-name' $pth (Join-Path $base 'profile-p') ''
 $q = Join-Path $env:TEMP 'sstudio-robocopy\copy'
 robocopy $release.FullName $q /E /NFL /NDL /NJH /NJS /NP | Out-Null
 Probe 'Q-temp-robocopy' $q (Join-Path $base 'profile-q') ''
+
+# L: a copy made by Node (fs.cpSync), as the packaged test does, ASCII and Arabic folder names
+"=== source folder: reparse points (links and junctions)"
+Get-ChildItem $release.FullName -Recurse -Force -Attributes ReparsePoint -ErrorAction SilentlyContinue | Select-Object -First 5 | ForEach-Object { "  $($_.FullName) -> $($_.Target)" }
+$l1 = Join-Path $env:TEMP 'sstudio-cp-ascii\copy'
+New-Item -ItemType Directory -Force (Split-Path $l1) | Out-Null
+"=== L1-node-cpsync-ascii"
+node scripts/win-copy-probe.mjs $release.FullName $l1
+Probe 'L1-node-cpsync-ascii' $l1 (Join-Path $base 'profile-l1') ''
+$l2 = Join-Path $runDir "$word1 $word2 with spaces"
+"=== L2-node-cpsync-arabic"
+node scripts/win-copy-probe.mjs $release.FullName $l2
+Probe 'L2-node-cpsync-arabic' $l2 (Join-Path $base 'profile-l2') ''
