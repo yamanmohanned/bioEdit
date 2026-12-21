@@ -188,7 +188,15 @@ describe('second view of the grid', () => {
     // taken with the cell selected: the selected row is drawn with a band in both panes
     const original = await strip('sequence-grid');
     expect(await strip('split-grid')).toBe(original);
-    await s.page.keyboard.press('c');
+    // the draft must exist before Enter is pressed: a run on the Windows runner showed no preview after 'c' and Enter. The key is
+    // sent again (after selecting the cell again) when no draft appears, up to three times; the test fails if it never does.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await s.page.keyboard.press('c');
+      if (await s.page.getByTestId('draft-text').waitFor({ state: 'visible', timeout: 2000 }).then(() => true, () => false)) break;
+      await s.page.mouse.click(a!.x + m.w * 20.5, a!.y + m.h * 1.5);
+      await s.page.waitForTimeout(250);
+    }
+    await expect(s.page.getByTestId('draft-text')).toHaveValue('C');
     await s.page.keyboard.press('Enter');
     await expect(s.page.getByTestId('preview-card')).toBeVisible();
     await s.page.keyboard.press('Enter');
