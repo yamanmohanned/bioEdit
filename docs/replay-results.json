@@ -26,12 +26,6 @@
       "decision": "defer"
     },
     {
-      "test": "T-FM-MSF (documented, not tested)",
-      "studyResult": "MSF expected to fail through ReadSeq",
-      "thisProduct": "named as \"This looks like an MSF alignment. MSF is not supported in th…\"; refused before any record is created; source bytes unchanged",
-      "decision": "defer"
-    },
-    {
       "test": "T-ABI-01..05, B-03, B-04",
       "studyResult": "base calls shown; trace-value export crashes; editing and saving overwrites the instrument file",
       "thisProduct": "named as \"This looks like an ABI trace file (ABIF). Trace files are vi…\"; refused before any record is created; source bytes unchanged",
@@ -42,6 +36,12 @@
       "studyResult": "SCF 3.00 fails; 2.00 loads with empty error dialogs",
       "thisProduct": "named as \"This looks like an SCF trace file. Trace files are viewed, n…\"; refused before any record is created; source bytes unchanged",
       "decision": "defer"
+    },
+    {
+      "test": "T-FM-MSF",
+      "studyResult": "MSF expected to fail through ReadSeq (documented, not tested)",
+      "thisProduct": "opens as the 2 x 20 alignment; the two “.” gaps are read as “-” and the file says so; the original is kept byte for byte",
+      "decision": "implemented (read and write; checksums not verified, see EV-U55)"
     },
     {
       "test": "T-FM-01, B-10",

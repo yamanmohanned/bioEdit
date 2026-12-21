@@ -15,7 +15,7 @@
 * New channels: `trace.open`, `analysis.run`, `analysis.engines`, `analysis.align`. The engine path is never sent to the page. `lint` exempts only `packages/adapters/src/mafft.ts` for `child_process` (EV-U15).
 * MAFFT is not bundled. It is used when found (`SEQSTUDIO_MAFFT` or PATH). The Windows package will not contain it; the dialog then says it is not available and offers the built-in engine. Licensing for bundling has not been reviewed.
 * Windows: still **BLOCKED** (no Windows host). The owner's Windows visual-update report remains **unverified**; nothing here claims it fixed.
-* Not done: MSF, Stockholm export, comparison of SCF with real instrument files, bulk editing of features (annotation editing itself is done, EV-U44), recomputing a `/translation`, annotating a derived case, trees, BLAST, project workspace, reports, benchmarks re-run, signing.
+* Not done: comparison of SCF with real instrument files, bulk editing of features (annotation editing itself is done, EV-U44), recomputing a `/translation`, annotating a derived case, trees, BLAST, project workspace, reports, benchmarks re-run, signing.
 * Commands: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `xvfb-run -a -s "-screen 0 2560x1440x24" pnpm test:e2e`, `pnpm package`, `xvfb-run ... pnpm verify:package`.
 
 # Handoff (Update 2.1, session 3: autonomous Milestone 1 hardening)
@@ -26,6 +26,6 @@
 * **Blocked:** Windows (no host): `windows-portable.yml` unrun; owner-side procedure `windows-validation.md`. The owner's Windows visual-update report is **not reproduced and not claimed fixed**. The intermittent pane-toggle overlap in `layout.e2e.ts` has no proven root cause.
 * **Release candidate: not declared.** Gates that are not green: Windows, B01 remaining items, B02 split view / onboarding sample / colour-blind palettes, independent review of `bulk.service.ts`.
 * Next reproducible steps (Milestone 1 remainder): (1) independent review of `bulk.service.ts` and `apps/editor/src/bulk.ts`, with tests that fail when a safeguard is removed; (2) B01: paste of names or FASTA (block delete and fill are done, EV-U51); (3) progress and Stop for batch import, bulk replace, export; (4) B02: synchronised split view, guided tour on the sample case (sample and colour-blind palette are done, EV-U53, U54); (5) run `windows-portable.yml` on Windows.
-* Then Milestone 2 (C/D: MSF and Stockholm export, SCF against real files, FASTQ as an editable case with trimming and QC, trees, BLAST design, codon usage UI, protein substitution matrices) and Milestone 3 (E/F: project workspace, guided pipeline, reports, deterministic QC). Not started.
+* Then Milestone 2 (C/D: SCF against real files, FASTQ as an editable case with trimming and QC, trees, BLAST design, codon usage UI, protein substitution matrices) and Milestone 3 (E/F: project workspace, guided pipeline, reports, deterministic QC). Not started.
 * Commands: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `xvfb-run -a -s "-screen 0 2560x1440x24" pnpm test:e2e` (always `pnpm build` first: e2e uses `dist`), `pnpm package`, `xvfb-run -a -s "-screen 0 2560x1440x24" pnpm verify:package`, `xvfb-run -a -s "-screen 0 2560x1440x24" pnpm bench`.
 

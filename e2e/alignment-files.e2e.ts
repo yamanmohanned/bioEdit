@@ -114,4 +114,20 @@ describe('exporting Clustal and PHYLIP', () => {
       "#NEXUS\n\n[Written by Sequence Studio. One matrix; symbols and names exactly as in the case.]\n\nBEGIN DATA;\n  DIMENSIONS NTAX=2 NCHAR=10;\n  FORMAT DATATYPE=DNA MISSING=? GAP=-;\n  MATRIX\n    'seq one'  ACGT-ACGTA\n    two        ACGTTACGTA\n  ;\nEND;\n");
     await s.page.getByTestId('export-close').click();
   });
+
+  it('writes checked Stockholm and MSF files that this program opens again as the same alignment', async () => {
+    await openAligned(s, writeText(join(work, 'in', 'm.fasta'), '>one\nACGT-ACGTA\n>two\nACGTTACGTA\n>three\nAC-TTACG--\n'));
+    for (const [cmd, ext, first] of [['Export Stockholm alignment…', 'sto', '# STOCKHOLM 1.0'], ['Export GCG MSF alignment…', 'msf', '!!NA_MULTIPLE_ALIGNMENT 1.0']] as const) {
+      const out = join(work, 'out', `m.${ext}`);
+      await queueSave(s, out);
+      await palette(cmd);
+      await expect(s.page.getByTestId('export-dialog')).toContainText('Export finished and checked');
+      await expect(s.page.getByTestId('export-dialog')).toContainText('Rows, order and headers match the revision');
+      const text = readFileSync(out, 'utf8');
+      expect(text.split('\n')[0]).toBe(first);
+      if (ext === 'sto') expect(text).toContain('one    ACGT-ACGTA\n');
+      else expect(text).toContain('one    ACGT.ACGTA\n');
+      await s.page.getByTestId('export-close').click();
+    }
+  });
 });

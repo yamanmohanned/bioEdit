@@ -102,7 +102,6 @@ describe.skipIf(!present)('P0 replay of the earlier study', () => {
 
   const unsupported: [string, string, string, RegExp, string][] = [
     ['formats_nbrf.pir', 'T-FM-03, T-FM-04, B-08', 'NBRF loads; description lines replaced on save', /NBRF/, 'defer'],
-    ['formats_msf.msf', 'T-FM-MSF (documented, not tested)', 'MSF expected to fail through ReadSeq', /MSF/, 'defer'],
     ['trace_synth.ab1', 'T-ABI-01..05, B-03, B-04', 'base calls shown; trace-value export crashes; editing and saving overwrites the instrument file', /ABI/, 'defer (evidence-led, read-only first)'],
     ['trace_synth_v2.scf', 'T-SCF-01, T-SCF-02, B-13', 'SCF 3.00 fails; 2.00 loads with empty error dialogs', /SCF/, 'defer'],
   ];
@@ -119,6 +118,21 @@ describe.skipIf(!present)('P0 replay of the earlier study', () => {
       note(id, study, `named as "${issue!.message.slice(0, 60)}…"; refused before any record is created; source bytes unchanged`, decision);
     });
   }
+
+  it('T-FM-MSF: the GCG MSF file opens as a 2 x 20 alignment, its dot gaps are read as gaps and said so, and the source is untouched', async () => {
+    h = await startHarness();
+    const { bytes, preview } = await previewOf(h, 'formats_msf.msf');
+    expect(preview).toMatchObject({ format: 'msf', recordCount: 2, width: 20, canOpen: true });
+    expect(preview.issues.map((i) => i.message).join(' ')).toMatch(/2 gap symbol\(s\).*read as “-”/);
+    const { caseId } = await h.ok<{ caseId: string }>('import.commit', { previewId: preview.previewId, aligned: true, alphabet: 'dna' });
+    const s = await h.ok<CaseSummary>('cases.open', { caseId });
+    const w = await h.ok<{ rows: string[] }>('case.window', { caseId, revision: s.revision, rowStart: 0, rowEnd: 2, colStart: 0, colEnd: 20 });
+    expect(w.rows).toEqual(['ACGTACGTACGTACGTACGT', 'ACGTAC--ACGTACGTACGT']);
+    const copy = join(h.work, 'msf-copy.msf');
+    await h.ok('export.run', { caseId, requestId: 'msf-1', grantId: h.saveGrant(copy), kind: 'original-copy' });
+    expect(readFileSync(copy).equals(bytes)).toBe(true);
+    note('T-FM-MSF', 'MSF expected to fail through ReadSeq (documented, not tested)', 'opens as the 2 x 20 alignment; the two “.” gaps are read as “-” and the file says so; the original is kept byte for byte', 'implemented (read and write; checksums not verified, see EV-U55)');
+  });
 
   it('T-FM-01, B-10: the EMBL record opens as its sequence; the features not carried are named; the source is untouched', async () => {
     h = await startHarness();

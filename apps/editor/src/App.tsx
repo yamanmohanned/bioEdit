@@ -86,10 +86,14 @@ export function App() {
       case 'export': if (cur) void exportCopy('aligned-fasta'); break;
       case 'export-clustal': case 'export-phylip': if (cur) void exportCopy(id === 'export-clustal' ? 'clustal' : 'phylip'); break;
       case 'export-nexus': if (cur) void exportCopy('nexus'); break;
+      case 'export-stockholm': if (cur) void exportCopy('stockholm'); break;
+      case 'export-msf': if (cur) void exportCopy('msf'); break;
       case 'export-gff3': if (cur) void exportCopy('gff3'); break;
       case 'export-gff3-features': if (cur) void exportCopy('gff3', { withSequences: false }); break;
       case 'export-genbank': case 'export-embl': if (cur) void exportCopy(id === 'export-genbank' ? 'genbank' : 'embl'); break;
-      case 'export-clustal-first': case 'export-phylip-first': if (cur) void exportCopy(id === 'export-clustal-first' ? 'clustal' : 'phylip', { nameMode: 'first-word' }); break;
+      case 'export-clustal-first': case 'export-phylip-first': case 'export-stockholm-first': case 'export-msf-first':
+        if (cur) void exportCopy(id === 'export-clustal-first' ? 'clustal' : id === 'export-phylip-first' ? 'phylip' : id === 'export-stockholm-first' ? 'stockholm' : 'msf', { nameMode: 'first-word' });
+        break;
       case 'export-original': if (cur) void exportCopy('original-copy'); break;
       case 'export-report': if (cur) void exportCopy('change-report'); break;
       case 'export-report-full': if (cur) void exportCopy('change-report', { includeSymbols: true, includeHeaders: true }); break;
@@ -231,11 +235,15 @@ export function App() {
     { id: 'export-clustal', label: 'Export Clustal alignment…', run: () => runCommand('export-clustal'), enabled: !!s?.summary.aligned },
     { id: 'export-clustal-first', label: 'Export Clustal alignment using the first word of each name…', run: () => runCommand('export-clustal-first'), enabled: !!s?.summary.aligned },
     { id: 'export-nexus', label: 'Export NEXUS matrix…', run: () => runCommand('export-nexus'), enabled: !!s?.summary.aligned },
+    { id: 'export-stockholm', label: 'Export Stockholm alignment…', run: () => runCommand('export-stockholm'), enabled: !!s?.summary.aligned },
+    { id: 'export-msf', label: 'Export GCG MSF alignment…', run: () => runCommand('export-msf'), enabled: !!s?.summary.aligned && s.summary.alphabet !== 'unknown' },
     { id: 'export-genbank', label: 'Export GenBank flat file with features…', run: () => runCommand('export-genbank'), enabled: !!s && (s.summary.alphabet === 'dna' || s.summary.alphabet === 'protein') },
     { id: 'export-embl', label: 'Export EMBL flat file with features…', run: () => runCommand('export-embl'), enabled: !!s && s.summary.alphabet === 'dna' },
     { id: 'export-gff3', label: 'Export GFF3 file with features and sequences…', run: () => runCommand('export-gff3'), enabled: !!s && s.summary.alphabet !== 'protein' },
     { id: 'export-gff3-features', label: 'Export GFF3 annotation only (features, no sequences)…', run: () => runCommand('export-gff3-features'), enabled: !!s && s.summary.alphabet !== 'protein' },
     { id: 'export-phylip', label: 'Export PHYLIP alignment…', run: () => runCommand('export-phylip'), enabled: !!s?.summary.aligned },
+    { id: 'export-stockholm-first', label: 'Export Stockholm alignment using the first word of each name…', run: () => runCommand('export-stockholm-first'), enabled: !!s?.summary.aligned },
+    { id: 'export-msf-first', label: 'Export GCG MSF alignment using the first word of each name…', run: () => runCommand('export-msf-first'), enabled: !!s?.summary.aligned && s.summary.alphabet !== 'unknown' },
     { id: 'export-phylip-first', label: 'Export PHYLIP alignment using the first word of each name…', run: () => runCommand('export-phylip-first'), enabled: !!s?.summary.aligned },
     { id: 'export-original', label: 'Export a copy of the original…', run: () => runCommand('export-original'), enabled: !!s },
     { id: 'export-report', label: 'Export a change report (no symbols, no record names)…', run: () => runCommand('export-report'), enabled: !!s },

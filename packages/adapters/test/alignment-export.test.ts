@@ -1,11 +1,11 @@
-/** Writing Clustal and PHYLIP: exact bytes for a small case, name rules, round trip through this program's reader, and Biopython as the independent reader. */
+/** Writing Clustal, PHYLIP, Stockholm and MSF: exact bytes for a small case, name rules, round trip through this program's reader, and Biopython as the independent reader. */
 import { createHash } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { AlignmentExportError, exportNames, parseFasta, serializeClustal, serializePhylip } from '../src/index';
+import { AlignmentExportError, exportNames, gcgChecksum, parseFasta, serializeClustal, serializeMsf, serializePhylip, serializeStockholm } from '../src/index';
 
 const hex = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
 
@@ -32,8 +32,9 @@ describe('Clustal and PHYLIP writers', () => {
     const names = Array.from({ length: n }, (_, i) => `seq_${i + 1}_${'x'.repeat(r() % 20)}`);
     return { names, rows };
   });
+  const msfN = (names: readonly string[], rows: readonly string[]) => serializeMsf(names, rows, 'N');
   it('read back by this program exactly (names, rows, order)', () => {
-    for (const c of cases) for (const f of [serializeClustal, serializePhylip]) {
+    for (const c of cases) for (const f of [serializeClustal, serializePhylip, serializeStockholm, msfN]) {
       const p = parseFasta(f(c.names, c.rows));
       expect(p.issues.filter((i) => i.severity === 'error'), JSON.stringify(c)).toEqual([]);
       expect(p.records.map((r) => r.header)).toEqual(c.names);
@@ -46,7 +47,7 @@ describe('Clustal and PHYLIP writers', () => {
     try {
       const code = 'import sys,json\nfrom Bio import AlignIO\na=AlignIO.read(sys.argv[1],sys.argv[2])\nprint(json.dumps([[r.id for r in a],[str(r.seq) for r in a]]))';
       cases.forEach((c, k) => {
-        for (const [f, ext, fmt] of [[serializeClustal, 'aln', 'clustal'], [serializePhylip, 'phy', 'phylip-relaxed']] as const) {
+        for (const [f, ext, fmt] of [[serializeClustal, 'aln', 'clustal'], [serializePhylip, 'phy', 'phylip-relaxed'], [serializeStockholm, 'sto', 'stockholm'], [msfN, 'msf', 'msf']] as const) {
           const path = join(dir, `c${k}.${ext}`);
           writeFileSync(path, f(c.names, c.rows));
           const r = spawnSync('python3', ['-I', '-c', code, path, fmt], { encoding: 'utf8' });
@@ -57,5 +58,44 @@ describe('Clustal and PHYLIP writers', () => {
         }
       });
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+});
+
+describe('Stockholm and MSF writers', () => {
+  it('write exactly the documented layout for a small alignment', () => {
+    expect(serializeStockholm(['a', 'bb'], ['ACGT-A', 'ACGTTA']).toString()).toBe('# STOCKHOLM 1.0\n\na   ACGT-A\nbb  ACGTTA\n\n//\n');
+    const msf = serializeMsf(['a', 'bb'], ['ACGT-A', 'ACGTTA'], 'N').toString();
+    expect(msf.split('\n').slice(0, 9)).toEqual([
+      '!!NA_MULTIPLE_ALIGNMENT 1.0', '',
+      `   MSF: 6  Type: N  Check: ${(gcgChecksum('ACGTA') + gcgChecksum('ACGTTA')) % 10000}  ..`, '',
+      ` Name: a  Len:     6  Check: ${String(gcgChecksum('ACGTA')).padStart(5)}  Weight: 1.00`,
+      ` Name: bb Len:     6  Check: ${String(gcgChecksum('ACGTTA')).padStart(5)}  Weight: 1.00`,
+      '', '//', '',
+    ]);
+    expect(msf).toContain('a   ACGT.A\n');
+    expect(msf).not.toContain('-');
+  });
+  it('the GCG checksum equals the published example value of Biopython (ACGTACGTACGT -> 5688, case ignored)', () => {
+    expect(gcgChecksum('ACGTACGTACGT')).toBe(5688);
+    expect(gcgChecksum('acgtACGTacgt')).toBe(5688);
+  });
+  it('refuse names that would be read as markup', () => {
+    expect(() => exportNames(['#x'], 'whole', 'stockholm')).toThrow(/markup/);
+    expect(() => exportNames(['//'], 'whole', 'stockholm')).toThrow(/markup/);
+    expect(() => exportNames(['!!x'], 'whole', 'msf')).toThrow(/markup/);
+    expect(exportNames(['a(b)#'], 'whole', 'stockholm').names).toEqual(['a(b)#']);
+    expect(() => exportNames(['has space'], 'whole', 'msf')).toThrow(AlignmentExportError);
+  });
+  it('the MSF reader refuses a damaged file instead of repairing it', () => {
+    const good = serializeMsf(['a', 'b'], ['ACGTAC', 'ACGTTA'], 'N').toString();
+    const read = (t: string) => parseFasta(Buffer.from(t));
+    expect(read(good).issues.filter((i) => i.severity === 'error')).toEqual([]);
+    expect(read(good.replace('Len:     6', 'Len:     7')).issues.some((i) => i.severity === 'error' && /Len: 7/.test(i.message))).toBe(true);
+    expect(read(good.replace('//\n', '')).issues.some((i) => i.severity === 'error')).toBe(true);
+    expect(read(good.replace('b  ACGTTA', 'zz ACGTTA')).issues.some((i) => i.severity === 'error' && /not in the list/.test(i.message))).toBe(true);
+    expect(read(good.replace('b  ACGTTA', 'b  ACG')).issues.some((i) => i.severity === 'error')).toBe(true);
+    const gapped = read(serializeMsf(['a', 'b'], ['AC-TAC', 'ACGTTA'], 'N').toString());
+    expect(gapped.records.map((r) => r.seq)).toEqual(['AC-TAC', 'ACGTTA']);
+    expect(gapped.issues.find((i) => i.severity === 'warning')?.message).toMatch(/read as “-”/);
   });
 });

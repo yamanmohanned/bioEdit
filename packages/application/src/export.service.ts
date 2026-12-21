@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import {
-  AlignmentExportError, CaseStore, Db, ExportError, SourceStore, exportNames, parseFasta, serializeClustal, serializeFasta, serializeNexus, serializePhylip, sha256, writeAtomic, type WriteOps,
+  AlignmentExportError, CaseStore, Db, ExportError, SourceStore, exportNames, parseFasta, serializeClustal, serializeMsf, serializeStockholm, serializeFasta, serializeNexus, serializePhylip, sha256, writeAtomic, type WriteOps,
 } from '@seqstudio/adapters';
 import { History, applyPatches, buildRowIndex, eventsOfNode, ungap, type CaseState, type ChangeEvent } from '@seqstudio/domain';
 import type { BackupResult, ExportCheck, ExportResult } from '@seqstudio/contracts';
@@ -34,7 +34,7 @@ export class ExportService {
 
   run(args: {
     caseId: string; requestId: string; revision?: string | undefined; grantId: string;
-    kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip' | 'nexus' | 'genbank' | 'embl' | 'gff3'; nameMode?: 'whole' | 'first-word' | undefined; includeSymbols?: boolean | undefined;
+    kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip' | 'stockholm' | 'msf' | 'nexus' | 'genbank' | 'embl' | 'gff3'; nameMode?: 'whole' | 'first-word' | undefined; includeSymbols?: boolean | undefined;
     includeHeaders?: boolean | undefined; overwrite?: boolean | undefined; withSequences?: boolean | undefined;
   }): ExportResult {
     const oc = this.cases.load(args.caseId);
@@ -67,13 +67,15 @@ export class ExportService {
     } else if (args.kind === 'aligned-fasta') {
       state = this.cases.stateOf(oc, revision);
       data = serializeFasta(state.records, { wrap: 0 });
-    } else if (args.kind === 'clustal' || args.kind === 'phylip') {
+    } else if (args.kind === 'clustal' || args.kind === 'phylip' || args.kind === 'stockholm' || args.kind === 'msf') {
       state = this.cases.stateOf(oc, revision);
-      if (!state.aligned) throw new AppFailure('UNSUPPORTED', 'Clustal and PHYLIP files hold alignments. This case is not aligned.', 'Export FASTA instead, or align the records first.');
+      if (!state.aligned) throw new AppFailure('UNSUPPORTED', 'Clustal, PHYLIP, Stockholm and MSF files hold alignments. This case is not aligned.', 'Export FASTA instead, or align the records first.');
+      if (args.kind === 'msf' && state.alphabet !== 'dna' && state.alphabet !== 'rna' && state.alphabet !== 'protein') throw new AppFailure('UNSUPPORTED', 'An MSF file states whether it holds nucleotides or protein, and this case has an unspecified alphabet.', 'Open the case as DNA, RNA or protein first.');
       try {
         const nm = exportNames(state.records.map((r) => r.header), args.nameMode ?? 'whole', args.kind);
         names = nm.names;
-        data = (args.kind === 'clustal' ? serializeClustal : serializePhylip)(nm.names, state.records.map((r) => r.row));
+        const rows = state.records.map((r) => r.row);
+        data = args.kind === 'clustal' ? serializeClustal(nm.names, rows) : args.kind === 'phylip' ? serializePhylip(nm.names, rows) : args.kind === 'stockholm' ? serializeStockholm(nm.names, rows) : serializeMsf(nm.names, rows, state.alphabet === 'protein' ? 'P' : 'N');
         checks.push({ name: 'Names usable in this format', passed: true, detail: nm.shortened > 0 ? `${nm.shortened} of ${state.records.length} names were shortened to their first word; all names are distinct.` : `${state.records.length} names written whole; all are distinct.${args.kind === 'phylip' && nm.longest > 10 ? ' Names longer than 10 characters need a reader that accepts relaxed PHYLIP names.' : ''}` });
       } catch (e) {
         if (e instanceof AlignmentExportError) throw new AppFailure('UNSUPPORTED', e.message, e.action);
