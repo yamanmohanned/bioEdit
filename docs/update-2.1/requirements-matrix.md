@@ -20,7 +20,7 @@ Test paths are relative to the repository root.
 | D01 | Composition, identity, conservation, consensus, translation, ORFs | **implemented** | `analysis.test.ts` (domain 26, application 8), `e2e/analysis.e2e.ts`; protein pairwise alignment with BLOSUM62, BLOSUM45, BLOSUM80 and PAM250 compared with Biopython PairwiseAligner on 120 pairs (EV-U56); codon usage table (counts, per 1000, RSCU, GC3) checked against Biopython's genetic codes on 60 random sequences, 4 codes, 3 frames (EV-U57) | codon adaptation index and reference usage tables; matrix scoring is not used by the multiple alignment (nucleotide only) |
 | D02 | Pairwise alignment (global/local, affine) | **implemented** | EV-U13 | no linked source-coordinate view in the grid |
 | D03 | Automatic MSA (built-in centre-star, MAFFT) | **implemented, MAFFT optional** | EV-U14 | MUSCLE/Clustal Omega not integrated; protein alignment refused; not packaged with MAFFT |
-| D04 | Distance trees | **partial (neighbour joining, UPGMA; Newick text only)** | Analyse → Distance tree (EV-U63) | no tree drawing, no tree file import, no bootstrap, no substitution-model distances |
+| D04 | Distance trees | **implemented (neighbour joining, UPGMA; Newick, drawing)** | Analyse → Distance tree (EV-U63, EV-U67) | no tree file import, no bootstrap, no substitution-model distances, no saved picture file (SVG is copied) |
 | D05 | BLAST | **design only** | `docs/update-2.1/blast-design.md` | nothing implemented |
 | E01–E03 | Project workspace, guided pipeline, reports | not started | | |
 | F | Deterministic QC (AI remains design-only) | not started | existing deterministic review provider only | |

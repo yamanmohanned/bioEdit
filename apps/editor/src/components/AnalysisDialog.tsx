@@ -1,3 +1,4 @@
+import { TreeDrawing } from './TreeDrawing';
 import { useEffect, useMemo, useState } from 'react';
 import type { AlignResult, AnalysisResult, AppError, EngineInfo } from '@seqstudio/contracts';
 import { api, ApiError } from '../api';
@@ -219,6 +220,7 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
                 {(result.table.rows.length > ROW_LIMIT || result.table.truncated) && <div className="sub">{`Showing the first ${ROW_LIMIT} rows${result.table.truncated ? ' of the first 20,000 computed' : ''}. Copy as tab-separated text to get every row${result.table.truncated ? ' that was computed' : ''}.`}</div>}
               </div>
             )}
+            {result.tree && <TreeDrawing tree={result.tree} />}
             {result.blocks.map((b, i) => (<div key={i}><div className="lbl sub">{b.title}</div><pre className="seqtext" data-testid={`an-block-${i}`}>{b.text}</pre></div>))}
           </div>
         )}

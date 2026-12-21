@@ -59,6 +59,14 @@ describe('analysis channels', () => {
     const up = await h.ok<AnalysisResult>('analysis.run', { caseId: al.caseId, revision: al.summary.revision, request: { task: 'tree', method: 'upgma' } });
     expect(up.blocks[0]!.text).toBe("(('seq 3':0,'seq 2':0):0.1,'seq 1':0.1);");
     expect(up.blocks[1]!.text).toContain('+');
+    // the tree sent for drawing is the same tree as the Newick text: same leaves in the same order, same lengths
+    const names = (t: NonNullable<AnalysisResult['tree']>): string[] => (t.children.length ? t.children.flatMap(names) : [t.name as string]);
+    expect(names(up.tree!)).toEqual(['seq 3', 'seq 2', 'seq 1']);
+    expect(up.tree!.children[0]!.length).toBeCloseTo(0.1, 12);
+    expect(up.tree!.children[1]).toMatchObject({ name: 'seq 1', children: [] });
+    expect(up.tree!.children[1]!.length).toBeCloseTo(0.1, 12);
+    expect(nj.tree!.children.map((c) => c.name)).toEqual(['seq 1', 'seq 2', 'seq 3']);
+    expect(nj.tree!.children[0]!.length).toBeCloseTo(0.2, 12);
     // two rows with residues in different columns only: no distance exists
     const apart = await open(h, '>x\nAC--\n>y\n--GT\n>z\nACGT\n', true);
     const refused = await h.call('analysis.run', { caseId: apart.caseId, revision: apart.summary.revision, request: { task: 'tree', method: 'nj' } });

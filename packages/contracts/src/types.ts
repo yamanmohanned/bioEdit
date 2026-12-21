@@ -662,7 +662,10 @@ export interface AnalysisResult {
   table: AnalysisTable | null;
   /** Monospace blocks (consensus, an alignment, a protein), each with a heading. */
   blocks: { title: string; text: string }[];
+  /** A tree result: the tree itself, for drawing. A leaf has a name and no children; the root has no branch length. */
+  tree?: TreeView;
 }
+export interface TreeView { name: string | null; length: number | null; children: TreeView[] }
 
 export interface EngineInfo {
   id: 'centre-star' | 'mafft';

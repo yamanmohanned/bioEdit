@@ -167,6 +167,7 @@ export class AnalysisService {
             + (negative > 0 ? ` ${negative} branch${negative === 1 ? ' has' : 'es have'} a negative length: the distances do not fit a tree well. The lengths are shown as computed.` : ''),
           table: table(['Record', ...labels], dist.map((row, i) => [labels[i] as string, ...row.map((v) => round(v, 4))])),
           blocks: [{ title: 'Newick', text: toNewick(tree) }, { title: 'Outline (branch length in brackets)', text: outline(tree) }],
+          tree,
         });
       }
       case 'columns': {
