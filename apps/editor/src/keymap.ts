@@ -43,6 +43,7 @@ export const BINDABLE: Bindable[] = [
   { id: 'analysis', label: 'Analyse and align…', key: 'Ctrl+Alt+A' },
   { id: 'features', label: 'Annotated features and attached GFF3 files', key: 'Ctrl+Alt+G' },
   { id: 'toggle-features', label: 'Show or hide the feature track above the grid', key: 'Ctrl+Alt+T' },
+  { id: 'paste-names', label: 'Paste names onto the records from the selected one (then press Ctrl+V)', key: 'Ctrl+Alt+V' },
   { id: 'add-feature', label: 'Add a feature at the selection', key: 'Ctrl+Alt+N' },
   { id: 'edit-feature', label: 'Edit the feature at the selection', key: 'Ctrl+Alt+I' },
   { id: 'mode-quick', label: 'Quick edit on or off', key: 'Ctrl+Alt+E' },

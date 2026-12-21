@@ -1,4 +1,4 @@
-import { pasteText } from './paste';
+import { armPasteNames, disarmPasteNames, pasteNames, pasteNamesArmed, pasteText } from './paste';
 import { quickDelete, quickGap, quickKey, quickSettled, slideSelection } from './quick';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -126,6 +126,7 @@ export function App() {
       case 'move-row': if (cur?.sel) beginDraft(cur.caseId, 'move'); break;
       case 'rename-case': if (cur) openDialog('rename-case'); break;
       case 'protect-lock': if (cur?.sel) void protectSelection(cur.caseId, 'lock'); break;
+      case 'paste-names': if (cur) armPasteNames(cur.caseId); break;
       case 'protect-caution': if (cur?.sel) void protectSelection(cur.caseId, 'caution'); break;
       case 'retarget-draft': if (cur?.draft) retargetDraft(cur.caseId); break;
       case 'toggle-marks': if (cur) toggleMarks(cur.caseId); break;
@@ -208,6 +209,7 @@ export function App() {
     { id: 'move-row-up', label: 'Move the selected record up one row', run: () => runCommand('move-row-up'), enabled: !!s?.sel },
     { id: 'move-row-down', label: 'Move the selected record down one row', run: () => runCommand('move-row-down'), enabled: !!s?.sel },
     { id: 'rename-case', label: 'Rename this case…', run: () => runCommand('rename-case'), enabled: !!s },
+    { id: 'paste-names', label: 'Paste names onto the records from the selected one…', run: () => runCommand('paste-names'), enabled: !!s?.sel },
     { id: 'protect-lock', label: 'Lock the selected range', run: () => runCommand('protect-lock'), enabled: !!s?.sel },
     { id: 'protect-caution', label: 'Mark the selected range as caution', run: () => runCommand('protect-caution'), enabled: !!s?.sel },
     { id: 'retarget-draft', label: 'Move the unfinished edit to the selection', run: () => runCommand('retarget-draft'), enabled: !!s?.draft && !!s.sel },
@@ -365,7 +367,7 @@ export function App() {
           if (!mod && !e.altKey && cur.mode === 'quick' && sel) { handled(); if (!quickGap(id)) beginDraft(id, 'gaps'); }
           break;
         // Escape leaves an unfinished edit first; with none, it leaves Quick edit and returns to safe navigation.
-        case 'Escape': if (cur.draft) { handled(); cancelDraft(id); } else if (isBlock(cur) && sel) { handled(); select(id, sel.recordId, sel.focus); } else if (cur.mode === 'quick') { handled(); setMode(id, 'navigation'); } break;
+        case 'Escape': if (pasteNamesArmed()) { handled(); disarmPasteNames(); store.toast('info', 'Paste names was cancelled.'); } else if (cur.draft) { handled(); cancelDraft(id); } else if (isBlock(cur) && sel) { handled(); select(id, sel.recordId, sel.focus); } else if (cur.mode === 'quick') { handled(); setMode(id, 'navigation'); } break;
         default:
           if (!mod && !e.altKey && key.length === 1 && sel && /[A-Za-z*\-]/.test(key)) {
             handled();
@@ -388,7 +390,8 @@ export function App() {
       const cur = activeSession(store.state);
       if (!cur || isTyping(e.target) || !inGrid(e.target) || store.state.panel === 'goto' || store.state.panel === 'sort' || store.state.panel === 'filter') return;
       e.preventDefault();
-      pasteText(cur.caseId, e.clipboardData?.getData('text/plain') ?? '', insertPaste);
+      const text = e.clipboardData?.getData('text/plain') ?? '';
+      if (pasteNamesArmed()) { disarmPasteNames(); pasteNames(cur.caseId, text); } else pasteText(cur.caseId, text, insertPaste);
       insertPaste = false;
     };
     window.addEventListener('keydown', onPasteKey, true);

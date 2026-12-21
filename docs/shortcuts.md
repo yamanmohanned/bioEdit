@@ -12,6 +12,7 @@ the table below has no duplicate binding and that the refusal rules hold. The ke
 | Ctrl+O | Open a file |
 | Ctrl+G | Go to a position: a column, a sequence position, or a record (row number or part of its name); `100-250` selects a range, `+50` / `-50` move from the selected cell |
 | Ctrl+Alt+T | Show or hide the feature track above the grid (the features of the selected record; a click selects a feature's columns, a double-click edits it; also in the View menu and the Annotated features panel) |
+| Ctrl+Alt+V | Paste names: the next Ctrl+V (within 20 seconds; Escape cancels) puts the clipboard's names, one per line or the name lines of FASTA text, on the records from the selected one on, in order. Old and new names are listed first; one Enter writes one revision, Undo takes it back; no sequence changes (also in the command palette) |
 | Ctrl+Alt+N | Add a feature at the selection: opens the feature form with the key, the location of the selected columns and the qualifiers; shows what saving does first and writes one revision that Undo takes back (also *More → Add a feature at the selection…* and the Annotated features panel) |
 | Ctrl+Alt+I | Edit the feature at the selection: opens the form for the one feature that covers the selected place; says so when there is none or more than one (then choose in the panel or click it in the track). Inside the form Ctrl+Enter saves |
 | Ctrl+Alt+S | Sort rows: by name (s2 before s10), order in the file, length, share of gaps, ambiguity codes, or identity to a reference record; shows what it will do first and writes one revision that Undo takes back |
@@ -67,7 +68,7 @@ Mark the selected range as caution · Show or hide the review pane · Locate the
 | Space (rows selected) | Put gaps into every selected row before the block (as many as the block is wide, changeable in the form); shown first, then Enter writes it. Each row uses its own gaps to the right, or choose *Widen the alignment* |
 | Delete or Backspace (rows selected, aligned case) | Replace every symbol of the selected block by a gap; shown first, Enter writes one revision, the width never changes |
 | A letter or `-` (rows selected) | Fill the selected block with that one symbol; shown first, Enter writes one revision (also for sequences that are not aligned); Escape drops it |
-| Ctrl+V / Ctrl+Shift+V | Paste rows of symbols at the selected cell, shown first and written with Enter; Ctrl+V replaces the symbols under the block, Ctrl+Shift+V inserts the rows as a block into consecutive records (needs gap space in every row or adds columns, as chosen in the form) |
+| Ctrl+V / Ctrl+Shift+V | Paste rows of symbols (or the sequences of FASTA text; its names are not applied, use Ctrl+Alt+V) at the selected cell, shown first and written with Enter; Ctrl+V replaces the symbols under the block, Ctrl+Shift+V inserts the rows as a block into consecutive records (needs gap space in every row or adds columns, as chosen in the form) |
 | Delete / Backspace (Quick edit) | Show the effect of deleting the selected symbols; Enter applies, Esc drops |
 | Tab / Shift+Tab | Move between controls; the keyboard is never trapped |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |

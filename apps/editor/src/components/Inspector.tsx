@@ -88,16 +88,18 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
   const block = BLOCK_MODES.includes(d.mode);
   // An edit of several rows is aimed at the whole rectangle, so it has moved when the rectangle has, not when the focus row differs.
   const now = block ? blockTarget(s) : null;
-  const moved = block
+  const namesMode = d.mode === 'renameRecords';
+  const moved = namesMode ? false : block
     ? !!now && (now.recordId !== t.recordId || now.col !== t.col || now.colEnd !== t.colEnd || (now.rows ?? 1) !== (t.rows ?? 1))
     : !!sel && (sel.recordId !== t.recordId || sel.col !== t.col || sel.colEnd !== t.colEnd);
-  const rowsText = block ? describeRows(targetRow, t.rows ?? 1) : `record ${targetRow + 1}`;
+  const rowsText = block || namesMode ? describeRows(targetRow, t.rows ?? 1) : `record ${targetRow + 1}`;
   const where = d.mode === 'insertBlock' ? `at column ${t.col + 1}` : range;
-  const verb = d.mode === 'move' ? 'Moving' : d.mode === 'paste' ? 'Pasting at' : d.mode === 'insertBlock' ? 'Inserting into' : d.mode === 'gapBlock' ? 'Putting gaps into' : d.mode === 'closeBlock' ? 'Closing gaps in' : d.mode === 'clearBlock' ? 'Replacing by gaps' : d.mode === 'fillBlock' ? 'Filling' : 'Editing';
+  const names = namesMode ? d.text.split('\n') : [];
+  const verb = d.mode === 'move' ? 'Moving' : d.mode === 'paste' ? 'Pasting at' : d.mode === 'insertBlock' ? 'Inserting into' : d.mode === 'gapBlock' ? 'Putting gaps into' : d.mode === 'closeBlock' ? 'Closing gaps in' : d.mode === 'clearBlock' ? 'Replacing by gaps' : d.mode === 'fillBlock' ? 'Filling' : d.mode === 'renameRecords' ? 'Renaming' : 'Editing';
   return (
     <div className="stack" onKeyDown={onKey}>
       <div className="draft-target" data-testid="draft-target">
-        {verb} {rowsText}{targetRecord && !block ? <> (<Name text={targetRecord.header} />)</> : null}{d.mode === 'move' ? '' : `, ${where}`}. Nothing changes until you confirm.
+        {verb} {rowsText}{targetRecord && !block ? <> (<Name text={targetRecord.header} />)</> : null}{d.mode === 'move' || namesMode ? '' : `, ${where}`}. Nothing changes until you confirm.
       </div>
       {moved && (
         <div className="row">
@@ -153,6 +155,19 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
         <div className="field">
           <label htmlFor="draft-header">Record name</label>
           <input id="draft-header" ref={input} type="text" autoComplete="off" value={d.header} onChange={(e) => upd({ header: e.target.value })} data-testid="draft-header" />
+        </div>
+      )}
+      {namesMode && (
+        <div className="field" data-testid="names-info">
+          <span className="lbl">New names from the clipboard</span>
+          <ul className="mono" style={{ margin: 0, paddingLeft: '1.1rem' }}>
+            {names.slice(0, 12).map((n, i) => {
+              const old = s.summary.records[targetRow + i]?.header ?? '';
+              return <li key={i}>{n === old ? <span className="sub">{n} (unchanged)</span> : <><span className="sub">{old}</span> → {n}</>}</li>;
+            })}
+          </ul>
+          {names.length > 12 && <span className="sub">… and {names.length - 12} more.</span>}
+          <span className="sub">Only the names change. No sequence, column or annotation is touched.</span>
         </div>
       )}
       {d.mode === 'move' && (

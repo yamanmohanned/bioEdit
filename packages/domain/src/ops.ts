@@ -26,6 +26,7 @@ export type Operation =
   | { kind: 'slide'; recordId: string; start: number; end: number; delta: number }
   | { kind: 'removeGapColumns'; start: number; end: number }
   | { kind: 'renameRecord'; recordId: string; header: string }
+  | { kind: 'renameRecords'; recordId: string; headers: readonly string[] }
   | { kind: 'moveRecord'; recordId: string; toIndex: number }
   | { kind: 'sortRecords'; by: SortKey; direction: 'asc' | 'desc'; referenceId?: string }
   | ({ kind: 'setFeature' } & SetFeatureOp);
@@ -115,6 +116,8 @@ export function planOperation(state: CaseState, op: Operation): Plan {
       return planRemoveGapColumns(state, op);
     case 'renameRecord':
       return planRename(state, op);
+    case 'renameRecords':
+      return planRenameRecords(state, op);
     case 'moveRecord':
       return planMove(state, op);
     case 'sortRecords':
@@ -706,6 +709,42 @@ function planRename(state: CaseState, op: Extract<Operation, { kind: 'renameReco
     seqEdits: [],
     effects: [],
     warnings,
+    widthDelta: 0,
+  };
+}
+
+/** Most names one paste may carry. */
+export const MAX_RENAMES = 1000;
+
+/** New headers for consecutive records, from `recordId` on, in the order of the case. One revision; a header that is unchanged is left alone. */
+function planRenameRecords(state: CaseState, op: Extract<Operation, { kind: 'renameRecords' }>): Plan {
+  const first = findRecordIndex(state, op.recordId);
+  if (op.headers.length === 0) throw new DomainError('NOOP', 'There are no names to put on the records.');
+  if (op.headers.length > MAX_RENAMES) throw new DomainError('TOO_LARGE', `At most ${MAX_RENAMES} names can be set at once.`, { count: op.headers.length });
+  if (first + op.headers.length > state.records.length) {
+    throw new DomainError('OUT_OF_RANGE', `${op.headers.length} names do not fit: only ${state.records.length - first} record${state.records.length - first === 1 ? '' : 's'} from this one on. Nothing was changed.`, { names: op.headers.length, records: state.records.length - first });
+  }
+  const patches: Patch[] = [];
+  const after = new Map<string, string>();
+  op.headers.forEach((h, i) => {
+    const rec = state.records[first + i] as SeqRecord;
+    if (/[\r\n]/.test(h)) throw new DomainError('INVALID_SYMBOL', `Name ${i + 1} contains a line break. Nothing was changed.`, { index: i });
+    if (h.length > 4000) throw new DomainError('TOO_LARGE', `Name ${i + 1} is longer than 4,000 characters. Nothing was changed.`, { index: i });
+    if (h.trim().length === 0) throw new DomainError('INVALID_SYMBOL', `Name ${i + 1} is empty. Nothing was changed.`, { index: i });
+    after.set(rec.id, h);
+    if (h !== rec.header) patches.push({ t: 'header', recordId: rec.id, before: rec.header, after: h });
+  });
+  if (patches.length === 0) throw new DomainError('NOOP', 'Every name is already the one on the record.');
+  const seen = new Map<string, number>();
+  for (const r of state.records) { const h = after.get(r.id) ?? r.header; seen.set(h, (seen.get(h) ?? 0) + 1); }
+  const dupes = [...seen.values()].filter((n) => n > 1).length;
+  return {
+    kind: 'renameRecords',
+    summary: `Change the names of ${patches.length} record${patches.length === 1 ? '' : 's'}`,
+    patches,
+    seqEdits: [],
+    effects: [],
+    warnings: dupes > 0 ? [`${dupes} name${dupes === 1 ? ' is' : 's are'} now used by more than one record. Records keep distinct internal IDs.`] : [],
     widthDelta: 0,
   };
 }

@@ -36,7 +36,7 @@ export interface Settings {
 
 const DEFAULT_SETTINGS: Settings = { theme: 'light', zoom: 1, density: 'comfortable', contrast: 'normal', palette: 'standard', privacy: false, autoAdvance: false, textScale: 1, keymap: {} };
 
-export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename' | 'move' | 'paste' | 'insertBlock' | 'gapBlock' | 'closeBlock' | 'clearBlock' | 'fillBlock';
+export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename' | 'renameRecords' | 'move' | 'paste' | 'insertBlock' | 'gapBlock' | 'closeBlock' | 'clearBlock' | 'fillBlock';
 /** The edits that apply to several rows at once. They are always shown first, in every mode. */
 export const BLOCK_MODES: readonly EditMode[] = ['insertBlock', 'gapBlock', 'closeBlock', 'clearBlock', 'fillBlock'];
 /** The one place an unfinished edit applies to. It is fixed when the edit begins and never follows the selection. */
@@ -1367,6 +1367,8 @@ export function operationFromDraft(s: Pick<Session, 'draft' | 'summary'>): { op:
       return { op: { kind: 'slide', recordId: t.recordId, start: t.col, end: t.colEnd + 1, delta: d.delta }, error: null };
     case 'rename':
       return { op: { kind: 'renameRecord', recordId: t.recordId, header: d.header }, error: null };
+    case 'renameRecords':
+      return { op: { kind: 'renameRecords', recordId: t.recordId, headers: d.text.split('\n') }, error: null };
     case 'move': {
       const records = s.summary.records;
       const from = records.findIndex((r) => r.id === t.recordId);
