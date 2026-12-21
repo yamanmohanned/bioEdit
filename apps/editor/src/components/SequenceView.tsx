@@ -6,16 +6,18 @@ import type { Viewport } from '../geometry';
 import {
   drawDeletionMarks, drawEvidence, drawFeatureTrack, drawMatches, drawOverview, drawProtections, drawRuler, drawSelection, drawText, measureCell, readPalette, setup,
 } from '../render';
-import { moveRowTo } from '../quick';
 import type { DeletionMarkDraw, EvidenceMark, Frame, MatchDraw, ProtectionDraw } from '../render';
 import { buildTrack, coveringAt, describeItem, itemAt } from '../feature-track';
 import type { TrackHit } from '../feature-track';
-import { extendBlock, gotoMark, gotoRange, groupPaintOf, groupSchemeOf, loadFeatureTrack, loadMarks, marksOf, openFeatureForm, pinnedRows, pushNav, rowIndexOf, rowViewOf, searchIsCurrent, select, selectionRows, setPanel, setScroll, showAllRows, store, togglePinRow, useStore } from '../store';
+import { extendBlock, gotoMark, gotoRange, groupPaintOf, groupSchemeOf, loadFeatureTrack, marksOf, openFeatureForm, pinnedRows, pushNav, rowIndexOf, requestMarks, rowViewOf, searchIsCurrent, select, selectionRows, setPanel, setScroll, setSplit, showAllRows, store, togglePinRow, useStore } from '../store';
 import type { Session } from '../store';
 import type { DeletionMarkView } from '@seqstudio/contracts';
 import { groupOfLetter } from '../residue-groups';
 import { Name } from './Name';
 import { describedName, displayName } from '../alias';
+import { registerPane, syncColumns } from '../scroll-sync';
+import { SplitPane } from './SplitPane';
+import { Gutter } from './Gutter';
 
 const RULER_BASE = 26;
 const OVERVIEW_H = 28;
@@ -55,6 +57,9 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const settings = useStore((x) => x.settings);
   const gutterWidth = useStore((x) => x.gutterWidth);
   const ovFilter = useStore((x) => x.overviewFilter);
+  const split = useStore((x) => x.split);
+  // The view the keyboard is in: it is the one that follows the selection and answers requests to scroll.
+  const activeHere = !split.open || split.focus === 'main';
   const scroller = useRef<HTMLDivElement>(null);
   const textCv = useRef<HTMLCanvasElement>(null);
   const selCv = useRef<HTMLCanvasElement>(null);
@@ -182,6 +187,8 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
     ready(fullyVisibleColumns(m, size.w));
   }, [m, size.w, ready]);
 
+  useLayoutEffect(() => (scroller.current ? registerPane('main', scroller.current) : undefined), []);
+
   // restore the scroll position when the view appears (tab switch, restart)
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -197,6 +204,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const onScroll = useCallback(() => {
     const el = scroller.current;
     if (!el) return;
+    syncColumns('main', store.state.split.open && store.state.split.sync);
     if (raf.current) return;
     raf.current = requestAnimationFrame(() => {
       raf.current = 0;
@@ -212,6 +220,8 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
     const el = scroller.current;
     if (!req || !el || req.n === lastReq.current) return;
     lastReq.current = req.n;
+    // A request is for the view the keyboard is in; the other view has seen it and leaves it.
+    if (!activeHere) return;
     const cur: Viewport = { scrollLeft: el.scrollLeft, scrollTop: el.scrollTop, width: el.clientWidth, height: el.clientHeight };
     let next = { scrollLeft: cur.scrollLeft, scrollTop: cur.scrollTop };
     if (req.kind === 'exact') next = clampScroll(m, { ...cur, scrollLeft: req.left ?? 0, scrollTop: req.top ?? 0 }, rows, cols);
@@ -224,7 +234,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
     el.scrollTop = next.scrollTop;
     setVpPos({ left: el.scrollLeft, top: el.scrollTop });
     setScroll(s.caseId, el.scrollLeft, el.scrollTop);
-  }, [s.scrollReq, m, rows, cols, s.sel, selDisp, s.caseId]);
+  }, [s.scrollReq, m, rows, cols, s.sel, selDisp, s.caseId, activeHere]);
 
   // ------------------------------------------------------------- drawing
   const t0 = useRef(0);
@@ -440,11 +450,11 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       // The marks are asked for by the record's row in the case: the span from the first to the last record on screen.
       const lo = rv.record(Math.max(0, v.r0 - 4));
       const hi = rv.record(Math.min(rows - 1, v.r1 + 3));
-      void loadMarks(s.caseId, { rowStart: Math.max(0, lo), rowEnd: Math.max(0, hi) + 1, colStart: Math.max(0, v.c0 - 40), colEnd: v.c1 + 40 });
+      requestMarks(s.caseId, 'main', { rowStart: Math.max(0, lo), rowEnd: Math.max(0, hi) + 1, colStart: Math.max(0, v.c0 - 40), colEnd: v.c1 + 40 });
     }, 140);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.caseId, s.summary.revision, v.r0, v.r1, v.c0, v.c1, rv]);
+  }, [s.caseId, s.summary.revision, v.r0, v.r1, v.c0, v.c1, rv, split.open]);
   const sel = s.sel;
   const marks = marksOf(s);
   const readText = s.readout?.text ?? '';
@@ -569,7 +579,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
             aria-label={rv.filtered ? `Sequence grid, ${rows} of ${records} records shown, ${cols} alignment columns` : `Sequence grid, ${rows} records, ${cols} alignment columns`}
             aria-rowcount={rows}
             aria-colcount={cols}
-            aria-activedescendant={sel && selDisp >= 0 ? 'active-cell' : undefined}
+            aria-activedescendant={sel && selDisp >= 0 && activeHere ? 'active-cell' : undefined}
             data-testid="sequence-grid"
             data-cell-w={m.cellW}
             data-cell-h={m.cellH}
@@ -580,7 +590,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerLeave={() => setHoverMark(null)}
-            onFocus={() => setFocused(true)}
+            onFocus={() => { setFocused(true); if (store.state.split.open && store.state.split.focus !== 'main') setSplit({ focus: 'main' }); }}
             onBlur={() => setFocused(false)}
           >
             <div className="layers" style={{ width: size.w, height: size.h, marginBottom: -size.h }} aria-hidden="true">
@@ -599,7 +609,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
               </div>
             ) : null}
             {/* The focused cell, exposed to assistive technology without mirroring the whole grid. */}
-            {sel && selRow >= 0 ? (
+            {sel && selRow >= 0 && activeHere ? (
               <div role="row" aria-rowindex={selDisp + 1} className="sr">
                 <div role="gridcell" id="active-cell" aria-colindex={sel.col + 1} aria-selected="true" data-testid="active-cell">{activeCellText}</div>
               </div>
@@ -607,118 +617,15 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
           </div>
         </div>
       </div>
+      {split.open ? (
+        <SplitPane
+          s={s} m={m} fontPx={fontPx} dpr={dpr} pal={pal} rv={rv} paint={paint} refRow={refRow} selDisp={selDisp} blockDisp={blockDisp}
+          gutterWidth={gutterWidth} rulerH={RULER_H} textScale={settings.textScale} rows={rows} cols={cols} split={split}
+          layers={{ evidence: gridEvidence, deletions: gridDeletions, matches: gridMatches, protections: gridProtections }}
+          activeCellText={activeCellText} activeHere={!activeHere}
+        />
+      ) : null}
       <div className="sr" role="status" aria-live="polite" data-testid="live">{readText}</div>
     </>
-  );
-}
-
-function Gutter({ s, m, top, first, last, width }: { s: Session; m: { cellH: number }; top: number; first: number; last: number; width: number }) {
-  // Drag and drop of a record to another row. A drag only moves rows in Quick edit; in Navigate it explains itself and moves nothing.
-  const [drag, setDrag] = useState<{ recordId: string; from: number; over: number } | null>(null);
-  const press = useRef<{ recordId: string; from: number; y: number; moved: boolean; told: boolean } | null>(null);
-  const rowsEl = useRef<HTMLDivElement>(null);
-  const rv = rowViewOf(s);
-  // Where a drop lands: the record row of the shown row under the pointer, so the record takes the place of a record on screen.
-  const targetRow = (clientY: number): number => {
-    const r = rowsEl.current?.getBoundingClientRect();
-    if (!r) return 0;
-    const display = Math.max(0, Math.min(rv.count - 1, Math.floor((clientY - r.top + top) / m.cellH)));
-    return Math.max(0, rv.record(display));
-  };
-  const onDown = (e: React.PointerEvent, recordId: string, from: number) => {
-    if (e.button !== 0) return;
-    press.current = { recordId, from, y: e.clientY, moved: false, told: false };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-  };
-  const onMove = (e: React.PointerEvent) => {
-    const p = press.current;
-    if (!p || Math.abs(e.clientY - p.y) < 6) return;
-    p.moved = true;
-    if (s.mode !== 'quick') {
-      if (!p.told) { p.told = true; store.toast('info', 'Rows are only moved by dragging in Quick edit.', 'Switch to Quick edit (Ctrl+Alt+E), or use Alt+Shift+Up and Alt+Shift+Down to move the selected record.'); }
-      return;
-    }
-    setDrag({ recordId: p.recordId, from: p.from, over: targetRow(e.clientY) });
-  };
-  const onUp = (e: React.PointerEvent) => {
-    const p = press.current;
-    press.current = null;
-    const d = drag;
-    setDrag(null);
-    try { (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId); } catch { /* not captured */ }
-    if (p?.moved && d && d.over !== d.from) void moveRowTo(s.caseId, d.recordId, d.over);
-  };
-  const items = [];
-  const pinnedIds = new Set(pinnedRows(s).map((p) => p.id));
-  for (let d = Math.max(0, first - 1); d < Math.min(rv.count, last + 1); d++) {
-    const r = rv.record(d);
-    const rec = s.summary.records[r];
-    if (!rec) continue;
-    const br = selectionRows(s);
-    const active = s.sel?.recordId === rec.id || (!!br && r >= br.first && r <= br.last);
-    const isRef = s.referenceId === rec.id;
-    const isPinned = pinnedIds.has(rec.id);
-    items.push(
-      <button
-        key={rec.id}
-        type="button"
-        tabIndex={-1}
-        className={`glabel${active ? ' active' : ''}`}
-        style={{ top: d * m.cellH - top, height: m.cellH }}
-        title={displayName(rec.header)}
-        data-record={rec.id}
-        onClick={() => select(s.caseId, rec.id, s.sel?.col ?? 0)}
-        onPointerDown={(e) => onDown(e, rec.id, r)}
-        onPointerMove={onMove}
-        onPointerUp={onUp}
-        onPointerCancel={() => { press.current = null; setDrag(null); }}
-      >
-        <span className="name"><Name text={rec.header} /></span>
-        {isRef ? <span className="tag">ref</span> : null}
-        {isPinned ? <span className="tag" title="Pinned above the grid">pin</span> : null}
-        <span className="n mono">{rec.symbols}</span>
-      </button>,
-    );
-  }
-  return (
-    <div className="gutter" style={{ width }} data-testid="gutter">
-      <div className="gh"><span>Records · {rv.filtered ? `${rv.count} of ${s.summary.records.length}` : s.summary.records.length}</span><span>length</span></div>
-      <div className="rows" ref={rowsEl}>
-        {items}
-        {drag && <div className="drop-line" data-testid="drop-line" data-over={drag.over} style={{ top: (drag.over > drag.from ? rv.display(drag.over) + 1 : rv.display(drag.over)) * m.cellH - top }} />}
-      </div>
-      <GutterResize />
-    </div>
-  );
-}
-
-function GutterResize() {
-  const gw = useStore((x) => x.gutterWidth);
-  return (
-    <div
-      className="gresize"
-      role="separator"
-      aria-orientation="vertical"
-      aria-label="Resize record list"
-      aria-valuenow={gw}
-      aria-valuemin={96}
-      aria-valuemax={480}
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.key === 'ArrowLeft') store.set({ gutterWidth: Math.max(96, gw - 16) });
-        if (e.key === 'ArrowRight') store.set({ gutterWidth: Math.min(480, gw + 16) });
-      }}
-      onPointerDown={(e) => {
-        const startX = e.clientX;
-        const start = gw;
-        const move = (ev: PointerEvent) => store.set({ gutterWidth: Math.max(96, Math.min(480, start + ev.clientX - startX)) });
-        const up = () => {
-          window.removeEventListener('pointermove', move);
-          window.removeEventListener('pointerup', up);
-        };
-        window.addEventListener('pointermove', move);
-        window.addEventListener('pointerup', up);
-      }}
-    />
   );
 }

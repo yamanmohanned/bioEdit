@@ -330,6 +330,7 @@ function SettingsBody() {
 
 function ViewMenuBody({ s, onCommand }: { s: Session; onCommand: (id: string) => void }) {
   const inspectorOpen = useStore((x) => x.inspectorOpen);
+  const split = useStore((x) => x.split);
   const panel = useStore((x) => x.panel);
   return (
     <>
@@ -340,6 +341,7 @@ function ViewMenuBody({ s, onCommand }: { s: Session; onCommand: (id: string) =>
       <label className="row"><input type="checkbox" checked={s.dim} disabled={!s.referenceId} onChange={(e) => store.patchSession(s.caseId, { dim: e.target.checked })} data-testid="dim-matching" /> Dim symbols that match the reference</label>
       <label className="row"><input type="checkbox" checked={s.pinSource} onChange={(e) => store.patchSession(s.caseId, { pinSource: e.target.checked })} data-testid="pin-source" /> Show the original and the current text of the selected record below the grid</label>
       <label className="row"><input type="checkbox" checked={s.showFeatures} onChange={() => toggleFeatureTrack(s.caseId)} data-testid="view-features" /> Show the feature track above the grid</label>
+      <label className="row"><input type="checkbox" checked={split.open} onChange={() => onCommand('toggle-split')} data-testid="view-split" /> Show a second view of the grid below, to compare distant rows (Ctrl+Alt+Y)</label>
       <label className="row"><input type="checkbox" checked={s.showMarks} onChange={() => toggleMarks(s.caseId)} data-testid="view-marks" /> Show deletion marks</label>
       <label className="row"><input type="checkbox" checked={inspectorOpen} onChange={(e) => store.set({ inspectorOpen: e.target.checked })} data-testid="toggle-inspector" /> Show the review pane</label>
       <div className="row" style={{ marginTop: '.5rem' }}>

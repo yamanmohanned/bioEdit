@@ -322,3 +322,16 @@ table.t th, table.t td { text-align: left; padding: var(--sp-1) var(--sp-2); bor
 .tourcard { border-top: 3px solid var(--teal); background: var(--paper); padding: var(--sp-2) var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-1); }
 .tourcard p { margin: 0; max-width: 72ch; }
 .tourcard .tourhead { display: flex; gap: var(--sp-3); align-items: baseline; }
+
+/* The second view of the grid: the same layout as the first, below it, with a divider that can be moved. */
+.splitpane { flex: 0 1 40%; min-height: 11rem; display: flex; flex-direction: column; border-top: 2px solid var(--line); background: var(--bg2); }
+.splitsep { flex: none; height: 6px; margin-top: -4px; cursor: row-resize; touch-action: none; background: transparent; position: relative; z-index: 2; }
+.splitsep:hover, .splitsep:focus-visible { background: var(--accent, var(--line)); }
+.splitbar { flex: none; display: flex; align-items: center; gap: var(--sp-2); padding: 0 var(--sp-2); min-height: 1.75rem; border-bottom: 1px solid var(--line); font-size: var(--fs-sm); }
+.splitbar .grow { flex: 1; }
+.splitbar .row { display: flex; align-items: center; gap: var(--sp-1); }
+.splitpane .editor-main { flex: 1; min-height: 0; }
+/* With two views the grid needs the height: the review pane takes less of it (it can still be resized or closed). */
+.app[data-split="open"] .inspector { height: clamp(4rem, 14vh, 17rem); }
+.app[data-split="open"] .editor { overflow-y: auto; }
+.app[data-split="open"] .editor > .editor-main { min-height: 7rem; }

@@ -261,6 +261,8 @@ export interface State {
   overviewFilter: Record<OverviewKey, boolean>;
   inspectorOpen: boolean;
   gutterWidth: number;
+  /** The second view of the grid: open or not, whether columns scroll together with the first view, which view has the keyboard, and the share of the height it takes. */
+  split: SplitState;
   /** Height of the review pane in CSS pixels, and the width of the docked side panel. Both are resizable. */
   paneHeight: number;
   dockWidth: number;
@@ -300,7 +302,7 @@ class Store {
   state: State = {
     tour: null, info: null, cases: [], tabs: [], active: null, sessions: {}, settings: loadSettings(), panel: null, importing: null, batch: null, batchRunning: false, batchAlphabet: 'unknown',
     exporting: null, providers: [], toasts: [],
-    focusMode: false, overviewFilter: { changes: true, pending: true, deferred: true, accepted: true, modified: true, reversed: true, bookmarks: true }, inspectorOpen: true, gutterWidth: 184,
+    focusMode: false, overviewFilter: { changes: true, pending: true, deferred: true, accepted: true, modified: true, reversed: true, bookmarks: true }, inspectorOpen: true, gutterWidth: 184, split: { open: false, sync: true, focus: 'main', frac: 0.4 },
     paneHeight: 0, dockWidth: 0, pinnedTabs: [], closing: null, panelFocus: null, loading: false, jobs: {}, fatal: null, trace: null, attach: null, annotationTick: 0, featureEdit: null,
   };
   private listeners = new Set<() => void>();
@@ -1009,6 +1011,8 @@ export function cycleTab(step: 1 | -1): void {
 // ---------------------------------------------------------------- layout (sizes of the panes and the pinned tabs)
 
 const LAYOUT_KEY = 'sstudio.layout';
+export interface SplitState { open: boolean; sync: boolean; focus: 'main' | 'split'; frac: number }
+
 type Layout = Pick<State, 'paneHeight' | 'dockWidth' | 'gutterWidth' | 'inspectorOpen' | 'pinnedTabs'>;
 
 function loadLayout(): Partial<Layout> {
@@ -2080,20 +2084,36 @@ export async function removeProtection(caseId: string, protectionId: string): Pr
 
 let marksLatest = 0;
 /** Marks near the viewport. The answer is dropped if the tab, the revision or a newer request moved on. */
-export async function loadMarks(caseId: string, view?: { rowStart: number; rowEnd: number; colStart: number; colEnd: number }): Promise<void> {
+export type MarkView = { rowStart: number; rowEnd: number; colStart: number; colEnd: number };
+
+export async function loadMarks(caseId: string, view?: MarkView | MarkView[]): Promise<void> {
   const s = store.state.sessions[caseId];
   if (!s) return;
   const mine = ++marksLatest;
   const generation = s.generation;
   const revision = s.summary.revision;
+  const views = view === undefined ? [undefined] : Array.isArray(view) ? view : [view];
   try {
-    const marks = await api<MarkWindow>('marks.window', { caseId, revision, ...(view ?? {}), limit: 4000 });
+    const answers = await Promise.all(views.map((v) => api<MarkWindow>('marks.window', { caseId, revision, ...(v ?? {}), limit: 4000 })));
     const now = store.state.sessions[caseId];
     if (!now || now.generation !== generation || now.summary.revision !== revision || marksLatest !== mine) return;
-    store.patchSession(caseId, { marks });
+    // With two views of the grid the marks of both windows are shown: the answers are merged, each mark once.
+    const first = answers[0] as MarkWindow;
+    const seen = new Set<string>();
+    const merged = answers.flatMap((a) => a.marks).filter((k) => (seen.has(k.markId) ? false : (seen.add(k.markId), true)));
+    store.patchSession(caseId, { marks: answers.length === 1 ? first : { ...first, marks: merged } });
   } catch {
     /* marks are a visual aid; the sequence stays correct without them */
   }
+}
+
+/** The part of the alignment each view of the grid shows. Marks are read for both, so the second view never shows a stretch without them. */
+const markViews: { main: MarkView | null; split: MarkView | null } = { main: null, split: null };
+export function requestMarks(caseId: string, pane: 'main' | 'split', view: MarkView | null, load = true): void {
+  markViews[pane] = view;
+  if (!load) return;
+  const all = [markViews.main, markViews.split].filter((v): v is MarkView => v !== null);
+  if (all.length > 0) void loadMarks(caseId, all);
 }
 
 export function toggleMarks(caseId: string): void {
@@ -2823,4 +2843,16 @@ export async function setBatchAlphabet(a: 'dna' | 'rna' | 'protein' | 'unknown',
   } catch (e) {
     store.toast('error', errorOf(e).message, errorOf(e).action);
   }
+}
+
+/** Open or close the second view. Closing it gives the keyboard back to the first view. */
+export function toggleSplit(): void {
+  const sp = store.state.split;
+  store.set({ split: { ...sp, open: !sp.open, focus: 'main' } });
+}
+
+export function setSplit(patch: Partial<SplitState>): void {
+  const sp = store.state.split;
+  const frac = patch.frac === undefined ? sp.frac : Math.max(0.2, Math.min(0.8, Math.round(patch.frac * 100) / 100));
+  store.set({ split: { ...sp, ...patch, frac } });
 }

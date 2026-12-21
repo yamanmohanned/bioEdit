@@ -15,7 +15,10 @@ import { MAX_BLOCK_GAPS, describeRows } from '../block-logic';
  */
 export function focusGrid(): void {
   if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
-  document.querySelector<HTMLElement>('[data-testid="sequence-grid"]')?.focus();
+  // With two views of the grid, the cursor goes back to the one it was in.
+  const sp = store.state.split;
+  const id = sp.open && sp.focus === 'split' ? 'split-grid' : 'sequence-grid';
+  document.querySelector<HTMLElement>(`[data-testid="${id}"]`)?.focus();
 }
 
 const MODES: { id: EditMode; label: string; hint: string }[] = [

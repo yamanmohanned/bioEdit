@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   activeSession, beginBlockDraft, beginDraft, copySelection, isBlock, setMode, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
   protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, openSample, startTour, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepDifference, stepMark, stepMatch, store,
-  toggleMarks, togglePinCase, togglePinRow, toggleFeatureTrack, openCase, useStore, loadProviders, pickAndPreview, gotoRange, stepRun,
+  toggleMarks, togglePinCase, togglePinRow, toggleFeatureTrack, toggleSplit, setSplit, openCase, useStore, loadProviders, pickAndPreview, gotoRange, stepRun,
   confirmPreview, requestPreview, hideSelectedRows, rowViewOf, showAllRows, showOnlySelectedRows, stepGroups, actOnFeatureAtSelection, closeFeatureForm, openFeatureForm,
 } from './store';
 import type { Session } from './store';
@@ -28,7 +28,7 @@ function isTyping(t: EventTarget | null): boolean {
 }
 
 function inGrid(t: EventTarget | null): boolean {
-  return !!(t as HTMLElement | null)?.closest?.('[data-testid="sequence-grid"]');
+  return !!(t as HTMLElement | null)?.closest?.('[data-testid="sequence-grid"], [data-testid="split-grid"]');
 }
 
 /** Dialogs that hold the keyboard until they are closed. */
@@ -54,6 +54,7 @@ export function App() {
   const featureEdit = useStore((x) => x.featureEdit);
   const fatal = useStore((x) => x.fatal);
   const inspectorOpen = useStore((x) => x.inspectorOpen);
+  const splitOpen = useStore((x) => x.split.open);
   const info = useStore((x) => x.info);
   const importing = useStore((x) => x.importing);
   const batch = useStore((x) => x.batch);
@@ -100,6 +101,8 @@ export function App() {
       case 'export-report-full': if (cur) void exportCopy('change-report', { includeSymbols: true, includeHeaders: true }); break;
       case 'goto': if (cur) openDialog('goto'); break;
       case 'toggle-features': if (cur) toggleFeatureTrack(cur.caseId); break;
+      case 'toggle-split': if (cur) { const wasOpen = store.state.split.open; toggleSplit(); if (!wasOpen) store.toast('info', 'The second view is open below the first.', 'Columns scroll together. Ctrl+Alt+W moves between the two views.'); focusGrid(); } break;
+      case 'switch-pane': if (cur) { if (!store.state.split.open) toggleSplit(); setSplit({ focus: store.state.split.focus === 'main' ? 'split' : 'main' }); focusGrid(); } break;
       case 'sort-rows': if (cur) openDialog('sort'); break;
       case 'pin-row': if (cur) togglePinRow(cur.caseId); break;
       case 'filter-rows': if (cur) openDialog('filter'); break;
@@ -184,6 +187,8 @@ export function App() {
   const commands: Command[] = useMemo(() => [
     { id: 'open', label: 'Open a file', run: () => runCommand('open') },
     { id: 'goto', label: 'Go to a position', run: () => runCommand('goto'), enabled: !!s },
+    { id: 'toggle-split', label: 'Show or hide the second view of the grid', run: () => runCommand('toggle-split'), enabled: !!s },
+    { id: 'switch-pane', label: 'Move between the two views of the grid', run: () => runCommand('switch-pane'), enabled: !!s },
     { id: 'toggle-features', label: 'Show or hide the feature track above the grid', run: () => runCommand('toggle-features'), enabled: !!s },
     { id: 'add-feature', label: 'Add a feature at the selection…', run: () => runCommand('add-feature'), enabled: !!s },
     { id: 'edit-feature', label: 'Edit the feature at the selection…', run: () => runCommand('edit-feature'), enabled: !!s?.sel },
@@ -406,7 +411,7 @@ export function App() {
   if (fatal) return <FatalScreen />;
   const docked = panel === 'history' || panel === 'search' || panel === 'bookmarks' || panel === 'features' || panel === 'groups' || panel === 'review' || panel === 'text' || panel === 'help';
   return (
-    <div className="app" data-testid="app" data-build={info?.buildKind ?? ''} data-columns={columns}>
+    <div className="app" data-testid="app" data-build={info?.buildKind ?? ''} data-columns={columns} data-split={splitOpen ? 'open' : 'closed'}>
       <TabStrip />
       <Toolbar s={s} onCommand={runCommand} />
       <NoticeBanner />
