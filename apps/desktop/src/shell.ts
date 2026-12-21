@@ -4,6 +4,7 @@ import { statSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createStudio } from '@seqstudio/application';
+import { isApplicationPage } from './trust.js';
 import { APP_USER_MODEL_ID, windowIconPath } from './branding.js';
 import type { BuildInfo, DialogPort, Faults, ReviewProvider, Studio } from '@seqstudio/application';
 
@@ -90,7 +91,7 @@ export async function startShell(o: ShellOptions): Promise<Shell> {
 
   const trusted = (e: IpcMainInvokeEvent): boolean => {
     const url = e.senderFrame?.url ?? '';
-    return url === indexUrl || url.startsWith(`${indexUrl}#`);
+    return isApplicationPage(url, indexUrl);
   };
 
   ipcMain.handle('studio:invoke', async (e, channel: unknown, payload: unknown) => {

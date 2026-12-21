@@ -444,9 +444,15 @@ describe('V05 populated views, themes, scaling, contrast', () => {
   for (const [name, v] of views) {
     it(`populated view ${name}: nothing overflows the window and a place under review is open`, async () => {
       const s = await start(v);
-      const vp = await s.page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio }));
-      expect(Math.abs(vp.w - v.width)).toBeLessThanOrEqual(4);
-      expect(Math.abs(vp.h - v.height)).toBeLessThanOrEqual(4);
+      const vp = await s.page.evaluate(() => ({ w: window.innerWidth, h: window.innerHeight, dpr: window.devicePixelRatio, aw: screen.availWidth, ah: screen.availHeight }));
+      // A window cannot be larger than the screen it is on (the hosted Windows runner stops at 1920 x 1080 and keeps
+      // some of it for the desktop). Where the screen is the limit, the window must fill what the screen offers.
+      const limitedW = vp.aw < v.width + 4;
+      const limitedH = vp.ah < v.height + 4;
+      if (limitedW) { expect(vp.w).toBeLessThanOrEqual(v.width + 4); expect(vp.w).toBeGreaterThanOrEqual(vp.aw - 40); }
+      else expect(Math.abs(vp.w - v.width)).toBeLessThanOrEqual(4);
+      if (limitedH) { expect(vp.h).toBeLessThanOrEqual(v.height + 4); expect(vp.h).toBeGreaterThanOrEqual(vp.ah - 80); }
+      else expect(Math.abs(vp.h - v.height)).toBeLessThanOrEqual(4);
       if (v.scale) expect(vp.dpr).toBeCloseTo(v.scale, 2);
       await s.page.getByTestId('view-menu').click();
       await s.page.getByTestId('open-checks').click();
