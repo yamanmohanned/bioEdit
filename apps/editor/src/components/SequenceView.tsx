@@ -62,6 +62,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const rulerCv = useRef<HTMLCanvasElement>(null);
   const ovCv = useRef<HTMLCanvasElement>(null);
   const srcCv = useRef<HTMLCanvasElement>(null);
+  const curCv = useRef<HTMLCanvasElement>(null);
   const pinCvs = useRef<(HTMLCanvasElement | null)[]>([]);
   const trackCv = useRef<HTMLCanvasElement>(null);
   const [trackHover, setTrackHover] = useState<{ x: number; y: number; hit: TrackHit } | null>(null);
@@ -269,6 +270,16 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       srcCv.current.style.width = `${size.w}px`;
       srcCv.current.style.height = `${m.cellH}px`;
       drawText(ctx, { ...frame, vp: sv }, { tiles: s.sourceTiles, referenceRow: null, dim: false, diffColumns: null, activeRow: null, pad: 0 });
+    }
+    if (curCv.current && s.pinSource && selRow >= 0) {
+      // The same record as it is now, with its changes marked, directly under the original, at the same scroll position.
+      const cv: Viewport = { scrollLeft: vpPos.left, scrollTop: selRow * m.cellH, width: size.w, height: m.cellH };
+      const cf: Frame = { ...frame, rows: records, vp: cv };
+      const ctx = setup(curCv.current, size.w, m.cellH, dpr);
+      curCv.current.style.width = `${size.w}px`;
+      curCv.current.style.height = `${m.cellH}px`;
+      drawText(ctx, cf, { tiles: s.tiles, referenceRow: refRow >= 0 ? refRow : null, dim: s.dim, diffColumns: s.diffColumns, activeRow: null, pad: 0, paint });
+      drawEvidence(ctx, cf, evidence.filter((e) => e.row === selRow));
     }
     if (trackCv.current && s.showFeatures) {
       const ctx = setup(trackCv.current, size.w, trackH, dpr);
@@ -484,9 +495,15 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
         </div>
       </div>
       {s.pinSource && selRow >= 0 ? (
-        <div className="srcrow" data-testid="source-strip">
-          <div className="ov-label" style={{ width: gutterWidth }} title={displayName(s.summary.records[selRow]?.header ?? '')}>Original · <Name text={s.summary.records[selRow]?.header ?? ''} /></div>
-          <div className="srcpin"><canvas ref={srcCv} /></div>
+        <div className="srcpair" role="group" aria-label={`Original and current text of ${displayName(s.summary.records[selRow]?.header ?? '')}, scrolling together with the grid. Marks under the current text are the changes.`} data-testid="compare-pair">
+          <div className="srcrow" data-testid="source-strip">
+            <div className="ov-label" style={{ width: gutterWidth }} title={displayName(s.summary.records[selRow]?.header ?? '')}>Original · <Name text={s.summary.records[selRow]?.header ?? ''} /></div>
+            <div className="srcpin"><canvas ref={srcCv} aria-hidden="true" /></div>
+          </div>
+          <div className="srcrow" data-testid="current-strip">
+            <div className="ov-label" style={{ width: gutterWidth }} title="The same record as it is now; marks show where it differs from the original">Current · changes marked</div>
+            <div className="srcpin"><canvas ref={curCv} aria-hidden="true" /></div>
+          </div>
         </div>
       ) : null}
       {rv.filtered ? (
