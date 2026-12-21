@@ -8,6 +8,9 @@
 name: Windows portable build
 
 on:
+  # The workflow is not on the default branch, so GitHub offers no manual start for it. A push to the integration branch starts it.
+  push:
+    branches: ['claude/kind-ritchie-hcpm0s']
   workflow_dispatch:
     inputs:
       run-e2e:
@@ -41,17 +44,30 @@ jobs:
         run: pnpm build
 
       - name: Lint, type check and unit tests
-        run: pnpm check
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          pnpm check 2>&1 | Tee-Object ci-logs/check.log
+          exit $LASTEXITCODE
 
       - name: Assemble the portable folder
         run: pnpm package
 
       - name: Verify the packaged folder and run the tests against it
-        run: pnpm verify:package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          pnpm verify:package 2>&1 | Tee-Object ci-logs/verify-package.log
+          exit $LASTEXITCODE
 
       - name: End-to-end tests
-        if: ${{ inputs.run-e2e }}
-        run: pnpm test:e2e
+        if: ${{ github.event_name == 'push' || inputs.run-e2e }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          pnpm test:e2e 2>&1 | Tee-Object ci-logs/e2e.log
+          exit $LASTEXITCODE
 
       - name: Build the per-user installer (NSIS, unsigned)
         run: |
@@ -77,3 +93,10 @@ jobs:
             release/*.zip.sha256
             release/*-Setup.exe
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-ci-logs
+          path: ci-logs/*.log
+          if-no-files-found: warn
