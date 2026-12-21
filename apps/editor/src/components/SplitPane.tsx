@@ -254,7 +254,7 @@ export function SplitPane(p: Props) {
             className="scroller"
             tabIndex={0}
             role="grid"
-            aria-label={`Second view of the sequence grid, ${rows} records, ${cols} alignment columns. ${split.sync ? 'Columns scroll together with the first view.' : 'Columns scroll on their own.'}`}
+            aria-label={`Second view of the sequence grid, ${rv.filtered ? `${rows} of ${s.summary.records.length} records shown` : `${rows} records`}, ${cols} alignment columns. ${split.sync ? 'Columns scroll together with the first view.' : 'Columns scroll on their own.'}`}
             aria-rowcount={rows}
             aria-colcount={cols}
             aria-activedescendant={sel && selDisp >= 0 && p.activeHere ? 'active-cell' : undefined}

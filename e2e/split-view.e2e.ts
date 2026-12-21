@@ -162,6 +162,82 @@ describe('second view of the grid', () => {
     await expect.poll(async () => (await scrollOf(s.page, 'split-grid')).left).toBe(400);
   });
 
+  it('keeps both panes the same after an edit, Undo, Redo, hiding rows, zoom and a change of tab', async () => {
+    const strip = (id: string) => s.page.getByTestId(id).locator('canvas[data-layer="text"]').evaluate((c) => {
+      const cv = c as HTMLCanvasElement;
+      const g = cv.getContext('2d') as CanvasRenderingContext2D;
+      const hh = Math.round(Number((cv.closest('[role="grid"]') as HTMLElement).dataset['cellH']) * 3 * (cv.width / cv.clientWidth));
+      const d = g.getImageData(0, 0, cv.width, Math.min(hh, cv.height)).data;
+      let h = 0;
+      for (let i = 0; i < d.length; i += 4) h = (h * 31 + d[i]! + d[i + 1]! * 3 + d[i + 2]! * 7) | 0;
+      return h;
+    });
+    const bothSame = async () => {
+      await setScroll(s.page, 'sequence-grid', 0, 0);
+      await setScroll(s.page, 'split-grid', 0, 0);
+      await s.page.waitForTimeout(250);
+      expect(await strip('split-grid')).toBe(await strip('sequence-grid'));
+    };
+    await bothSame();
+    // an edit made in the first view appears in the second: row 2 gets a "c" where it had another symbol
+    const a = await s.page.getByTestId('sequence-grid').boundingBox();
+    const m = await s.page.getByTestId('sequence-grid').evaluate((el) => ({ w: Number((el as HTMLElement).dataset['cellW']), h: Number((el as HTMLElement).dataset['cellH']) }));
+    // the cell chosen has a symbol other than "C": the pattern is ACGT[(r*7 + c*3 + (r>>2)) % 4], row 2 = r 1, column 20 -> index (7+60) % 4 = 3 = T
+    await s.page.mouse.click(a!.x + m.w * 20.5, a!.y + m.h * 1.5);
+    await s.page.waitForTimeout(250);
+    // taken with the cell selected: the selected row is drawn with a band in both panes
+    const original = await strip('sequence-grid');
+    expect(await strip('split-grid')).toBe(original);
+    await s.page.keyboard.press('c');
+    await s.page.keyboard.press('Enter');
+    await expect(s.page.getByTestId('preview-card')).toBeVisible();
+    await s.page.keyboard.press('Enter');
+    await expect(s.page.getByTestId('preview-card')).toHaveCount(0);
+    await s.page.waitForTimeout(300);
+    const edited = await strip('sequence-grid');
+    expect(edited).not.toBe(original);
+    expect(await strip('split-grid')).toBe(edited);
+    await s.page.keyboard.press('Control+z');
+    await expect.poll(async () => (await strip('sequence-grid')) === original && (await strip('split-grid')) === original).toBe(true);
+    await s.page.keyboard.press('Control+y');
+    await expect.poll(async () => (await strip('sequence-grid')) === edited && (await strip('split-grid')) === edited).toBe(true);
+    await s.page.keyboard.press('Control+z');
+    await expect.poll(async () => (await strip('split-grid')) === original).toBe(true);
+    // hiding a row: both lists lose the same record, and the panes show the same rows again
+    await s.page.mouse.click(a!.x + m.w * 5.5, a!.y + m.h * 0.5);
+    await s.page.keyboard.press('Control+Alt+k');
+    await expect(s.page.getByTestId('row-filter-bar')).toBeVisible();
+    const names = (id: string) => s.page.getByTestId(id).locator('.glabel .name').evaluateAll((els) => els.slice(0, 3).map((e) => e.textContent));
+    await expect.poll(async () => JSON.stringify(await names('split-gutter')) === JSON.stringify(await names('gutter'))).toBe(true);
+    expect((await names('gutter'))[0]).toContain('row-002');
+    await expect(s.page.getByTestId('split-grid')).toHaveAttribute('aria-label', /79 of 80 records shown/);
+    await bothSame();
+    await s.page.getByTestId('show-all-rows').click();
+    await expect(s.page.getByTestId('row-filter-bar')).toHaveCount(0);
+    // display scale: both panes follow it and keep the same cell size
+    await s.page.getByTestId('sequence-grid').focus();
+    await s.page.keyboard.press('Control+=');
+    await s.page.keyboard.press('Control+=');
+    await expect.poll(async () => Number(await s.page.getByTestId('sequence-grid').getAttribute('data-cell-w'))).toBeGreaterThan(m.w);
+    expect(await s.page.getByTestId('split-grid').getAttribute('data-cell-w')).toBe(await s.page.getByTestId('sequence-grid').getAttribute('data-cell-w'));
+    await s.page.keyboard.press('Control+0');
+    await expect.poll(async () => Number(await s.page.getByTestId('sequence-grid').getAttribute('data-cell-w'))).toBe(m.w);
+    await bothSame();
+    // another tab and back: the second view belongs to the case that is shown
+    await s.page.getByTestId('view-menu').click();
+    await s.page.keyboard.press('Escape');
+    await queueOpen(s, [join(work, 'split.fasta')]);
+    await s.page.getByTestId('open-file').click();
+    await s.page.getByTestId('alpha-dna').check();
+    await s.page.getByTestId('import-confirm').click();
+    await expect(s.page.getByTestId('sequence-grid')).toBeVisible();
+    await expect(s.page.getByTestId('split-pane')).toBeVisible();
+    await expect(s.page.getByTestId('split-grid')).toHaveAttribute('aria-label', /80 records, 600 alignment columns/);
+    await s.page.keyboard.press('Control+w');
+    await expect(s.page.getByTestId('split-pane')).toBeVisible();
+    await bothSame();
+  });
+
   it('resizes with the keyboard, and closing it returns the whole height to the first view', async () => {
     const d = s.page.getByTestId('split-divider');
     const v0 = Number(await d.getAttribute('aria-valuenow'));
