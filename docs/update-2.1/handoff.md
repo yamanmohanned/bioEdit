@@ -46,3 +46,4 @@
   ungapped coordinates and alignment columns, aligned text, Go to this hit, saved table with provenance, Stop. Linux only; the BLAST+ programs
   are not shipped. Not done: a Windows run with BLAST+ installed, hits as ranges that follow edits, opening a hit region as a case.
 * Session 5: distance trees extended (EV-U70): models, deletion, seeded bootstrap, Newick import/export, click a leaf to go to its row. Not done: maximum likelihood, rooting by an outgroup, tree comparison, saving the drawing as a file.
+* Session 5: FASTQ base editing with measured quality kept and unknown quality never invented (EV-U71). Not done: storing quality inside a case (so edits persist and reads open in the grid), paired reads, compressed FASTQ, removing a whole read in the editor.

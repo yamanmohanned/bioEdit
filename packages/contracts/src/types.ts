@@ -889,6 +889,45 @@ export interface FastqTrimReport {
   changesTotal: number;
   warnings: string[];
 }
+export type FastqEditOp =
+  | { kind: 'substitute'; at: number; base: string }
+  | { kind: 'insert'; at: number; bases: string }
+  | { kind: 'delete'; at: number; count: number }
+  | { kind: 'trim5'; count: number }
+  | { kind: 'trim3'; count: number };
+export interface FastqEditCell {
+  base: string;
+  /** The measured quality; null when the base was changed or added by an edit. */
+  quality: number | null;
+  /** Position in the original read (0-based); null for an inserted base. */
+  source: number | null;
+  change: 'none' | 'substituted' | 'inserted';
+}
+export interface FastqEditView {
+  readIndex: number;
+  id: string;
+  description: string;
+  originalLength: number;
+  cells: FastqEditCell[];
+  counts: { length: number; originalLength: number; substituted: number; inserted: number; removed: number; unknownQuality: number };
+}
+export interface FastqEditSaveResult {
+  fileName: string;
+  bytes: number;
+  digest: string;
+  reads: number;
+  editedReads: number;
+  substituted: number;
+  inserted: number;
+  removed: number;
+  /** Bases written with the quality the person declared (not measured). */
+  declaredBases: number;
+  declaredQuality: number | null;
+  reportFileName: string | null;
+  verified: boolean;
+  sourceUnchanged: boolean;
+  checks: ExportCheck[];
+}
 export interface FastqSaveResult { fileName: string; bytes: number; digest: string; reads: number; verified: boolean; sourceUnchanged: boolean; checks: ExportCheck[] }
 
 /** One sequence name of an annotation file to be attached, and the record of the case it would be tied to. */

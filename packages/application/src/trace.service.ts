@@ -5,7 +5,8 @@ import {
   AbifError, FastqError, ScfError, TrimSettingsError, applyTrim, fastqQc, looksLikeScf, parseAbif, parseFastq, parseScf, serializeFastq, sha256, trimReads, writeAtomic,
   type FastqRead, type TrimParams,
 } from '@seqstudio/adapters';
-import type { ExportCheck, FastqSaveResult, FastqTrimReport, ImportPreview, TraceOpenResult } from '@seqstudio/contracts';
+import { FastqEditError, applyOps, correspondenceProblems, countEdits, describeOps, toRead, type FastqEditOp, type ReadCell } from '@seqstudio/domain';
+import type { ExportCheck, FastqEditSaveResult, FastqEditView, FastqSaveResult, FastqTrimReport, ImportPreview, TraceOpenResult } from '@seqstudio/contracts';
 import { AppFailure } from './errors.js';
 import { GrantService } from './grants.service.js';
 import { ImportService } from './import.service.js';
@@ -164,5 +165,125 @@ export class TraceService {
     if (lines.length === 0) throw new AppFailure('OUT_OF_RANGE', 'No read is left after trimming with these settings.', 'Nothing was created. Relax the settings.');
     const stem = basename(f.path).replace(/\.(fastq|fq)$/i, '');
     return this.imports.stage(Buffer.from(`${lines.join('\n')}\n`, 'latin1'), `${stem} (trimmed).fasta`);
+  }
+
+  private cache: { key: string; reads: FastqRead[] } | null = null;
+
+  /** The reads of a file for the edit view; the last file is kept while its size and time stay the same. */
+  private readsForView(grantId: string, encoding: 'phred33' | 'phred64'): FastqRead[] {
+    const path = this.grants.resolve(grantId, 'open');
+    const st = statSync(path);
+    const key = `${path}|${encoding}|${st.size}|${st.mtimeMs}`;
+    if (this.cache?.key === key) return this.cache.reads;
+    const f = this.loadFastq(grantId, encoding);
+    this.cache = { key, reads: f.reads };
+    return f.reads;
+  }
+
+  private applyEdit(read: FastqRead, ops: FastqEditOp[], readIndex: number): ReadCell[] {
+    try { return applyOps({ sequence: read.sequence, quality: read.quality }, ops); } catch (e) {
+      if (e instanceof FastqEditError) throw new AppFailure('BAD_REQUEST', `Read ${readIndex + 1} (${read.id}): ${e.opIndex !== null ? `edit ${e.opIndex + 1}: ` : ''}${e.message}`, 'Nothing was changed.');
+      throw e;
+    }
+  }
+
+  /** One read with its edits applied. Read-only: it shows what saving would write, base by base. */
+  fastqEditView(grantId: string, encoding: 'phred33' | 'phred64' | undefined, readIndex: number, ops: FastqEditOp[]): FastqEditView {
+    const reads = this.readsForView(grantId, encoding ?? 'phred33');
+    const read = reads[readIndex];
+    if (!read) throw new AppFailure('OUT_OF_RANGE', `The file has ${reads.length} reads; there is no read ${readIndex + 1}.`);
+    if (read.sequence.length > 20_000) throw new AppFailure('TOO_LARGE', 'Reads longer than 20,000 bases are not edited here.', 'Trim the file with the trimming tool, or edit a shorter read.');
+    const cells = this.applyEdit(read, ops, readIndex);
+    return {
+      readIndex, id: read.id, description: read.description, originalLength: read.sequence.length,
+      cells: cells.map((c) => ({ base: c.base, quality: c.quality, source: c.source, change: c.change })),
+      counts: countEdits(cells, read.sequence.length),
+    };
+  }
+
+  /**
+   * Writes the whole file with the edits applied to a new file, never over the one that was read. A base without a measured quality
+   * (changed or inserted) stops the write unless a quality is declared for such bases. The written file is read back and compared
+   * with the edited reads, every unedited read must equal the file that was read, and the source file must be unchanged.
+   */
+  fastqEditSave(
+    grantId: string, saveGrantId: string, reportGrantId: string | undefined, encoding: 'phred33' | 'phred64' | undefined,
+    edits: { readIndex: number; ops: FastqEditOp[] }[], declared: number | undefined, overwrite: boolean,
+  ): FastqEditSaveResult {
+    const enc = encoding ?? 'phred33';
+    const f = this.loadFastq(grantId, enc);
+    const byIndex = new Map<number, FastqEditOp[]>();
+    for (const e of edits) {
+      if (e.readIndex >= f.reads.length) throw new AppFailure('OUT_OF_RANGE', `The file has ${f.reads.length} reads; there is no read ${e.readIndex + 1}.`);
+      if (byIndex.has(e.readIndex)) throw new AppFailure('BAD_REQUEST', `Read ${e.readIndex + 1} is edited twice in one request.`);
+      byIndex.set(e.readIndex, e.ops);
+    }
+    if (byIndex.size === 0) throw new AppFailure('OUT_OF_RANGE', 'There is no edit to save.', 'Nothing was written.');
+    const out: FastqRead[] = f.reads.slice();
+    const cellsOf = new Map<number, ReadCell[]>();
+    let substituted = 0, inserted = 0, removed = 0, filled = 0, unknownTotal = 0;
+    const firstUnknown: string[] = [];
+    for (const [i, ops] of byIndex) {
+      const read = f.reads[i] as FastqRead;
+      const cells = this.applyEdit(read, ops, i);
+      const c = countEdits(cells, read.sequence.length);
+      substituted += c.substituted; inserted += c.inserted; removed += c.removed; unknownTotal += c.unknownQuality;
+      if (c.unknownQuality > 0 && firstUnknown.length < 3) firstUnknown.push(`${read.id} (${c.unknownQuality})`);
+      cellsOf.set(i, cells);
+    }
+    if (unknownTotal > 0 && declared === undefined) {
+      throw new AppFailure('UNSUPPORTED',
+        `${unknownTotal} edited base${unknownTotal === 1 ? ' has' : 's have'} no measured quality (${firstUnknown.join(', ')}${byIndex.size > 3 ? ', …' : ''}), and a FASTQ file cannot hold an unknown quality. Nothing was written.`,
+        'Give the quality to write for these bases (it is recorded as declared, not measured), or undo the edits that changed or added bases.');
+    }
+    for (const [i, cells] of cellsOf) {
+      const read = f.reads[i] as FastqRead;
+      let w;
+      try { w = toRead(cells, declared ?? null); } catch (e) { if (e instanceof FastqEditError) throw new AppFailure('BAD_REQUEST', e.message); throw e; }
+      filled += w.filled;
+      const problems = correspondenceProblems({ sequence: read.sequence, quality: read.quality }, cells, w);
+      if (problems.length > 0) throw new AppFailure('INTERNAL', `The edited read ${read.id} does not correspond to the read that was read: ${problems[0]}`, 'Nothing was written.');
+      out[i] = { id: read.id, description: read.description, sequence: w.sequence, quality: w.quality };
+    }
+    const dest = this.grants.resolve(saveGrantId, 'save');
+    const reportDest = reportGrantId ? this.grants.resolve(reportGrantId, 'save') : null;
+    if (reportDest !== null && reportDest === dest) throw new AppFailure('BAD_REQUEST', 'The report and the FASTQ file must be two different files.');
+    const data = serializeFastq(out, enc);
+    const w = writeAtomic(dest, data, { overwrite, protectedPaths: [f.path, ...(reportDest ? [reportDest] : [])], protectedDirs: [this.cases.paths.root] });
+    const written = readFileSync(dest);
+    const checks: ExportCheck[] = [{ name: 'Destination digest', passed: sha256(written) === w.digest, detail: 'The saved file matches the bytes written.' }];
+    const back = parseFastq(written, { encoding: enc }).reads;
+    const sameRead = (a: FastqRead, b: FastqRead) => a.id === b.id && a.description === b.description && a.sequence === b.sequence && a.quality.length === b.quality.length && a.quality.every((v, j) => v === b.quality[j]);
+    checks.push({ name: 'Every read of the saved file equals the edited read', passed: back.length === out.length && back.every((r, i) => sameRead(r, out[i] as FastqRead)), detail: `${out.length} reads compared (ids, descriptions, bases and qualities).` });
+    const untouched = back.every((r, i) => byIndex.has(i) || sameRead(r, f.reads[i] as FastqRead));
+    checks.push({ name: 'Reads that were not edited equal the reads of the file that was read', passed: untouched, detail: `${out.length - byIndex.size} reads compared.` });
+    const sourceUnchanged = sha256(readFileSync(f.path)) === f.digest;
+    checks.push({ name: 'The FASTQ file that was read is unchanged', passed: sourceUnchanged, detail: 'Its SHA-256 is the same as before.' });
+    let reportFileName: string | null = null;
+    if (reportDest) {
+      const lines: string[] = [
+        '# Sequence Studio FASTQ edit report',
+        `# source\t${basename(f.path)}\tsha256 ${f.digest}`,
+        `# written\t${basename(dest)}\tsha256 ${w.digest}`,
+        `# encoding\t${enc === 'phred33' ? 'Phred+33' : 'Phred+64'}`,
+        `# reads in file\t${f.reads.length}\treads edited\t${byIndex.size}`,
+        `# bases substituted\t${substituted}\tbases inserted\t${inserted}\tbases removed (deleted or trimmed)\t${removed}`,
+        declared !== undefined ? `# declared quality\tQ${declared}\twritten for ${filled} bases that have no measured quality; this is a declaration, not a measurement` : '# declared quality\tnone\tevery written quality is the measured one',
+        'read_number\tread_id\tedit\tkind\tposition\tlength\tbases_before\tbases_after\tquality_before\tquality_after',
+      ];
+      for (const [i, ops] of byIndex) {
+        const read = f.reads[i] as FastqRead;
+        for (const r of describeOps({ sequence: read.sequence, quality: read.quality }, ops)) {
+          lines.push([i + 1, read.id.replace(/[\t\r\n]/g, ' '), r.op, r.kind, r.position, r.length, r.before, r.after, r.qualityBefore, r.qualityAfter].join('\t'));
+        }
+      }
+      const rw = writeAtomic(reportDest, Buffer.from(`${lines.join('\n')}\n`, 'utf8'), { overwrite, protectedPaths: [f.path, dest], protectedDirs: [this.cases.paths.root] });
+      checks.push({ name: 'The edit report matches the bytes written', passed: sha256(readFileSync(reportDest)) === rw.digest, detail: `${lines.length - 8} edits listed.` });
+      reportFileName = basename(reportDest);
+    }
+    return {
+      fileName: basename(dest), bytes: w.bytes, digest: w.digest, reads: out.length, editedReads: byIndex.size, substituted, inserted, removed,
+      declaredBases: filled, declaredQuality: declared ?? null, reportFileName, verified: checks.every((c) => c.passed), sourceUnchanged, checks,
+    };
   }
 }

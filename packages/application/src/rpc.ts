@@ -109,6 +109,8 @@ export class StudioFacade {
       'trace.open': h<'trace.open'>((r) => this.traces.open(r.grantId, r.encoding)),
       'trace.fastqTrim': h<'trace.fastqTrim'>((r) => this.traces.fastqTrim(r.grantId, r.encoding, r.params)),
       'trace.fastqSave': h<'trace.fastqSave'>((r) => this.traces.fastqSave(r.grantId, r.saveGrantId, r.encoding, r.params, r.overwrite ?? false)),
+      'trace.fastqEditView': h<'trace.fastqEditView'>((r) => this.traces.fastqEditView(r.grantId, r.encoding, r.readIndex, r.ops)),
+      'trace.fastqEditSave': h<'trace.fastqEditSave'>((r) => this.traces.fastqEditSave(r.grantId, r.saveGrantId, r.reportGrantId, r.encoding, r.edits, r.declaredQuality, r.overwrite ?? false)),
       'trace.fastqCase': h<'trace.fastqCase'>((r) => this.traces.fastqCase(r.grantId, r.encoding, r.params)),
       'analysis.engines': h<'analysis.engines'>(() => this.analysis.engines()),
       'analysis.blastStatus': h<'analysis.blastStatus'>(() => this.blast.status()),

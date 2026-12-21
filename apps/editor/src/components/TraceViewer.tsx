@@ -3,6 +3,7 @@ import type { TraceAbif, TraceFastq, TraceScf } from '@seqstudio/contracts';
 import { closeTraceView, loadTrace, useStore } from '../store';
 import { Modal } from './Dialogs';
 import { FastqTrim } from './FastqTrim';
+import { FastqEdit } from './FastqEdit';
 import { useDevicePixelRatio } from '../hooks';
 import { copyText } from '../clipboard';
 import { binMeans, bucketMax, centreOn, clampStart, nearestBase, qualitySummary } from '../trace-math';
@@ -290,6 +291,7 @@ function FastqView({ t, grantIndex, grantId }: { t: TraceFastq; grantIndex: numb
           <pre className="seqtext" data-testid="read-sequence">{r.sequence}</pre>
         </div>
       )}
+      {!t.truncated && r && <FastqEdit grantId={grantId} encoding={t.encoding} readIndex={read} readLength={r.sequence.length} />}
       {!t.truncated && <FastqTrim grantId={grantId} />}
     </div>
   );

@@ -156,6 +156,13 @@ const fastqTrimParams = z.object({
   minLength: z.number().int().min(1).max(10_000_000),
   maxN: z.number().int().min(0).max(10_000_000).nullable(),
 });
+const fastqEditOp = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('substitute'), at: z.number().int().min(0), base: z.string().length(1) }),
+  z.object({ kind: z.literal('insert'), at: z.number().int().min(0), bases: z.string().min(1).max(10_000) }),
+  z.object({ kind: z.literal('delete'), at: z.number().int().min(0), count: z.number().int().min(1) }),
+  z.object({ kind: z.literal('trim5'), count: z.number().int().min(1) }),
+  z.object({ kind: z.literal('trim3'), count: z.number().int().min(1) }),
+]);
 const caseRef = { caseId: uuidish };
 const edit = { ...caseRef, baseRevision: uuidish };
 
@@ -298,6 +305,16 @@ export const channels = {
   'trace.fastqSave': z.object({ grantId: uuidish, saveGrantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), params: fastqTrimParams, overwrite: z.boolean().optional() }),
   /** Offer the trimmed reads as a new case: returns the import preview of the reads (nothing is stored until it is confirmed). */
   'trace.fastqCase': z.object({ grantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), params: fastqTrimParams }),
+  /** One read of a FASTQ file with a list of edits applied: each base with its measured quality or none, and what the edits did. Read-only. */
+  'trace.fastqEditView': z.object({ grantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), readIndex: z.number().int().min(0), ops: z.array(fastqEditOp).max(20_000) }),
+  /** Write the whole file with the edits applied to a new FASTQ file, and optionally a tab-separated report of every edit. The file that was read is never written. */
+  'trace.fastqEditSave': z.object({
+    grantId: uuidish, saveGrantId: uuidish, reportGrantId: uuidish.optional(), encoding: z.enum(['phred33', 'phred64']).optional(),
+    edits: z.array(z.object({ readIndex: z.number().int().min(0), ops: z.array(fastqEditOp).min(1).max(20_000) })).max(200_000),
+    /** A quality the person declares for bases that have no measured one. Without it a file with such bases is not written. */
+    declaredQuality: z.number().int().min(0).max(93).optional(),
+    overwrite: z.boolean().optional(),
+  }),
   'analysis.blastStatus': z.object({}),
   'analysis.blast': z.object({
     ...caseRef,
