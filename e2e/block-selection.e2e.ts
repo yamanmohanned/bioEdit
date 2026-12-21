@@ -13,7 +13,7 @@ describe('rectangular selection', () => {
   beforeAll(async () => { s = await launch({ profile: join(work, 'profile'), work }); await openAligned(s, writeText(join(work, 'in', 'b.fasta'), FASTA)); });
   afterAll(async () => { await s?.close(); cleanup(work); });
   const where = async () => (await s.page.getByTestId('st-col').textContent()) ?? '';
-  const clip = () => s.app.evaluate(({ clipboard }) => clipboard.readText());
+  const clip = () => s.app.evaluate(({ clipboard }) => clipboard.readText()).then((t) => t.replace(/\r\n/g, '\n'));
 
   it('Shift+Down grows a block by rows; the status bar says its size; Ctrl+C copies it as shown', async () => {
     await clickCell(s.page, 0, 1);

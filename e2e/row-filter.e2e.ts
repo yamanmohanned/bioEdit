@@ -33,7 +33,7 @@ describe('Hide and filter rows', () => {
   const bar = () => s.page.getByTestId('row-filter-bar');
   const where = async () => (await s.page.getByTestId('st-col').textContent()) ?? '';
   const row = () => s.page.getByTestId('st-row');
-  const clip = () => s.app.evaluate(({ clipboard }) => clipboard.readText());
+  const clip = () => s.app.evaluate(({ clipboard }) => clipboard.readText()).then((t) => t.replace(/\r\n/g, '\n'));
   const labels = async () => s.page.getByTestId('gutter').locator('.glabel').evaluateAll((els) => els.map((e) => (e.querySelector('.name')?.textContent ?? '').split(' ')[0]));
   /** Each name in the list sits level with the grid row of the same place (spacing of one row height, first at the top of the list). */
   const labelsAreLevel = () => s.page.evaluate(() => {

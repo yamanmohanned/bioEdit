@@ -75,7 +75,7 @@ describe('Analyse and align', () => {
   it('copies a result as tab-separated text', async () => {
     await s.page.getByTestId('an-copy').click();
     await expect(s.page.getByTestId('an-copy')).toHaveText('Copied');
-    const text = await s.app.evaluate(({ clipboard }) => clipboard.readText());
+    const text = await s.app.evaluate(({ clipboard }) => clipboard.readText()).then((t) => t.replace(/\r\n/g, '\n'));
     expect(text.split('\n')[0]).toBe('\tRecord\tFrom\tTo');
     expect(text).toContain('Score\t29');
   });

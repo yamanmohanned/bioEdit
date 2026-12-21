@@ -87,7 +87,7 @@ describe('trace and FASTQ viewer', () => {
     await expect(scroll).toHaveValue('300');
     await s.page.getByTestId('trace-copy-bases').click();
     await expect(s.page.getByTestId('trace-copy-bases')).toHaveText('Copied');
-    expect(await s.app.evaluate(({ clipboard }) => clipboard.readText())).toBe(f.bases);
+    expect(await s.app.evaluate(({ clipboard }) => clipboard.readText()).then((t) => t.replace(/\r\n/g, '\n'))).toBe(f.bases);
     await s.page.getByTestId('trace-close').click();
     await expect(s.page.getByTestId('trace-dialog')).toHaveCount(0);
     await expect(s.page.getByTestId('empty-state')).toBeVisible(); // still no case

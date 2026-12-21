@@ -29,6 +29,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set the display size for the window tests
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          ./scripts/win-set-display.ps1 -Width 1920 -Height 1080 2>&1 | Tee-Object ci-logs/display.log
+
       - uses: pnpm/action-setup@v4
         with:
           version: 10.28.0
