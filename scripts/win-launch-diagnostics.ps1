@@ -68,3 +68,18 @@ Copy-Item $release.FullName $g -Recurse
 Try-Launch 'G-temp-ascii-test-args' $g @('--inspect=0', '--remote-debugging-port=0', '--disable-dev-shm-usage')
 # H: an Arabic profile folder that does not exist yet, as in the test
 Try-Launch 'H-temp-arabic-with-file-only' $g @("`"$fileE`"")
+
+# I to M: the way the tests start the program (Playwright), with copies made by PowerShell and by Node
+function Probe([string]$label, [string]$folder, [string]$profile, [string]$file) {
+  "=== $label"
+  "folder: $folder"
+  if ($file) { node scripts/win-launch-probe.mjs (Join-Path $folder 'SequenceStudio.exe') $profile $file } else { node scripts/win-launch-probe.mjs (Join-Path $folder 'SequenceStudio.exe') $profile }
+}
+$nodeCopy = Join-Path $tmpBase "$word2 node copy"
+node -e "require('fs').cpSync(process.argv[1], process.argv[2], { recursive: true })" $release.FullName $nodeCopy
+$pAr = Join-Path $runDir 'clean profile'
+Probe 'I-ps-copy-arabic-playwright-arabic-args' $e $pAr $fileE
+Probe 'J-ps-copy-arabic-playwright-plain-args' $e (Join-Path $base 'plain-profile') ''
+Probe 'K-ps-copy-ascii-playwright-arabic-args' $g $pAr $fileE
+Probe 'L-node-copy-arabic-playwright-plain-args' $nodeCopy (Join-Path $base 'plain-profile2') ''
+Probe 'M-original-release-folder-playwright-arabic-args' $release.FullName $pAr $fileE
