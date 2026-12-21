@@ -179,9 +179,10 @@ export class AnalysisService {
       case 'pairwise': {
         const a = one(req.aRecordId), b = one(req.bRecordId);
         const sa = ungap(a.row), sb = ungap(b.row);
+        if (req.matrix && state.alphabet !== 'protein') throw new AppFailure('UNSUPPORTED', `${req.matrix} scores protein residues. This case is ${state.alphabet === 'unknown' ? 'of unspecified alphabet' : state.alphabet.toUpperCase()}.`, 'Use match and mismatch scores for nucleotides, or open the case as protein.');
         let r;
         try {
-          r = await runDomainJob({ kind: 'pairwise', a: sa, b: sb, options: { mode: req.mode, match: req.match, mismatch: req.mismatch, gapOpen: req.gapOpen, gapExtend: req.gapExtend } }, { signal: job.signal, onProgress: job.progress });
+          r = await runDomainJob({ kind: 'pairwise', a: sa, b: sb, options: { mode: req.mode, match: req.match, mismatch: req.mismatch, gapOpen: req.gapOpen, gapExtend: req.gapExtend, ...(req.matrix ? { matrix: req.matrix } : {}) } }, { signal: job.signal, onProgress: job.progress });
         } catch (e) {
           if (e instanceof JobCancelled) throw e;
           throw new AppFailure('OUT_OF_RANGE', e instanceof Error ? e.message : 'The alignment failed.', 'Choose shorter records or a local alignment of a region.');
@@ -189,9 +190,9 @@ export class AnalysisService {
         const pct = r.columns === 0 ? null : round((100 * r.identities) / r.columns, 2);
         return done({
           task: 'pairwise', inputDigest: this.digest([a, b]), algorithm: req.mode === 'global' ? 'Needleman-Wunsch, affine gaps (Gotoh)' : 'Smith-Waterman, affine gaps (Gotoh)',
-          parameters: { match: req.match, mismatch: req.mismatch, gapOpen: req.gapOpen, gapExtend: req.gapExtend },
-          definition: 'Score = sum of match/mismatch scores minus gap costs; a gap of length k costs open + (k - 1) x extend. Identity here = identical columns / alignment columns. Positions are one-based, inclusive, on each record\'s gap-free sequence. Several alignments can share the best score; the one shown follows a fixed tie order.',
-          table: table(['', 'Record', 'From', 'To'], [['A', name(a), r.aStart + 1, r.aEnd], ['B', name(b), r.bStart + 1, r.bEnd], ['Score', r.score, null, null], ['Identity %', pct, null, null], ['Columns', r.columns, null, null]]),
+          parameters: req.matrix ? { matrix: req.matrix, gapOpen: req.gapOpen, gapExtend: req.gapExtend } : { match: req.match, mismatch: req.mismatch, gapOpen: req.gapOpen, gapExtend: req.gapExtend },
+          definition: (req.matrix ? `Score = sum of ${req.matrix} scores of the residue pairs minus gap costs (residues the table does not list are scored as X); similar % = columns with a positive ${req.matrix} score / alignment columns; ` : 'Score = sum of match/mismatch scores minus gap costs; ') + 'a gap of length k costs open + (k - 1) x extend. Identity here = identical columns / alignment columns. Positions are one-based, inclusive, on each record\'s gap-free sequence. Several alignments can share the best score; the one shown follows a fixed tie order.',
+          table: table(['', 'Record', 'From', 'To'], [['A', name(a), r.aStart + 1, r.aEnd], ['B', name(b), r.bStart + 1, r.bEnd], ['Score', r.score, null, null], ['Identity %', pct, null, null], ...(req.matrix ? [['Similar %', r.columns === 0 ? null : round((100 * r.positives) / r.columns, 2), null, null] as (string | number | null)[]] : []), ['Columns', r.columns, null, null]]),
           blocks: [{ title: 'Alignment', text: formatPair(r.alignedA, r.alignedB) }],
         });
       }

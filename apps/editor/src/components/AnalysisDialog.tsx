@@ -56,8 +56,11 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
   const [mode, setMode] = useState<'global' | 'local'>('global');
   const [match, setMatch] = useState(2);
   const [mismatch, setMismatch] = useState(-3);
-  const [gapOpen, setGapOpen] = useState(5);
-  const [gapExtend, setGapExtend] = useState(2);
+  const protein = s.summary.alphabet === 'protein';
+  // BLAST's usual protein scheme: BLOSUM62, a gap costs 11 for its first position and 1 for each further one
+  const [gapOpen, setGapOpen] = useState(protein ? 11 : 5);
+  const [gapExtend, setGapExtend] = useState(protein ? 1 : 2);
+  const [matrix, setMatrix] = useState<'BLOSUM62' | 'BLOSUM45' | 'BLOSUM80' | 'PAM250'>('BLOSUM62');
   const [engines, setEngines] = useState<EngineInfo[]>([]);
   const [engine, setEngine] = useState<'centre-star' | 'mafft'>('centre-star');
   const [alias, setAlias] = useState('');
@@ -81,7 +84,7 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
         tab === 'columns' ? { task: 'columns', threshold, gapShare } :
         tab === 'translate' ? { task: 'translate', recordId, code, frame, strand } :
         tab === 'orfs' ? { task: 'orfs', recordId, code, minAminoAcids: minAa, strands: ['+', '-'], allowOpenEnd: openEnd } :
-        { task: 'pairwise', aRecordId: recordId, bRecordId: bId, mode, match, mismatch, gapOpen, gapExtend };
+        { task: 'pairwise', aRecordId: recordId, bRecordId: bId, mode, match, mismatch, gapOpen, gapExtend, ...(protein ? { matrix } : {}) };
       setResult(await runJob('Analysing', (jobId) => api<AnalysisResult>('analysis.run', { caseId: s.caseId, revision: s.summary.revision, request, jobId })));
     } catch (e) {
       setError(asError(e));
@@ -152,7 +155,10 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
             {recSel('Sequence A', recordId, setRecordId, 'record')}
             {recSel('Sequence B', bId, setBId, 'recordb')}
             <div className="field"><label htmlFor="an-mode">Mode</label><select id="an-mode" value={mode} onChange={(e) => setMode(e.target.value as typeof mode)} data-testid="an-mode"><option value="global">Global (Needleman–Wunsch)</option><option value="local">Local (Smith–Waterman)</option></select></div>
-            {num('Match', match, setMatch, 0, 100, 1, 'match')}{num('Mismatch', mismatch, setMismatch, -100, 0, 1, 'mismatch')}{num('Gap open', gapOpen, setGapOpen, 0, 100, 1, 'gapopen')}{num('Gap extend', gapExtend, setGapExtend, 0, 100, 1, 'gapextend')}
+            {protein
+              ? <div className="field"><label htmlFor="an-matrix">Substitution matrix</label><select id="an-matrix" value={matrix} onChange={(e) => setMatrix(e.target.value as typeof matrix)} data-testid="an-matrix"><option value="BLOSUM62">BLOSUM62</option><option value="BLOSUM45">BLOSUM45 (distant)</option><option value="BLOSUM80">BLOSUM80 (close)</option><option value="PAM250">PAM250</option></select></div>
+              : <>{num('Match', match, setMatch, 0, 100, 1, 'match')}{num('Mismatch', mismatch, setMismatch, -100, 0, 1, 'mismatch')}</>}
+            {num('Gap open', gapOpen, setGapOpen, 0, 100, 1, 'gapopen')}{num('Gap extend', gapExtend, setGapExtend, 0, 100, 1, 'gapextend')}
           </div>
         )}
         {tab === 'align' && (

@@ -10,6 +10,19 @@
  * Ties are broken in a fixed order (diagonal, then a gap in B, then a gap in A) so the same input always gives the same
  * alignment; other alignments with the same score may exist, and the result says nothing about which is biologically right.
  */
+import { MATRICES, MATRIX_ALPHABET, type MatrixName } from './matrices.js';
+
+/**
+ * The score of two protein residues in a substitution matrix: both symbols are upper-cased, and a symbol the table does not list
+ * (U, O, J and anything else) is scored as X, the table's own "any residue" row. The table is symmetric.
+ */
+export function matrixScorer(name: MatrixName): (a: string, b: string) => number {
+  const table = MATRICES[name];
+  const x = MATRIX_ALPHABET.indexOf('X');
+  const at = (c: string): number => { const i = MATRIX_ALPHABET.indexOf(c); return i < 0 ? x : i; };
+  return (a, b) => (table[at(a)] as readonly number[])[at(b)] as number;
+}
+
 export interface PairwiseOptions {
   mode: 'global' | 'local';
   match?: number;
@@ -17,6 +30,8 @@ export interface PairwiseOptions {
   gapOpen?: number;
   gapExtend?: number;
   score?: (a: string, b: string) => number;
+  /** A substitution matrix for protein: it replaces `match` and `mismatch`. A custom `score` takes precedence over it. */
+  matrix?: MatrixName;
   /** Refuse inputs whose matrix would exceed this many cells (default 25,000,000). */
   maxCells?: number;
   /**
@@ -36,7 +51,9 @@ export interface PairwiseResult {
   /** Columns where both rows hold a residue and the two are equal / all alignment columns. */
   identities: number;
   columns: number;
-  params: { match: number; mismatch: number; gapOpen: number; gapExtend: number; customScore: boolean };
+  /** Columns where both rows hold a residue and the matrix score is above zero (only with a matrix; otherwise equal to `identities`). */
+  positives: number;
+  params: { match: number; mismatch: number; gapOpen: number; gapExtend: number; customScore: boolean; matrix: MatrixName | null };
 }
 
 const NEG = -1_000_000_000;
@@ -47,7 +64,8 @@ export function alignPair(a: string, b: string, opts: PairwiseOptions): Pairwise
   const n = a.length, m = b.length, w = m + 1;
   if ((n + 1) * (m + 1) > (opts.maxCells ?? 25_000_000)) throw new Error('These sequences are too long for a pairwise alignment in memory.');
   const A = a.toUpperCase(), B = b.toUpperCase();
-  const sc = opts.score ?? ((x: string, y: string) => (x === y ? match : mismatch));
+  const scorer = opts.matrix ? matrixScorer(opts.matrix) : null;
+  const sc = opts.score ?? scorer ?? ((x: string, y: string) => (x === y ? match : mismatch));
   const local = opts.mode === 'local';
   const M = new Int32Array((n + 1) * w).fill(NEG), X = new Int32Array((n + 1) * w).fill(NEG), Y = new Int32Array((n + 1) * w).fill(NEG);
   if (local) { for (let j = 0; j <= m; j++) M[j] = 0; for (let i = 0; i <= n; i++) M[i * w] = 0; } else {
@@ -110,14 +128,16 @@ export function alignPair(a: string, b: string, opts: PairwiseOptions): Pairwise
     }
   }
   const alignedA = [...ra].reverse().join(''), alignedB = [...rb].reverse().join('');
-  let identities = 0;
+  let identities = 0, positives = 0;
   for (let c = 0; c < alignedA.length; c++) {
     const x = alignedA[c] as string, y = alignedB[c] as string;
-    if (x !== '-' && y !== '-' && x.toUpperCase() === y.toUpperCase()) identities++;
+    if (x === '-' || y === '-') continue;
+    if (x.toUpperCase() === y.toUpperCase()) identities++;
+    if (scorer ? scorer(x.toUpperCase(), y.toUpperCase()) > 0 : x.toUpperCase() === y.toUpperCase()) positives++;
   }
   return {
-    mode: opts.mode, score, aStart: i, aEnd: endI, bStart: j, bEnd: endJ, alignedA, alignedB, identities, columns: alignedA.length,
-    params: { match, mismatch, gapOpen: open, gapExtend: ext, customScore: !!opts.score },
+    mode: opts.mode, score, aStart: i, aEnd: endI, bStart: j, bEnd: endJ, alignedA, alignedB, identities, positives, columns: alignedA.length,
+    params: { match, mismatch, gapOpen: open, gapExtend: ext, customScore: !!opts.score, matrix: opts.matrix ?? null },
   };
 }
 
