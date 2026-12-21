@@ -272,7 +272,7 @@ export class ExportService {
     mkdirSync(work, { recursive: true });
     const workDb = join(work, 'case.db');
     const fail = (reason: string) => {
-      rmSync(work, { recursive: true, force: true });
+      rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
       return { ok: false as const, reason };
     };
     try {
@@ -281,21 +281,29 @@ export class ExportService {
       copyFileSync(path, workDb);
       let blobDigest = '';
       let blobBytes: Buffer | null = null;
+      // The probe is closed before the work folder is deleted: Windows will not delete a file that is still open.
+      let refusal: string | null = null;
       {
-        const probe = new Db(workDb);
+        let probe: Db | null = null;
         try {
-          if (probe.integrity() !== 'ok') return fail('The backup file is damaged (integrity check failed).');
-          const blob = probe.get<{ digest: string; bytes: Uint8Array }>('SELECT digest,bytes FROM source_blob LIMIT 1');
-          if (!blob) return fail('The backup does not contain the original source snapshot.');
-          blobBytes = Buffer.from(blob.bytes);
-          blobDigest = blob.digest;
+          probe = new Db(workDb);
+          if (probe.integrity() !== 'ok') refusal = 'The backup file is damaged (integrity check failed).';
+          else {
+            const blob = probe.get<{ digest: string; bytes: Uint8Array }>('SELECT digest,bytes FROM source_blob LIMIT 1');
+            if (!blob) refusal = 'The backup does not contain the original source snapshot.';
+            else {
+              blobBytes = Buffer.from(blob.bytes);
+              blobDigest = blob.digest;
+            }
+          }
         } catch {
-          return fail('This file is not a Sequence Studio case backup.');
+          refusal = 'This file is not a Sequence Studio case backup.';
         } finally {
-          probe.close();
+          try { probe?.close(); } catch { /* nothing more can be done with a handle that will not close */ }
         }
       }
-      if (sha256(blobBytes) !== blobDigest) return fail('The source snapshot inside the backup does not match its digest.');
+      if (refusal !== null) return fail(refusal);
+      if (blobBytes === null || sha256(blobBytes) !== blobDigest) return fail('The source snapshot inside the backup does not match its digest.');
       const store = CaseStore.open(work, this.cases.paths.backupsDir);
       try {
         const meta = store.meta();

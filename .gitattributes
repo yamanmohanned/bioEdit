@@ -1,0 +1,10 @@
+# Text files are stored and checked out with LF on every platform. Fixtures are compared byte for byte (digests, byte-identical export,
+# line-ending tests), so a checkout that rewrites line endings (Windows `core.autocrlf`) would make the tests fail for a reason that is
+# not in the program. Files that need other line endings are created by the tests themselves.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.ab1 binary
+*.scf binary
+*.gz binary
+*.zip binary

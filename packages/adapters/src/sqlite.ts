@@ -11,10 +11,17 @@ export class Db {
   private depth = 0;
   constructor(readonly path: string) {
     this.raw = new DatabaseSync(path);
-    this.raw.exec('PRAGMA busy_timeout = 5000');
-    this.raw.exec('PRAGMA journal_mode = WAL');
-    this.raw.exec('PRAGMA synchronous = FULL');
-    this.raw.exec('PRAGMA foreign_keys = ON');
+    try {
+      this.raw.exec('PRAGMA busy_timeout = 5000');
+      this.raw.exec('PRAGMA journal_mode = WAL');
+      this.raw.exec('PRAGMA synchronous = FULL');
+      this.raw.exec('PRAGMA foreign_keys = ON');
+    } catch (e) {
+      // A file that is not a database fails at the first pragma. The handle must not outlive the failure: on Windows an open
+      // handle stops the file from being deleted, and the caller's clean-up would then fail with a different error.
+      try { this.raw.close(); } catch { /* the first error is the useful one */ }
+      throw e;
+    }
   }
   exec(sql: string): void {
     this.raw.exec(sql);

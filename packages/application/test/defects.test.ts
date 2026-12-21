@@ -107,7 +107,8 @@ describe('B06 the change report never leaks what the options hide', () => {
     await edit(h, caseId, c3.revision, { kind: 'renameRecord', recordId: a, header: 'RENAMED-IDENTIFIER visit 9' });
     const out: Record<string, string[][]> = {};
     for (const [symbols, headers] of [[false, false], [true, false], [false, true], [true, true]] as const) {
-      const name = `r-${symbols ? 'S' : 's'}${headers ? 'H' : 'h'}.tsv`;
+      // names differ by more than letter case: a case-insensitive file system (Windows, macOS) treats r-sh and r-Sh as one file
+      const name = `r-${symbols ? 'with-symbols' : 'no-symbols'}-${headers ? 'with-headers' : 'no-headers'}.tsv`;
       const res = await h.ok<ExportResult>('export.run', {
         caseId, requestId: `b06-${name}`, grantId: h.saveGrant(join(h.work, name)), kind: 'change-report', includeSymbols: symbols, includeHeaders: headers,
       });
