@@ -24,9 +24,13 @@ Each item is a limit of this release or something that was **not tested**. Nothi
 
 ## Behaviour limits
 
-- **Stop is offered only for some long tasks.** Reading a file for import, pairwise alignment, the built-in multiple alignment and
-  MAFFT show progress and a Stop button; a stopped task writes nothing (EV-U48). Batch import, bulk find and replace, export and
-  the other analysis tasks have neither. A 48 MiB, 1,000 × 50,000 alignment takes about 4 s to preview and about 6 s to first paint here.
+- **Stop is not offered for every long task.** Reading a file for import, the batch check, pairwise alignment, the built-in
+  multiple alignment, MAFFT, the bulk replace preview and its confirmation, and export show progress and a Stop button (EV-U48,
+  EV-U60). A stop heard before the write leaves nothing written; once the write has started (the point of no return of a bulk
+  replace or an export) Stop is refused and the finished result is reported. Stopping a batch that is opening files keeps the
+  cases already made and lists the rest as not processed. The other analysis tasks (identity matrix of very large cases,
+  codon usage, ...) have neither. The bulk planner is fast (1.5 million edits in about 0.8 s here), so Stop there is
+  tested at the service level, not by a real-window click. A 48 MiB, 1,000 × 50,000 alignment takes about 4 s to preview and about 6 s to first paint here.
 - **Windows file systems are covered by simulation only.** Retry of locked files, the copy fallback where hard links do not exist,
   and case-insensitive path protection are tested with injected platform calls, not on a real Windows machine (EV-U49, `windows-validation.md`).
 - **Key waiting.** In Quick edit the keys Enter, F2, Escape, Insert, Delete, Backspace and Space wait for edits still being written
@@ -118,6 +122,6 @@ Each item is a limit of this release or something that was **not tested**. Nothi
 ## Why these are acceptable for this release
 
 None of them can change the content of an original, lose a committed revision, or make a change without a preview and a
-confirmation. The ones that affect a person's work (Stop for the tasks that still have none, lazy bookmark anchors) are the first
+confirmation. The ones that affect a person's work (Stop for the analysis tasks that still have none, lazy bookmark anchors) are the first
 items in the next step list in `handoff.md`.
 - **Locked ranges** (Ctrl+Alt+L) refuse every change of the program that would remove, replace or insert inside them (Find and replace, Quick edit, block edits, paste, new gap columns), naming the columns. Text inserted at the left edge counts as inside; at the right edge it is outside. Undo and redo are not blocked and can change locked text. A lock whose place could not be worked out after an undo is treated as covering its whole record until it is removed in the Protected ranges panel. A caution range never blocks a single edit; it asks for an acknowledgment in Find and replace only.

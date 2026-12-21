@@ -105,7 +105,11 @@ if (process.platform === 'win32') {
 }
 
 // 3. production dependencies only, flat, from pnpm
-const stage = mkdtempSync(join(tmpdir(), 'sstudio-stage-'));
+// `pnpm deploy` joins a target on another drive to the working directory (Windows: D:\repo + C:\Temp\x fails with ENOENT),
+// so the stage lives next to the checkout when the temporary folder is on a different drive.
+const driveOf = (p) => (process.platform === 'win32' ? p.slice(0, 2).toLowerCase() : '');
+const stageBase = driveOf(tmpdir()) === driveOf(root) ? tmpdir() : dirname(root);
+const stage = mkdtempSync(join(stageBase, 'sstudio-stage-'));
 try {
   run('pnpm', ['--config.node-linker=hoisted', '--filter', '@seqstudio/desktop', 'deploy', '--prod', '--legacy', stage]);
   const nm = join(stage, 'node_modules');

@@ -202,12 +202,27 @@ export class ImportService {
     return { caseId: this.create(entry, true, 'dna', SAMPLE_ALIAS).caseId, created: true };
   }
 
-  /** Several inputs at once. Each is isolated: one damaged file cannot affect another. */
-  async batch(grantIds: string[], commit: boolean, assumeAlphabet?: 'dna' | 'rna' | 'protein' | 'unknown'): Promise<BatchItem[]> {
+  /**
+   * Several inputs at once. Each is isolated: one damaged file cannot affect another. A stop is heard between files (the file being
+   * read or written is finished, never cut in half): the files not reached are listed as not processed, and the cases already created
+   * stay and are listed, so the answer is always the exact state.
+   */
+  async batch(grantIds: string[], commit: boolean, assumeAlphabet?: 'dna' | 'rna' | 'protein' | 'unknown', jobId?: string): Promise<BatchItem[]> {
+    return this.jobs.run(jobId, commit ? 'Opening the files' : 'Checking the files', (job) => this.batchRun(grantIds, commit, assumeAlphabet, job), { reportsStop: true });
+  }
+
+  private async batchRun(grantIds: string[], commit: boolean, assumeAlphabet: 'dna' | 'rna' | 'protein' | 'unknown' | undefined, job: JobContext): Promise<BatchItem[]> {
     const out: BatchItem[] = [];
     const seen = new Set<string>();
+    let index = 0;
     for (const g of grantIds) {
       const fileName = this.grants.name(g);
+      job.progress(index++, grantIds.length);
+      await job.yieldNow();
+      if (job.signal.aborted) {
+        out.push({ grantId: g, fileName, status: 'skipped', message: 'Not processed: you stopped the batch.' });
+        continue;
+      }
       try {
         const { entry, previewId } = await this.read(g);
         const v = this.describe(previewId, entry, null, null);

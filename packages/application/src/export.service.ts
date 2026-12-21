@@ -11,10 +11,17 @@ import { AppFailure } from './errors.js';
 import { FlatExportService } from './flat-export.service.js';
 import { Gff3ExportService } from './gff3-export.service.js';
 import { GrantService } from './grants.service.js';
+import { JobService, type JobContext } from './jobs.service.js';
 import { CLOCK, IDS, type Clock, type IdSource } from './tokens.js';
 
 /** Test seam for fault injection; production leaves it unset. */
 export const WRITE_OPS = Symbol('WRITE_OPS');
+
+export interface ExportArgs {
+  caseId: string; requestId: string; revision?: string | undefined; grantId: string;
+  kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip' | 'stockholm' | 'msf' | 'nexus' | 'genbank' | 'embl' | 'gff3'; nameMode?: 'whole' | 'first-word' | undefined; includeSymbols?: boolean | undefined;
+  includeHeaders?: boolean | undefined; overwrite?: boolean | undefined; withSequences?: boolean | undefined;
+}
 
 function tsv(value: string): string {
   return value.replace(/[\t\r\n]+/g, ' ');
@@ -30,13 +37,19 @@ export class ExportService {
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(IDS) private readonly ids: IdSource,
     @Inject(WRITE_OPS) private readonly ops: WriteOps | null,
+    @Inject(JobService) private readonly jobs: JobService,
   ) {}
 
-  run(args: {
-    caseId: string; requestId: string; revision?: string | undefined; grantId: string;
-    kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip' | 'stockholm' | 'msf' | 'nexus' | 'genbank' | 'embl' | 'gff3'; nameMode?: 'whole' | 'first-word' | undefined; includeSymbols?: boolean | undefined;
-    includeHeaders?: boolean | undefined; overwrite?: boolean | undefined; withSequences?: boolean | undefined;
-  }): ExportResult {
+  /**
+   * Write one export and check what was written. Stopping is possible until the file is written: the content is built first, the event
+   * loop then gets a turn to hear a Stop, and only after that does the writing begin (the point of no return). A stopped export has
+   * written nothing, not even a temporary file, and records nothing. Once the file is written the checks always run.
+   */
+  async run(args: ExportArgs & { jobId?: string | undefined }): Promise<ExportResult> {
+    return this.jobs.run(args.jobId, 'Writing the file', (job) => this.runJob(args, job));
+  }
+
+  private async runJob(args: ExportArgs, job: JobContext): Promise<ExportResult> {
     const oc = this.cases.load(args.caseId);
     const hash = sha256(JSON.stringify(['export', args.caseId, args.revision ?? null, args.grantId, args.kind, args.nameMode ?? 'whole', args.includeSymbols ?? false, args.includeHeaders ?? false, args.overwrite ?? false, ...(args.kind === 'gff3' ? [args.withSequences ?? true] : [])]));
     const prior = oc.store.request(args.requestId);
@@ -92,7 +105,12 @@ export class ExportService {
     } else {
       data = this.report(oc, revision, args.includeSymbols ?? false, args.includeHeaders ?? false);
     }
+    job.progress(1, 4);
+    await job.yieldNow();
+    job.check();
+    job.commitPoint();
     const w = writeAtomic(dest, data, writeOpts);
+    job.progress(2, 4);
     const written = readFileSync(dest);
     checks.push({ name: 'Destination digest', passed: sha256(written) === w.digest, detail: 'The saved file matches the bytes written.' });
     if (args.kind === 'original-copy') {
@@ -133,6 +151,7 @@ export class ExportService {
       } catch { /* leave false */ }
       checks.push({ name: 'Original file on disk untouched', passed: diskSame, detail: diskSame ? 'The file you opened is byte-identical to the snapshot.' : 'The file on disk differs from the snapshot taken at import (changed outside this application).' });
     }
+    job.progress(3, 4);
     const result: ExportResult = {
       fileName: basename(dest), bytes: w.bytes, digest: w.digest, revision, verified: checks.every((c) => c.passed), sourceUnchanged, checks,
       ...(flatBuild ? { notes: flatBuild.notes } : gffBuild ? { notes: gffBuild.notes } : {}),

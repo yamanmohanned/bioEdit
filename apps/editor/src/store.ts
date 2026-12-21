@@ -565,7 +565,7 @@ export async function previewGrants(grantIds: string[], names?: string[]): Promi
   if (grantIds.length > 1) {
     store.set({ loading: true });
     try {
-      const items = await api<BatchItem[]>('import.batch', { grantIds, commit: false, assumeAlphabet: store.state.batchAlphabet });
+      const items = await runJob('Checking the files', (jobId) => api<BatchItem[]>('import.batch', { grantIds, commit: false, assumeAlphabet: store.state.batchAlphabet, jobId }));
       store.set({ batch: items, loading: false });
     } catch (e) {
       store.set({ loading: false });
@@ -1809,17 +1809,22 @@ export async function previewBulkAction(caseId: string, which: 'all' | 'current'
   const excluded = st.excluded.map((k) => { const i = k.lastIndexOf(':'); return { recordId: k.slice(0, i), start: Number(k.slice(i + 1)) }; });
   patchSearch(caseId, { busy: true, error: null, requestGen: gen, bulk: null, acknowledged: [] }, true);
   try {
-    const bulk = await api<BulkPreviewView>('bulk.preview', {
+    const bulk = await runJob('Finding the matches', (jobId) => api<BulkPreviewView>('bulk.preview', {
       caseId, baseRevision: revision, query: st.query, caseSensitive: st.caseSensitive, scope,
       action: st.action === 'delete' ? { kind: 'delete' } : { kind: 'replace', replacement: st.replacement },
-      excluded, ...(only ? { only } : {}),
-    });
+      excluded, ...(only ? { only } : {}), jobId,
+    }));
     const cur = store.state.sessions[caseId];
     if (!cur || cur.generation !== generation || cur.search.requestGen !== gen || cur.summary.revision !== revision) return;
     patchSearch(caseId, { busy: false, bulk, acknowledged: [] }, true);
   } catch (e) {
     const cur = store.state.sessions[caseId];
     if (!cur || cur.generation !== generation || cur.search.requestGen !== gen) return;
+    if (wasStopped(e)) {
+      patchSearch(caseId, { busy: false, error: null, bulk: null }, true);
+      store.toast('info', 'Stopped. Nothing was changed.');
+      return;
+    }
     patchSearch(caseId, { busy: false, error: errorOf(e), bulk: null }, true);
   }
 }
@@ -1874,9 +1879,9 @@ export async function commitBulkAction(caseId: string): Promise<boolean> {
   store.patchSession(caseId, { status: 'Saving…' });
   try {
     const r = await ownWrite(caseId, async () => {
-      const done = await api<CommitResult>('bulk.commit', {
-        caseId, baseRevision: bulk.baseRevision, previewId: bulk.previewId, requestId: pendingBulk!.requestId, acknowledged: s.search.acknowledged,
-      });
+      const done = await runJob('Checking the change', (jobId) => api<CommitResult>('bulk.commit', {
+        caseId, baseRevision: bulk.baseRevision, previewId: bulk.previewId, requestId: pendingBulk!.requestId, acknowledged: s.search.acknowledged, jobId,
+      }));
       pendingBulk = null;
       patchSearch(caseId, { busy: false, bulk: null, acknowledged: [], excluded: [] }, true);
       await applyResult(caseId, done, false);
@@ -1887,6 +1892,13 @@ export async function commitBulkAction(caseId: string): Promise<boolean> {
     return true;
   } catch (e) {
     const err = errorOf(e);
+    if (err.code === 'CANCELLED') {
+      // Stopped before anything was written: the preview stays, so the same change can still be confirmed.
+      patchSearch(caseId, { busy: false, error: null }, true);
+      store.patchSession(caseId, { status: 'Saved locally' });
+      store.toast('info', 'Stopped. Nothing was changed; the preview is still here.');
+      return false;
+    }
     patchSearch(caseId, { busy: false, error: err, ...(err.code === 'PREVIEW_MISMATCH' || err.code === 'STALE_REVISION' ? { bulk: null } : {}) }, true);
     store.patchSession(caseId, { status: err.code === 'STORAGE_FAILED' ? 'Save failed' : 'Not saved' });
     return false;
@@ -2491,12 +2503,17 @@ export async function exportCopy(kind: 'aligned-fasta' | 'original-copy' | 'chan
       store.set({ exporting: null });
       return;
     }
-    const result = await api<ExportResult>('export.run', {
-      caseId: s.caseId, requestId: requestId(), grantId: picked.grant.grantId, kind, ...opts,
-    });
+    const result = await runJob('Writing the file', (jobId) => api<ExportResult>('export.run', {
+      caseId: s.caseId, requestId: requestId(), grantId: picked.grant.grantId, kind, ...opts, jobId,
+    }));
     store.set({ exporting: { result, error: null, busy: false, kind } });
     store.patchSession(s.caseId, { history: null });
   } catch (e) {
+    if (wasStopped(e)) {
+      store.set({ exporting: null });
+      store.toast('info', 'Stopped. The file was not written.');
+      return;
+    }
     store.set({ exporting: { result: null, error: errorOf(e), busy: false, kind } });
   }
 }
@@ -2678,7 +2695,7 @@ export function columnsHint(): number {
 export async function setBatchAlphabet(a: 'dna' | 'rna' | 'protein' | 'unknown', grantIds: string[]): Promise<void> {
   store.set({ batchAlphabet: a });
   try {
-    store.set({ batch: await api<BatchItem[]>('import.batch', { grantIds, commit: false, assumeAlphabet: a }) });
+    store.set({ batch: await runJob('Checking the files', (jobId) => api<BatchItem[]>('import.batch', { grantIds, commit: false, assumeAlphabet: a, jobId })) });
   } catch (e) {
     store.toast('error', errorOf(e).message, errorOf(e).action);
   }

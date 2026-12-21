@@ -175,7 +175,7 @@ export const channels = {
     alias: z.string().min(1).max(120).optional(),
   }),
   'sample.open': z.object({}),
-  'import.batch': z.object({ grantIds: z.array(uuidish).min(1).max(200), commit: z.boolean(), assumeAlphabet: alphabet.optional() }),
+  'import.batch': z.object({ grantIds: z.array(uuidish).min(1).max(200), commit: z.boolean(), assumeAlphabet: alphabet.optional(), jobId: uuidish.optional() }),
   'case.window': z.object({
     ...caseRef,
     revision: uuidish,
@@ -218,11 +218,13 @@ export const channels = {
   'bulk.preview': z.object({
     ...edit, query: literalQuery, caseSensitive: z.boolean(), scope, action: bulkAction,
     excluded: z.array(matchRef).max(500_000).optional(), only: z.array(matchRef).max(500_000).nullable().optional(),
+    jobId: uuidish.optional(),
   }),
   'gaps.preview': z.object({ ...edit, scope }),
   'bulk.commit': z.object({
     ...edit, requestId: uuidish, previewId: uuidish, acknowledged: z.array(z.string().max(40)).max(20),
     reason: z.string().max(500).optional(),
+    jobId: uuidish.optional(),
   }),
   'copy.preview': z.object({ ...caseRef, revision: uuidish, scope }),
   'copy.removeGaps': z.object({ ...caseRef, revision: uuidish, requestId: uuidish, scope, alias: z.string().min(1).max(120).optional() }),
@@ -295,6 +297,7 @@ export const channels = {
     withSequences: z.boolean().optional(),
     includeHeaders: z.boolean().optional(),
     overwrite: z.boolean().optional(),
+    jobId: uuidish.optional(),
   }),
   'backup.create': z.object({ ...caseRef, grantId: uuidish }),
   'backup.restore': z.object({ grantId: uuidish }),

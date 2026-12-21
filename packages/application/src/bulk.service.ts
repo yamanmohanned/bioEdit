@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sha256 } from '@seqstudio/adapters';
 import {
-  findLiteral, pageOfMatches, planBulk, planRemoveAllGapColumns, validateQuery,
+  findLiteral, pageOfMatches, planBulkAsync, planRemoveAllGapColumns, validateQuery,
   type BulkPlan, type BulkRequest, type GapColumnPlan, type MatchRef, type MatchScope,
 } from '@seqstudio/domain';
 import type {
@@ -9,6 +9,7 @@ import type {
 } from '@seqstudio/contracts';
 import { CaseManager, type OpenCase } from './case-manager.service.js';
 import { EditService, planHash } from './edit.service.js';
+import { JobService, type JobContext } from './jobs.service.js';
 import { guardRanges, protectionsAt, type MappedProtection } from './protection.js';
 import { AppFailure } from './errors.js';
 import { CLOCK, IDS, type Clock, type IdSource } from './tokens.js';
@@ -46,6 +47,7 @@ export class BulkService {
     @Inject(EditService) private readonly edits: EditService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(IDS) private readonly ids: IdSource,
+    @Inject(JobService) private readonly jobs: JobService,
   ) {}
 
   private prune(): void {
@@ -138,19 +140,34 @@ export class BulkService {
     }));
   }
 
-  preview(args: {
+  /** Plan the change and keep the plan for the confirming call. Nothing is written; the plan can be stopped. */
+  async preview(args: {
     caseId: string; baseRevision: string; query: string; caseSensitive: boolean; scope: ScopeInput;
     action: { kind: 'delete' } | { kind: 'replace'; replacement: string };
-    excluded?: readonly MatchRef[] | undefined; only?: readonly MatchRef[] | null | undefined;
-  }): BulkPreviewView {
-    const oc = this.cases.load(args.caseId);
-    this.edits.requireHead(oc, args.baseRevision);
-    const request: BulkRequest = {
-      query: args.query, caseSensitive: args.caseSensitive, scope: scopeOf(args.scope), action: args.action,
-      excluded: args.excluded ?? [], only: args.only ?? null,
-    };
-    const protections = this.protectionsAt(oc, args.baseRevision);
-    const plan = planBulk(oc.history.state, request, guardRanges(protections));
+    excluded?: readonly MatchRef[] | undefined; only?: readonly MatchRef[] | null | undefined; jobId?: string | undefined;
+  }): Promise<BulkPreviewView> {
+    return this.jobs.run(args.jobId, 'Finding the matches', async (job) => {
+      const oc = this.cases.load(args.caseId);
+      this.edits.requireHead(oc, args.baseRevision);
+      const request: BulkRequest = {
+        query: args.query, caseSensitive: args.caseSensitive, scope: scopeOf(args.scope), action: args.action,
+        excluded: args.excluded ?? [], only: args.only ?? null,
+      };
+      const state = oc.history.state;
+      const protections = this.protectionsAt(oc, args.baseRevision);
+      const plan = await planBulkAsync(state, request, guardRanges(protections), job);
+      job.check();
+      // The planning gave the event loop turns; the case must still be the one the screen showed.
+      this.edits.requireHead(oc, args.baseRevision);
+      return this.previewView(oc, args, request, plan, protections);
+    });
+  }
+
+  private previewView(
+    oc: OpenCase,
+    args: { caseId: string; baseRevision: string; action: { kind: 'delete' } | { kind: 'replace'; replacement: string } },
+    request: BulkRequest, plan: BulkPlan, protections: MappedProtection[],
+  ): BulkPreviewView {
     const previewId = this.store({
       kind: 'bulk', caseId: args.caseId, baseRevision: args.baseRevision, request, plan,
       planDigest: planHash(plan), protectionDigest: this.protectionDigest(protections),
@@ -212,10 +229,35 @@ export class BulkService {
 
   // ---- commit ----
 
-  commit(args: { caseId: string; baseRevision: string; requestId: string; previewId: string; acknowledged: readonly string[]; reason?: string | undefined }): CommitResult {
-    const oc = this.cases.load(args.caseId);
+  private readonly inflight = new Map<string, { hash: string; promise: Promise<CommitResult> }>();
+
+  /**
+   * Write the previewed change as one revision. The plan is built again from the current content (this part can be stopped), and the
+   * write itself is one transaction after a point of no return: a stop before it changes nothing, a stop after it is refused.
+   */
+  async commit(args: { caseId: string; baseRevision: string; requestId: string; previewId: string; acknowledged: readonly string[]; reason?: string | undefined; jobId?: string | undefined }): Promise<CommitResult> {
     const ack = [...new Set(args.acknowledged)].sort();
     const hash = sha256(JSON.stringify(['bulk', args.caseId, args.previewId, args.baseRevision, ack, args.reason ?? null]));
+    // The same request arriving twice while the first is still being planned waits for the first and gets its answer.
+    const running = this.inflight.get(args.requestId);
+    if (running) {
+      if (running.hash !== hash) throw new AppFailure('REQUEST_REUSED', 'That request ID was already used for a different change.', 'Preview the change again.');
+      return { ...(await running.promise), replayed: true };
+    }
+    const promise = this.jobs.run(args.jobId, 'Checking the change', (job) => this.commitNow(args, ack, hash, job));
+    this.inflight.set(args.requestId, { hash, promise });
+    try {
+      return await promise;
+    } finally {
+      this.inflight.delete(args.requestId);
+    }
+  }
+
+  private async commitNow(
+    args: { caseId: string; baseRevision: string; requestId: string; previewId: string; reason?: string | undefined },
+    ack: string[], hash: string, job: JobContext,
+  ): Promise<CommitResult> {
+    const oc = this.cases.load(args.caseId);
     const prior = oc.store.request(args.requestId);
     if (prior) {
       if (prior.payloadHash !== hash) throw new AppFailure('REQUEST_REUSED', 'That request ID was already used for a different change.', 'Preview the change again.');
@@ -229,8 +271,10 @@ export class BulkService {
     // Plan again from current content, current protections and the stored request. Anything that moved invalidates the preview.
     const protections = this.protectionsAt(oc, args.baseRevision);
     const plan: BulkPlan | GapColumnPlan = entry.kind === 'bulk'
-      ? planBulk(oc.history.state, entry.request as BulkRequest, guardRanges(protections))
+      ? await planBulkAsync(oc.history.state, entry.request as BulkRequest, guardRanges(protections), job)
       : planRemoveAllGapColumns(oc.history.state, (entry.request as { scope: MatchScope }).scope);
+    job.check();
+    this.edits.requireHead(oc, args.baseRevision);
     if (planHash(plan) !== entry.planDigest || this.protectionDigest(protections) !== entry.protectionDigest) {
       throw new AppFailure('PREVIEW_MISMATCH', 'The content or the protected ranges under the preview changed.', 'Preview the change again.');
     }
@@ -247,11 +291,14 @@ export class BulkService {
       const locked = protections.some((p) => p.range.level === 'lock' && p.status !== 'collapsed' && g.runs.some((r) => p.range.start < r.end && p.range.end > r.start));
       if (locked) throw new AppFailure('PROTECTED', 'A locked range covers some of these columns, so nothing was changed.', 'Unlock it or choose another scope.');
     }
+    job.progress(1, 2);
+    job.commitPoint();
     const result = this.edits.commitPlan({
       caseId: args.caseId, baseRevision: args.baseRevision, plan, author: 'human', reason: args.reason,
       requestId: args.requestId, requestHash: hash, extra: () => undefined,
     });
     this.previews.delete(args.previewId);
+    job.progress(2, 2);
     return result;
   }
 }

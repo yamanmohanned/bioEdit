@@ -104,6 +104,40 @@ interface SpanBuilder {
 
 /** Plan one atomic change from a literal query: delete or replace every eligible match in scope. */
 export function planBulk(state: CaseState, req: BulkRequest, protections: readonly ProtectedRange[] = []): BulkPlan {
+  const steps = planBulkSteps(state, req, protections);
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+  }
+}
+
+/** What a long plan needs from its caller: a way to report progress and be stopped, and a moment for the event loop to run. */
+export interface PlanHooks {
+  /** `done` of `total` records planned. Throws when the job was stopped. */
+  progress(done: number, total: number): void;
+  check(): void;
+  yieldNow(): Promise<void>;
+}
+
+/**
+ * The same plan, built so that a stop can reach it: the event loop gets a turn between groups of records, and the caller's `progress`
+ * and `check` throw when the job was stopped. A stopped plan returns nothing and has changed nothing (a plan only describes a change).
+ */
+export async function planBulkAsync(state: CaseState, req: BulkRequest, protections: readonly ProtectedRange[], hooks: PlanHooks): Promise<BulkPlan> {
+  const steps = planBulkSteps(state, req, protections);
+  let n = 0;
+  for (;;) {
+    const r = steps.next();
+    if (r.done) return r.value;
+    hooks.progress(r.value.done, r.value.total);
+    if ((++n & 15) === 0) {
+      await hooks.yieldNow();
+      hooks.check();
+    }
+  }
+}
+
+function* planBulkSteps(state: CaseState, req: BulkRequest, protections: readonly ProtectedRange[]): Generator<{ done: number; total: number }, BulkPlan, void> {
   const set = findLiteral(state, req.query, { caseSensitive: req.caseSensitive, scope: req.scope });
   const isDelete = req.action.kind === 'delete';
   const replacement = req.action.kind === 'replace' ? req.action.replacement : '';
@@ -166,7 +200,9 @@ export function planBulk(state: CaseState, req: BulkRequest, protections: readon
   let totalEdits = 0;
   const newLengths = new Map<string, number>();
 
+  let recordsDone = 0;
   for (const rm of set.records) {
+    yield { done: recordsDone++, total: set.records.length };
     const rec = state.records[rm.recordIndex];
     if (!rec) continue;
     const len = set.length;
