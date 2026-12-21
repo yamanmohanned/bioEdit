@@ -9,7 +9,12 @@ import { Name } from './Name';
 import { describeBlock } from '../paste-logic';
 import { MAX_BLOCK_GAPS, describeRows } from '../block-logic';
 
+/**
+ * Put the cursor back in the grid. While a dialog is open the cursor belongs to the dialog: a call that was deferred (a timer set
+ * when an earlier dialog closed) would otherwise pull it out of the dialog that has opened since, and the next keys would be lost.
+ */
 export function focusGrid(): void {
+  if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
   document.querySelector<HTMLElement>('[data-testid="sequence-grid"]')?.focus();
 }
 

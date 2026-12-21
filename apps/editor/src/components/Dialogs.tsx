@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FeatureDraft, ImportPreview, PreviewResult } from '@seqstudio/contracts';
 import {
   cancelClosing, chooseAnnotationRecord, closeTab, commitAnnotation, commitFeature, commitImport, commitSort, loadFeatureDraft, loadFilterData, needsMeasures, previewFeature, previewRowFilter, previewSort, openBatch, openExisting, removeFeature, renameCase, revalidateImport,
@@ -20,14 +20,20 @@ import { BrandMark } from './Brand';
 
 function useTrap(active: boolean) {
   const ref = useRef<HTMLDivElement>(null);
+  const previous = useRef<HTMLElement | null>(null);
   useEffect(() => {
     if (!active) return;
     const prev = document.activeElement as HTMLElement | null;
     const el = ref.current;
-    const first = el?.querySelector<HTMLElement>('[data-autofocus], button, input, select');
+    // The element that asks for focus wins over whatever comes first in the page. One selector list would return the first match
+    // in document order, which for Go to was a radio button above the position box: typing right after Ctrl+G went nowhere.
+    const first = el?.querySelector<HTMLElement>('[data-autofocus]') ?? el?.querySelector<HTMLElement>('button, input, select');
     first?.focus();
-    return () => prev?.focus?.();
+    previous.current = prev;
   }, [active]);
+  // Focus goes back to where it was in the same commit that removes the dialog. A passive effect cleanup runs after the next paint,
+  // and a key typed in that gap went to the page body and was dropped.
+  useLayoutEffect(() => () => { if (active) previous.current?.focus?.(); }, [active]);
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key !== 'Tab') return;
     const el = ref.current;

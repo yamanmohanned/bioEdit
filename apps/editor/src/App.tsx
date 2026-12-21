@@ -299,7 +299,11 @@ export function App() {
         cycleTab(e.shiftKey ? -1 : 1);
         return;
       }
-      if (!cur || typing || !inGrid(e.target) || store.state.panel === 'goto' || store.state.panel === 'sort' || store.state.panel === 'filter') return;
+      // A key whose target is the page body is for the grid: focus is on the body for an instant when a dialog closes or a toolbar
+      // button is clicked. It is handed to the grid (and the grid is focused) instead of being dropped.
+      const onBody = e.target === document.body || e.target === document.documentElement;
+      if (!cur || typing || !(inGrid(e.target) || onBody) || DIALOG_PANELS.has(String(store.state.panel))) return;
+      if (onBody) focusGrid();
       const id = cur.caseId;
       // Ctrl+Up, Ctrl+Down, Ctrl+Home and Ctrl+End go to the first and last row that is shown.
       const view = rowViewOf(cur);

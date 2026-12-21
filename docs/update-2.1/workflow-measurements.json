@@ -1,0 +1,65 @@
+{
+  "environment": {
+    "platform": "linux",
+    "note": "Linux container, Xvfb, Electron; times include the automation round trips and are only a rough bound"
+  },
+  "comparison": "unknown: BioEdit was not run; no figure for it is claimed",
+  "tasks": {
+    "T1-quick-edit": {
+      "task": "Correct one base at alignment column 1325 of row 3",
+      "start": "case open, grid focused",
+      "end": "the base is changed, saved locally, and can be undone",
+      "counts": {
+        "keys": 8,
+        "pointer": 1,
+        "inAppDialogs": 1,
+        "nativeDialogs": 0,
+        "ms": 149
+      },
+      "wrongPositionEvents": 0,
+      "note": "Quick edit writes at once; the edit is one undoable revision"
+    },
+    "T1b-navigate": {
+      "task": "Correct one base at alignment column 1325 of row 3 with a preview",
+      "start": "case open, grid focused",
+      "end": "the base is changed, saved locally, and can be undone",
+      "counts": {
+        "keys": 9,
+        "pointer": 1,
+        "inAppDialogs": 1,
+        "nativeDialogs": 0,
+        "ms": 92
+      },
+      "wrongPositionEvents": 0,
+      "note": "Navigate stages the edit, shows the preview and applies on Enter"
+    },
+    "T2-review-20": {
+      "task": "Visit and resolve 20 flagged ambiguity codes",
+      "start": "case open",
+      "end": "20 places resolved; the sequence is unchanged and no revision exists",
+      "counts": {
+        "keys": 15,
+        "pointer": 21,
+        "inAppDialogs": 2,
+        "nativeDialogs": 0,
+        "ms": 2125
+      },
+      "wrongPositionEvents": 0,
+      "note": "one key press (F8) and one click (Resolve) per place, after a one-time setup of 3 key groups and one click; focus is returned to the grid by the harness, not counted"
+    },
+    "T3-export-reopen": {
+      "task": "Export an aligned FASTA copy and open it again",
+      "start": "case open",
+      "end": "exported bytes equal the source; the copy opens as a case with identical rows",
+      "counts": {
+        "keys": 4,
+        "pointer": 1,
+        "inAppDialogs": 2,
+        "nativeDialogs": 2,
+        "ms": 139
+      },
+      "wrongPositionEvents": 0,
+      "note": "one key press exports (the save dialog is native); the report of the checks is dismissed with Escape; the copy then goes through the import preview"
+    }
+  }
+}

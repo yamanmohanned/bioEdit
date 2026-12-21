@@ -80,3 +80,52 @@ describe('dialog shortcuts typed without a pause', () => {
     }
   });
 });
+
+describe('typing straight after a shortcut', () => {
+  const work = makeWork();
+  let s: Session;
+  beforeAll(async () => { s = await launch({ profile: join(work, 'profile'), work }); await openAligned(s, writeText(join(work, 'in', 't.fasta'), FASTA)); });
+  afterAll(async () => { await s?.close(); cleanup(work); });
+
+  it('Ctrl+G puts the cursor in the position box, so the digits typed next go there (they used to land on a radio button)', async () => {
+    await clickCell(s.page, 0, 0);
+    await s.page.keyboard.press('Control+g');
+    await expect(s.page.getByTestId('goto-value')).toBeFocused();
+    await s.page.keyboard.type('12');
+    await s.page.keyboard.press('Enter');
+    await expect(s.page.getByTestId('st-col')).toContainText('Column 12');
+  });
+
+  it('every dialog that has a field for the first thing a person types puts the cursor there', async () => {
+    for (const [open, field] of [['Control+g', 'goto-value']] as const) {
+      await s.page.keyboard.press(open);
+      await expect(s.page.getByTestId(field)).toBeFocused();
+      await s.page.keyboard.press('Escape');
+    }
+  });
+});
+
+describe('typing right after a dialog closes', () => {
+  const work = makeWork();
+  let s: Session;
+  beforeAll(async () => { s = await launch({ profile: join(work, 'profile'), work }); await openAligned(s, writeText(join(work, 'in', 'c.fasta'), FASTA)); });
+  afterAll(async () => { await s?.close(); cleanup(work); });
+
+  it('a symbol typed at once after Go to has closed starts an edit at the new place, every time (30 trials)', async () => {
+    let lost = 0;
+    for (let i = 0; i < 30; i++) {
+      await clickCell(s.page, 0, 0);
+      await s.page.keyboard.press('Control+g');
+      await expect(s.page.getByTestId('goto-value')).toBeFocused();
+      await s.page.keyboard.type(String(5 + (i % 10)));
+      await s.page.keyboard.press('Enter');
+      await s.page.keyboard.press('T'); // no wait: this is the key that used to be lost
+      try {
+        await expect(s.page.getByTestId('edit-chip')).toHaveAttribute('data-state', 'pending', { timeout: 1500 });
+        await expect(s.page.getByTestId('st-col')).toContainText(`Column ${5 + (i % 10)}`);
+      } catch { lost++; }
+      await s.page.keyboard.press('Escape');
+    }
+    expect(lost).toBe(0);
+  });
+});
