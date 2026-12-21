@@ -2,13 +2,14 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sha256 } from '@seqstudio/adapters';
 import { CHECKPOINT_EVERY } from '@seqstudio/adapters';
 import {
-  DomainError, compareByLedger, compareStates, featureDataEqual, mapAnchors, newRef, parseFeatureRef, planOperation, type Operation, type Patch, type Plan, type RevisionNode, type SpanEdit,
+  DomainError, compareByLedger, compareStates, featureDataEqual, findLockViolation, mapAnchors, newRef, parseFeatureRef, planOperation, type Operation, type Patch, type Plan, type RevisionNode, type SpanEdit,
 } from '@seqstudio/domain';
 import type {
   CommitResult, ComparisonView, DirtyRegion, HistoryEntry, OperationInput, PreviewResult,
 } from '@seqstudio/contracts';
 import { CaseManager, contentDigest, type OpenCase } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
+import { guardRanges, protectionsAt } from './protection.js';
 import { FeatureService } from './features.service.js';
 import { CLOCK, EVENTS, FAULTS, IDS, EventBus, type Clock, type Faults, type IdSource } from './tokens.js';
 
@@ -97,12 +98,33 @@ export class EditService {
     return { kind: 'setFeature', recordId: op.recordId, ref, feature: op.feature, before: info.before, label: info.label } as OperationInput;
   }
 
+  /**
+   * A locked range is read-only for every change, not only for Find and replace. Nothing is written when a plan would remove, replace
+   * or insert inside one; the change is refused at preview and again at commit.
+   */
+  private assertUnlocked(oc: OpenCase, plan: Plan): void {
+    if (plan.patches.length === 0) return;
+    const locks = guardRanges(protectionsAt(oc, oc.history.head)).filter((p) => p.level === 'lock');
+    if (locks.length === 0) return;
+    const hit = findLockViolation(plan, locks);
+    if (!hit) return;
+    const rec = oc.history.state.records.find((r) => r.id === hit.recordId);
+    const where = hit.end > hit.start ? `columns ${hit.start + 1} to ${hit.end}` : `column ${hit.start + 1}`;
+    throw new AppFailure(
+      'PROTECTED',
+      `That change would write into a locked range (${rec ? this.cases.headerOf(oc, oc.history.state, rec.id) : 'a record'}, ${where}). Nothing was changed.`,
+      'Remove the lock in the Protected ranges panel, or choose columns outside it.',
+      { protectionId: hit.protectionId, recordId: hit.recordId },
+    );
+  }
+
   preview(caseId: string, baseRevision: string, input: OperationInput): PreviewResult {
     const oc = this.cases.load(caseId);
     this.requireHead(oc, baseRevision);
     const state = oc.history.state;
     const op = this.prepare(oc, input);
     const plan = planOperation(state, op as Operation);
+    this.assertUnlocked(oc, plan);
     // Bookmarks that sit on a symbol now; those already unresolved cannot be moved further by this change.
     const open = this.cases.bookmarkStates(oc).filter((b) => !b.resolved);
     const rows = open.filter((b) => b.pos !== null);
@@ -203,6 +225,7 @@ export class EditService {
     if (planHash(plan) !== entry.hash) {
       throw new AppFailure('PREVIEW_MISMATCH', 'The content under the preview changed.', 'Preview the change again.');
     }
+    this.assertUnlocked(oc, plan);
     const built = oc.history.commit(plan, {
       id: `v-${this.ids.next()}`, author: 'human', createdAt: this.clock.now(),
       ...(args.reason ? { reason: args.reason } : {}),
@@ -231,6 +254,7 @@ export class EditService {
   }): CommitResult {
     const oc = this.cases.load(args.caseId);
     this.requireHead(oc, args.baseRevision);
+    this.assertUnlocked(oc, args.plan);
     const built = oc.history.commit(args.plan, {
       id: `v-${this.ids.next()}`, author: args.author, createdAt: this.clock.now(), ...(args.reason ? { reason: args.reason } : {}),
     });

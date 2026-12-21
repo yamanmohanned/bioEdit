@@ -23,4 +23,5 @@ Test paths are relative to the repository root.
 | D04–D05 | Trees, annotation views, BLAST | not started | | |
 | E01–E03 | Project workspace, guided pipeline, reports | not started | | |
 | F | Deterministic QC (AI remains design-only) | not started | existing deterministic review provider only | |
+| A04 | Protected ranges (lock, caution) | **implemented (Linux)** | EV-U58: a lock refuses every change that writes into it, not only Find and replace; an unplaced lock covers its record | Undo and redo are not blocked by a lock |
 | J01 | Progress and cancellation of long operations | **partial** | file read (import preview), pairwise alignment, centre-star and MAFFT alignment: per-request `jobId`, `job.progress` events, `job.cancel`, worker threads ended on cancel, all-or-nothing (nothing written, no case created) (EV-U48); `packages/application/test/jobs.test.ts` (6), `packages/workers/test/runner.test.ts`, `e2e/jobs.e2e.ts` (real window Stop) | batch import, bulk find/replace, export, identity matrix on very large cases and the other analysis tasks have no progress or Stop yet |

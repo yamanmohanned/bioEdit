@@ -120,3 +120,4 @@ Each item is a limit of this release or something that was **not tested**. Nothi
 None of them can change the content of an original, lose a committed revision, or make a change without a preview and a
 confirmation. The ones that affect a person's work (Stop for the tasks that still have none, lazy bookmark anchors) are the first
 items in the next step list in `handoff.md`.
+- **Locked ranges** (Ctrl+Alt+L) refuse every change of the program that would remove, replace or insert inside them (Find and replace, Quick edit, block edits, paste, new gap columns), naming the columns. Text inserted at the left edge counts as inside; at the right edge it is outside. Undo and redo are not blocked and can change locked text. A lock whose place could not be worked out after an undo is treated as covering its whole record until it is removed in the Protected ranges panel. A caution range never blocks a single edit; it asks for an acknowledgment in Find and replace only.

@@ -362,3 +362,62 @@ function applyToRow(row: string, edits: readonly SpanEdit[]): string {
   parts.push(row.slice(cursor));
   return parts.join('');
 }
+
+/** The first locked range that a plan would write into, or null. Only the columns a patch really changes count. */
+export interface LockViolation {
+  readonly recordId: string;
+  /** The columns of the old row that the plan removes or replaces; a pure insertion is the one column it is put at. */
+  readonly start: number;
+  readonly end: number;
+  readonly protectionId: string;
+}
+
+/**
+ * A lock is read-only: a patch that removes or replaces a column inside it, or inserts inside it, is a violation. An insertion at its
+ * left edge counts as inside, because a range keeps its left boundary and text inserted exactly there lands to the right of it (inside the range);
+ * an insertion at its right edge lands outside and is allowed. A patch that replaces text by text of the same length changes only the columns that differ.
+ * Header, order and annotation patches change no column and are never refused here.
+ */
+export function findLockViolation(plan: Pick<Plan, 'patches'>, locks: readonly ProtectedRange[]): LockViolation | null {
+  const byRecord = new Map<string, ProtectedRange[]>();
+  for (const p of locks) {
+    if (p.level !== 'lock') continue;
+    (byRecord.get(p.recordId) ?? byRecord.set(p.recordId, []).get(p.recordId)!).push(p);
+  }
+  if (byRecord.size === 0) return null;
+  const check = (recordId: string, at: number, removed: string, inserted: string): LockViolation | null => {
+    const list = byRecord.get(recordId);
+    if (!list) return null;
+    let a = at;
+    let b = at + removed.length;
+    let pure = removed.length === 0;
+    if (removed.length === inserted.length && removed.length > 0) {
+      let lo = 0;
+      while (lo < removed.length && removed[lo] === inserted[lo]) lo++;
+      if (lo === removed.length) return null;
+      let hi = removed.length;
+      while (hi > lo && removed[hi - 1] === inserted[hi - 1]) hi--;
+      a = at + lo;
+      b = at + hi;
+      pure = false;
+    }
+    if (pure && inserted.length === 0) return null;
+    for (const p of list) {
+      const inside = pure ? p.start <= a && a < p.end : a < p.end && b > p.start;
+      if (inside) return { recordId, start: a, end: pure ? a : b, protectionId: p.id };
+    }
+    return null;
+  };
+  for (const patch of plan.patches) {
+    if (patch.t === 'row') {
+      const v = check(patch.recordId, patch.start, patch.removed, patch.inserted);
+      if (v) return v;
+    } else if (patch.t === 'spans') {
+      for (const e of patch.edits) {
+        const v = check(patch.recordId, e.at, e.removed, e.inserted);
+        if (v) return v;
+      }
+    }
+  }
+  return null;
+}

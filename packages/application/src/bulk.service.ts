@@ -1,14 +1,15 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { sha256 } from '@seqstudio/adapters';
 import {
-  findLiteral, mapBoundaryAlong, pageOfMatches, pathBetween, planBulk, planRemoveAllGapColumns, validateQuery,
-  type BulkPlan, type BulkRequest, type GapColumnPlan, type MatchRef, type MatchScope, type ProtectedRange,
+  findLiteral, pageOfMatches, planBulk, planRemoveAllGapColumns, validateQuery,
+  type BulkPlan, type BulkRequest, type GapColumnPlan, type MatchRef, type MatchScope,
 } from '@seqstudio/domain';
 import type {
   BulkPreviewView, CommitResult, MatchPage, ProtectionView, ScopeInput,
 } from '@seqstudio/contracts';
 import { CaseManager, type OpenCase } from './case-manager.service.js';
 import { EditService, planHash } from './edit.service.js';
+import { guardRanges, protectionsAt, type MappedProtection } from './protection.js';
 import { AppFailure } from './errors.js';
 import { CLOCK, IDS, type Clock, type IdSource } from './tokens.js';
 
@@ -31,11 +32,7 @@ const MAX_PER_RECORD_LISTED = 1000;
 
 const plural = (n: number, one: string, many = `${one}s`): string => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
-export interface MappedProtection {
-  range: ProtectedRange;
-  status: ProtectionView['status'];
-  createdRevision: string;
-}
+export type { MappedProtection } from './protection.js';
 
 export function scopeOf(s: ScopeInput): MatchScope {
   return s.kind === 'records' ? { kind: 'records', recordIds: [...s.recordIds] } : s;
@@ -85,28 +82,8 @@ export class BulkService {
 
   // ---- protection ----
 
-  /** Protected ranges carried to `revision`, by walking the operation log from the revision each was drawn on. */
   protectionsAt(oc: OpenCase, revision: string): MappedProtection[] {
-    const chainOf = (id: string) => oc.history.chain(id);
-    const out: MappedProtection[] = [];
-    for (const row of oc.store.protections()) {
-      let a = row.start;
-      let b = row.end;
-      let status: ProtectionView['status'] = 'ok';
-      try {
-        const path = pathBetween(chainOf, row.createdRevision, revision);
-        const m1 = mapBoundaryAlong(path, row.recordId, row.start);
-        const m2 = mapBoundaryAlong(path, row.recordId, row.end);
-        a = m1.boundary;
-        b = Math.max(m1.boundary, m2.boundary);
-        if (m1.status === 'unresolved' || m2.status === 'unresolved') status = 'unresolved';
-        else if (b === a) status = 'collapsed';
-      } catch {
-        status = 'unresolved';
-      }
-      out.push({ range: { id: row.id, recordId: row.recordId, start: a, end: b, level: row.level }, status, createdRevision: row.createdRevision });
-    }
-    return out;
+    return protectionsAt(oc, revision);
   }
 
   private protectionDigest(list: readonly MappedProtection[]): string {
@@ -173,7 +150,7 @@ export class BulkService {
       excluded: args.excluded ?? [], only: args.only ?? null,
     };
     const protections = this.protectionsAt(oc, args.baseRevision);
-    const plan = planBulk(oc.history.state, request, protections.map((p) => p.range));
+    const plan = planBulk(oc.history.state, request, guardRanges(protections));
     const previewId = this.store({
       kind: 'bulk', caseId: args.caseId, baseRevision: args.baseRevision, request, plan,
       planDigest: planHash(plan), protectionDigest: this.protectionDigest(protections),
@@ -252,7 +229,7 @@ export class BulkService {
     // Plan again from current content, current protections and the stored request. Anything that moved invalidates the preview.
     const protections = this.protectionsAt(oc, args.baseRevision);
     const plan: BulkPlan | GapColumnPlan = entry.kind === 'bulk'
-      ? planBulk(oc.history.state, entry.request as BulkRequest, protections.map((p) => p.range))
+      ? planBulk(oc.history.state, entry.request as BulkRequest, guardRanges(protections))
       : planRemoveAllGapColumns(oc.history.state, (entry.request as { scope: MatchScope }).scope);
     if (planHash(plan) !== entry.planDigest || this.protectionDigest(protections) !== entry.protectionDigest) {
       throw new AppFailure('PREVIEW_MISMATCH', 'The content or the protected ranges under the preview changed.', 'Preview the change again.');
