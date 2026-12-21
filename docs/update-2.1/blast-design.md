@@ -1,6 +1,6 @@
 # BLAST workflow: design and what was built
 
-Status: **implemented for Linux and validated there (EV-U69); not yet run on Windows.** The first version follows the scope below.
+Status: **implemented, validated on Linux (BLAST+ 2.12.0) and run on a hosted Windows runner (BLAST+ 2.16.0, EV-U69, EV-U74); the non-ASCII database path and a real Windows machine are not covered.** The first version follows the scope below.
 Where the build differs from the plan, it says so here:
 
 * **Output format.** Only `-outfmt 5` (XML) is requested, not a second tabular run. The XML carries every number the table needs
@@ -15,7 +15,7 @@ Where the build differs from the plan, it says so here:
   The program therefore compares the size of the sequence file with the letters the index claims and refuses a shorter file
   (`integrity: size-checked`). This catches cut-off files; it is not a full verification, and alias/multi-volume databases are reported `not-checked`.
 * **Windows.** BLAST+ takes arguments in the system code page, so a database path with non-ASCII letters is refused on Windows with the
-  reason; temporary files are always addressed by relative names from a private folder. This is **not yet run on a Windows machine**.
+  reason; temporary files are always addressed by relative names from a private folder. The adapter, service and window tests ran on a hosted Windows runner with BLAST+ 2.16.0 (all passed); the non-ASCII path refusal itself has no test on Windows.
 * **Not built:** "Open hit region as a new case", hits kept as ranges that follow later edits (a result belongs to one revision and is marked
   stale when the case changes), remote BLAST.
 
