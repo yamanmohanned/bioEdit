@@ -1,6 +1,6 @@
 # Release gates (Update 2.1, Milestone 1 checkpoint)
 
-Branch `claude/kind-ritchie-hcpm0s`; the milestone started at `fa1346a79a05b795d688b7d74562e34bb1befcbd`. Results below were produced at commit `a4d7eeb` (Linux, all gates) and on the same code on Windows (the later commit differs only in diagnostic scripts). Linux: x64 container, Xvfb 2560x1440, Electron 45.8.1, Node 22. Windows: GitHub-hosted `windows-2022`, display 1920x1080.
+Branch `claude/kind-ritchie-hcpm0s`; the milestone started at `fa1346a79a05b795d688b7d74562e34bb1befcbd`. Results below were produced at commit `a4d7eeb` (Linux, all gates) and on Windows at `acde8d8` (the later commit changes only a test helper and docs). Linux: x64 container, Xvfb 2560x1440, Electron 45.8.1, Node 22. Windows: GitHub-hosted `windows-2022`, display 1920x1080.
 
 | Gate | Linux | Windows (hosted runner) | Evidence |
 | --- | --- | --- | --- |
@@ -9,7 +9,7 @@ Branch `claude/kind-ritchie-hcpm0s`; the milestone started at `fa1346a79a05b795d
 | Unit / application (`pnpm test`) | PASS: 100 files, **1,292 passed, 0 skipped** with all oracles and real-data folders | PASS: 95 files passed and 5 skipped, **933 passed**, 239 skipped | see "Skipped tests" |
 | End-to-end, real Electron window (`pnpm test:e2e`) | PASS: 52 files, **265 passed, 0 skipped** (KAT file set) | PASS: 51 files passed and 1 skipped, **261 passed**, 4 skipped, 0 failed | `windows-validation.md` |
 | Production build (`pnpm build`) | PASS | PASS | |
-| Package folder (`pnpm package`, `pnpm verify:package`) | PASS: 3,078 files, static checks, **6** packaged tests | **FAIL, 1 of 6**: static checks and 5 packaged tests pass; "runs from a copy in a folder with spaces and Arabic letters" does not launch | `windows-validation.md` section 4 |
+| Package folder (`pnpm package`, `pnpm verify:package`) | PASS: 3,078 files, static checks, **6** packaged tests | **PASS: 6 of 6** (run 9, `acde8d8`; the Arabic-folder test passes after two fixes: the page check in `trust.ts` and a test copy that keeps the letters) | `windows-validation.md` section 4 |
 | Benchmarks (`pnpm bench`) | PASS 8 of 8, no regression against the baseline (table below) | not run (software rendering; not comparable) | `docs/benchmarks.md` |
 | Installer (NSIS, unsigned) | script compiled against a stub folder | **PASS**: silent install, same files as the portable folder, starts and draws, upgrade keeps user data, uninstall removes program and registry entry and keeps user data (13 of 13 checks) | `scripts/win-installer-smoke.ps1` |
 | Real-data and oracle validation | PASS | not applicable (no oracles on the runner) | `real-data-validation.md`, `scientific-validation.md` |
@@ -17,7 +17,7 @@ Branch `claude/kind-ritchie-hcpm0s`; the milestone started at `fa1346a79a05b795d
 | Owner's Windows "changes not immediately visible" | not reproduced | **NOT REPRODUCED, NOT CLAIMED FIXED** (the pixel regression test passes on the runner) | EV-U47, EV-U65 |
 | Signing | NOT DONE | NOT DONE | owner decision |
 
-**Release candidate: NOT declared.** Mandatory gates that are not green: `verify:package` on Windows (1 test), the Windows hardware cases (W1 to W7, W9), B02 items still open (independent two-pane split view, a command map from BioEdit, screen-reader and user testing), the B01 remainder (see `requirements-matrix.md`). A Windows-ready or research-ready claim is not made.
+**Release candidate: NOT declared.** Mandatory gates that are not green: the Windows hardware cases (W1 to W7, W9), B02 items still open (independent two-pane split view, a command map from BioEdit, screen-reader and user testing), the B01 remainder (see `requirements-matrix.md`). A Windows-ready or research-ready claim is not made.
 
 ## Performance against the baseline (`docs/benchmarks.md`, Linux, software rendering)
 

@@ -7,8 +7,8 @@ Each item is a limit of this release or something that was **not tested**. Nothi
 - **Windows.** The program was built, packaged, tested (unit 933 passed, real-window e2e 261 passed) and its installer installed,
   upgraded and uninstalled on a GitHub-hosted `windows-2022` runner (`windows-validation.md`). That runner has no real monitor, no
   per-monitor DPI scaling, no UNC share, no FAT/exFAT drive and no antivirus filter, and its display tops out at 1920x1080, so those
-  cases (W1 to W7, W9) are **not verified**. One packaged test, a copy of the program in a folder named with Arabic letters made by
-  Node, does not launch on Windows (investigation open). No code signing (no certificate exists). The owner's "changes not
+  cases (W1 to W7, W9) are **not verified**. A program folder named with Arabic letters runs (a defect in the page check was found and fixed); a build from a checkout whose path has
+  non-English letters is not verified (`scripts/build.mjs`, `scripts/package.mjs` use `fs.cpSync`, which garbled such a destination in a test). No code signing (no certificate exists). The owner's "changes not
   immediately visible" report is not reproduced and not claimed fixed. Do not call the program Windows-verified.
 - **Performance on a real workstation.** All numbers in `benchmarks.md` come from the container. They are not a statement about
   any other machine, and not a comparison with BioEdit: no equivalent baseline run exists (the study's BioEdit numbers come from

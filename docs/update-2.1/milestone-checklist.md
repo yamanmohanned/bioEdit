@@ -17,7 +17,7 @@ Branch `claude/kind-ritchie-hcpm0s`. Milestone 1 started at `fa1346a79a05b795d68
 | D4 | Command map from BioEdit to Sequence Studio | NOT STARTED | |
 | D5 | English-only user-facing text | DONE | enforced by `pnpm lint` (450 text files) |
 | W1 | Windows: build, unit, e2e, package, installer on a real runner | DONE (hosted runner) | `windows-validation.md`, EV-U64, EV-U65 |
-| W2 | Windows: `verify:package` fully green | **OPEN** | copy in an Arabic-named folder made by Node does not launch; the same folder made by `Copy-Item` works |
+| W2 | Windows: `verify:package` fully green | DONE (hosted runner) | 6 of 6 at `acde8d8`; cause of the earlier failure: the page check (fixed, EV-U64) and `fs.cpSync` garbling the test's destination |
 | W3 | Windows: real monitors, DPI, UNC, long paths, FAT/exFAT, antivirus | BLOCKED | no such host; procedure W1 to W9 |
 | W4 | "Modifications not immediately visible" | NOT REPRODUCED | tile revision guard, pixel regression test `e2e/repaint.e2e.ts` (passes on Linux and on the Windows runner); not claimed fixed |
 | W5 | Intermittent pane-toggle overlap in `layout.e2e.ts` | NOT REPRODUCED | no failure in the last runs on either OS; root cause unproven; the check polls up to 3 s |
@@ -37,4 +37,4 @@ Branch `claude/kind-ritchie-hcpm0s`. Milestone 1 started at `fa1346a79a05b795d68
 
 ## Not declared
 
-Release candidate: not declared (open: W2, W3, D2, D3, D4, M2-1, M2-2). No pull request has been merged; the draft pull request is prepared from this branch and not merged.
+Release candidate: not declared (open: W3, D2, D3, D4, M2-1, M2-2). No pull request has been merged; the draft pull request is prepared from this branch and not merged.

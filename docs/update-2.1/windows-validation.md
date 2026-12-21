@@ -1,6 +1,6 @@
 # Windows validation
 
-**State: PARTIAL (hosted `windows-2022` runner only; no real monitor, no real DPI scaling, no owner machine).** The workflow
+**State: every automated gate PASSES on the hosted `windows-2022` runner (last full run `acde8d8`); real-hardware cases are NOT TESTED (no real monitor, no real DPI scaling, no owner machine).** The workflow
 `.github/workflows/windows-portable.yml` has been run on a real Windows runner (eight recorded runs on this branch, table below). What it proves is
 listed below, and so is what it cannot prove. Linux results are never used as Windows evidence. The owner's report "modifications are
 not immediately visible" was **not reproduced** and is **not claimed fixed**: a pixel-level regression test (`e2e/repaint.e2e.ts`) passes
@@ -20,7 +20,8 @@ Each gate runs even if an earlier one failed; the last step fails the job and na
 | 5 | `9cebe5a` | e2e 8 failed / 251 passed | window size vs content size (`useContentSize`), clipboard CRLF in 4 tests |
 | 6 | `e03a1b5` | e2e 2 failed / 259 passed / 4 skipped | the two failures were the 1920x1080 view cases: the window cannot be larger than the screen |
 | 7 | `6516616` | same 2 failures; installer smoke test **all 13 checks passed**; `verify:package` 5 of 6 | non-English folder-name defect found by probes (below) |
-| 8 | `a4d7eeb` | unit 933 passed / 239 skipped; **e2e 261 passed / 4 skipped (51 of 52 files), 0 failed**; `verify:package` 5 of 6 | the two view cases pass with a screen-limited size check; the Arabic-folder launch is still failing in the packaged test (below) |
+| 8 | `a4d7eeb`, `8a8b933`, `23bc48b` | unit 933 passed / 239 skipped; **e2e 261 passed / 4 skipped (51 of 52 files), 0 failed**; `verify:package` 5 of 6 | the two view cases pass with a screen-limited size check; the Arabic-folder launch is still failing in the packaged test (below) |
+| 9 | `acde8d8` | **all gates PASS**: unit 933 passed / 239 conditional skips; `verify:package` **6 of 6**; e2e 261 passed / 4 skipped / 0 failed; installer smoke 13 of 13; job conclusion success | `fs.cpSync` garbled the Arabic destination name in the test (section 4) |
 
 Skipped on Windows, all conditional: 5 unit files / 239 tests need the Biopython, BCBio-GFF, scipy or MAFFT oracles and the real-data folders (`SEQSTUDIO_*`), none of which exist on the runner; `db-handle.test.ts` reads `/proc` (Linux only); 4 e2e tests need the real KAT file.
 
@@ -32,9 +33,9 @@ Skipped on Windows, all conditional: 5 unit files / 239 tests need the Biopython
 4. Packaging stage on another drive: fixed in `scripts/package.mjs`.
 5. **A packaged program placed in a folder with non-English letters showed "Sequence Studio could not start its storage"** (the check that a request comes from the application's own page compared two address strings). Probes (run 7) showed that a copy made with `Copy-Item` into an Arabic-named folder failed while ASCII copies in every place worked. The check is now a path comparison (`apps/desktop/src/trust.ts`, tests `apps/desktop/test/trust.test.ts`); in run 8 the probe `I-temp-arabic-copy-item` launches and draws in 813 ms. Before this change the same probe showed the error screen.
 
-### Still failing on Windows (open)
+### Open on Windows after run 9: nothing automated; only the hardware cases below
 
-`e2e/package/package.pkg.ts` "runs from a copy in a folder with spaces and Arabic letters" failed in runs 7 and 8 because of `fs.cpSync` (section 4). It is re-run with the corrected copy in the next run; until that run is read it is not counted as passing.
+`e2e/package/package.pkg.ts` "runs from a copy in a folder with spaces and Arabic letters" failed in runs 7 and 8 because of `fs.cpSync` (section 4). With the corrected copy it passes (run 9, `acde8d8`, 7.4 s).
 
 ### Installer (NSIS, unsigned) on the runner
 
