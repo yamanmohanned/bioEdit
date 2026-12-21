@@ -187,6 +187,23 @@ d('BLAST+ through the adapter, against BLAST+ run directly and Biopython', () =>
     expect(leftovers().length).toBe(before);
   }, 60_000);
 
+  it.skipIf(process.platform === 'win32')('answers a stop only after the program has ended, so its working folder can be removed (a running program holds it on Windows)', async () => {
+    // a stand-in blastn that ignores the first termination request and ends a second later
+    const fake = mkdtempSync(join(tmpdir(), 'sstudio-fake-'));
+    try {
+      const script = join(fake, 'blastn');
+      writeFileSync(script, '#!/bin/sh\ntrap "" TERM\nsleep 1\nexit 0\n', { mode: 0o755 });
+      const inst = { ...install, tools: { ...install.tools, blastn: { path: script, version: install.tools.blastn!.version } } };
+      const ctl = new AbortController();
+      const t0 = Date.now();
+      const p = runBlast(inst, [{ name: 'q', seq: 'ACGT'.repeat(20) }], { kind: 'database', prefix: join(fake, 'db') }, { program: 'blastn', evalue: 1, maxTargets: 5, filter: false }, { signal: ctl.signal });
+      setTimeout(() => ctl.abort(), 200);
+      await expect(p).rejects.toThrow(/Stopped/);
+      expect(Date.now() - t0).toBeGreaterThanOrEqual(900);
+      expect(leftovers().length).toBe(before);
+    } finally { rmSync(fake, { recursive: true, force: true }); }
+  }, 30_000);
+
   it('refuses a damaged subject, a missing program and a wrong parameter with a reason, never a guess', async () => {
     await expect(runBlast(install, [{ name: 'q', seq: 'ACGT'.repeat(20) }], { kind: 'sequences', molecule: 'protein', seqs: [{ name: 's', seq: '' }] }, { program: 'blastp', evalue: 1, maxTargets: 5, filter: false })).rejects.toThrow();
     await expect(runBlast({ ...install, tools: {} }, [{ name: 'q', seq: 'ACGT' }], { kind: 'database', prefix: 'x' }, { program: 'blastn', evalue: 1, maxTargets: 5, filter: false })).rejects.toThrow(/blastn was not found/);

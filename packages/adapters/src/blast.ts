@@ -78,15 +78,31 @@ function runTool(tool: string, args: string[], o: RunOpts): Promise<{ stdout: st
     if (o.signal?.aborted) { reject(new Error('Stopped.')); return; }
     const child = spawn(tool, args, { cwd: o.cwd, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, shell: false });
     let out = '', err = '', done = false;
-    const finish = (fn: () => void) => { if (done) return; done = true; clearTimeout(timer); o.signal?.removeEventListener('abort', onAbort); fn(); };
-    const timer = setTimeout(() => { child.kill(); finish(() => reject(new Error('BLAST+ did not finish in time and was stopped.'))); }, o.timeoutMs);
-    const onAbort = () => { child.kill(); finish(() => reject(new Error('Stopped.'))); };
+    let why: Error | null = null;
+    let backstop: NodeJS.Timeout | undefined;
+    const finish = (fn: () => void) => { if (done) return; done = true; clearTimeout(timer); clearTimeout(backstop); o.signal?.removeEventListener('abort', onAbort); fn(); };
+    // The answer to a stop, a timeout or an oversize output is given only after the program has really ended: on Windows a running
+    // program holds its working folder, so the caller could not remove the folder before that (found by the Windows run of the
+    // stop test). A backstop answers anyway if the program does not end.
+    const halt = (e: Error) => {
+      if (why) return;
+      why = e;
+      child.kill();
+      backstop = setTimeout(() => finish(() => reject(e)), 15_000);
+    };
+    const timer = setTimeout(() => halt(new Error('BLAST+ did not finish in time and was stopped.')), o.timeoutMs);
+    const onAbort = () => halt(new Error('Stopped.'));
     o.signal?.addEventListener('abort', onAbort);
-    child.stdout.on('data', (d: Buffer) => { out += d.toString('utf8'); if (out.length > (o.maxOut ?? 400_000_000)) { child.kill(); finish(() => reject(new Error('The BLAST+ output is too large.'))); } });
+    child.stdout.on('data', (d: Buffer) => { out += d.toString('utf8'); if (out.length > (o.maxOut ?? 400_000_000)) halt(new Error('The BLAST+ output is too large.')); });
     child.stderr.on('data', (d: Buffer) => { if (err.length < 8000) err += d.toString('utf8'); });
-    child.on('error', () => finish(() => reject(new Error('A BLAST+ program could not be started.'))));
-    child.on('close', (code) => finish(() => resolve({ stdout: out, stderr: err, code: code ?? -1 })));
+    child.on('error', () => finish(() => reject(why ?? new Error('A BLAST+ program could not be started.'))));
+    child.on('close', (code) => finish(() => (why ? reject(why) : resolve({ stdout: out, stderr: err, code: code ?? -1 }))));
   });
+}
+
+/** Remove a working folder. A program that has just ended can still hold it for a moment on Windows, so a few retries are made; a folder that cannot be removed is left in the temporary folder of the system rather than hiding the real result of the search. */
+function removeFolder(dir: string): void {
+  try { rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); } catch { /* left for the system's temporary-folder clean-up */ }
 }
 
 const brief = (s: string): string => s.replace(/\s+/g, ' ').trim().slice(0, 300);
@@ -123,7 +139,7 @@ export async function describeDatabase(inst: BlastInstall, prefix: string, o: { 
       integrity = 'size-checked';
     }
     return { molecule, sequences: Number((mol[1] as string).replace(/,/g, '')), letters, title: (title?.[1] ?? '').trim(), date: date?.[1]?.trim() ?? null, integrity };
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { removeFolder(dir); }
 }
 
 /** The database prefix for a chosen database file (`x.nin`, `x.pin`, `x.nal`, `x.pal`, `x.ndb`, `x.pdb` ...), or null for another file. */
@@ -262,7 +278,7 @@ export async function runBlast(
     }
     return { output: outputs, argv, version: tool.version, subjectDigestSource: null, elapsedMs: Date.now() - started };
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    removeFolder(dir);
   }
 }
 
