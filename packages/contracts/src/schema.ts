@@ -162,9 +162,9 @@ const edit = { ...caseRef, baseRevision: uuidish };
 /** Request schema per channel. The shell exposes exactly these names and nothing else. */
 export const channels = {
   'app.info': z.object({}),
-  'files.pickOpen': z.object({ multiple: z.boolean().optional() }),
+  'files.pickOpen': z.object({ multiple: z.boolean().optional(), kind: z.enum(['sequence', 'blast-database', 'fasta', 'newick']).optional() }),
   'files.takeLaunch': z.object({}),
-  'files.pickSave': z.object({ suggestedName: z.string().max(200), kind: z.enum(['fasta', 'report', 'backup', 'case', 'clustal', 'phylip', 'stockholm', 'msf', 'nexus', 'genbank', 'embl', 'gff3', 'fastq']) }),
+  'files.pickSave': z.object({ suggestedName: z.string().max(200), kind: z.enum(['fasta', 'report', 'backup', 'case', 'clustal', 'phylip', 'stockholm', 'msf', 'nexus', 'genbank', 'embl', 'gff3', 'fastq', 'blast']) }),
   'cases.list': z.object({}),
   'cases.open': z.object({ ...caseRef }),
   'cases.rename': z.object({ ...caseRef, alias: z.string().min(1).max(120) }),
@@ -290,6 +290,29 @@ export const channels = {
   'trace.fastqSave': z.object({ grantId: uuidish, saveGrantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), params: fastqTrimParams, overwrite: z.boolean().optional() }),
   /** Offer the trimmed reads as a new case: returns the import preview of the reads (nothing is stored until it is confirmed). */
   'trace.fastqCase': z.object({ grantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), params: fastqTrimParams }),
+  'analysis.blastStatus': z.object({}),
+  'analysis.blast': z.object({
+    ...caseRef,
+    revision: uuidish,
+    jobId: uuidish.optional(),
+    recordIds: z.array(id).min(1).max(2000),
+    subject: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('records'), recordIds: z.array(id).min(1).max(5000) }),
+      z.object({ kind: z.literal('fasta'), grantId: uuidish }),
+      z.object({ kind: z.literal('database'), grantId: uuidish }),
+    ]),
+    params: z.object({
+      program: z.enum(['blastn', 'blastp', 'blastx', 'tblastn']),
+      task: z.enum(['megablast', 'blastn', 'dc-megablast', 'blastn-short']).optional(),
+      evalue: z.number().positive().max(1_000_000),
+      maxTargets: z.number().int().min(1).max(5000),
+      wordSize: z.number().int().min(2).max(64).optional(),
+      filter: z.boolean(),
+      strand: z.enum(['both', 'plus', 'minus']).optional(),
+      geneticCode: z.number().int().optional(),
+    }),
+  }),
+  'analysis.blastSave': z.object({ resultId: uuidish, saveGrantId: uuidish, overwrite: z.boolean().optional() }),
   'analysis.align': z.object({
     ...caseRef,
     revision: uuidish,

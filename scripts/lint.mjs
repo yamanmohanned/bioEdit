@@ -43,7 +43,7 @@ const WINDOW_OPEN = /\bwindow\.open\s*\(/;
 // The one place that may start a child process: the fixed-argument adapter for an external alignment engine (spec: "approved
 // external engine adapters with fixed executable resolution and safe argument arrays"). It may import child_process only; the
 // network and dynamic-code rules still apply to it. Its use of spawn without a shell is asserted below.
-const ENGINE_ADAPTERS = new Set(['packages/adapters/src/mafft.ts']);
+const ENGINE_ADAPTERS = new Set(['packages/adapters/src/mafft.ts', 'packages/adapters/src/blast.ts']);
 
 const rules = [
   { id: 'no-network-api', re: NETWORK_API, areas: ['package', 'renderer', 'desktop'], why: 'the program makes no network requests' },

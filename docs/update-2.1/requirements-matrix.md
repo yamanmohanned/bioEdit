@@ -21,7 +21,7 @@ Test paths are relative to the repository root.
 | D02 | Pairwise alignment (global/local, affine) | **implemented** | EV-U13 | no linked source-coordinate view in the grid |
 | D03 | Automatic MSA (built-in centre-star, MAFFT) | **implemented, MAFFT optional** | EV-U14 | MUSCLE/Clustal Omega not integrated; protein alignment refused; not packaged with MAFFT |
 | D04 | Distance trees | **implemented (neighbour joining, UPGMA; Newick, drawing)** | Analyse → Distance tree (EV-U63, EV-U67) | no tree file import, no bootstrap, no substitution-model distances, no saved picture file (SVG is copied) |
-| D05 | BLAST | **design only** | `docs/update-2.1/blast-design.md` | nothing implemented |
+| D05 | BLAST | **implemented (Linux)** | `docs/update-2.1/blast-design.md`, EV-U69 | local BLAST+ only, FASTA/database/other records as subject, no remote search; BLAST+ on Windows not yet run |
 | E01–E03 | Project workspace, guided pipeline, reports | not started | | |
 | F | Deterministic QC (AI remains design-only) | not started | existing deterministic review provider only | |
 | A04 | Protected ranges (lock, caution) | **implemented (Linux)** | EV-U58: a lock refuses every change that writes into it, not only Find and replace; an unplaced lock covers its record | Undo and redo are not blocked by a lock |

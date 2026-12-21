@@ -32,7 +32,7 @@ Branch `claude/kind-ritchie-hcpm0s`. Milestone 1 started at `fa1346a79a05b795d68
 | M2-1 | SCF validation with real instrument files | BLOCKED | no real SCF file obtainable from the allowed sources; no independent reader |
 | M2-2 | FASTQ as an editable case, trimming, QC | DONE (as a derived case plus a saved FASTQ) | EV-U66; quality is not stored in a case; no adapter trimming, paired reads or compressed files |
 | M2-3 | Phylogenetic trees | PARTIAL | NJ, UPGMA, Newick and a drawing done (EV-U63, EV-U67); no tree import, no bootstrap, no model distances, no saved picture file |
-| M2-4 | BLAST workflow | DESIGN ONLY | `blast-design.md` |
+| M2-4 | BLAST workflow | DONE (Linux; Windows not run) | Analyse → BLAST+; local BLAST+ 2.12.0 compared with Biopython (EV-U69); `blast-design.md` |
 | M2-5 | Codon usage and protein matrices | DONE | EV-U56, EV-U57 |
 
 ## Not declared

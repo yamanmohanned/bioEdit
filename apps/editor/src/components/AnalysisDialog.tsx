@@ -1,4 +1,5 @@
 import { TreeDrawing } from './TreeDrawing';
+import { BlastTab } from './BlastTab';
 import { useEffect, useMemo, useState } from 'react';
 import type { AlignResult, AnalysisResult, AppError, EngineInfo } from '@seqstudio/contracts';
 import { api, ApiError } from '../api';
@@ -9,7 +10,7 @@ import { JobStrip } from './Shell';
 import type { Session } from '../store';
 import { Modal } from './Dialogs';
 
-type Tab = 'composition' | 'identity' | 'columns' | 'translate' | 'codons' | 'orfs' | 'pairwise' | 'align' | 'tree';
+type Tab = 'composition' | 'identity' | 'columns' | 'translate' | 'codons' | 'orfs' | 'pairwise' | 'align' | 'tree' | 'blast';
 const TABS: { id: Tab; label: string; needsAligned?: boolean }[] = [
   { id: 'composition', label: 'Composition' },
   { id: 'identity', label: 'Identity', needsAligned: true },
@@ -20,6 +21,7 @@ const TABS: { id: Tab; label: string; needsAligned?: boolean }[] = [
   { id: 'orfs', label: 'Open reading frames' },
   { id: 'pairwise', label: 'Pairwise alignment' },
   { id: 'align', label: 'Align records' },
+  { id: 'blast', label: 'BLAST+' },
 ];
 const ROW_LIMIT = 500;
 const asError = (e: unknown): AppError => (e instanceof ApiError && e.error.code === 'CANCELLED' ? { code: 'CANCELLED', message: 'Stopped. Nothing was changed and no case was created.' } : e instanceof ApiError ? e.error : { code: 'INTERNAL', message: 'The analysis could not run.' });
@@ -131,6 +133,7 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
       </div>
       <div className="stack" style={{ marginTop: 'var(--sp-3)' }}>
         {blocked && <div className="notice" data-testid="an-blocked">{blocked}</div>}
+        {tab === 'blast' && <BlastTab s={s} onClose={onClose} />}
         {tab === 'identity' && (
           <div className="field"><label htmlFor="an-denominator">Percent identity is counted over</label>
             <select id="an-denominator" value={denominator} onChange={(e) => setDenominator(e.target.value as typeof denominator)} data-testid="an-denominator">
@@ -190,13 +193,13 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
             <div className="field"><label htmlFor="an-alias">Name of the new case (optional)</label><input id="an-alias" value={alias} maxLength={120} onChange={(e) => setAlias(e.target.value)} data-testid="an-alias" /></div>
           </div>
         )}
-        <div className="row">
+        {tab !== 'blast' && <div className="row">
           {tab === 'align'
             ? <button type="button" className="primary" disabled={busy || !nucleotide || recs.length < 2 || engines.find((e) => e.id === engine)?.available === false} onClick={() => void align()} data-testid="an-align-run">{busy ? 'Aligning…' : 'Align into a new case'}</button>
             : <button type="button" className="primary" disabled={busy || !!blocked || (!nucleotide && (tab === 'translate' || tab === 'codons' || tab === 'orfs'))} onClick={() => void run()} data-testid="an-run">{busy ? 'Working…' : 'Run'}</button>}
           {result && <button type="button" onClick={() => void copyText(tsv(result)).then((ok) => { setCopied(ok); setTimeout(() => setCopied(false), 1500); })} data-testid="an-copy">{copied ? 'Copied' : 'Copy as tab-separated text'}</button>}
-        </div>
-        {busy && <JobStrip inline />}
+        </div>}
+        {busy && tab !== 'blast' && <JobStrip inline />}
         {error && <div className={error.code === 'CANCELLED' ? 'notice' : 'notice error'} role={error.code === 'CANCELLED' ? 'status' : 'alert'} data-testid="an-error"><strong>{error.message}</strong>{error.action && <div className="sub">{error.action}</div>}</div>}
         {aligned && (
           <div className="notice" role="status" data-testid="an-aligned">

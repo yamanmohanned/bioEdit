@@ -675,6 +675,69 @@ export interface EngineInfo {
   note: string;
 }
 
+/** Whether local BLAST+ can be used, and what is wrong when it cannot. Nothing is searched to find out. */
+export interface BlastStatus {
+  available: boolean;
+  version: string | null;
+  programs: ('blastn' | 'blastp' | 'blastx' | 'tblastn')[];
+  problems: string[];
+  minVersion: string;
+}
+
+export interface BlastQueryInfo { recordId: string; name: string; residues: number; gapsRemoved: number; uracilsRead: number }
+
+/** One local alignment (HSP) of a query against a subject. Positions are 1-based and inclusive, in the residues of the query or subject WITHOUT gaps; a start after the end means the minus strand or a minus frame. */
+export interface BlastHitRow {
+  query: number;
+  queryRecordId: string;
+  queryName: string;
+  subjectId: string;
+  subjectName: string;
+  subjectLength: number;
+  hsp: number;
+  identityPct: number;
+  alignLength: number;
+  mismatches: number;
+  gapOpens: number;
+  qStart: number;
+  qEnd: number;
+  sStart: number;
+  sEnd: number;
+  queryFrame: number;
+  subjectFrame: number;
+  evalue: number;
+  bitScore: number;
+  score: number;
+  /** The alignment columns of the case that hold the query residues of this hit, zero-based and half-open, or null when they cannot be named. */
+  columns: { start: number; end: number } | null;
+  qseq: string;
+  hseq: string;
+  midline: string;
+}
+
+export interface BlastResult {
+  /** Names this result for saving it as a table; results are kept for the current session only. */
+  resultId: string;
+  caseId: string;
+  revision: string;
+  program: string;
+  blastVersion: string;
+  database: { kind: 'records' | 'fasta' | 'database'; name: string; molecule: 'nucleotide' | 'protein'; sequences: number; letters: number; date: string | null; integrity: string; sha256: string | null };
+  parameters: Record<string, unknown>;
+  argv: string[];
+  queryDigest: string;
+  queries: BlastQueryInfo[];
+  /** Queries that had no hit under these settings. */
+  noHits: string[];
+  hits: BlastHitRow[];
+  hitsTotal: number;
+  warnings: string[];
+  elapsedMs: number;
+  createdAt: string;
+}
+
+export interface BlastSaveResult { fileName: string; bytes: number; sha256: string }
+
 export interface AlignResult {
   caseId: string;
   alias: string;

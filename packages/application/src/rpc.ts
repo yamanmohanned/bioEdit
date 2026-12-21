@@ -3,6 +3,7 @@ import { channels, isChannel, CONTRACT_VERSION, type AppInfo, type ChannelName, 
 import { AnalysisService } from './analysis.service.js';
 import { JobService } from './jobs.service.js';
 import { TraceService } from './trace.service.js';
+import { BlastService } from './blast.service.js';
 import { BulkService } from './bulk.service.js';
 import { CaseManager } from './case-manager.service.js';
 import { EditService } from './edit.service.js';
@@ -41,13 +42,14 @@ export class StudioFacade {
     @Inject(MarksService) private readonly marks: MarksService,
     @Inject(AnalysisService) private readonly analysis: AnalysisService,
     @Inject(TraceService) private readonly traces: TraceService,
+    @Inject(BlastService) private readonly blast: BlastService,
     @Inject(JobService) private readonly jobs: JobService,
     @Inject(BUILD) private readonly build: BuildInfo,
   ) {
     const h = <C extends ChannelName>(fn: (r: ReqOf<C>) => unknown) => fn as unknown as Handler;
     this.handlers = {
       'app.info': h<'app.info'>(() => this.info()),
-      'files.pickOpen': h<'files.pickOpen'>((r) => this.grants.pickOpen(r.multiple ?? false)),
+      'files.pickOpen': h<'files.pickOpen'>((r) => this.grants.pickOpen(r.multiple ?? false, r.kind)),
       'files.takeLaunch': h<'files.takeLaunch'>(() => this.grants.takeLaunch()),
       'files.pickSave': h<'files.pickSave'>((r) => this.grants.pickSave(r.suggestedName, r.kind)),
       'cases.list': h<'cases.list'>(() => this.views.list()),
@@ -107,6 +109,9 @@ export class StudioFacade {
       'trace.fastqSave': h<'trace.fastqSave'>((r) => this.traces.fastqSave(r.grantId, r.saveGrantId, r.encoding, r.params, r.overwrite ?? false)),
       'trace.fastqCase': h<'trace.fastqCase'>((r) => this.traces.fastqCase(r.grantId, r.encoding, r.params)),
       'analysis.engines': h<'analysis.engines'>(() => this.analysis.engines()),
+      'analysis.blastStatus': h<'analysis.blastStatus'>(() => this.blast.status()),
+      'analysis.blast': h<'analysis.blast'>((r) => this.blast.run(r)),
+      'analysis.blastSave': h<'analysis.blastSave'>((r) => this.blast.save(r.resultId, r.saveGrantId, r.overwrite ?? false)),
       'analysis.measures': h<'analysis.measures'>((r) => this.analysis.measures(r.caseId, r.revision, r.referenceId)),
       'groups.schemes': h<'groups.schemes'>((r) => this.analysis.groupSchemes(r.alphabet)),
       'groups.composition': h<'groups.composition'>((r) => this.analysis.groupComposition(r.caseId, r.revision, r.schemeId, r.recordId)),

@@ -1,0 +1,366 @@
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, join } from 'node:path';
+
+/**
+ * Adapter for local BLAST+ (https://blast.ncbi.nlm.nih.gov/doc/blast-help/, public domain), run as external programs. Nothing is
+ * bundled and nothing is sent anywhere: the executables are found next to a folder named by `SEQSTUDIO_BLAST_DIR`, then on PATH,
+ * each checked with `-version`. Every process is started with a fixed argument array and no shell, a time limit, a working folder
+ * of its own (file names are relative to it, so a folder with letters outside the system code page cannot break a command line)
+ * and the working folder is removed afterwards. Input sequences get synthetic names (`q1`, `s1`, ...), so a header can never be read
+ * as an option. The search runs with XML output (`-outfmt 5`), which carries the aligned text of every hit; output that is not
+ * the XML this reader knows is refused, never guessed at.
+ */
+export type BlastProgram = 'blastn' | 'blastp' | 'blastx' | 'tblastn';
+export const BLAST_PROGRAMS: readonly BlastProgram[] = ['blastn', 'blastp', 'blastx', 'tblastn'];
+/** Oldest version whose XML output and options this adapter was written for. */
+export const BLAST_MIN_VERSION = [2, 9, 0] as const;
+
+export interface BlastTool { path: string; version: string }
+export interface BlastInstall { dir: string | null; tools: Partial<Record<BlastProgram | 'makeblastdb' | 'blastdbcmd', BlastTool>>; version: string | null; problems: string[] }
+
+const exe = (name: string): string[] => (process.platform === 'win32' ? [`${name}.exe`] : [name]);
+
+function parseVersion(text: string): { version: string; parts: number[] } | null {
+  const m = /(\d+)\.(\d+)\.(\d+)\+?/.exec(text);
+  return m ? { version: `${m[1]}.${m[2]}.${m[3]}`, parts: [Number(m[1]), Number(m[2]), Number(m[3])] } : null;
+}
+
+export function versionAtLeast(parts: number[], min: readonly number[]): boolean {
+  for (let i = 0; i < min.length; i++) {
+    const a = parts[i] ?? 0, b = min[i] as number;
+    if (a !== b) return a > b;
+  }
+  return true;
+}
+
+function probe(path: string): BlastTool | null {
+  try {
+    if (!existsSync(path) || !statSync(path).isFile()) return null;
+    const r = spawnSync(path, ['-version'], { encoding: 'utf8', timeout: 10_000, windowsHide: true });
+    const v = parseVersion(`${r.stdout ?? ''}`);
+    return v ? { path, version: v.version } : null;
+  } catch { return null; }
+}
+
+/** Find the BLAST+ programs. Reports what was found and what is wrong (a version that is too old, a missing helper), never throws. */
+export function findBlast(env: NodeJS.ProcessEnv = process.env): BlastInstall {
+  const dirs: string[] = [];
+  if (env['SEQSTUDIO_BLAST_DIR']) dirs.push(env['SEQSTUDIO_BLAST_DIR']);
+  for (const d of (env['PATH'] ?? '').split(delimiter)) if (d) dirs.push(d);
+  const names = [...BLAST_PROGRAMS, 'makeblastdb', 'blastdbcmd'] as const;
+  const out: BlastInstall = { dir: null, tools: {}, version: null, problems: [] };
+  // all programs come from the first folder that has blastn or blastp, so a search never mixes two installations
+  for (const d of dirs) {
+    if (!exe('blastn').concat(exe('blastp')).some((n) => existsSync(join(d, n)))) continue;
+    out.dir = d;
+    for (const n of names) for (const f of exe(n)) { const t = probe(join(d, f)); if (t) { out.tools[n] = t; break; } }
+    break;
+  }
+  if (!out.dir) { out.problems.push('BLAST+ was not found on this computer.'); return out; }
+  const versions = new Set(Object.values(out.tools).map((t) => t.version));
+  out.version = [...versions][0] ?? null;
+  if (versions.size > 1) out.problems.push(`The BLAST+ programs in ${'the chosen folder'} are of different versions (${[...versions].join(', ')}).`);
+  const v = out.version ? parseVersion(out.version) : null;
+  if (!v) out.problems.push('The BLAST+ version could not be read.');
+  else if (!versionAtLeast(v.parts, BLAST_MIN_VERSION)) out.problems.push(`BLAST+ ${out.version} is too old; version ${BLAST_MIN_VERSION.join('.')} or newer is needed.`);
+  for (const n of ['makeblastdb', 'blastdbcmd'] as const) if (!out.tools[n]) out.problems.push(`${n} was not found next to the BLAST programs.`);
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------------ process helper
+
+interface RunOpts { cwd: string; timeoutMs: number; signal?: AbortSignal | undefined; maxOut?: number }
+
+function runTool(tool: string, args: string[], o: RunOpts): Promise<{ stdout: string; stderr: string; code: number }> {
+  return new Promise((resolve, reject) => {
+    if (o.signal?.aborted) { reject(new Error('Stopped.')); return; }
+    const child = spawn(tool, args, { cwd: o.cwd, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, shell: false });
+    let out = '', err = '', done = false;
+    const finish = (fn: () => void) => { if (done) return; done = true; clearTimeout(timer); o.signal?.removeEventListener('abort', onAbort); fn(); };
+    const timer = setTimeout(() => { child.kill(); finish(() => reject(new Error('BLAST+ did not finish in time and was stopped.'))); }, o.timeoutMs);
+    const onAbort = () => { child.kill(); finish(() => reject(new Error('Stopped.'))); };
+    o.signal?.addEventListener('abort', onAbort);
+    child.stdout.on('data', (d: Buffer) => { out += d.toString('utf8'); if (out.length > (o.maxOut ?? 400_000_000)) { child.kill(); finish(() => reject(new Error('The BLAST+ output is too large.'))); } });
+    child.stderr.on('data', (d: Buffer) => { if (err.length < 8000) err += d.toString('utf8'); });
+    child.on('error', () => finish(() => reject(new Error('A BLAST+ program could not be started.'))));
+    child.on('close', (code) => finish(() => resolve({ stdout: out, stderr: err, code: code ?? -1 })));
+  });
+}
+
+const brief = (s: string): string => s.replace(/\s+/g, ' ').trim().slice(0, 300);
+
+// ------------------------------------------------------------------------------------------------ databases
+
+export interface BlastDbInfo {
+  molecule: 'nucleotide' | 'protein'; sequences: number; letters: number; title: string; date: string | null;
+  /** `size-checked`: the sequence file is at least as large as the letters the database claims (a cut-off file is caught). `not-checked`: an alias or multi-volume database. This is not a full verification. */
+  integrity: 'size-checked' | 'not-checked';
+}
+
+/** Read what `blastdbcmd -info` says about a database. Refuses a database that is missing or damaged. */
+export async function describeDatabase(inst: BlastInstall, prefix: string, o: { signal?: AbortSignal } = {}): Promise<BlastDbInfo> {
+  const tool = inst.tools.blastdbcmd;
+  if (!tool) throw new Error('blastdbcmd was not found.');
+  const dir = mkdtempSync(join(tmpdir(), 'sstudio-blast-'));
+  try {
+    const r = await runTool(tool.path, ['-db', prefix, '-info'], { cwd: dir, timeoutMs: 60_000, signal: o.signal });
+    if (r.code !== 0) throw new Error(`The database could not be opened: ${brief(r.stderr) || 'BLAST+ refused it'}.`);
+    const mol = /(\d[\d,]*) sequences; ([\d,]+) total (bases|residues)/.exec(r.stdout);
+    const title = /^Database: (.*)$/m.exec(r.stdout);
+    const date = /^Date: (.*?)\s{2,}/m.exec(r.stdout);
+    if (!mol) throw new Error('The database description was not understood.');
+    const molecule = mol[3] === 'bases' ? 'nucleotide' : 'protein';
+    const letters = Number((mol[2] as string).replace(/,/g, ''));
+    // A damaged database can still be searched and give wrong hits, so the sequence file is checked against what the index claims
+    // (nucleotides are packed four to a byte, residues one to a byte).
+    const sq = `${prefix}.${molecule === 'nucleotide' ? 'nsq' : 'psq'}`;
+    let integrity: BlastDbInfo['integrity'] = 'not-checked';
+    if (existsSync(sq)) {
+      const need = molecule === 'nucleotide' ? Math.ceil(letters / 4) : letters;
+      if (statSync(sq).size < need) throw new Error('The database is damaged: its sequence file is shorter than its index says. It was not used.');
+      integrity = 'size-checked';
+    }
+    return { molecule, sequences: Number((mol[1] as string).replace(/,/g, '')), letters, title: (title?.[1] ?? '').trim(), date: date?.[1]?.trim() ?? null, integrity };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+
+/** The database prefix for a chosen database file (`x.nin`, `x.pin`, `x.nal`, `x.pal`, `x.ndb`, `x.pdb` ...), or null for another file. */
+export function databasePrefix(file: string): string | null {
+  const m = /^(.*)\.(?:n|p)(?:in|sq|hr|db|al|ot|tf|to|js|nd|ni|ns|nsq|hd|ph|pi|pog|pos|pot|ptf|pto)$/i.exec(file);
+  return m ? (m[1] as string) : null;
+}
+
+/** BLAST+ on Windows takes its command line in the system code page, so a path with other letters cannot be passed safely. */
+export function pathProblem(path: string): string | null {
+  // eslint-disable-next-line no-control-regex
+  if (process.platform === 'win32' && /[^\u0000-\u007f]/.test(path)) return 'BLAST+ on Windows cannot open a database whose folder name has letters outside plain ASCII. Copy the database to a folder with a plain name.';
+  return null;
+}
+
+export function databaseFilesExist(prefix: string): boolean {
+  try {
+    const dir = dirname(prefix);
+    const base = prefix.slice(dir.length + 1);
+    return readdirSync(dir).some((f) => f.startsWith(`${base}.`) && /\.(nin|pin|nal|pal|ndb|pdb)$/i.test(f));
+  } catch { return false; }
+}
+
+// ------------------------------------------------------------------------------------------------ search
+
+export interface BlastParams {
+  program: BlastProgram;
+  /** blastn only: megablast (default, for highly similar sequences), blastn, dc-megablast, blastn-short. */
+  task?: 'megablast' | 'blastn' | 'dc-megablast' | 'blastn-short' | undefined;
+  evalue: number;
+  maxTargets: number;
+  wordSize?: number | undefined;
+  /** Low-complexity filter: dust for blastn, seg for the protein programs. */
+  filter: boolean;
+  /** blastn only. */
+  strand?: 'both' | 'plus' | 'minus' | undefined;
+  /** blastx: genetic code of the query; tblastn: genetic code of the database. */
+  geneticCode?: number | undefined;
+}
+
+export interface BlastQuery { name: string; seq: string }
+export type BlastSubject =
+  | { kind: 'database'; prefix: string }
+  | { kind: 'sequences'; molecule: 'nucleotide' | 'protein'; seqs: { name: string; seq: string }[] };
+
+export interface BlastHsp {
+  num: number;
+  bitScore: number;
+  score: number;
+  evalue: number;
+  queryFrom: number; queryTo: number;
+  hitFrom: number; hitTo: number;
+  queryFrame: number; hitFrame: number;
+  identity: number; positive: number; gaps: number; alignLen: number;
+  qseq: string; hseq: string; midline: string;
+}
+export interface BlastHit { num: number; id: string; def: string; accession: string; length: number; hsps: BlastHsp[] }
+export interface BlastIteration { queryDef: string; queryLength: number; hits: BlastHit[]; message: string | null; dbSequences: number | null; dbLetters: number | null; effSpace: number | null }
+export interface BlastOutput { program: string; version: string; db: string; iterations: BlastIteration[]; parameters: Record<string, string> }
+
+/** The arguments of a search, as they are run (file names are relative to the working folder). */
+export function searchArgs(p: BlastParams, db: string): string[] {
+  const a = ['-query', 'query.fa', '-db', db, '-outfmt', '5', '-evalue', String(p.evalue), '-max_target_seqs', String(p.maxTargets), '-num_threads', '1'];
+  if (p.program === 'blastn') {
+    a.push('-task', p.task ?? 'megablast', '-strand', p.strand ?? 'both', '-dust', p.filter ? 'yes' : 'no');
+  } else {
+    a.push('-seg', p.filter ? 'yes' : 'no');
+    if (p.program === 'blastx') a.push('-query_gencode', String(p.geneticCode ?? 1));
+    if (p.program === 'tblastn') a.push('-db_gencode', String(p.geneticCode ?? 1));
+  }
+  if (p.wordSize !== undefined) a.push('-word_size', String(p.wordSize));
+  return a;
+}
+
+export function checkParams(p: BlastParams): string | null {
+  if (!BLAST_PROGRAMS.includes(p.program)) return 'That BLAST program is not supported.';
+  if (!(p.evalue > 0) || !Number.isFinite(p.evalue) || p.evalue > 1e6) return 'The E-value cut-off must be a number above 0 and at most 1,000,000.';
+  if (!Number.isInteger(p.maxTargets) || p.maxTargets < 1 || p.maxTargets > 5000) return 'The most hits per query must be a whole number from 1 to 5,000.';
+  if (p.wordSize !== undefined) {
+    const lo = p.program === 'blastn' ? 4 : 2, hi = p.program === 'blastn' ? 64 : 7;
+    if (!Number.isInteger(p.wordSize) || p.wordSize < lo || p.wordSize > hi) return `The word size for ${p.program} must be a whole number from ${lo} to ${hi}.`;
+  }
+  if (p.geneticCode !== undefined && ![1, 2, 4, 11].includes(p.geneticCode)) return 'The genetic code must be 1, 2, 4 or 11.';
+  if (p.program !== 'blastn' && (p.task !== undefined || p.strand !== undefined)) return 'The task and strand choices belong to blastn only.';
+  return null;
+}
+
+export interface BlastRun { output: BlastOutput[]; argv: string[]; version: string; subjectDigestSource: string | null; elapsedMs: number }
+
+/**
+ * Run a search. Queries go in batches (so progress and Stop have steps; every query is searched on its own statistics, so a batch
+ * gives the same hits as a single run). A subject given as sequences is turned into a temporary database with `makeblastdb`.
+ */
+export async function runBlast(
+  inst: BlastInstall, queries: BlastQuery[], subject: BlastSubject, params: BlastParams,
+  o: { signal?: AbortSignal | undefined; onProgress?: ((done: number, total: number) => void) | undefined; timeoutMs?: number | undefined; batch?: number | undefined } = {},
+): Promise<BlastRun> {
+  const bad = checkParams(params);
+  if (bad) throw new Error(bad);
+  const tool = inst.tools[params.program];
+  if (!tool) throw new Error(`${params.program} was not found.`);
+  if (inst.problems.some((x) => /too old|different versions/.test(x))) throw new Error(inst.problems.find((x) => /too old|different versions/.test(x)) as string);
+  const started = Date.now();
+  const dir = mkdtempSync(join(tmpdir(), 'sstudio-blast-'));
+  try {
+    let db: string;
+    if (subject.kind === 'database') {
+      const prob = pathProblem(subject.prefix);
+      if (prob) throw new Error(prob);
+      db = subject.prefix;
+    } else {
+      const mk = inst.tools.makeblastdb;
+      if (!mk) throw new Error('makeblastdb was not found.');
+      // every subject is named s1, s2 ... and keeps its own name only as the description, which BLAST+ returns with the hit
+      writeFileSync(join(dir, 'subject.fa'), subject.seqs.map((s, i) => `>s${i + 1} ${s.name.replace(/[\r\n]+/g, ' ').slice(0, 200)}\n${s.seq}\n`).join(''));
+      const r = await runTool(mk.path, ['-in', 'subject.fa', '-dbtype', subject.molecule === 'nucleotide' ? 'nucl' : 'prot', '-out', 'subjectdb', '-parse_seqids'], { cwd: dir, timeoutMs: 120_000, signal: o.signal });
+      if (r.code !== 0) throw new Error(`The subject sequences could not be prepared for BLAST+: ${brief(r.stderr || r.stdout)}`);
+      db = 'subjectdb';
+    }
+    const argv = searchArgs(params, db);
+    const size = Math.max(1, o.batch ?? 25);
+    const outputs: BlastOutput[] = [];
+    const total = Math.ceil(queries.length / size);
+    o.onProgress?.(0, total);
+    for (let b = 0; b < total; b++) {
+      const part = queries.slice(b * size, (b + 1) * size);
+      writeFileSync(join(dir, 'query.fa'), part.map((q, i) => `>q${i + 1}\n${q.seq}\n`).join(''));
+      const r = await runTool(tool.path, argv, { cwd: dir, timeoutMs: o.timeoutMs ?? 1_800_000, signal: o.signal });
+      if (r.code !== 0) throw new Error(`${params.program} stopped with an error: ${brief(r.stderr) || `exit code ${r.code}`}`);
+      const parsed = parseBlastXml(r.stdout);
+      if (parsed.iterations.length !== part.length) throw new Error('The BLAST+ output does not hold one result per query. Nothing was used.');
+      // put the callers' names back (the order of the iterations is the order of the queries)
+      parsed.iterations.forEach((it, i) => { if (it.queryDef !== `q${i + 1}`) throw new Error('The BLAST+ output does not match the queries. Nothing was used.'); });
+      outputs.push(parsed);
+      o.onProgress?.(b + 1, total);
+    }
+    return { output: outputs, argv, version: tool.version, subjectDigestSource: null, elapsedMs: Date.now() - started };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ XML reader
+
+interface XNode { name: string; text: string; kids: XNode[] }
+
+const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const unescapeXml = (s: string): string => s.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-z]+);/g, (_m, e: string) => {
+  if (e[0] === '#') return String.fromCodePoint(e[1] === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10));
+  return ENTITIES[e] ?? `&${e};`;
+});
+
+/** A reader for the plain XML BLAST+ writes (elements and text only). Anything else is an error. */
+function parseXml(text: string): XNode {
+  const root: XNode = { name: '#root', text: '', kids: [] };
+  const stack: XNode[] = [root];
+  const re = /<(\/?)([A-Za-z_][\w.-]*)([^>]*?)(\/?)>|<\?[\s\S]*?\?>|<!DOCTYPE[^>]*>|<!--[\s\S]*?-->|([^<]+)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    if (m[5] !== undefined) { const top = stack[stack.length - 1] as XNode; top.text += unescapeXml(m[5]); continue; }
+    if (m[2] === undefined) continue;
+    if (m[1] === '/') {
+      const top = stack.pop() as XNode;
+      if (top.name !== m[2] || stack.length === 0) throw new Error('The BLAST+ output is not well formed.');
+    } else {
+      if ((m[3] ?? '').trim().length > 0) throw new Error('The BLAST+ output has attributes this reader does not know.');
+      const n: XNode = { name: m[2], text: '', kids: [] };
+      (stack[stack.length - 1] as XNode).kids.push(n);
+      if (m[4] !== '/') stack.push(n);
+    }
+  }
+  if (stack.length !== 1) throw new Error('The BLAST+ output ended early.');
+  return root;
+}
+
+const kid = (n: XNode, name: string): XNode | undefined => n.kids.find((k) => k.name === name);
+const txt = (n: XNode, name: string): string => (kid(n, name)?.text ?? '').trim();
+function num(n: XNode, name: string): number {
+  const t = txt(n, name);
+  const v = Number(t);
+  if (t === '' || !Number.isFinite(v)) throw new Error(`The BLAST+ output has no number for ${name}.`);
+  return v;
+}
+
+export function parseBlastXml(text: string): BlastOutput {
+  const doc = parseXml(text);
+  const root = kid(doc, 'BlastOutput');
+  if (!root) throw new Error('The output is not BLAST+ XML. Nothing was used.');
+  const params: Record<string, string> = {};
+  const p = kid(kid(root, 'BlastOutput_param') ?? root, 'Parameters');
+  for (const k of p?.kids ?? []) params[k.name.replace(/^Parameters_/, '')] = k.text.trim();
+  const iters: BlastIteration[] = [];
+  for (const it of kid(root, 'BlastOutput_iterations')?.kids ?? []) {
+    if (it.name !== 'Iteration') throw new Error('The BLAST+ output has an unexpected element.');
+    const hits: BlastHit[] = [];
+    for (const h of kid(it, 'Iteration_hits')?.kids ?? []) {
+      const hsps: BlastHsp[] = [];
+      for (const s of kid(h, 'Hit_hsps')?.kids ?? []) {
+        const hsp: BlastHsp = {
+          num: num(s, 'Hsp_num'), bitScore: num(s, 'Hsp_bit-score'), score: num(s, 'Hsp_score'), evalue: num(s, 'Hsp_evalue'),
+          queryFrom: num(s, 'Hsp_query-from'), queryTo: num(s, 'Hsp_query-to'), hitFrom: num(s, 'Hsp_hit-from'), hitTo: num(s, 'Hsp_hit-to'),
+          queryFrame: num(s, 'Hsp_query-frame'), hitFrame: num(s, 'Hsp_hit-frame'),
+          identity: num(s, 'Hsp_identity'), positive: kid(s, 'Hsp_positive') ? num(s, 'Hsp_positive') : num(s, 'Hsp_identity'), gaps: kid(s, 'Hsp_gaps') ? num(s, 'Hsp_gaps') : 0, alignLen: num(s, 'Hsp_align-len'),
+          qseq: txt(s, 'Hsp_qseq'), hseq: txt(s, 'Hsp_hseq'), midline: txt(s, 'Hsp_midline'),
+        };
+        if (hsp.qseq.length !== hsp.alignLen || hsp.hseq.length !== hsp.alignLen) throw new Error('A BLAST+ alignment does not have the length it reports. Nothing was used.');
+        hsps.push(hsp);
+      }
+      hits.push({ num: num(h, 'Hit_num'), id: txt(h, 'Hit_id'), def: txt(h, 'Hit_def'), accession: txt(h, 'Hit_accession'), length: num(h, 'Hit_len'), hsps });
+    }
+    const st = kid(kid(it, 'Iteration_stat') ?? it, 'Statistics');
+    iters.push({
+      queryDef: txt(it, 'Iteration_query-def'), queryLength: num(it, 'Iteration_query-len'), hits, message: txt(it, 'Iteration_message') || null,
+      dbSequences: st && kid(st, 'Statistics_db-num') ? num(st, 'Statistics_db-num') : null, dbLetters: st && kid(st, 'Statistics_db-len') ? num(st, 'Statistics_db-len') : null,
+      effSpace: st && kid(st, 'Statistics_eff-space') ? num(st, 'Statistics_eff-space') : null,
+    });
+  }
+  return { program: txt(root, 'BlastOutput_program'), version: txt(root, 'BlastOutput_version'), db: txt(root, 'BlastOutput_db'), iterations: iters, parameters: params };
+}
+
+/** Mismatches and gap openings of an HSP, counted from the aligned text the way the tabular output counts them. */
+export function hspCounts(h: Pick<BlastHsp, 'qseq' | 'hseq' | 'identity' | 'alignLen'>): { mismatches: number; gapOpens: number; gapPositions: number } {
+  let gapPositions = 0, gapOpens = 0;
+  for (const s of [h.qseq, h.hseq]) {
+    let inGap = false;
+    for (const c of s) { if (c === '-') { gapPositions++; if (!inGap) gapOpens++; inGap = true; } else inGap = false; }
+  }
+  return { mismatches: h.alignLen - h.identity - gapPositions, gapOpens, gapPositions };
+}
+
+/** Start and end of an HSP on the query and on the subject, written the way the tabular output writes them: 1-based, inclusive, and a start after the end for the minus strand or a minus frame. */
+export function orientedCoords(h: Pick<BlastHsp, 'queryFrom' | 'queryTo' | 'hitFrom' | 'hitTo' | 'queryFrame' | 'hitFrame'>): { qStart: number; qEnd: number; sStart: number; sEnd: number } {
+  const lo = (a: number, b: number) => Math.min(a, b), hi = (a: number, b: number) => Math.max(a, b);
+  return {
+    qStart: h.queryFrame < 0 ? hi(h.queryFrom, h.queryTo) : lo(h.queryFrom, h.queryTo),
+    qEnd: h.queryFrame < 0 ? lo(h.queryFrom, h.queryTo) : hi(h.queryFrom, h.queryTo),
+    sStart: h.hitFrame < 0 ? hi(h.hitFrom, h.hitTo) : lo(h.hitFrom, h.hitTo),
+    sEnd: h.hitFrame < 0 ? lo(h.hitFrom, h.hitTo) : hi(h.hitFrom, h.hitTo),
+  };
+}

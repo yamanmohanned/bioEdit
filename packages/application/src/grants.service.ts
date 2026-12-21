@@ -69,12 +69,12 @@ export class GrantService {
     return { grants };
   }
 
-  async pickOpen(multiple: boolean): Promise<PickOpenResult> {
-    const paths = await this.dialogs.pickOpen(multiple);
+  async pickOpen(multiple: boolean, kind?: 'sequence' | 'blast-database' | 'fasta' | 'newick'): Promise<PickOpenResult> {
+    const paths = await this.dialogs.pickOpen(multiple, kind);
     if (!paths || paths.length === 0) return { cancelled: true };
     return { cancelled: false, grants: paths.map((p) => this.grantOpen(p)) };
   }
-  async pickSave(suggestedName: string, kind: 'fasta' | 'report' | 'backup' | 'case' | 'clustal' | 'phylip' | 'stockholm' | 'msf' | 'nexus' | 'genbank' | 'embl' | 'gff3' | 'fastq'): Promise<PickSaveResult> {
+  async pickSave(suggestedName: string, kind: 'fasta' | 'report' | 'backup' | 'case' | 'clustal' | 'phylip' | 'stockholm' | 'msf' | 'nexus' | 'genbank' | 'embl' | 'gff3' | 'fastq' | 'blast'): Promise<PickSaveResult> {
     const p = await this.dialogs.pickSave(suggestedName, kind);
     if (!p) return { cancelled: true };
     return { cancelled: false, grant: this.grantSave(p) };

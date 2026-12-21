@@ -41,3 +41,7 @@
 * Session 4, after the report: the independent two-pane split view was built (EV-U68; `apps/editor/src/components/SplitPane.tsx`, `scroll-sync.ts`, `e2e/split-view.e2e.ts`). Its Windows run is read from the run for the commit that adds it.
 * Release candidate: not declared. Draft pull request prepared from this branch; **not merged**.
 * Commands as in session 3; Windows: push to the branch starts `windows-portable.yml`; read logs with `gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`.
+
+* Session 5: local BLAST+ search built (Analyse → BLAST+, EV-U69): discovery and version check, FASTA/database/records subjects, hit table with
+  ungapped coordinates and alignment columns, aligned text, Go to this hit, saved table with provenance, Stop. Linux only; the BLAST+ programs
+  are not shipped. Not done: a Windows run with BLAST+ installed, hits as ranges that follow edits, opening a hit region as a case.
