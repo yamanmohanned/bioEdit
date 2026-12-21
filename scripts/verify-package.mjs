@@ -86,6 +86,11 @@ note(info.kind === 'production', 'BUILD-INFO kind is not production');
 const pkg = JSON.parse(readFileSync(join(app, 'package.json'), 'utf8'));
 note(pkg.main === 'dist/src/main.js' && existsSync(join(app, pkg.main)), 'package main is missing');
 
+// 4b. the worker threads that keep long tasks stoppable ship with the program: without them the tasks would silently run on the main thread
+for (const w of ['parse-worker.js', 'domain-worker.js']) {
+  note(existsSync(join(app, 'node_modules', '@seqstudio', 'workers', 'dist', w)), `the worker file ${w} is missing from the package (long tasks could not be stopped at once)`);
+}
+
 // 5. digests
 const sums = readFileSync(join(dir, 'SHA256SUMS.txt'), 'utf8').trim().split('\n');
 let bad = 0;

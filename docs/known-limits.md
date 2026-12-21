@@ -24,8 +24,13 @@ Each item is a limit of this release or something that was **not tested**. Nothi
 
 ## Behaviour limits
 
-- **No Cancel control while a file is being read.** The parsing worker can be cancelled and is tested; the window does not
-  offer the button. A 48 MiB, 1,000 × 50,000 alignment takes about 4 s to preview and about 6 s to first paint here.
+- **Stop is offered only for some long tasks.** Reading a file for import, pairwise alignment, the built-in multiple alignment and
+  MAFFT show progress and a Stop button; a stopped task writes nothing (EV-U48). Batch import, bulk find and replace, export and
+  the other analysis tasks have neither. A 48 MiB, 1,000 × 50,000 alignment takes about 4 s to preview and about 6 s to first paint here.
+- **Windows file systems are covered by simulation only.** Retry of locked files, the copy fallback where hard links do not exist,
+  and case-insensitive path protection are tested with injected platform calls, not on a real Windows machine (EV-U49, `windows-validation.md`).
+- **Key waiting.** In Quick edit the keys Enter, F2, Escape, Insert, Delete, Backspace and Space wait for edits still being written
+  (up to 10 s) so they are never applied out of order (EV-U45).
 - **Rows** are moved one at a time (Alt+Shift+Up/Down, the "Move row" form, or dragging a name in Quick edit) and sorted
   by one key at a time with *Sort rows* (Ctrl+Alt+S: name, order in the file, length, share of gaps, ambiguity codes,
   identity to a reference). A sort is one revision that Undo takes back.
@@ -113,5 +118,5 @@ Each item is a limit of this release or something that was **not tested**. Nothi
 ## Why these are acceptable for this release
 
 None of them can change the content of an original, lose a committed revision, or make a change without a preview and a
-confirmation. The ones that affect a person's work (Cancel while reading a very large file, lazy bookmark anchors) are the first
+confirmation. The ones that affect a person's work (Stop for the tasks that still have none, lazy bookmark anchors) are the first
 items in the next step list in `handoff.md`.

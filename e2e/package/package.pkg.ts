@@ -153,6 +153,28 @@ describe('packaged program', () => {
     }
   });
 
+  it('runs an analysis task (pairwise alignment) in the packaged program', async () => {
+    const file = writeText(join(work, 'worker run', `${arabicWord(3)}.fasta`), A01);
+    const { app, page } = await start([file], undefined, exe, join(work, 'worker profile'));
+    try {
+      await page.getByTestId('alpha-dna').check();
+      await page.getByTestId('import-confirm').click();
+      await expect(page.getByTestId('sequence-grid')).toBeVisible();
+      const list = (await call<CaseListItem[]>(page, 'cases.list')).data ?? [];
+      const caseId = list[0]!.caseId;
+      const sum = (await call<CaseSummary>(page, 'cases.open', { caseId })).data!;
+      const [a, b] = sum.records;
+      const res = await call<{ task: string }>(page, 'analysis.run', {
+        caseId, revision: sum.revision, jobId: crypto.randomUUID(),
+        request: { task: 'pairwise', aRecordId: a!.id, bRecordId: b!.id, mode: 'global', match: 2, mismatch: -1, gapOpen: 3, gapExtend: 1 },
+      });
+      expect(res.ok, JSON.stringify(res)).toBe(true);
+      expect(res.data!.task).toBe('pairwise');
+    } finally {
+      await app.close().catch(() => undefined);
+    }
+  });
+
   it('runs from a copy in a folder with spaces and Arabic letters (portable use, clean profile)', async () => {
     const copy = join(work, `${arabicWord(1)} ${arabicWord(2)} with spaces`);
     cpSync(folder, copy, { recursive: true });
