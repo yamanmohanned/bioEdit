@@ -1,8 +1,9 @@
-# Windows portable build. Prepared, NOT yet run: no Windows machine was available when this was written, so nothing in this
-# file has been validated on Windows. A person starts it by hand (Actions > Windows portable build > Run workflow).
+# Windows portable build. Runs on a GitHub-hosted windows-2022 machine when the integration branch is pushed (the results are
+# recorded in docs/update-2.1/windows-validation.md) or when a person starts it by hand (Actions > Windows portable build).
 #
 # What it does: install with the frozen lockfile, build, run the checks, assemble the portable folder with scripts/package.mjs,
-# verify the packaged folder, run the end-to-end tests against the source build, zip the folder and record its SHA-256.
+# verify the packaged folder, run the end-to-end tests against the source build, zip the folder and record its SHA-256. Every gate
+# runs even when an earlier one failed (so one run shows all failures); the last step fails the job if any gate failed.
 # What it never does: sign anything (there is no certificate and none is invented), publish a release, upload anywhere except
 # the workflow's own artifact store, or contact a service other than the package registry during install.
 name: Windows portable build
@@ -71,13 +72,22 @@ jobs:
         run: pnpm package
 
       - name: Verify the packaged folder and run the tests against it
+        id: verify
+        continue-on-error: true
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force ci-logs | Out-Null
           pnpm verify:package 2>&1 | Tee-Object ci-logs/verify-package.log
           exit $LASTEXITCODE
 
+      - name: Launch diagnostics (folder names, path length)
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: ./scripts/win-launch-diagnostics.ps1 2>&1 | Tee-Object ci-logs/launch-diagnostics.log
+
       - name: End-to-end tests
+        id: e2e
         if: ${{ github.event_name == 'push' || inputs.run-e2e }}
         continue-on-error: true
         shell: pwsh
@@ -87,6 +97,8 @@ jobs:
           exit $LASTEXITCODE
 
       - name: Build the per-user installer (NSIS, unsigned)
+        id: installer
+        continue-on-error: true
         run: |
           choco install nsis --no-progress -y
           $env:PATH += ";C:\Program Files (x86)\NSIS"
@@ -109,7 +121,7 @@ jobs:
             release/*.zip
             release/*.zip.sha256
             release/*-Setup.exe
-          if-no-files-found: error
+          if-no-files-found: warn
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -117,3 +129,13 @@ jobs:
           name: windows-ci-logs
           path: ci-logs/*.log
           if-no-files-found: warn
+
+      - name: Fail the job if a gate failed
+        if: always()
+        shell: pwsh
+        run: |
+          $failed = @()
+          if ('${{ steps.verify.outcome }}' -eq 'failure') { $failed += 'verify:package' }
+          if ('${{ steps.e2e.outcome }}' -eq 'failure') { $failed += 'end-to-end tests' }
+          if ('${{ steps.installer.outcome }}' -eq 'failure') { $failed += 'installer' }
+          if ($failed.Count -gt 0) { throw "Failed gates: $($failed -join ', ')" }

@@ -1,0 +1,48 @@
+# Diagnostics for the Windows workflow: starts the packaged program from several kinds of folder and reports what happens.
+# Non-ASCII names are built from code points so that this file stays English-only text.
+$ErrorActionPreference = 'Continue'
+$release = Get-ChildItem release -Directory | Select-Object -First 1
+if (-not $release) { 'no packaged folder found'; exit 0 }
+$ar = { param($cps) -join ($cps | ForEach-Object { [char]$_ }) }
+$word1 = & $ar @(0x0639, 0x064A, 0x0646, 0x0629)       # four Arabic letters
+$word2 = & $ar @(0x0645, 0x0643, 0x0627, 0x0646)
+$base = Join-Path $env:RUNNER_TEMP 'diag'
+Remove-Item $base -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force $base | Out-Null
+
+function Try-Launch([string]$label, [string]$folder, [string[]]$extra) {
+  $exe = Join-Path $folder 'SequenceStudio.exe'
+  $longest = (Get-ChildItem $folder -Recurse -File | ForEach-Object { $_.FullName.Length } | Measure-Object -Maximum).Maximum
+  "=== $label"
+  "folder: $folder"
+  "longest file path: $longest characters"
+  $err = Join-Path $base "$label.err"
+  $out = Join-Path $base "$label.out"
+  $profile = Join-Path $base "$label-profile"
+  $argsList = @('--no-sandbox', '--disable-gpu', "--user-data-dir=`"$profile`"") + $extra
+  $p = Start-Process -FilePath $exe -ArgumentList $argsList -PassThru -RedirectStandardError $err -RedirectStandardOutput $out
+  Start-Sleep -Seconds 8
+  if ($p.HasExited) { "exited early with code $($p.ExitCode)" } else { 'still running after 8 s (started normally)'; Stop-Process -Id $p.Id -Force }
+  'stderr:'; Get-Content $err -ErrorAction SilentlyContinue | Select-Object -First 8
+  'stdout:'; Get-Content $out -ErrorAction SilentlyContinue | Select-Object -First 8
+}
+
+# A: spaces only
+$a = Join-Path $base 'plain with spaces'
+Copy-Item $release.FullName $a -Recurse
+Try-Launch 'A-spaces' $a @()
+# B: Arabic folder names, short parent
+$b = Join-Path $base "$word1 $word2"
+Copy-Item $release.FullName $b -Recurse
+Try-Launch 'B-arabic-folder' $b @()
+# C: Arabic folder name and an Arabic file name on the command line
+$dataDir = Join-Path $base "$word2 data"
+New-Item -ItemType Directory -Force $dataDir | Out-Null
+$file = Join-Path $dataDir "$word1.fasta"
+">a`nACGT`n>b`nACGA`n" | Out-File -Encoding ascii $file
+Try-Launch 'C-arabic-folder-and-file' $b @("`"$file`"")
+# D: the same layout as the failing test (temporary folder name with Arabic words and a space, then an Arabic folder name)
+$d = Join-Path $base "sstudio-$word1 $word2-x\$word2 $word1 with spaces"
+New-Item -ItemType Directory -Force (Split-Path $d) | Out-Null
+Copy-Item $release.FullName $d -Recurse
+Try-Launch 'D-test-layout' $d @()
