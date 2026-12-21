@@ -45,5 +45,6 @@ void app.whenReady().then(async () => {
     devTools: false,
     width: Number(process.env['SSTUDIO_WIDTH'] ?? 1366),
     height: Number(process.env['SSTUDIO_HEIGHT'] ?? 768),
+    contentSize: true,
   });
 });

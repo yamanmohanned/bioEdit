@@ -35,6 +35,8 @@ export interface ShellOptions {
   devTools?: boolean;
   width?: number;
   height?: number;
+  /** `width` and `height` are the size of the page itself, without the window frame (the end-to-end tests ask for exact page sizes). */
+  contentSize?: boolean;
 }
 
 /** Files named on the command line (a double click on an associated file, or Open with). Switches and folders are ignored. */
@@ -135,6 +137,7 @@ export async function startShell(o: ShellOptions): Promise<Shell> {
     win = new BrowserWindow({
       width: o.width ?? 1366,
       height: o.height ?? 768,
+      useContentSize: o.contentSize ?? false,
       minWidth: 640,
       minHeight: 420,
       show: false,
