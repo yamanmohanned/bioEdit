@@ -258,6 +258,7 @@ export const channels = {
       z.object({ task: z.literal('identity'), recordIds: z.array(id).max(300).optional(), denominator: z.enum(['compared', 'shorter', 'alignment']), caseSensitive: z.boolean().optional() }),
       z.object({ task: z.literal('columns'), recordIds: z.array(id).max(5000).optional(), threshold: z.number().min(0.3).max(1).optional(), gapShare: z.number().min(0).max(1).optional() }),
       z.object({ task: z.literal('translate'), recordId: id, code: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(11)]), frame: z.union([z.literal(1), z.literal(2), z.literal(3)]), strand: z.enum(['+', '-']) }),
+      z.object({ task: z.literal('codons'), recordId: id, code: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(11)]), frame: z.union([z.literal(1), z.literal(2), z.literal(3)]) }),
       z.object({ task: z.literal('orfs'), recordId: id, code: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(11)]), minAminoAcids: z.number().int().min(1).max(10000), strands: z.array(z.enum(['+', '-'])).min(1).max(2), allowOpenEnd: z.boolean() }),
       z.object({ task: z.literal('pairwise'), aRecordId: id, bRecordId: id, mode: z.enum(['global', 'local']), match: z.number().int().min(0).max(100), mismatch: z.number().int().min(-100).max(0), gapOpen: z.number().int().min(0).max(100), gapExtend: z.number().int().min(0).max(100), matrix: z.enum(['BLOSUM62', 'BLOSUM45', 'BLOSUM80', 'PAM250']).optional() }),
     ]),

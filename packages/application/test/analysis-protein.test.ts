@@ -21,7 +21,7 @@ describe('protein pairwise alignment with a matrix', () => {
   it('scores the textbook pair 17 with BLOSUM62, 11 and 1, names the matrix, and reports the similar share', async () => {
     h = await startHarness();
     const { caseId, summary } = await open(h, '>x\nHEAGAWGHEE\n>y\nPAWHEAE\n', 'protein');
-    const [a, b] = summary.records as [{ id: string }, { id: string }];
+    const a = summary.records[0]!, b = summary.records[1]!;
     const r = await h.ok<AnalysisResult>('analysis.run', {
       caseId, revision: summary.revision,
       request: { task: 'pairwise', aRecordId: a.id, bRecordId: b.id, mode: 'local', match: 1, mismatch: 0, gapOpen: 11, gapExtend: 1, matrix: 'BLOSUM62' },
@@ -39,7 +39,7 @@ describe('protein pairwise alignment with a matrix', () => {
   it('a nucleotide case refuses a matrix with the reason, and changes nothing', async () => {
     h = await startHarness();
     const { caseId, summary } = await open(h, '>x\nACGTACGT\n>y\nACGTTCGT\n', 'dna');
-    const [a, b] = summary.records as [{ id: string }, { id: string }];
+    const a = summary.records[0]!, b = summary.records[1]!;
     const res = await h.call('analysis.run', {
       caseId, revision: summary.revision,
       request: { task: 'pairwise', aRecordId: a.id, bRecordId: b.id, mode: 'global', match: 2, mismatch: -3, gapOpen: 5, gapExtend: 2, matrix: 'BLOSUM62' },
@@ -53,10 +53,28 @@ describe('protein pairwise alignment with a matrix', () => {
   it('without a matrix the nucleotide scores are used as before', async () => {
     h = await startHarness();
     const { caseId, summary } = await open(h, '>x\nACGTACGT\n>y\nACGTTCGT\n', 'dna');
-    const [a, b] = summary.records as [{ id: string }, { id: string }];
+    const a = summary.records[0]!, b = summary.records[1]!;
     const r = await h.ok<AnalysisResult>('analysis.run', { caseId, revision: summary.revision, request: { task: 'pairwise', aRecordId: a.id, bRecordId: b.id, mode: 'global', match: 2, mismatch: -3, gapOpen: 5, gapExtend: 2 } });
     expect(r.table!.rows.find((x) => x[0] === 'Score')![1]).toBe(7 * 2 - 3); // seven equal columns, one mismatch
     expect(r.parameters).toMatchObject({ match: 2, mismatch: -3 });
     expect(r.table!.rows.map((x) => x[0])).not.toContain('Similar %');
+  });
+});
+
+describe('codon usage through the analysis channel', () => {
+  it('returns all 64 codons with amino acid, count, per 1000 and RSCU, bound to the revision, and refuses a protein record', async () => {
+    h = await startHarness();
+    const { caseId, summary } = await open(h, '>x\nGCTGCTGCCGCAAAAAAGTAA\n', 'dna');
+    const rec = summary.records[0]!;
+    const r = await h.ok<AnalysisResult>('analysis.run', { caseId, revision: summary.revision, request: { task: 'codons', recordId: rec.id, code: 1, frame: 1 } });
+    expect(r.table!.columns).toEqual(['Codon', 'Amino acid', 'Count', 'Per 1000', 'RSCU']);
+    expect(r.table!.rows).toHaveLength(64);
+    expect(r.table!.rows.find((x) => x[0] === 'GCT')).toEqual(['GCT', 'A', 2, 285.71, 2]);
+    expect(r.parameters).toMatchObject({ geneticCode: 1, frame: 1, codonsCounted: 7 });
+    expect(r.revision).toBe(summary.revision);
+    const prot = await open(h, '>p\nMKV\n', 'protein');
+    const bad = await h.call('analysis.run', { caseId: prot.caseId, revision: prot.summary.revision, request: { task: 'codons', recordId: prot.summary.records[0]!.id, code: 1, frame: 1 } });
+    expect(bad.ok).toBe(false);
+    expect(!bad.ok && bad.error.code).toBe('UNSUPPORTED');
   });
 });

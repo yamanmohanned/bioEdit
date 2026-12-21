@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { existsSync, rmSync } from 'node:fs';
 import { CaseStore, SourceStore, findMafft, runMafft, serializeFasta, sha256, FASTA_PARSER_VERSION } from '@seqstudio/adapters';
 import {
-  columnStats, composition, consensus, countGroups, findOrfs, findScheme, identityMatrix, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
+  codonTable, columnStats, composition, consensus, countGroups, findOrfs, findScheme, identityMatrix, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
   type AlphabetKind, type CaseState, type SeqRecord,
 } from '@seqstudio/domain';
 import type { AlignResult, AnalysisResult, AnalysisTable, EngineInfo, GroupComposition, GroupSchemeView, Request, RowMeasures } from '@seqstudio/contracts';
@@ -163,6 +163,21 @@ export class AnalysisService {
           task: 'translate', inputDigest: this.digest([r]), algorithm: 'codon translation', parameters: { geneticCode: req.code, frame: req.frame, strand: req.strand },
           definition: 'The gap-free sequence of the record is read in the chosen frame (1 = first base) on the chosen strand ("-" reads the reverse complement) with the chosen NCBI genetic code. An ambiguous codon is resolved only when all of its expansions give the same amino acid, else X.',
           warnings: w, table: null, blocks: [{ title: `${name(r)} (frame ${req.frame}, strand ${req.strand}, ${t.protein.length} aa)`, text: t.protein }],
+        });
+      }
+      case 'codons': {
+        const r = one(req.recordId);
+        const seq = ungap(r.row);
+        if (state.alphabet === 'protein') throw new AppFailure('UNSUPPORTED', 'This record is protein; codon usage needs nucleotides.');
+        const t = codonTable(seq, req.code, req.frame);
+        const w: string[] = [];
+        if (t.skipped) w.push(`${t.skipped} codon(s) contain an ambiguity code or another symbol and were left out of every count.`);
+        if (t.incompleteBases) w.push(`${t.incompleteBases} base(s) at the end do not make a codon and were not counted.`);
+        if (t.total === 0) w.push('No codon was counted.');
+        return done({
+          task: 'codons', inputDigest: this.digest([r]), algorithm: 'codon usage', parameters: { geneticCode: req.code, frame: req.frame, codonsCounted: t.total, ...(t.gc3 === null ? {} : { gc3Percent: round(t.gc3, 2) }) },
+          definition: 'The gap-free sequence is read from the chosen base on the forward strand, three bases at a time, U read as T. Count = how often the codon occurs; per 1000 = 1000 x count / counted codons; RSCU = count / (mean count of the codons for the same amino acid in the chosen NCBI genetic code), so 1 means no preference and a family that does not occur is empty. The stop family is treated like any other. Nothing here says the record is a coding sequence.',
+          warnings: w, table: table(['Codon', 'Amino acid', 'Count', 'Per 1000', 'RSCU'], t.rows.map((x) => [x.codon, x.aa, x.count, round(x.perThousand, 2), x.rscu === null ? null : round(x.rscu, 3)])),
         });
       }
       case 'orfs': {

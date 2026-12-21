@@ -47,6 +47,21 @@ describe('Analyse and align', () => {
     expect(await cells(0)).toEqual(['+', '1', '1', '18', '5', 'yes']);
   });
 
+  it('codon usage lists the 64 codons; r1 = ATG AAA CCC GGG TTT TAA gives one of each, RSCU of the one-codon families 1', async () => {
+    await s.page.getByTestId('an-tab-codons').click();
+    await s.page.getByTestId('an-record').selectOption({ index: 0 });
+    await expect(s.page.getByTestId('an-strand')).toHaveCount(0);
+    await s.page.getByTestId('an-run').click();
+    await expect(s.page.getByTestId('an-table')).toBeVisible();
+    const rows = await s.page.getByTestId('an-table').locator('tbody tr').allTextContents();
+    expect(rows).toHaveLength(64);
+    const atg = (await s.page.getByTestId('an-table').locator('tbody tr', { hasText: /^ATG/ }).first().locator('td').allTextContents());
+    expect(atg).toEqual(['ATG', 'M', '1', '166.67', '1']); // Met has a single codon: RSCU 1
+    const aaa = (await s.page.getByTestId('an-table').locator('tbody tr', { hasText: /^AAA/ }).first().locator('td').allTextContents());
+    expect(aaa).toEqual(['AAA', 'K', '1', '166.67', '2']); // Lys: two codons, one counted, mean 0.5
+    await expect(s.page.getByTestId('an-provenance')).toContainText('codon usage');
+  });
+
   it('pairwise global alignment matches the hand-computed score and identity', async () => {
     await s.page.getByTestId('an-tab-pairwise').click();
     await s.page.getByTestId('an-record').selectOption({ index: 0 });

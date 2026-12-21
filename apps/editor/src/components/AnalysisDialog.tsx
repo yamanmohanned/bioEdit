@@ -8,12 +8,13 @@ import { JobStrip } from './Shell';
 import type { Session } from '../store';
 import { Modal } from './Dialogs';
 
-type Tab = 'composition' | 'identity' | 'columns' | 'translate' | 'orfs' | 'pairwise' | 'align';
+type Tab = 'composition' | 'identity' | 'columns' | 'translate' | 'codons' | 'orfs' | 'pairwise' | 'align';
 const TABS: { id: Tab; label: string; needsAligned?: boolean }[] = [
   { id: 'composition', label: 'Composition' },
   { id: 'identity', label: 'Identity', needsAligned: true },
   { id: 'columns', label: 'Conservation and consensus', needsAligned: true },
   { id: 'translate', label: 'Translate' },
+  { id: 'codons', label: 'Codon usage' },
   { id: 'orfs', label: 'Open reading frames' },
   { id: 'pairwise', label: 'Pairwise alignment' },
   { id: 'align', label: 'Align records' },
@@ -83,6 +84,7 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
         tab === 'identity' ? { task: 'identity', denominator } :
         tab === 'columns' ? { task: 'columns', threshold, gapShare } :
         tab === 'translate' ? { task: 'translate', recordId, code, frame, strand } :
+        tab === 'codons' ? { task: 'codons', recordId, code, frame } :
         tab === 'orfs' ? { task: 'orfs', recordId, code, minAminoAcids: minAa, strands: ['+', '-'], allowOpenEnd: openEnd } :
         { task: 'pairwise', aRecordId: recordId, bRecordId: bId, mode, match, mismatch, gapOpen, gapExtend, ...(protein ? { matrix } : {}) };
       setResult(await runJob('Analysing', (jobId) => api<AnalysisResult>('analysis.run', { caseId: s.caseId, revision: s.summary.revision, request, jobId })));
@@ -134,17 +136,17 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
             </select></div>
         )}
         {tab === 'columns' && <div className="row">{num('Consensus threshold', threshold, setThreshold, 0.3, 1, 0.05, 'threshold')}{num('Gap share', gapShare, setGapShare, 0, 1, 0.05, 'gapshare')}</div>}
-        {(tab === 'translate' || tab === 'orfs') && (
+        {(tab === 'translate' || tab === 'codons' || tab === 'orfs') && (
           <div className="row">
             {recSel('Record', recordId, setRecordId, 'record')}
             <div className="field"><label htmlFor="an-code">Genetic code</label>
               <select id="an-code" value={code} onChange={(e) => setCode(Number(e.target.value) as typeof code)} data-testid="an-code">
                 <option value={1}>1 Standard</option><option value={2}>2 Vertebrate mitochondrial</option><option value={4}>4 Mold, protozoan, mycoplasma</option><option value={11}>11 Bacterial, archaeal, plant plastid</option>
               </select></div>
-            {tab === 'translate' && (
+            {(tab === 'translate' || tab === 'codons') && (
               <>
                 <div className="field"><label htmlFor="an-frame">Frame</label><select id="an-frame" value={frame} onChange={(e) => setFrame(Number(e.target.value) as typeof frame)} data-testid="an-frame"><option value={1}>1</option><option value={2}>2</option><option value={3}>3</option></select></div>
-                <div className="field"><label htmlFor="an-strand">Strand</label><select id="an-strand" value={strand} onChange={(e) => setStrand(e.target.value as typeof strand)} data-testid="an-strand"><option value="+">Forward</option><option value="-">Reverse complement</option></select></div>
+                {tab === 'translate' && (<div className="field"><label htmlFor="an-strand">Strand</label><select id="an-strand" value={strand} onChange={(e) => setStrand(e.target.value as typeof strand)} data-testid="an-strand"><option value="+">Forward</option><option value="-">Reverse complement</option></select></div>)}
               </>
             )}
             {tab === 'orfs' && <>{num('Minimum amino acids', minAa, setMinAa, 1, 10000, 1, 'minaa')}<label className="row"><input type="checkbox" checked={openEnd} onChange={(e) => setOpenEnd(e.target.checked)} data-testid="an-openend" /> Allow ORFs that run off the end</label></>}
@@ -180,7 +182,7 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
         <div className="row">
           {tab === 'align'
             ? <button type="button" className="primary" disabled={busy || !nucleotide || recs.length < 2 || engines.find((e) => e.id === engine)?.available === false} onClick={() => void align()} data-testid="an-align-run">{busy ? 'Aligning…' : 'Align into a new case'}</button>
-            : <button type="button" className="primary" disabled={busy || !!blocked || (!nucleotide && (tab === 'translate' || tab === 'orfs'))} onClick={() => void run()} data-testid="an-run">{busy ? 'Working…' : 'Run'}</button>}
+            : <button type="button" className="primary" disabled={busy || !!blocked || (!nucleotide && (tab === 'translate' || tab === 'codons' || tab === 'orfs'))} onClick={() => void run()} data-testid="an-run">{busy ? 'Working…' : 'Run'}</button>}
           {result && <button type="button" onClick={() => void copyText(tsv(result)).then((ok) => { setCopied(ok); setTimeout(() => setCopied(false), 1500); })} data-testid="an-copy">{copied ? 'Copied' : 'Copy as tab-separated text'}</button>}
         </div>
         {busy && <JobStrip inline />}

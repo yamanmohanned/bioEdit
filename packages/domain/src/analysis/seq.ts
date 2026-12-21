@@ -160,7 +160,7 @@ export function findOrfs(text: string, opts: { code?: GeneticCodeId; minAminoAci
   return out.sort((a, b) => a.start - b.start || b.length - a.length);
 }
 
-/** Codon usage of an in-frame coding sequence: counts per codon and per 1000 codons. Stops and ambiguous codons are listed separately. */
+/** Codon counts of an in-frame coding sequence. Codons with a symbol other than A, C, G, T or U are counted in `skipped`, not in `total`. */
 export function codonUsage(text: string, code: GeneticCodeId = 1): { codons: Record<string, number>; total: number; skipped: number } {
   const codons: Record<string, number> = {};
   let total = 0;
@@ -174,4 +174,52 @@ export function codonUsage(text: string, code: GeneticCodeId = 1): { codons: Rec
   }
   void code;
   return { codons, total, skipped };
+}
+
+export interface CodonRow {
+  codon: string;
+  /** One-letter amino acid of the genetic code used, `*` for a stop. */
+  aa: string;
+  count: number;
+  /** Counted codons of this kind per 1,000 counted codons. */
+  perThousand: number;
+  /** Relative synonymous codon usage: the count divided by the mean count of the codons that code for the same amino acid. Null when none of them occurs. */
+  rscu: number | null;
+}
+
+export interface CodonTable {
+  rows: CodonRow[];
+  /** Codons counted (all four bases known). */
+  total: number;
+  /** Codons left out because they contain an ambiguity code or another symbol. */
+  skipped: number;
+  /** Bases at the end that do not make a codon. */
+  incompleteBases: number;
+  /** Share of counted codons whose third base is G or C, in percent. Null when nothing was counted. */
+  gc3: number | null;
+}
+
+/**
+ * Codon usage with the amino acid, frequency and relative synonymous codon usage (RSCU) of every one of the 64 codons, in the
+ * order amino acid then codon. The sequence is read in the chosen frame of the forward strand, U is read as T, and nothing is
+ * assumed about whether it is a coding sequence: the stop family is a family like any other (a trailing stop is counted).
+ */
+export function codonTable(text: string, code: GeneticCodeId = 1, frame: 1 | 2 | 3 = 1): CodonTable {
+  const body = text.slice(frame - 1);
+  const { codons, total, skipped } = codonUsage(body, code);
+  const all: string[] = [];
+  for (const a of BASES) for (const b of BASES) for (const c of BASES) all.push(a + b + c);
+  const aaOf = (codon: string) => GENETIC_CODES[code].table[BASES.indexOf(codon[0] as string) * 16 + BASES.indexOf(codon[1] as string) * 4 + BASES.indexOf(codon[2] as string)] as string;
+  const family = new Map<string, string[]>();
+  for (const c of all) { const a = aaOf(c); family.set(a, [...(family.get(a) ?? []), c]); }
+  const rows: CodonRow[] = all.map((codon) => {
+    const aa = aaOf(codon);
+    const members = family.get(aa) as string[];
+    const familyCount = members.reduce((n, m) => n + (codons[m] ?? 0), 0);
+    const count = codons[codon] ?? 0;
+    return { codon, aa, count, perThousand: total === 0 ? 0 : (1000 * count) / total, rscu: familyCount === 0 ? null : count / (familyCount / members.length) };
+  });
+  rows.sort((x, y) => (x.aa === y.aa ? (x.codon < y.codon ? -1 : 1) : x.aa === '*' ? 1 : y.aa === '*' ? -1 : x.aa < y.aa ? -1 : 1));
+  const third = Object.entries(codons).reduce((n, [c, k]) => n + (c[2] === 'G' || c[2] === 'C' ? k : 0), 0);
+  return { rows, total, skipped, incompleteBases: body.length % 3, gc3: total === 0 ? null : (100 * third) / total };
 }
