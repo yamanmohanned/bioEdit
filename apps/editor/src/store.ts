@@ -720,8 +720,8 @@ function makeSession(summary: CaseSummary): Session {
     draft: recovered, preview: null, error: null, nav: [],
     status: recovered ? 'Unfinished edit recovered' : summary.saveStatus === 'saved-locally' ? 'Saved locally' : 'Save failed',
     diffColumns: null,
-    tiles: new TileCache(fetchTiles(() => store.state.sessions[caseId]?.summary.revision ?? summary.revision), bump, rows, cols),
-    sourceTiles: new TileCache(fetchTiles(() => store.state.sessions[caseId]?.summary.sourceRevision ?? summary.sourceRevision), bump, rows, cols),
+    tiles: new TileCache(fetchTiles(() => store.state.sessions[caseId]?.summary.revision ?? summary.revision), bump, rows, cols, 400, () => store.state.sessions[caseId]?.summary.revision ?? summary.revision),
+    sourceTiles: new TileCache(fetchTiles(() => store.state.sessions[caseId]?.summary.sourceRevision ?? summary.sourceRevision), bump, rows, cols, 400, () => store.state.sessions[caseId]?.summary.sourceRevision ?? summary.sourceRevision),
     tick: 0, reviewSel: null, focusRevision: null, scrollReq: null,
     generation: ++sessionCounter, search: freshSearch(), marks: null, showMarks: view.showMarks ?? true, showFeatures: view.showFeatures ?? false, featureList: null, markFocus: null, protections: [],
     mode: 'navigation', quickBusy: 0, changed: false,
@@ -1537,6 +1537,7 @@ export function invalidateTiles(now: Pick<Session, 'tiles' | 'sourceTiles'>, sum
     if (row === undefined) continue;
     now.tiles.invalidate(row, row + 1, d.start, d.end === null ? Math.max(summary.width, d.start + 1) : Math.max(d.end, d.start + 1));
   }
+  now.tiles.carry();
 }
 
 // ---------------------------------------------------------------- navigation to marks

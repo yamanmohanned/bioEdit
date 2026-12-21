@@ -40,6 +40,23 @@ jobs:
       - name: Install (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
+      - name: Make sure the Electron runtime is present
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          $dir = (Resolve-Path apps/desktop/node_modules/electron).Path
+          "electron package folder: $dir" | Tee-Object ci-logs/electron.log
+          if (-not (Test-Path "$dir/dist")) {
+            "dist is missing after install; running the package's install script" | Tee-Object -Append ci-logs/electron.log
+            pnpm rebuild electron 2>&1 | Tee-Object -Append ci-logs/electron.log
+          }
+          if (-not (Test-Path "$dir/dist")) {
+            Get-ChildItem $dir | Out-String | Tee-Object -Append ci-logs/electron.log
+            node "$dir/install.js" 2>&1 | Tee-Object -Append ci-logs/electron.log
+          }
+          Get-ChildItem "$dir/dist" -ErrorAction SilentlyContinue | Select-Object -First 8 | Out-String | Tee-Object -Append ci-logs/electron.log
+          if (-not (Test-Path "$dir/dist")) { throw 'The Electron runtime could not be downloaded.' }
+
       - name: Build
         run: pnpm build
 
