@@ -32,6 +32,28 @@ export const operationSchema = z.discriminatedUnion('kind', [
     strategy: z.enum(['consume-gaps', 'add-columns']).optional(),
   }),
   z.object({
+    kind: z.literal('insertBlock'),
+    recordId: id,
+    at: int,
+    rows: z.array(z.string().min(1).max(1_000_000)).min(1).max(1000),
+    strategy: z.enum(['consume-gaps', 'add-columns']).optional(),
+  }),
+  z.object({
+    kind: z.literal('insertBlockGaps'),
+    recordId: id,
+    rowCount: z.number().int().min(1).max(1000),
+    at: int,
+    count: z.number().int().min(1).max(10_000),
+    strategy: z.enum(['consume-gaps', 'widen']).optional(),
+  }),
+  z.object({
+    kind: z.literal('removeBlockGaps'),
+    recordId: id,
+    rowCount: z.number().int().min(1).max(1000),
+    start: int,
+    end: int,
+  }),
+  z.object({
     kind: z.literal('deleteSymbols'),
     recordId: id,
     start: int,
@@ -84,11 +106,11 @@ const viewState = z.object({
    * person to what they were typing. An invalid draft is dropped instead of failing the whole save.
    */
   draft: z.object({
-    mode: z.enum(['overwrite', 'insert', 'delete', 'gaps', 'slide', 'rename', 'move', 'paste']),
-    /** Where the unfinished edit applies. Stored with it so a restart cannot attach it to a different place. */
-    target: z.object({ recordId: id, col: int, colEnd: int }).optional(),
+    mode: z.enum(['overwrite', 'insert', 'delete', 'gaps', 'slide', 'rename', 'move', 'paste', 'insertBlock', 'gapBlock', 'closeBlock']),
+    /** Where the unfinished edit applies. Stored with it so a restart cannot attach it to a different place. `rows` is how many records a block covers. */
+    target: z.object({ recordId: id, col: int, colEnd: int, rows: z.number().int().min(1).max(1000).optional() }).optional(),
     text: z.string().max(100_000),
-    strategy: z.enum(['consume-gaps', 'add-columns', 'leave-gaps', 'remove-columns', '']),
+    strategy: z.enum(['consume-gaps', 'add-columns', 'widen', 'leave-gaps', 'remove-columns', '']),
     count: z.number().finite().min(-1_000_000).max(1_000_000),
     header: z.string().max(4000),
     delta: z.number().finite().min(-2_000_000).max(2_000_000),

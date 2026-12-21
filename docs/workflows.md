@@ -79,6 +79,7 @@ Scope decisions for what the study encountered, including what this release does
 | Byte-identical round trip (T-IO-03) | preserve | Original-copy export; F05, replay |
 | Slide a block (E3, E7) | preserve | `slide` operation with preview; W05 |
 | Type, insert, overwrite, delete symbols | preserve | Previewed operations; A01, W04 |
+| Insert or close gaps in several rows, insert a block of rows | new need from the plan | Select rows and press Space, or *Gaps* menu; Ctrl+Shift+V for text rows; one revision, shown first (EV-U43) |
 | Lock gaps / unlock gaps / `~` as gap (E4, E5, E10) | deliberately differ | One gap symbol; no lock state in characters; files that use `~` or `.` are refused with an explanation, not converted (replay) |
 | Degap | simplify | Remove columns that are all gaps only (`removeGapColumns`) |
 | Undo, redo, depth (T-UNDO-01, E13) | repair | Revision tree, unlimited, persistent; A01 |

@@ -172,7 +172,7 @@ export class ExportService {
       return [syms > 0 || gaps === 0 ? count(syms, 'symbol') : '', gaps > 0 ? count(gaps, 'gap') : ''].filter(Boolean).join(', ');
     };
     const label: Record<string, string> = {
-      overwrite: 'Overwrite', overwriteBlock: 'Paste block', insertSymbols: 'Insert symbols', deleteSymbols: 'Delete symbols', insertGaps: 'Insert gaps', slide: 'Slide',
+      overwrite: 'Overwrite', overwriteBlock: 'Paste block', insertSymbols: 'Insert symbols', insertBlock: 'Insert block', insertBlockGaps: 'Insert gaps in rows', removeBlockGaps: 'Close gaps in rows', deleteSymbols: 'Delete symbols', insertGaps: 'Insert gaps', slide: 'Slide',
       removeGapColumns: 'Remove gap columns', renameRecord: 'Rename record', moveRecord: 'Move record', sortRecords: 'Sort records', bulkDelete: 'Delete matches',
       bulkReplace: 'Replace matches', removeAllGapColumns: 'Remove all-gap columns', restore: 'Restore revision', review: 'Review decision',
     };

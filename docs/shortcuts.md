@@ -46,7 +46,7 @@ the table below has no duplicate binding and that the refusal rules hold. The ke
 Review places in this case… · Export GenBank flat file with features… · Export EMBL flat file with features… · Export GFF3 file with features and sequences… · Export GFF3 annotation only (features, no sequences)… · Export a copy of the original… · Export a change report (no symbols, no record names)… ·
 Export a change report including symbols and record names… · List changes against the original · Plain text view ·
 Switch case · Pin / unpin this case · Pin / unpin this tab · Rename this case… · Move the selected record to another row… ·
-Find all gaps · Remove all-gap columns… · Make an unaligned copy without gaps… · Insert gaps at the selection… ·
+Find all gaps · Remove all-gap columns… · Make an unaligned copy without gaps… · Insert gaps at the selection (every selected row)… · Close the gaps under the selection… ·
 Mark the selected range as caution · Show or hide the review pane · Locate the original file… (offered when the stored snapshot is missing) ·
 **Save a backup of this case…** · **Restore a case from a backup…** · Keyboard shortcuts.
 
@@ -62,7 +62,8 @@ Mark the selected range as caution · Show or hide the review pane · Locate the
 | Enter (in the editor) | Review the change, then confirm it |
 | Esc | Cancel the draft and return to the grid |
 | Space (Quick edit) | Put one gap before the selected symbol: written at once when gap space follows in the row, otherwise shown first because it adds a column to every row |
-| Ctrl+V / Ctrl+Shift+V | Paste rows of symbols at the selected cell, shown first and written with Enter; Ctrl+V replaces the symbols under the block, Ctrl+Shift+V inserts one row (needs gap space or adds columns, as chosen in the form) |
+| Space (rows selected) | Put gaps into every selected row before the block (as many as the block is wide, changeable in the form); shown first, then Enter writes it. Each row uses its own gaps to the right, or choose *Widen the alignment* |
+| Ctrl+V / Ctrl+Shift+V | Paste rows of symbols at the selected cell, shown first and written with Enter; Ctrl+V replaces the symbols under the block, Ctrl+Shift+V inserts the rows as a block into consecutive records (needs gap space in every row or adds columns, as chosen in the form) |
 | Delete / Backspace (Quick edit) | Show the effect of deleting the selected symbols; Enter applies, Esc drops |
 | Tab / Shift+Tab | Move between controls; the keyboard is never trapped |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |

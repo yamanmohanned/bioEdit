@@ -2,7 +2,7 @@ import { pasteText } from './paste';
 import { quickDelete, quickGap, quickKey, slideSelection } from './quick';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  activeSession, beginDraft, copySelection, isBlock, setMode, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
+  activeSession, beginBlockDraft, beginDraft, copySelection, isBlock, setMode, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
   protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepDifference, stepMark, stepMatch, store,
   toggleMarks, togglePinCase, togglePinRow, toggleFeatureTrack, openCase, useStore, loadProviders, pickAndPreview, gotoRange, stepRun,
   hideSelectedRows, rowViewOf, showAllRows, showOnlySelectedRows, stepGroups,
@@ -99,7 +99,8 @@ export function App() {
       case 'gaps-find': if (cur) { patchSearch(cur.caseId, { target: 'exact', query: '-', caseSensitive: true }); openPanel('search', 'gaps'); void runFind(cur.caseId); } break;
       case 'gaps-remove-columns': if (cur) { openPanel('search', 'gaps'); void previewGapColumns(cur.caseId); } break;
       case 'gaps-copy': if (cur) openPanel('search', 'gaps'); break;
-      case 'insert-gaps': if (cur?.sel) { beginDraft(cur.caseId, 'gaps'); } break;
+      case 'insert-gaps': if (cur?.sel) { if (isBlock(cur)) beginBlockDraft(cur.caseId, 'gapBlock'); else beginDraft(cur.caseId, 'gaps'); } break;
+      case 'close-gaps': if (cur?.sel) beginBlockDraft(cur.caseId, 'closeBlock'); break;
       case 'slide-left': case 'slide-right': if (cur?.sel) slideSelection(cur.caseId, id === 'slide-left' ? -1 : 1); break;
       case 'move-row-up': case 'move-row-down': if (cur?.sel) startMoveRow(cur.caseId, id === 'move-row-up' ? -1 : 1); break;
       case 'move-row': if (cur?.sel) beginDraft(cur.caseId, 'move'); break;
@@ -171,7 +172,8 @@ export function App() {
     { id: 'gaps-find', label: 'Find all gaps', run: () => runCommand('gaps-find'), enabled: !!s },
     { id: 'gaps-remove-columns', label: 'Remove all-gap columns…', run: () => runCommand('gaps-remove-columns'), enabled: !!s?.summary.aligned },
     { id: 'gaps-copy', label: 'Make an unaligned copy without gaps…', run: () => runCommand('gaps-copy'), enabled: !!s?.summary.aligned },
-    { id: 'insert-gaps', label: 'Insert gaps at the selection…', run: () => runCommand('insert-gaps'), enabled: !!s?.sel },
+    { id: 'insert-gaps', label: 'Insert gaps at the selection (in every selected row)…', run: () => runCommand('insert-gaps'), enabled: !!s?.sel },
+    { id: 'close-gaps', label: 'Close the gaps under the selection (in every selected row)…', run: () => runCommand('close-gaps'), enabled: !!s?.sel && !!s.summary.aligned },
     { id: 'move-row', label: 'Move the selected record to another row…', run: () => runCommand('move-row'), enabled: !!s?.sel },
     { id: 'motif', label: 'Find a motif (IUPAC codes)…', run: () => runCommand('motif'), enabled: !!s && (s.summary.alphabet === 'dna' || s.summary.alphabet === 'rna' || s.summary.alphabet === 'protein') },
     { id: 'slide-left', label: 'Slide the selected symbols one column left through gaps', run: () => runCommand('slide-left'), enabled: !!s?.sel && !!s.summary.aligned },
@@ -298,8 +300,10 @@ export function App() {
           if (cur.mode === 'quick' && !cur.draft && quickDelete(id)) break;
           beginDraft(id, 'delete');
           break;
-        // Space in Quick edit puts a gap before the selected symbol; held, it keeps adding gaps in front of it.
+        // Space in Quick edit puts a gap before the selected symbol; held, it keeps adding gaps in front of it. With several rows
+        // selected, in any mode, it starts an edit that puts gaps into those rows, shown first and written with Enter.
         case ' ':
+          if (!mod && !e.altKey && sel && isBlock(cur)) { handled(); if (!e.repeat) beginBlockDraft(id, 'gapBlock'); break; }
           if (!mod && !e.altKey && cur.mode === 'quick' && sel) { handled(); if (!quickGap(id)) beginDraft(id, 'gaps'); }
           break;
         // Escape leaves an unfinished edit first; with none, it leaves Quick edit and returns to safe navigation.

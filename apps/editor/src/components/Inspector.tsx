@@ -3,9 +3,11 @@ import type { EffectView, OperationInput, PreviewResult, ReviewItemView } from '
 import {
   beginDraft, cancelDraft, confirmPreview, decideReview, gotoMark, previewReview, requestPreview, retargetDraft, store, updateDraft, useStore,
 } from '../store';
+import { BLOCK_MODES, blockTarget } from '../store';
 import type { Draft, EditMode, Session } from '../store';
 import { Name } from './Name';
 import { describeBlock } from '../paste-logic';
+import { MAX_BLOCK_GAPS, describeRows } from '../block-logic';
 
 export function focusGrid(): void {
   document.querySelector<HTMLElement>('[data-testid="sequence-grid"]')?.focus();
@@ -78,11 +80,19 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
   const targetRecord = s.summary.records.find((r) => r.id === t.recordId);
   const targetRow = s.summary.records.findIndex((r) => r.id === t.recordId);
   const range = t.col === t.colEnd ? `column ${t.col + 1}` : `columns ${t.col + 1}–${t.colEnd + 1}`;
-  const moved = !!sel && (sel.recordId !== t.recordId || sel.col !== t.col || sel.colEnd !== t.colEnd);
+  const block = BLOCK_MODES.includes(d.mode);
+  // An edit of several rows is aimed at the whole rectangle, so it has moved when the rectangle has, not when the focus row differs.
+  const now = block ? blockTarget(s) : null;
+  const moved = block
+    ? !!now && (now.recordId !== t.recordId || now.col !== t.col || now.colEnd !== t.colEnd || (now.rows ?? 1) !== (t.rows ?? 1))
+    : !!sel && (sel.recordId !== t.recordId || sel.col !== t.col || sel.colEnd !== t.colEnd);
+  const rowsText = block ? describeRows(targetRow, t.rows ?? 1) : `record ${targetRow + 1}`;
+  const where = d.mode === 'insertBlock' ? `at column ${t.col + 1}` : range;
+  const verb = d.mode === 'move' ? 'Moving' : d.mode === 'paste' ? 'Pasting at' : d.mode === 'insertBlock' ? 'Inserting into' : d.mode === 'gapBlock' ? 'Putting gaps into' : d.mode === 'closeBlock' ? 'Closing gaps in' : 'Editing';
   return (
     <div className="stack" onKeyDown={onKey}>
       <div className="draft-target" data-testid="draft-target">
-        {d.mode === 'move' ? 'Moving' : d.mode === 'paste' ? 'Pasting at' : 'Editing'} record {targetRow + 1}{targetRecord ? <> (<Name text={targetRecord.header} />)</> : null}{d.mode === 'move' ? '' : `, ${range}`}. Nothing changes until you confirm.
+        {verb} {rowsText}{targetRecord && !block ? <> (<Name text={targetRecord.header} />)</> : null}{d.mode === 'move' ? '' : `, ${where}`}. Nothing changes until you confirm.
       </div>
       {moved && (
         <div className="row">
@@ -101,6 +111,25 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
           <span className="lbl">Pasted from the clipboard</span>
           <span className="mono">{d.text.split('\n').slice(0, 3).map((r) => (r.length > 60 ? `${r.slice(0, 60)}…` : r)).join('\n')}{d.text.split('\n').length > 3 ? '\n…' : ''}</span>
           <span className="sub">{describeBlock(d.text.split('\n'))}. It replaces the symbols under it from the selected cell; nothing is inserted and no column is added.</span>
+        </div>
+      )}
+      {d.mode === 'insertBlock' && (
+        <div className="field" data-testid="block-info">
+          <span className="lbl">Pasted from the clipboard</span>
+          <span className="mono">{d.text.split('\n').slice(0, 3).map((r) => (r.length > 60 ? `${r.slice(0, 60)}…` : r)).join('\n')}{d.text.split('\n').length > 3 ? '\n…' : ''}</span>
+          <span className="sub">{describeBlock(d.text.split('\n'))}. Each row is inserted into its own record before column {t.col + 1}; no symbol is replaced.</span>
+        </div>
+      )}
+      {d.mode === 'gapBlock' && (
+        <div className="field" data-testid="block-info">
+          <label htmlFor="draft-count">Number of gaps in each row (1 to {MAX_BLOCK_GAPS.toLocaleString('en-US')})</label>
+          <input id="draft-count" ref={input} type="number" min={1} max={MAX_BLOCK_GAPS} value={d.count} onChange={(e) => upd({ count: Math.trunc(Number(e.target.value)) || 0 })} data-testid="draft-count" />
+          <span className="sub">The gaps go in front of column {t.col + 1}, in these rows only. The symbols from there on move right; none is changed or removed.</span>
+        </div>
+      )}
+      {d.mode === 'closeBlock' && (
+        <div className="field" data-testid="block-info">
+          <span className="sub">Every gap in columns {t.col + 1}–{t.colEnd + 1} is taken out of {(t.rows ?? 1) === 1 ? 'this row' : `each of these ${t.rows} rows`}. The rest of the row moves left over it, and the same number of gaps is added at its right end, so the width stays. No symbol is changed.</span>
         </div>
       )}
       {d.mode === 'rename' && (
@@ -131,6 +160,14 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
       {aligned && d.mode === 'insert' && strategyRadios([
         { id: 'consume-gaps', label: 'Use gaps to the right (width stays)' },
         { id: 'add-columns', label: 'Add alignment columns for every record' },
+      ])}
+      {aligned && d.mode === 'insertBlock' && strategyRadios([
+        { id: 'consume-gaps', label: 'Use gaps to the right in each row (width stays)' },
+        { id: 'add-columns', label: 'Add alignment columns; rows outside the block get gaps there' },
+      ])}
+      {aligned && d.mode === 'gapBlock' && strategyRadios([
+        { id: 'consume-gaps', label: 'Use gaps to the right in each of these rows (width stays)' },
+        { id: 'widen', label: 'Widen the alignment; the other rows get gaps at their right end' },
       ])}
       {aligned && d.mode === 'gaps' && strategyRadios([
         { id: 'consume-gaps', label: 'Use gaps to the right (width stays)' },

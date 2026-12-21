@@ -75,7 +75,7 @@ describe('Paste with preview', () => {
     await s.page.keyboard.press('Escape');
   });
 
-  it('Ctrl+Shift+V inserts one row of symbols using gap space; a block cannot be inserted', async () => {
+  it('Ctrl+Shift+V inserts one row of symbols using gap space; a block is inserted row by row and says which row has no room', async () => {
     await clip('G');
     await clickCell(s.page, 0, 2);
     await s.page.keyboard.press('Control+Shift+v');
@@ -86,8 +86,10 @@ describe('Paste with preview', () => {
     await clip('GG\nCC');
     await clickCell(s.page, 0, 2);
     await s.page.keyboard.press('Control+Shift+v');
-    await expect(s.page.getByTestId('status-bar')).toContainText('Insert pastes one row');
+    // Row 1 has one gap to its right and needs two: said at once, nothing written (block insert is covered in block-insert.e2e.ts).
+    await expect(s.page.getByTestId('edit-error')).toContainText('Row 1 of the block: Only 1 gap follows column 2; 2 needed');
     expect(await rows()).toEqual(['ACGT-ACGT', 'ACGTTACGT', 'TTTTTTTTT']);
+    await s.page.keyboard.press('Escape');
   });
 
   it('Review mode and an unfinished edit both refuse a paste and say what to do', async () => {

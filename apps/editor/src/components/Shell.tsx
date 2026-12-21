@@ -236,7 +236,8 @@ export function Toolbar({ s, onCommand }: { s: Session | null; onCommand: (id: s
               <MenuItem icon="find" disabled={!s} onClick={() => { close(); onCommand('gaps-find'); }}>Find all gaps</MenuItem>
               <MenuItem icon="gaps" disabled={!s || !s.summary.aligned} hint={s && !s.summary.aligned ? 'Needs an aligned case' : undefined} onClick={() => { close(); onCommand('gaps-remove-columns'); }}>Remove all-gap columns…</MenuItem>
               <MenuItem icon="copy" disabled={!s} onClick={() => { close(); onCommand('gaps-copy'); }}>Make an unaligned copy without gaps…</MenuItem>
-              <MenuItem icon="edit" disabled={!hasSel} hint={!hasSel ? 'Select a cell first' : undefined} onClick={() => { close(); onCommand('insert-gaps'); }}>Insert gaps at the selection…</MenuItem>
+              <MenuItem icon="edit" disabled={!hasSel} hint={!hasSel ? 'Select a cell first' : undefined} onClick={() => { close(); onCommand('insert-gaps'); }} testid="insert-gaps">Insert gaps at the selection (every selected row)…</MenuItem>
+              <MenuItem icon="edit" disabled={!hasSel || !s?.summary.aligned} hint={!hasSel ? 'Select a cell first' : !s?.summary.aligned ? 'Needs an alignment' : undefined} onClick={() => { close(); onCommand('close-gaps'); }} testid="close-gaps">Close the gaps under the selection…</MenuItem>
             </>
           )}
         </MenuButton>

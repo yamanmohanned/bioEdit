@@ -13,6 +13,7 @@ import type { Overrides } from './keymap';
 import { displayName } from './alias';
 import { copyText } from './clipboard';
 import { symbolFor, type EditorMode } from './quick-logic';
+import { blockRefusal, checkGapCount, defaultGapCount, type BlockKind } from './block-logic';
 import { MAX_PINNED_ROWS, livePins, togglePin, type SortOperation } from './rows-logic';
 import { MAX_STORED_HIDDEN, buildRowView, identityRowView, liveHidden, type RowView } from './row-view';
 import { applyFilter, neededMeasures, type FilterCriteria, type FilterOutcome, type FilterValues } from './row-filter';
@@ -32,13 +33,17 @@ export interface Settings {
 
 const DEFAULT_SETTINGS: Settings = { theme: 'light', zoom: 1, density: 'comfortable', contrast: 'normal', privacy: false, autoAdvance: false, textScale: 1, keymap: {} };
 
-export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename' | 'move' | 'paste';
+export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename' | 'move' | 'paste' | 'insertBlock' | 'gapBlock' | 'closeBlock';
+/** The edits that apply to several rows at once. They are always shown first, in every mode. */
+export const BLOCK_MODES: readonly EditMode[] = ['insertBlock', 'gapBlock', 'closeBlock'];
 /** The one place an unfinished edit applies to. It is fixed when the edit begins and never follows the selection. */
 export interface DraftTarget {
   recordId: string;
   col: number;
   /** Inclusive end column. */
   colEnd: number;
+  /** How many records from `recordId` on the edit covers, for an edit of a block of rows. Absent means one. */
+  rows?: number;
 }
 export interface Draft {
   mode: EditMode;
@@ -46,7 +51,7 @@ export interface Draft {
   target: DraftTarget;
   text: string;
   /** insert / gaps / delete strategy for aligned rows */
-  strategy: 'consume-gaps' | 'add-columns' | 'leave-gaps' | 'remove-columns' | '';
+  strategy: 'consume-gaps' | 'add-columns' | 'widen' | 'leave-gaps' | 'remove-columns' | '';
   count: number;
   header: string;
   delta: number;
@@ -1156,8 +1161,10 @@ export function beginDraft(caseId: string, mode: EditMode): void {
     return;
   }
   if (isBlock(s)) {
+    // Gaps are the one edit that has a form of its own for several rows.
+    if (mode === 'gaps') { beginBlockDraft(caseId, 'gapBlock'); return; }
     const r = selectionRows(s) as { first: number; last: number };
-    store.toast('info', `${r.last - r.first + 1} rows are selected, and an edit applies to one row.`, 'Press Escape to select one row, or use Find and replace to change many rows at once.');
+    store.toast('info', `${r.last - r.first + 1} rows are selected, and this edit applies to one row.`, 'Press Escape to select one row. With rows selected, Space puts gaps into them, Ctrl+V pastes over them and Ctrl+Shift+V inserts a block; Find and replace changes many rows at once.');
     return;
   }
   const rec = s.summary.records.find((r) => r.id === s.sel!.recordId);
@@ -1172,6 +1179,52 @@ export function beginDraft(caseId: string, mode: EditMode): void {
     preview: null, error: null,
   });
   schedulePersist(caseId);
+}
+
+/**
+ * The place an edit of the selected rows would apply to: the top record of the rectangle, its columns and how many rows it covers.
+ * It is fixed when the edit begins, like every other target, and never follows the selection afterwards.
+ */
+export function blockTarget(s: Pick<Session, 'sel' | 'summary'>): DraftTarget | null {
+  const r = selectionRows(s);
+  if (!s.sel || !r) return null;
+  const top = s.summary.records[r.first];
+  if (!top) return null;
+  return { recordId: top.id, col: s.sel.col, colEnd: s.sel.colEnd, rows: r.last - r.first + 1 };
+}
+
+/** True when a record among the selected rows is hidden by a filter, so that an edit of the rows would reach a row nobody sees. */
+export function hiddenInSelection(s: Session): boolean {
+  const r = selectionRows(s);
+  if (!r) return false;
+  const view = rowViewOf(s);
+  for (let i = r.first; i <= r.last; i++) if (!view.isShown(i)) return true;
+  return false;
+}
+
+/**
+ * Start an edit of the selected rows: put gaps into them ('gapBlock', as many as the block is wide) or close the gaps under the
+ * block ('closeBlock'). The effect on every row is looked up at once, so one Enter writes it; Escape drops it. A single row or a
+ * single cell is a block of one row. Nothing is written by starting it, in any mode.
+ */
+export function beginBlockDraft(caseId: string, kind: BlockKind): boolean {
+  const s = store.state.sessions[caseId];
+  if (!s?.sel) return false;
+  const target = blockTarget(s);
+  if (!target) return false;
+  const refusal = blockRefusal({ mode: s.mode, hasDraft: !!s.draft, aligned: s.summary.aligned, kind, hiddenInside: hiddenInSelection(s) });
+  if (refusal) {
+    store.toast('info', refusal.message, refusal.action);
+    return true;
+  }
+  const mode: EditMode = kind;
+  store.patchSession(caseId, {
+    draft: { mode, target, text: '', strategy: kind === 'gapBlock' ? 'consume-gaps' : '', count: kind === 'gapBlock' ? defaultGapCount(target.col, target.colEnd) : 1, delta: 1, header: '' },
+    preview: null, error: null,
+  });
+  schedulePersist(caseId);
+  void requestPreview(caseId);
+  return true;
 }
 
 /** Change what typing does in this tab. An unfinished edit is never dropped or applied by a change of mode. */
@@ -1193,14 +1246,19 @@ export function updateDraft(caseId: string, patch: Partial<Omit<Draft, 'target'>
   if (!s?.draft) return;
   store.patchSession(caseId, { draft: { ...s.draft, ...patch, target: s.draft.target }, preview: null, error: null });
   schedulePersist(caseId);
+  // A block edit has no text to finish, so a change of its count or strategy shows its new effect at once.
+  if (BLOCK_MODES.includes(s.draft.mode)) void requestPreview(caseId);
 }
 
 /** Move an unfinished edit to the current selection. This is the only way a draft changes where it applies. */
 export function retargetDraft(caseId: string): void {
   const s = store.state.sessions[caseId];
   if (!s?.draft || !s.sel) return;
-  store.patchSession(caseId, { draft: { ...s.draft, target: { recordId: s.sel.recordId, col: s.sel.col, colEnd: s.sel.colEnd } }, preview: null, error: null });
+  const target = BLOCK_MODES.includes(s.draft.mode) ? blockTarget(s) : { recordId: s.sel.recordId, col: s.sel.col, colEnd: s.sel.colEnd };
+  if (!target) return;
+  store.patchSession(caseId, { draft: { ...s.draft, target }, preview: null, error: null });
   schedulePersist(caseId);
+  if (BLOCK_MODES.includes(s.draft.mode)) void requestPreview(caseId);
 }
 
 export function cancelDraft(caseId: string): void {
@@ -1240,6 +1298,15 @@ export function operationFromDraft(s: Pick<Session, 'draft' | 'summary'>): { op:
     }
     case 'insert':
       return { op: { kind: 'insertSymbols', recordId: t.recordId, at: t.col, text: d.text, ...(strategy ? { strategy: strategy as 'consume-gaps' | 'add-columns' } : {}) }, error: null };
+    case 'insertBlock':
+      return { op: { kind: 'insertBlock', recordId: t.recordId, at: t.col, rows: d.text.split('\n'), ...(strategy ? { strategy: strategy as 'consume-gaps' | 'add-columns' } : {}) }, error: null };
+    case 'gapBlock': {
+      const bad = checkGapCount(d.count);
+      if (bad) return { op: null, error: bad };
+      return { op: { kind: 'insertBlockGaps', recordId: t.recordId, rowCount: t.rows ?? 1, at: t.col, count: d.count, strategy: strategy === 'widen' ? 'widen' : 'consume-gaps' }, error: null };
+    }
+    case 'closeBlock':
+      return { op: { kind: 'removeBlockGaps', recordId: t.recordId, rowCount: t.rows ?? 1, start: t.col, end: t.colEnd + 1 }, error: null };
     case 'delete':
       return { op: { kind: 'deleteSymbols', recordId: t.recordId, start: t.col, end: t.colEnd + 1, ...(strategy ? { strategy: strategy as 'leave-gaps' | 'remove-columns' } : {}) }, error: null };
     case 'gaps':

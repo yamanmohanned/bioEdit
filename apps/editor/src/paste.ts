@@ -2,7 +2,7 @@
  * Paste with preview. The clipboard text is turned into rows of symbols (`parsePaste`) and staged as an unfinished edit at the
  * top-left cell of the selection; its effect is checked and shown at once, and one Enter writes it as one revision that Undo
  * takes back whole. Nothing is written by the paste itself, in any mode. Ctrl+V replaces the symbols under the pasted block;
- * Ctrl+Shift+V inserts one row of symbols before the selected column.
+ * Ctrl+Shift+V inserts the rows of the block into as many records, from the selected one on, before the selected column.
  */
 import { requestPreview, rowViewOf, schedulePersist, selectionRows, store } from './store';
 import { describeBlock, parsePaste } from './paste-logic';
@@ -31,7 +31,7 @@ export function pasteText(caseId: string, raw: string, insert: boolean): boolean
   }
   const top = s.summary.records[rows.first];
   if (!top) return true;
-  if (!insert && parsed.rows.length > 1) {
+  if (parsed.rows.length > 1) {
     // The pasted rows go into the records that follow the first one in the case. A hidden record among them would be changed
     // without being seen, so the paste is refused until those rows are shown.
     const view = rowViewOf(s);
@@ -45,12 +45,11 @@ export function pasteText(caseId: string, raw: string, insert: boolean): boolean
   const col = s.sel.col;
   const width = Math.max(...parsed.rows.map((r) => r.length));
   if (insert) {
-    if (parsed.rows.length > 1) {
-      store.toast('info', `Insert pastes one row of symbols, and the clipboard has ${parsed.rows.length}.`, 'Use Ctrl+V to replace the symbols under a block, or copy a single row.');
-      return true;
-    }
     store.patchSession(caseId, {
-      draft: { mode: 'insert', target: { recordId: top.id, col, colEnd: col }, text: parsed.rows[0] as string, strategy: s.summary.aligned ? 'consume-gaps' : '', count: 1, delta: 1, header: '' },
+      draft: parsed.rows.length > 1
+        // Several rows are inserted into as many records, from the selected one on; each row uses its own gap space or the alignment gets columns.
+        ? { mode: 'insertBlock', target: { recordId: top.id, col, colEnd: col, rows: parsed.rows.length }, text: parsed.rows.join('\n'), strategy: s.summary.aligned ? 'consume-gaps' : '', count: 1, delta: 1, header: '' }
+        : { mode: 'insert', target: { recordId: top.id, col, colEnd: col }, text: parsed.rows[0] as string, strategy: s.summary.aligned ? 'consume-gaps' : '', count: 1, delta: 1, header: '' },
       preview: null, error: null,
     });
   } else {
