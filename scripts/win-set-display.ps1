@@ -29,7 +29,11 @@ public class DisplayMode {
 }
 "@
 "before: $([DisplayMode]::Current())"
-"request ${Width}x${Height}: $([DisplayMode]::Set($Width, $Height))"
+foreach ($size in @(@($Width, $Height), @(1920, 1080))) {
+  $r = [DisplayMode]::Set($size[0], $size[1])
+  "request $($size[0])x$($size[1]): $r"
+  if ($r -eq 'changed') { break }
+}
 Start-Sleep -Seconds 2
 "after: $([DisplayMode]::Current())"
 Get-CimInstance Win32_VideoController | ForEach-Object { "adapter: $($_.Name), $($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution)" }

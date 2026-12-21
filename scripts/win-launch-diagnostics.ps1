@@ -69,17 +69,27 @@ Try-Launch 'G-temp-ascii-test-args' $g @('--inspect=0', '--remote-debugging-port
 # H: an Arabic profile folder that does not exist yet, as in the test
 Try-Launch 'H-temp-arabic-with-file-only' $g @("`"$fileE`"")
 
-# I to M: the way the tests start the program (Playwright), with copies made by PowerShell and by Node
+# I to Q: the way the tests start the program (Playwright), from several places and made by several copy tools
 function Probe([string]$label, [string]$folder, [string]$profile, [string]$file) {
   "=== $label"
   "folder: $folder"
   if ($file) { node scripts/win-launch-probe.mjs (Join-Path $folder 'SequenceStudio.exe') $profile $file } else { node scripts/win-launch-probe.mjs (Join-Path $folder 'SequenceStudio.exe') $profile }
 }
-$nodeCopy = Join-Path $tmpBase "$word2 node copy"
-node -e "require('fs').cpSync(process.argv[1], process.argv[2], { recursive: true })" $release.FullName $nodeCopy
 $pAr = Join-Path $runDir 'clean profile'
-Probe 'I-ps-copy-arabic-playwright-arabic-args' $e $pAr $fileE
-Probe 'J-ps-copy-arabic-playwright-plain-args' $e (Join-Path $base 'plain-profile') ''
-Probe 'K-ps-copy-ascii-playwright-arabic-args' $g $pAr $fileE
-Probe 'L-node-copy-arabic-playwright-plain-args' $nodeCopy (Join-Path $base 'plain-profile2') ''
-Probe 'M-original-release-folder-playwright-arabic-args' $release.FullName $pAr $fileE
+Probe 'I-temp-arabic-copy-item' $e $pAr $fileE
+Probe 'J-temp-ascii-copy-item' $g (Join-Path $base 'plain-profile') ''
+Probe 'M-original-release-folder' $release.FullName $pAr $fileE
+$n = 'C:\sstudio-probe-ascii\copy'
+New-Item -ItemType Directory -Force (Split-Path $n) | Out-Null
+Copy-Item $release.FullName $n -Recurse
+Probe 'N-c-root-ascii' $n (Join-Path $base 'profile-n') ''
+$o = Join-Path (Split-Path $release.FullName -Parent) 'copy-same-drive'
+Copy-Item $release.FullName $o -Recurse
+Probe 'O-same-drive-as-checkout' $o (Join-Path $base 'profile-o') ''
+$pth = Join-Path $env:LOCALAPPDATA 'sstudio-probe\copy'
+New-Item -ItemType Directory -Force (Split-Path $pth) | Out-Null
+Copy-Item $release.FullName $pth -Recurse
+Probe 'P-localappdata-long-name' $pth (Join-Path $base 'profile-p') ''
+$q = Join-Path $env:TEMP 'sstudio-robocopy\copy'
+robocopy $release.FullName $q /E /NFL /NDL /NJH /NJS /NP | Out-Null
+Probe 'Q-temp-robocopy' $q (Join-Path $base 'profile-q') ''
