@@ -3,7 +3,7 @@ import { quickDelete, quickGap, quickKey, quickSettled, slideSelection } from '.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   activeSession, beginBlockDraft, beginDraft, copySelection, isBlock, setMode, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
-  protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, openSample, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepDifference, stepMark, stepMatch, store,
+  protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, openSample, startTour, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepDifference, stepMark, stepMatch, store,
   toggleMarks, togglePinCase, togglePinRow, toggleFeatureTrack, openCase, useStore, loadProviders, pickAndPreview, gotoRange, stepRun,
   confirmPreview, requestPreview, hideSelectedRows, rowViewOf, showAllRows, showOnlySelectedRows, stepGroups, actOnFeatureAtSelection, closeFeatureForm, openFeatureForm,
 } from './store';
@@ -16,6 +16,7 @@ import { AnalysisDialog } from './components/AnalysisDialog';
 import { BookmarksPanel, ChecksDialog, CommandPalette, FeaturesPanel, GroupsPanel, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
 import type { Command } from './components/Panels';
 import { effectiveBindings, eventBinding, lookup } from './keymap';
+import { TourCard } from './components/TourCard';
 import { EditChipView, EmptyState, JobStrip, FatalScreen, ModeSwitch, NoticeBanner, StatusBar, TabStrip, Toolbar } from './components/Shell';
 import { Icon } from './components/Icons';
 import { useRemWidth } from './hooks';
@@ -169,6 +170,7 @@ export function App() {
       case 'backup-create': if (cur) void backupCase(); break;
       case 'backup-restore': void restoreBackup(); break;
       case 'open-sample': void openSample(); break;
+      case 'start-tour': void startTour(); break;
       case 'close-tab': if (cur) void closeTab(cur.caseId); break;
       case 'next-tab': cycleTab(1); break;
       case 'prev-tab': cycleTab(-1); break;
@@ -255,6 +257,7 @@ export function App() {
     { id: 'locate-original', label: 'Locate the original file…', run: () => runCommand('locate-original'), enabled: !!s && !s.summary.source.verified },
     { id: 'backup-create', label: 'Save a backup of this case…', run: () => runCommand('backup-create'), enabled: !!s },
     { id: 'backup-restore', label: 'Restore a case from a backup…', run: () => runCommand('backup-restore') },
+    { id: 'start-tour', label: 'Start the guided tour (on the sample alignment)', run: () => runCommand('start-tour') },
     { id: 'open-sample', label: 'Open the sample alignment (invented sequences, for learning)', run: () => runCommand('open-sample') },
     { id: 'bookmarks', label: 'Bookmarks', run: () => runCommand('bookmarks'), enabled: !!s },
     { id: 'features', label: 'Annotated features and attached GFF3 files', run: () => runCommand('features'), enabled: !!s },
@@ -434,6 +437,7 @@ export function App() {
           ) : (panel === 'help' ? <HelpPanel /> : null)
         )}
       </div>
+      <TourCard />
       <JobStrip />
       <StatusBar s={s} columns={columns} />
       {panel === 'rename-case' && s && <RenameCaseDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-  closeTab, doRedo, doUndo, togglePinRow, toggleFeatureTrack, isBlock, moveTab, openCase, openPanel, locateOriginal, pickAndPreview, previewGrants, restoreBackup, openSample, rowViewOf, selectionRows, setMode, setReference, setZoom, store, stepMark,
+  closeTab, doRedo, doUndo, togglePinRow, toggleFeatureTrack, isBlock, moveTab, openCase, openPanel, locateOriginal, pickAndPreview, previewGrants, restoreBackup, openSample, startTour, rowViewOf, selectionRows, setMode, setReference, setZoom, store, stepMark,
   stopJob, switchTab, toggleMarks, togglePinTab, updateSettings, useStore,
 } from '../store';
 import type { Session, Settings } from '../store';
@@ -540,6 +540,7 @@ export function EmptyState() {
           <span className="sub">or drop files here</span>
           <button type="button" onClick={() => void restoreBackup()} disabled={loading} data-testid="empty-restore">Restore a backup…</button>
           <button type="button" onClick={() => void openSample()} disabled={loading} data-testid="empty-sample" title="Six invented DNA sequences to practise on. Not data from any study.">Try the sample alignment</button>
+          <button type="button" onClick={() => void startTour()} disabled={loading} data-testid="empty-tour" title="A short walk through choosing a place, a change, Undo and Find on the sample alignment. Nothing on your disk is touched.">Take the guided tour</button>
         </div>
         {cases.length > 0 && (
           <>

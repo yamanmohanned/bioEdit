@@ -9,6 +9,7 @@ import { ApiError, api, bridge } from './api';
 import { stepColumn } from './navigation';
 import { TILE_COLS, TileCache } from './tiles';
 import { sanitize } from './keymap';
+import { TOUR_STEPS, advance } from './tour';
 import type { Overrides } from './keymap';
 import { displayName } from './alias';
 import { buildTrack, coveringAt } from './feature-track';
@@ -221,6 +222,8 @@ export interface Closing { caseId: string; busy: boolean; error: AppError | null
 export interface JobView { jobId: string; label: string; done: number; total: number; stopping: boolean; startedAt: number }
 
 export interface State {
+  /** The guided tour, when one is running: its case, current step and the revision the step began at. */
+  tour: { caseId: string; step: number; base: string } | null;
   info: AppInfo | null;
   cases: CaseListItem[];
   tabs: string[];
@@ -276,7 +279,7 @@ function loadSettings(): Settings {
 
 class Store {
   state: State = {
-    info: null, cases: [], tabs: [], active: null, sessions: {}, settings: loadSettings(), panel: null, importing: null, batch: null, batchRunning: false, batchAlphabet: 'unknown',
+    tour: null, info: null, cases: [], tabs: [], active: null, sessions: {}, settings: loadSettings(), panel: null, importing: null, batch: null, batchRunning: false, batchAlphabet: 'unknown',
     exporting: null, providers: [], toasts: [],
     focusMode: false, overviewFilter: { changes: true, pending: true, deferred: true, accepted: true, modified: true, reversed: true, bookmarks: true }, inspectorOpen: true, gutterWidth: 184,
     paneHeight: 0, dockWidth: 0, pinnedTabs: [], closing: null, panelFocus: null, loading: false, jobs: {}, fatal: null, trace: null, attach: null, annotationTick: 0, featureEdit: null,
@@ -2609,6 +2612,43 @@ export async function openSample(): Promise<void> {
     store.toast('info', r.created ? 'Sample alignment opened. The sequences are invented; change them freely, Undo (Ctrl+Z) takes each change back.' : 'Sample alignment opened again.');
   } catch (e) {
     store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
+}
+
+/** Open the sample alignment and start the guided tour on it. */
+export async function startTour(): Promise<void> {
+  await openSample();
+  const s = activeSession(store.state);
+  if (!s) return;
+  store.set({ tour: { caseId: s.caseId, step: 0, base: s.summary.revision } });
+}
+
+export function endTour(): void {
+  if (store.state.tour) store.set({ tour: null });
+}
+
+/** Move the tour to a step (never beyond the ends). The revision the step starts at is remembered for the edit and undo steps. */
+export function tourGo(step: number): void {
+  const t = store.state.tour;
+  const s = t ? store.state.sessions[t.caseId] : undefined;
+  if (!t || !s) return;
+  const next = Math.max(0, Math.min(TOUR_STEPS.length - 1, step));
+  store.set({ tour: { ...t, step: next, base: s.summary.revision } });
+}
+
+/** Finish the steps that the person has already completed by their own actions. Called whenever the case changes. */
+export function tourSync(): void {
+  const t = store.state.tour;
+  const s = t ? store.state.sessions[t.caseId] : undefined;
+  if (!t) return;
+  if (!s) { store.set({ tour: null }); return; }
+  const step = advance(t.step, {
+    base: t.base, revision: s.summary.revision, hasSelection: !!s.sel, hasDraft: !!s.draft, hasPreview: !!s.preview, findOpen: store.state.panel === 'search',
+  });
+  if (step !== t.step) {
+    // The base for the next step is the revision as it is now, except that "undo" compares with the revision before the edit.
+    const keepBase = TOUR_STEPS[step]?.id === 'undo' ? t.base : s.summary.revision;
+    store.set({ tour: { ...t, step, base: keepBase } });
   }
 }
 
