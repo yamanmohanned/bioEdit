@@ -1,4 +1,5 @@
-import { mkdirSync, readdirSync, renameSync, rmSync, writeFileSync, openSync, fsyncSync, closeSync, existsSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, writeFileSync, openSync, fsyncSync, closeSync, existsSync, readFileSync } from 'node:fs';
+import { renameRetry } from './atomic-write.js';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { sha256 } from './hash.js';
@@ -49,7 +50,7 @@ export class SourceStore {
       rmSync(part, { force: true });
       throw new SourceMismatchError(digest, sha256(back));
     }
-    renameSync(part, final);
+    renameRetry(part, final);
     return digest;
   }
   /** Read and verify. Never returns bytes that do not match the digest. */

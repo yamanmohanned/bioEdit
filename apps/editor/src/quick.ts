@@ -19,6 +19,38 @@ type Job =
   | { kind: 'slide'; recordId: string; col: number; colEnd: number; delta: number }
   | { kind: 'delete'; recordId: string; col: number; colEnd: number };
 const queues = new Map<string, { jobs: Job[]; running: boolean }>();
+const idleWaiters = new Map<string, Array<() => void>>();
+
+/**
+ * Resolves once every Quick edit of this case that was typed so far has been written or handed over (its preview is on screen).
+ * A key that decides the outcome of such an edit (Enter, Escape, Delete, Space, ...) waits for this, so it is read against the
+ * state the person was looking at when they pressed it and is never lost or misread as the start of a different edit. The wait
+ * is bounded: after `limitMs` the key is released anyway, so a stuck request can never swallow the keyboard.
+ */
+export function quickSettled(caseId: string, limitMs = 10_000): Promise<void> {
+  if (isIdle(caseId)) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const list = idleWaiters.get(caseId) ?? idleWaiters.set(caseId, []).get(caseId)!;
+    const done = () => { clearTimeout(timer); resolve(); };
+    const timer = setTimeout(() => { const l = idleWaiters.get(caseId); if (l) { const i = l.indexOf(done); if (i >= 0) l.splice(i, 1); } resolve(); }, limitMs);
+    list.push(done);
+  });
+}
+
+function isIdle(caseId: string): boolean {
+  const s = store.state.sessions[caseId];
+  if (!s) return true;
+  const q = queues.get(caseId);
+  return s.quickBusy === 0 && !(q && (q.running || q.jobs.length > 0));
+}
+
+function releaseIdle(caseId: string): void {
+  if (!isIdle(caseId)) return;
+  const list = idleWaiters.get(caseId);
+  if (!list || list.length === 0) return;
+  idleWaiters.delete(caseId);
+  for (const w of list) w();
+}
 
 /** True when the key was taken by Quick edit; false leaves it to the normal editing keys. */
 export function quickKey(caseId: string, key: string): boolean {
@@ -127,6 +159,7 @@ async function pump(caseId: string): Promise<void> {
     }
   } finally {
     q.running = false;
+    releaseIdle(caseId);
   }
 }
 
@@ -262,5 +295,6 @@ export async function moveRowTo(caseId: string, recordId: string, toIndex: numbe
   } finally {
     const t = store.state.sessions[caseId];
     if (t) store.patchSession(caseId, { quickBusy: Math.max(0, t.quickBusy - 1) });
+    releaseIdle(caseId);
   }
 }

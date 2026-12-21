@@ -1,11 +1,11 @@
 import { pasteText } from './paste';
-import { quickDelete, quickGap, quickKey, slideSelection } from './quick';
+import { quickDelete, quickGap, quickKey, quickSettled, slideSelection } from './quick';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   activeSession, beginBlockDraft, beginDraft, copySelection, isBlock, setMode, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
   protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepDifference, stepMark, stepMatch, store,
   toggleMarks, togglePinCase, togglePinRow, toggleFeatureTrack, openCase, useStore, loadProviders, pickAndPreview, gotoRange, stepRun,
-  hideSelectedRows, rowViewOf, showAllRows, showOnlySelectedRows, stepGroups, actOnFeatureAtSelection, closeFeatureForm, openFeatureForm,
+  confirmPreview, requestPreview, hideSelectedRows, rowViewOf, showAllRows, showOnlySelectedRows, stepGroups, actOnFeatureAtSelection, closeFeatureForm, openFeatureForm,
 } from './store';
 import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
@@ -30,6 +30,9 @@ function inGrid(t: EventTarget | null): boolean {
   return !!(t as HTMLElement | null)?.closest?.('[data-testid="sequence-grid"]');
 }
 
+/** Keys that decide the outcome of a Quick edit still being written: they wait until it has settled (see `quickSettled`). */
+const SETTLE_KEYS = new Set(['Enter', 'F2', 'Escape', 'Insert', 'Delete', 'Backspace', ' ']);
+
 /** Commands whose repeat (a held key) must not run again: each press is one decision. */
 const NO_REPEAT = new Set(['undo', 'redo', 'close-tab', 'export', 'protect-lock', 'open', 'backup-create', 'backup-restore']);
 
@@ -48,6 +51,7 @@ export function App() {
   const tabPinned = useStore((x) => (x.active ? x.pinnedTabs.includes(x.active) : false));
   const bindings = useMemo(() => effectiveBindings(keymap), [keymap]);
   const lookupRef = useRef(lookup(keymap));
+  const settledKeys = useRef(new WeakSet<KeyboardEvent>());
   lookupRef.current = lookup(keymap);
   const [columns, setColumns] = useState(0);
   const ready = useCallback((c: number) => setColumns(c), []);
@@ -286,6 +290,14 @@ export function App() {
       const sel = cur.sel;
       const rowOf = sel ? cur.summary.records.findIndex((r) => r.id === sel.recordId) : 0;
       const handled = () => e.preventDefault();
+      // A key that decides what happens to a Quick edit that is still being written waits for it. Without this, an Enter typed
+      // right after Delete reached the grid before the preview did and started a different edit instead of applying this one.
+      if (cur.quickBusy > 0 && SETTLE_KEYS.has(key) && !mod && !e.altKey && !settledKeys.current.has(e)) {
+        handled();
+        if (e.repeat) return;
+        void quickSettled(id).then(() => { settledKeys.current.add(e); onKey(e); });
+        return;
+      }
       // Copy the selected block as it is shown; Shift adds the record names. Nothing is changed.
       if (mod && !e.altKey && (key === 'c' || key === 'C') && sel) { handled(); void copySelection(id, e.shiftKey); return; }
       switch (key) {
@@ -297,7 +309,14 @@ export function App() {
         case 'PageDown': handled(); moveSelection(id, 8, 0, false); break;
         case 'Home': handled(); if (mod) { selectRow(cur, firstShown, 0); } else select(id, cur.summary.records[Math.max(0, rowOf)]?.id ?? '', 0); requestScroll(id, 'reveal'); break;
         case 'End': handled(); if (mod) { selectRow(cur, lastShown, width - 1); } else select(id, cur.summary.records[Math.max(0, rowOf)]?.id ?? '', width - 1); requestScroll(id, 'reveal'); break;
-        case 'Enter': case 'F2': handled(); if (e.repeat) break; if (!sel) select(id, cur.summary.records[0]?.id ?? '', 0); beginDraft(id, 'overwrite'); break;
+        case 'Enter': case 'F2':
+          handled();
+          if (e.repeat) break;
+          // An unfinished edit is decided, never replaced: Enter applies a previewed edit and asks for the preview of a new one.
+          if (cur.draft) { if (cur.preview) void confirmPreview(id).then((ok) => { if (ok) focusGrid(); }); else void requestPreview(id); break; }
+          if (!sel) select(id, cur.summary.records[0]?.id ?? '', 0);
+          beginDraft(id, 'overwrite');
+          break;
         case 'Insert': handled(); if (e.repeat) break; beginDraft(id, 'insert'); break;
         // A held Delete must not open a new delete edit over and over.
         case 'Delete': case 'Backspace':
