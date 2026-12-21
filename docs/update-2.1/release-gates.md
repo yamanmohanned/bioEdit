@@ -1,15 +1,15 @@
 # Release gates (Update 2.1, Milestone 1 checkpoint)
 
-Branch `claude/kind-ritchie-hcpm0s`; the milestone started at `fa1346a79a05b795d688b7d74562e34bb1befcbd`. Results below were produced at commit `a4d7eeb` (Linux, all gates) and on Windows at `acde8d8` (the later commit changes only a test helper and docs). Linux: x64 container, Xvfb 2560x1440, Electron 45.8.1, Node 22. Windows: GitHub-hosted `windows-2022`, display 1920x1080.
+Branch `claude/kind-ritchie-hcpm0s`; the milestone started at `fa1346a79a05b795d688b7d74562e34bb1befcbd`. Results below were produced at commit `3c5eead` (Linux and Windows, every gate) after Milestone 2's FASTQ trimming and tree drawing were added; benchmarks were re-run on the same code. Linux: x64 container, Xvfb 2560x1440, Electron 45.8.1, Node 22. Windows: GitHub-hosted `windows-2022`, display 1920x1080.
 
 | Gate | Linux | Windows (hosted runner) | Evidence |
 | --- | --- | --- | --- |
 | Lint (`pnpm lint`) | PASS | PASS (inside `pnpm check`) | 129 source files, 13 rules, 450 text files audited, no violations |
 | Typecheck (`pnpm typecheck`) | PASS | PASS (inside `pnpm check`) | clean |
-| Unit / application (`pnpm test`) | PASS: 100 files, **1,292 passed, 0 skipped** with all oracles and real-data folders | PASS: 95 files passed and 5 skipped, **933 passed**, 239 skipped | see "Skipped tests" |
-| End-to-end, real Electron window (`pnpm test:e2e`) | PASS: 52 files, **265 passed, 0 skipped** (KAT file set) | PASS: 51 files passed and 1 skipped, **261 passed**, 4 skipped, 0 failed | `windows-validation.md` |
+| Unit / application (`pnpm test`) | PASS: 103 files, **1,360 passed, 0 skipped** with all oracles and real-data folders | PASS: 98 files passed and 5 skipped, **964 passed**, 276 skipped | see "Skipped tests" |
+| End-to-end, real Electron window (`pnpm test:e2e`) | PASS: 53 files, **270 passed, 0 skipped** (KAT file set) | PASS: 52 files passed and 1 skipped, **266 passed**, 4 skipped, 0 failed | `windows-validation.md` |
 | Production build (`pnpm build`) | PASS | PASS | |
-| Package folder (`pnpm package`, `pnpm verify:package`) | PASS: 3,078 files, static checks, **6** packaged tests | **PASS: 6 of 6** (run 9, `acde8d8`; the Arabic-folder test passes after two fixes: the page check in `trust.ts` and a test copy that keeps the letters) | `windows-validation.md` section 4 |
+| Package folder (`pnpm package`, `pnpm verify:package`) | PASS: 3,080 files, static checks, **6** packaged tests | **PASS: 6 of 6** (`3c5eead`; the Arabic-folder test passes after two fixes: the page check in `trust.ts` and a test copy that keeps the letters) | `windows-validation.md` section 4 |
 | Benchmarks (`pnpm bench`) | PASS 8 of 8, no regression against the baseline (table below) | not run (software rendering; not comparable) | `docs/benchmarks.md` |
 | Installer (NSIS, unsigned) | script compiled against a stub folder | **PASS**: silent install, same files as the portable folder, starts and draws, upgrade keeps user data, uninstall removes program and registry entry and keeps user data (13 of 13 checks) | `scripts/win-installer-smoke.ps1` |
 | Real-data and oracle validation | PASS | not applicable (no oracles on the runner) | `real-data-validation.md`, `scientific-validation.md` |
@@ -23,10 +23,10 @@ Branch `claude/kind-ritchie-hcpm0s`; the milestone started at `fa1346a79a05b795d
 
 | Measure | Baseline (session 3) | Now |
 | --- | --- | --- |
-| key-to-paint p95 | 31.3 ms | 31.3 ms |
-| 100 x 10,000 first paint, median | 334 ms | 323 ms |
-| 1,000 x 50,000 stress preview | 3,052 ms | 2,965 ms |
-| cold launch, median | not recorded | 426 ms |
+| key-to-paint p95 | 31.3 ms | 31.5 ms (noise) |
+| 100 x 10,000 first paint, median | 334 ms | 322 ms |
+| 1,000 x 50,000 stress preview | 3,052 ms | 3,066 ms (noise) |
+| cold launch, median | not recorded | 440 ms |
 
 ## Skipped tests: classification
 
@@ -39,7 +39,7 @@ Every skip is conditional. None is obsolete, none hides a failing assertion, non
 | `db-handle.test.ts` | 1 file | platform-specific: reads `/proc/self/fd` (Linux only) |
 | e2e: real KAT file absent | 4 tests, 1 file | conditional, as the real-data rows |
 
-On Linux with every variable set and every oracle installed nothing is skipped (1,292 of 1,292 unit tests, 265 of 265 e2e tests; the unit runs need `PATH` with the Biopython virtual environment and `SEQSTUDIO_ABIF_DIR=<Tests>/Abi`, `SEQSTUDIO_FASTQ_DIR=<Tests>/Quality`, and the Biopython `Tests` folder itself for the alignment, GenBank and EMBL variables). Without them the Linux default is about 4 files / 232 tests skipped.
+On Linux with every variable set and every oracle installed nothing is skipped (1,360 of 1,360 unit tests, 270 of 270 e2e tests; the unit runs need `PATH` with the Biopython virtual environment and `SEQSTUDIO_ABIF_DIR=<Tests>/Abi`, `SEQSTUDIO_FASTQ_DIR=<Tests>/Quality`, and the Biopython `Tests` folder itself for the alignment, GenBank and EMBL variables). Without them the Linux default is about 4 files / 232 tests skipped.
 
 ## Intermittents (history)
 
