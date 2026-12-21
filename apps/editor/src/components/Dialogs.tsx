@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { ImportPreview, PreviewResult } from '@seqstudio/contracts';
+import type { FeatureDraft, ImportPreview, PreviewResult } from '@seqstudio/contracts';
 import {
-  cancelClosing, chooseAnnotationRecord, closeTab, commitAnnotation, commitImport, commitSort, loadFilterData, needsMeasures, previewRowFilter, previewSort, openBatch, openExisting, renameCase, revalidateImport,
+  cancelClosing, chooseAnnotationRecord, closeTab, commitAnnotation, commitFeature, commitImport, commitSort, loadFeatureDraft, loadFilterData, needsMeasures, previewFeature, previewRowFilter, previewSort, openBatch, openExisting, removeFeature, renameCase, revalidateImport,
   rowViewOf, setBatchAlphabet, setHiddenRows, showAllRows, stopBatch, store, useStore,
 } from '../store';
-import type { FilterData } from '../store';
+import type { FeatureCheck, FeatureSeed, FilterData } from '../store';
+import { COMMON_FEATURE_KEYS, COMMON_QUALIFIERS, formMatchesDraft, formProblem, formTitle, qualifiersFromRows, rowsFromQualifiers, toggleComplement } from '../feature-form';
+import type { QualifierRow } from '../feature-form';
 import { criteriaProblem, isEmpty, neededMeasures } from '../row-filter';
 import type { FilterCriteria } from '../row-filter';
 import { api } from '../api';
@@ -305,6 +307,164 @@ export function SortDialog({ caseId, onClose }: { caseId: string; onClose: () =>
           {check.state === 'refused' && <span data-testid="sort-refused">{check.message}{check.action ? ` ${check.action}` : ''}</span>}
         </div>
         <div className="sub">Only the order of the rows changes. Names, symbols and gaps stay as they are. Records that compare equal keep their order. Undo puts the rows back in one step.</div>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Add or edit one feature: its key, its location in GenBank syntax and its qualifiers. What saving would do is asked of the
+ * application layer while the form is filled in (it names the change and any caution, or says what is wrong with the location); the
+ * annotation is only changed when Save is pressed, as one revision that Undo reverses. The files the annotation came from are not
+ * touched.
+ */
+export function FeatureDialog({ seed, onClose }: { seed: FeatureSeed; onClose: () => void }) {
+  const s = useStore((x) => x.sessions[seed.caseId]);
+  const [draft, setDraft] = useState<FeatureDraft | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [key, setKey] = useState('');
+  const [location, setLocation] = useState('');
+  const [rows, setRows] = useState<QualifierRow[]>([]);
+  const [check, setCheck] = useState<{ state: 'idle' } | { state: 'busy' } | { state: 'ok'; preview: PreviewResult } | { state: 'refused'; message: string; action?: string | undefined; code?: string | undefined }>({ state: 'idle' });
+  const [working, setWorking] = useState(false);
+  const counter = useRef(0);
+  const next = () => ++counter.current;
+  const revision = s?.summary.revision ?? '';
+  const loadedAt = useRef<string | null>(null);
+  // What the form held when it was filled in, to tell typing from nothing: closing a form with typing in it asks once.
+  const [initial, setInitial] = useState<string | null>(null);
+  const [armed, setArmed] = useState(false);
+  const snapshot = (k: string, l: string, r: readonly QualifierRow[]) => JSON.stringify([k.trim(), l.trim(), qualifiersFromRows(r)]);
+  useEffect(() => {
+    let current = true;
+    setDraft(null);
+    setInitial(null);
+    setLoadError(null);
+    void loadFeatureDraft(seed).then((r) => {
+      if (!current) return;
+      if (!r.ok) { setLoadError(`${r.message}${r.action ? ` ${r.action}` : ''}`); return; }
+      loadedAt.current = revision;
+      setDraft(r.draft);
+      setKey(r.draft.key);
+      setLocation(r.draft.location ?? '');
+      const filled = rowsFromQualifiers(r.draft.qualifiers, next);
+      setRows(filled);
+      setInitial(snapshot(r.draft.key, r.draft.location ?? '', filled));
+    });
+    return () => { current = false; };
+    // The form starts over only for another feature; typing must never be replaced by a fresh read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seed.caseId, seed.recordId, seed.ref]);
+  const form = { key, location, rows };
+  const dirty = initial !== null && snapshot(key, location, rows) !== initial;
+  useEffect(() => { setArmed(false); }, [key, location, rows]);
+  const problem = draft ? formProblem(form) : null;
+  const unchanged = !!draft && formMatchesDraft(form, draft);
+  useEffect(() => {
+    if (!draft) return undefined;
+    if (problem || unchanged) { setCheck({ state: 'idle' }); return undefined; }
+    let current = true;
+    setCheck({ state: 'busy' });
+    const t = setTimeout(() => {
+      void previewFeature(seed.caseId, seed.recordId, draft.ref, { key, location, qualifiers: qualifiersFromRows(rows) }).then((r: FeatureCheck) => {
+        if (!current) return;
+        setCheck(r.ok ? { state: 'ok', preview: r.preview } : { state: 'refused', message: r.message, action: r.action, code: r.code });
+      });
+    }, 180);
+    return () => { current = false; clearTimeout(t); };
+  }, [draft, key, location, rows, problem, unchanged, revision, seed.caseId, seed.recordId]);
+  if (!s) return null;
+  const record = s.summary.records.find((r) => r.id === seed.recordId);
+  const isNew = !draft || draft.ref === null;
+  const save = async () => {
+    if (check.state !== 'ok' || working) return;
+    setWorking(true);
+    const done = await commitFeature(seed.caseId, check.preview);
+    setWorking(false);
+    if (done) onClose();
+  };
+  const remove = async (how: 'delete' | 'restore') => {
+    if (!draft || draft.ref === null || working) return;
+    setWorking(true);
+    const done = await removeFeature(seed.caseId, seed.recordId, draft.ref, how);
+    setWorking(false);
+    if (done) onClose();
+  };
+  const setRow = (id: number, patch: Partial<QualifierRow>) => setRows((all) => all.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const requestClose = () => {
+    if (dirty && !working && !armed) { setArmed(true); return; }
+    onClose();
+  };
+  const notes = check.state === 'ok' ? check.preview.warnings : [];
+  const stale = draft !== null && loadedAt.current !== null && loadedAt.current !== revision;
+  const onEnter = (e: React.KeyboardEvent) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); void save(); } };
+  return (
+    <Modal
+      title={formTitle(draft)}
+      onClose={requestClose}
+      testid="feature-dialog"
+      wide
+      footer={(
+        <>
+          {draft && draft.ref !== null && <button type="button" className="quiet" disabled={working} onClick={() => void remove('delete')} data-testid="feature-delete">Delete feature</button>}
+          {draft && draft.restorable && <button type="button" className="quiet" disabled={working} onClick={() => void remove('restore')} data-testid="feature-restore">Put the file&apos;s version back</button>}
+          <button type="button" onClick={requestClose} data-testid="feature-cancel">Cancel</button>
+          <button type="button" className="primary" disabled={check.state !== 'ok' || working || stale} onClick={() => void save()} data-testid="feature-save">{isNew ? 'Add feature' : 'Save feature'}</button>
+        </>
+      )}
+    >
+      <div className="stack" onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.nativeEvent.isComposing) { e.preventDefault(); void save(); } }}>
+        {loadError && <div className="note error" role="alert" data-testid="feature-load-error">{loadError}</div>}
+        {!draft && !loadError && <div className="sub">Reading the feature…</div>}
+        {draft && (
+          <>
+            <div className="sub" data-testid="feature-record">
+              On <strong><Name text={record?.header ?? seed.recordId} /></strong> · {draft.recordLength.toLocaleString('en-US')} symbols without gaps{draft.topology === 'circular' ? ' · circular in the file' : ''}
+              {draft.sourceName && draft.ref !== null ? ` · from ${draft.sourceName}` : ''}
+            </div>
+            {stale && <div className="note error" role="alert" data-testid="feature-stale">The case changed while this form was open, so the places below may be out of date. Close the form and open it again.</div>}
+            <div className="field">
+              <label htmlFor="feat-key">Key</label>
+              <input id="feat-key" data-autofocus type="text" list="feat-keys" autoComplete="off" spellCheck={false} maxLength={15} value={key} onChange={(e) => setKey(e.target.value)} onKeyDown={onEnter} data-testid="feature-key" />
+              <datalist id="feat-keys">{COMMON_FEATURE_KEYS.map((k) => <option key={k} value={k} />)}</datalist>
+            </div>
+            <div className="field">
+              <label htmlFor="feat-loc">Location</label>
+              <div className="row">
+                <input id="feat-loc" type="text" autoComplete="off" spellCheck={false} style={{ flex: 1, minWidth: '14rem' }} value={location} onChange={(e) => setLocation(e.target.value)} onKeyDown={onEnter} data-testid="feature-location" aria-describedby="feat-loc-help" />
+                <button type="button" onClick={() => setLocation(toggleComplement(location))} disabled={location.trim() === ''} data-testid="feature-strand" title="Put the feature on the other strand (adds or removes complement)">Other strand</button>
+              </div>
+              <span className="sub" id="feat-loc-help">One-based, both ends included, counted in this record without gaps: 10..20, complement(10..20), join(1..5,9..12) or 7^8. Positions are counted from the start of the record in this revision.</span>
+              {draft.locationNote && <div className="note" data-testid="feature-location-note">{draft.locationNote}</div>}
+              {draft.fileLocation !== null && draft.ref !== null && <span className="sub" data-testid="feature-file-location">In the file: <code>{draft.fileLocation}</code></span>}
+            </div>
+            <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
+              <legend className="lbl">Qualifiers</legend>
+              <datalist id="feat-quals">{COMMON_QUALIFIERS.map((k) => <option key={k} value={k} />)}</datalist>
+              <div className="stack" data-testid="feature-qualifiers">
+                {rows.map((r, i) => (
+                  <div className="row" key={r.id} data-testid="feature-qualifier">
+                    <input type="text" list="feat-quals" aria-label={`Qualifier ${i + 1} name`} placeholder="name" autoComplete="off" spellCheck={false} style={{ width: '10rem' }} value={r.name} onChange={(e) => setRow(r.id, { name: e.target.value })} data-testid="feature-qualifier-name" />
+                    <input type="text" aria-label={`Qualifier ${i + 1} value`} placeholder={r.flag ? '(no value)' : 'value'} disabled={r.flag} autoComplete="off" style={{ flex: 1, minWidth: '12rem' }} value={r.flag ? '' : r.value} onChange={(e) => setRow(r.id, { value: e.target.value })} onKeyDown={onEnter} data-testid="feature-qualifier-value" />
+                    <label className="row"><input type="checkbox" checked={r.flag} onChange={(e) => setRow(r.id, { flag: e.target.checked })} data-testid="feature-qualifier-flag" /> no value</label>
+                    <button type="button" className="quiet" aria-label={`Remove qualifier ${i + 1}`} onClick={() => setRows((all) => all.filter((x) => x.id !== r.id))} data-testid="feature-qualifier-remove">Remove</button>
+                  </div>
+                ))}
+                {rows.length === 0 && <span className="sub">No qualifiers.</span>}
+              </div>
+              <div className="row"><button type="button" onClick={() => setRows((all) => [...all, { id: next(), name: '', value: '', flag: false }])} data-testid="feature-qualifier-add">Add a qualifier</button></div>
+            </fieldset>
+            <div className="card" aria-live="polite" data-testid="feature-preview">
+              {problem && <span className="sub" data-testid="feature-problem">{problem}</span>}
+              {!problem && unchanged && <span className="sub" data-testid="feature-unchanged">Nothing is changed yet.</span>}
+              {!problem && !unchanged && check.state === 'busy' && <span className="sub">Checking…</span>}
+              {check.state === 'ok' && !problem && !unchanged && <><strong data-testid="feature-summary">{check.preview.summary}</strong>{notes.map((n, i) => <div key={i} className="sub" data-testid="feature-note">{n}</div>)}</>}
+              {check.state === 'refused' && !problem && !unchanged && <span data-testid="feature-refused" role="alert">{check.message}{check.action ? ` ${check.action}` : ''}</span>}
+            </div>
+            {armed && <div className="note" role="alert" data-testid="feature-discard-note">You have changes that are not saved. Press Escape or Cancel again to throw them away, or Save to keep them.</div>}
+            <div className="sub">The annotation of this case changes, not the file it came from. Sequences, gaps and headers are not touched. Undo (Ctrl+Z) takes the change back in one step.</div>
+          </>
+        )}
       </div>
     </Modal>
   );

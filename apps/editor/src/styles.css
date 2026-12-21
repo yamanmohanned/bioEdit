@@ -253,6 +253,10 @@ bdi { unicode-bidi: isolate; }
 .grp-swatch::before { content: ''; position: absolute; inset: 0; background: var(--c); opacity: .32; }
 .cmdlist { list-style: none; margin: var(--sp-2) 0 0; padding: 0; max-height: 50vh; overflow: auto; }
 .cmdlist button { width: 100%; text-align: left; display: flex; justify-content: space-between; gap: var(--sp-2); border-color: transparent; }
+.cmdlist .feature-actions { display: flex; gap: var(--sp-1); flex-wrap: wrap; padding: 0 var(--sp-2); }
+.cmdlist .feature-actions button { width: auto; display: inline-flex; justify-content: center; }
+.feature-origin { font-size: .6875rem; border: 1px solid var(--teal); border-radius: 2px; padding: 0 .3em; margin-left: .35em; color: var(--teal); font-weight: 400; }
+.modal fieldset.field { margin-top: var(--sp-2); }
 .cmdlist button[aria-selected=true] { background: var(--sel-fill); border-color: var(--teal); }
 .matches { max-height: 16rem; }
 .matches li { display: flex; align-items: center; gap: var(--sp-1); border-radius: var(--r1); }

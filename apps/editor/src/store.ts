@@ -3,7 +3,7 @@ import type {
   AppError, AppInfo, BackupResult, BatchItem, BookmarkView, BulkPreviewView, CaseListItem, CaseSummary, CommitResult, ComparisonView, CopyPreview, CopyResult, ExportResult,
   HistoryEntry, ImportPreview, LaunchFiles, MarkStep, MarkWindow, MatchPage, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, ProtectionView,
   Readout, ReviewItemView, MotifResultView, ProviderInfo, RowStep, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, TraceOpenResult, ViewStateInput,
-  AnnotationPreview, FeatureList, GroupComposition, GroupSchemeView, RowMeasures,
+  AnnotationPreview, FeatureDraft, FeatureList, GroupComposition, GroupSchemeView, RowMeasures,
 } from '@seqstudio/contracts';
 import { ApiError, api, bridge } from './api';
 import { stepColumn } from './navigation';
@@ -11,6 +11,7 @@ import { TILE_COLS, TileCache } from './tiles';
 import { sanitize } from './keymap';
 import type { Overrides } from './keymap';
 import { displayName } from './alias';
+import { buildTrack, coveringAt } from './feature-track';
 import { copyText } from './clipboard';
 import { symbolFor, type EditorMode } from './quick-logic';
 import { blockRefusal, checkGapCount, defaultGapCount, type BlockKind } from './block-logic';
@@ -250,6 +251,8 @@ export interface State {
   attach: { caseId: string; preview: AnnotationPreview; choices: Record<string, string | null>; busy: boolean; error: AppError | null } | null;
   /** Counts attachments made and removed, so the feature list is read again. */
   annotationTick: number;
+  /** The feature the form is open for: a new one (ref null, columns from the selection) or one that exists. */
+  featureEdit: FeatureSeed | null;
 }
 
 function loadSettings(): Settings {
@@ -270,7 +273,7 @@ class Store {
     info: null, cases: [], tabs: [], active: null, sessions: {}, settings: loadSettings(), panel: null, importing: null, batch: null, batchRunning: false, batchAlphabet: 'unknown',
     exporting: null, providers: [], toasts: [],
     focusMode: false, overviewFilter: { changes: true, pending: true, deferred: true, accepted: true, modified: true, reversed: true, bookmarks: true }, inspectorOpen: true, gutterWidth: 184,
-    paneHeight: 0, dockWidth: 0, pinnedTabs: [], closing: null, panelFocus: null, loading: false, fatal: null, trace: null, attach: null, annotationTick: 0,
+    paneHeight: 0, dockWidth: 0, pinnedTabs: [], closing: null, panelFocus: null, loading: false, fatal: null, trace: null, attach: null, annotationTick: 0, featureEdit: null,
   };
   private listeners = new Set<() => void>();
   private toastId = 1;
@@ -720,7 +723,7 @@ async function loadCase(caseId: string, activate: boolean): Promise<void> {
     store.set({
       sessions: { ...store.state.sessions, [caseId]: session },
       tabs: store.state.tabs.includes(caseId) ? store.state.tabs : [...store.state.tabs, caseId],
-      ...(activate || !store.state.active ? { active: caseId, panel: null } : {}),
+      ...(activate || !store.state.active ? { active: caseId, panel: null, featureEdit: null } : {}),
     });
     if (session.groupScheme) void loadGroupSchemes(caseId);
     await refreshSide(caseId);
@@ -793,7 +796,7 @@ export async function refreshReadout(caseId: string): Promise<void> {
 
 export function switchTab(caseId: string): void {
   persistView(store.state.active);
-  store.set({ active: caseId, panel: null });
+  store.set({ active: caseId, panel: null, featureEdit: null });
 }
 
 /**
@@ -1979,6 +1982,153 @@ export async function loadFeatureTrack(caseId: string): Promise<void> {
     if (now && now.generation === generation && mine === featureGens.get(caseId)) store.patchSession(caseId, { featureList: null });
     store.toast('error', errorOf(e).message, errorOf(e).action);
   }
+}
+
+// ---------------------------------------------------------------- editing the annotation
+
+/** What the feature form starts from. The form is a dialog over whatever is open; it does not replace a side panel. `col` and `colEnd` are the zero-based inclusive alignment columns a new feature covers. */
+export interface FeatureSeed {
+  caseId: string;
+  recordId: string;
+  ref: string | null;
+  col?: number;
+  colEnd?: number;
+}
+
+/** A feature as the form writes it: the key, the location in GenBank syntax and the qualifiers (a null value is a flag). */
+export interface FeatureInput {
+  key: string;
+  location: string;
+  qualifiers: { name: string; value: string | null }[];
+}
+
+export type FeatureCheck = { ok: true; preview: PreviewResult } | { ok: false; message: string; action?: string | undefined; code?: string | undefined };
+
+/** Open the form for a new feature over the selected columns, or for one that exists (`ref`). */
+export function openFeatureForm(caseId: string, ref: string | null = null, recordId?: string): void {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  const record = recordId ?? s.sel?.recordId ?? s.summary.records[0]?.id;
+  if (!record) {
+    store.toast('info', 'This case has no record to annotate.');
+    return;
+  }
+  const seed: FeatureSeed = ref === null && s.sel && s.sel.recordId === record ? { caseId, recordId: record, ref, col: s.sel.col, colEnd: s.sel.colEnd } : { caseId, recordId: record, ref };
+  store.set({ featureEdit: seed });
+}
+
+export function closeFeatureForm(): void {
+  store.set({ featureEdit: null });
+}
+
+/** The feature as it is now, or the starting point of a new one, from the application layer. Nothing is written. */
+export async function loadFeatureDraft(seed: FeatureSeed): Promise<{ ok: true; draft: FeatureDraft } | { ok: false; message: string; action?: string | undefined }> {
+  const s = store.state.sessions[seed.caseId];
+  if (!s) return { ok: false, message: 'This case is not open.' };
+  try {
+    const draft = await api<FeatureDraft>('features.draft', {
+      caseId: seed.caseId, revision: s.summary.revision, recordId: seed.recordId, ref: seed.ref,
+      ...(seed.ref === null && seed.col !== undefined && seed.colEnd !== undefined ? { colStart: seed.col, colEnd: seed.colEnd } : {}),
+    });
+    return { ok: true, draft };
+  } catch (e) {
+    const err = errorOf(e);
+    return { ok: false, message: err.message, action: err.action };
+  }
+}
+
+/**
+ * What saving a feature would do, from the application layer: the one-line summary and any cautions. `feature` is the new
+ * version, 'removed' to delete it, or null to put back the file's version (or to drop a feature made here).
+ */
+export async function previewFeature(caseId: string, recordId: string, ref: string | null, feature: FeatureInput | 'removed' | null): Promise<FeatureCheck> {
+  const s = store.state.sessions[caseId];
+  if (!s) return { ok: false, message: 'This case is not open.' };
+  try {
+    const operation = { kind: 'setFeature', recordId, ref, feature: feature && feature !== 'removed' ? { key: feature.key.trim(), location: feature.location.trim(), qualifiers: feature.qualifiers } : feature } as OperationInput;
+    const preview = await api<PreviewResult>('edit.preview', { caseId, baseRevision: s.summary.revision, operation });
+    return { ok: true, preview };
+  } catch (e) {
+    const err = errorOf(e);
+    return { ok: false, message: err.message, action: err.action, code: err.code };
+  }
+}
+
+/** Write a previewed feature edit as one revision. Undo takes it back in one step. */
+export async function commitFeature(caseId: string, preview: PreviewResult, after = 'Undo takes it back.'): Promise<boolean> {
+  const s = store.state.sessions[caseId];
+  if (!s) return false;
+  try {
+    await ownWrite(caseId, async () => {
+      const r = await api<CommitResult>('edit.commit', { caseId, requestId: requestId(), previewId: preview.previewId, baseRevision: preview.baseRevision });
+      await applyResult(caseId, r, false);
+      store.patchSession(caseId, { changed: true });
+    });
+    store.set({ annotationTick: store.state.annotationTick + 1 });
+    schedulePersist(caseId);
+    store.toast('info', `${preview.summary}. ${after}`);
+    return true;
+  } catch (e) {
+    const err = errorOf(e);
+    store.toast('error', err.message, err.action);
+    return false;
+  }
+}
+
+/** Delete a feature, or put the file's version back, in one step. Both are revisions that Undo reverses. */
+export async function removeFeature(caseId: string, recordId: string, ref: string, how: 'delete' | 'restore'): Promise<boolean> {
+  const check = await previewFeature(caseId, recordId, ref, how === 'delete' ? 'removed' : null);
+  if (!check.ok) {
+    store.toast('error', check.message, check.action);
+    return false;
+  }
+  return commitFeature(caseId, check.preview, how === 'delete' ? 'Undo (Ctrl+Z) brings it back.' : 'Undo (Ctrl+Z) returns to the edited version.');
+}
+
+/**
+ * The feature under the selection, by the same placement the track uses. One match opens it; none or several say so, so a key press
+ * never edits a feature the person did not mean.
+ */
+export async function featureAtSelection(caseId: string): Promise<{ recordId: string; ref: string; key: string; label: string; origin: string } | 'none' | 'several' | null> {
+  const s = store.state.sessions[caseId];
+  if (!s?.sel) return null;
+  try {
+    const revision = s.summary.revision;
+    const list = s.featureList && s.featureList.revision === revision ? s.featureList : await api<FeatureList>('features.list', { caseId, revision });
+    const here = store.state.sessions[caseId];
+    if (!here || here.summary.revision !== revision || !here.sel) return null;
+    const hits = coveringAt(buildTrack(list, here.sel.recordId), here.sel.col);
+    if (hits.length === 0) return 'none';
+    if (hits.length > 1) return 'several';
+    const f = hits[0]!;
+    return { recordId: here.sel.recordId, ref: f.ref, key: f.key, label: f.label, origin: f.origin };
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+    return null;
+  }
+}
+
+/** Edit or delete the feature under the selection, from the keyboard. */
+export async function actOnFeatureAtSelection(caseId: string, what: 'edit' | 'delete'): Promise<void> {
+  const s = store.state.sessions[caseId];
+  if (!s) return;
+  if (!s.sel) {
+    store.toast('info', 'Select a place inside the feature first.');
+    return;
+  }
+  const hit = await featureAtSelection(caseId);
+  if (hit === null) return;
+  if (hit === 'none') {
+    store.toast('info', 'No feature covers the selected place.', 'Add one with Add a feature at the selection.');
+    return;
+  }
+  if (hit === 'several') {
+    store.toast('info', 'More than one feature covers the selected place.', 'Choose one in Annotated features, or click it in the track.');
+    openPanel('features');
+    return;
+  }
+  if (what === 'edit') openFeatureForm(caseId, hit.ref, hit.recordId);
+  else await removeFeature(caseId, hit.recordId, hit.ref, 'delete');
 }
 
 /** Visit the next or previous deletion mark in reading order. Works even when the marks are hidden. */

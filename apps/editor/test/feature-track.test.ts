@@ -7,12 +7,12 @@ const part = (c0: number | null, c1: number | null, strand: 1 | -1 = 1, remote: 
 });
 let n = 0;
 const feat = (key: string, parts: FeaturePart[], status: FeatureStatus = 'unchanged', gene?: string): FeatureEntry => ({
-  index: ++n, key, location: parts.map((p) => `${p.originalStart}..${p.originalEnd}`).join(','), line: 1, operator: parts.length > 1 ? 'join' : null, parts, status, reason: null,
+  index: ++n, ref: `own:r1:${n}`, origin: 'file', key, location: parts.map((p) => `${p.originalStart}..${p.originalEnd}`).join(','), line: 1, operator: parts.length > 1 ? 'join' : null, parts, status, reason: null,
   qualifiers: gene ? [{ name: 'gene', value: gene }] : [], qualifiersTruncated: false,
 });
 const list = (...records: { recordId: string; annotationId?: string | null; sourceName?: string | null; features: FeatureEntry[] }[]): FeatureList => ({
   attachments: [], available: true, reason: null, revision: 'rev', sourceFileName: 'x.gb', truncated: false, counts: { unchanged: 0, moved: 0, edited: 0, unplaced: 0, unreadable: 0 },
-  records: records.map((r) => ({ annotationId: r.annotationId ?? null, sourceName: r.sourceName ?? null, recordId: r.recordId, header: r.recordId, locus: r.recordId, topology: 'linear', features: r.features })),
+  records: records.map((r) => ({ annotationId: r.annotationId ?? null, sourceName: r.sourceName ?? null, recordId: r.recordId, header: r.recordId, locus: r.recordId, topology: 'linear', features: r.features, deleted: [] })),
 });
 
 describe('feature track layout', () => {

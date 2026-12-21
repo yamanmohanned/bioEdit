@@ -2,13 +2,14 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sha256 } from '@seqstudio/adapters';
 import { CHECKPOINT_EVERY } from '@seqstudio/adapters';
 import {
-  DomainError, compareByLedger, compareStates, mapAnchors, planOperation, type Operation, type Patch, type Plan, type RevisionNode, type SpanEdit,
+  DomainError, compareByLedger, compareStates, featureDataEqual, mapAnchors, newRef, parseFeatureRef, planOperation, type Operation, type Patch, type Plan, type RevisionNode, type SpanEdit,
 } from '@seqstudio/domain';
 import type {
   CommitResult, ComparisonView, DirtyRegion, HistoryEntry, OperationInput, PreviewResult,
 } from '@seqstudio/contracts';
 import { CaseManager, contentDigest, type OpenCase } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
+import { FeatureService } from './features.service.js';
 import { CLOCK, EVENTS, FAULTS, IDS, EventBus, type Clock, type Faults, type IdSource } from './tokens.js';
 
 interface PreviewEntry {
@@ -59,6 +60,7 @@ export class EditService {
     @Inject(IDS) private readonly ids: IdSource,
     @Inject(FAULTS) private readonly faults: Faults | null,
     @Inject(EVENTS) private readonly events: EventBus,
+    @Inject(FeatureService) private readonly features: FeatureService,
   ) {}
 
   requireHead(oc: OpenCase, baseRevision: string): void {
@@ -78,10 +80,28 @@ export class EditService {
     while (this.previews.size > MAX_PREVIEWS) this.previews.delete(this.previews.keys().next().value as string);
   }
 
-  preview(caseId: string, baseRevision: string, op: OperationInput): PreviewResult {
+  /**
+   * An operation that needs what only the case knows is completed here, once, at preview: a change to a feature gets the reference
+   * of a new feature, the edit that was in force, and what the feature is called. The completed operation is what the commit runs.
+   */
+  private prepare(oc: OpenCase, op: OperationInput): OperationInput {
+    if (op.kind !== 'setFeature') return op;
+    const ref = op.ref ?? newRef(`f-${this.ids.next()}`);
+    const parsed = parseFeatureRef(ref);
+    if (!parsed) throw new AppFailure('BAD_REQUEST', 'That feature reference is not valid.', 'Reload the feature list and try again.');
+    if (parsed.kind !== 'new' && parsed.recordId !== op.recordId) throw new AppFailure('NOT_FOUND', 'That feature belongs to another record.', 'Reload the feature list and try again.');
+    if (op.ref === null && (op.feature === null || op.feature === 'removed')) throw new AppFailure('BAD_REQUEST', 'A new feature needs a key and a location.', 'Fill in the form and try again.');
+    const info = this.features.resolve(oc, oc.history.head, op.recordId, ref);
+    if (op.ref !== null && !info.exists) throw new AppFailure('NOT_FOUND', 'That feature is not in the annotation of this revision. It may have been deleted, or the annotation changed.', 'Reload the feature list and try again.');
+    if (op.feature !== null && op.feature !== 'removed' && info.current && featureDataEqual(op.feature, info.current)) throw new DomainError('NOOP', 'The feature is unchanged.');
+    return { kind: 'setFeature', recordId: op.recordId, ref, feature: op.feature, before: info.before, label: info.label } as OperationInput;
+  }
+
+  preview(caseId: string, baseRevision: string, input: OperationInput): PreviewResult {
     const oc = this.cases.load(caseId);
     this.requireHead(oc, baseRevision);
     const state = oc.history.state;
+    const op = this.prepare(oc, input);
     const plan = planOperation(state, op as Operation);
     // Bookmarks that sit on a symbol now; those already unresolved cannot be moved further by this change.
     const open = this.cases.bookmarkStates(oc).filter((b) => !b.resolved);
@@ -100,7 +120,7 @@ export class EditService {
         contentChanged: mapped.filter((m) => m.status === 'content-changed').length,
       },
       exportNote: state.aligned ? `Aligned FASTA export stays valid: every row keeps ${width} columns.` : 'FASTA export is unaffected.',
-      operation: op,
+      operation: input,
     };
   }
 

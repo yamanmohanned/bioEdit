@@ -1,4 +1,5 @@
 import { GAP, firstInvalidSymbol } from './alphabet.js';
+import { planSetFeature, type SetFeatureOp } from './annotation.js';
 import { buildRowIndex } from './coords.js';
 import { DomainError } from './errors.js';
 import {
@@ -26,7 +27,8 @@ export type Operation =
   | { kind: 'removeGapColumns'; start: number; end: number }
   | { kind: 'renameRecord'; recordId: string; header: string }
   | { kind: 'moveRecord'; recordId: string; toIndex: number }
-  | { kind: 'sortRecords'; by: SortKey; direction: 'asc' | 'desc'; referenceId?: string };
+  | { kind: 'sortRecords'; by: SortKey; direction: 'asc' | 'desc'; referenceId?: string }
+  | ({ kind: 'setFeature' } & SetFeatureOp);
 
 export type OperationKind = Operation['kind'] | 'restore' | 'bulkDelete' | 'bulkReplace' | 'removeAllGapColumns';
 
@@ -117,6 +119,8 @@ export function planOperation(state: CaseState, op: Operation): Plan {
       return planMove(state, op);
     case 'sortRecords':
       return planSort(state, op);
+    case 'setFeature':
+      return planSetFeature(state, op);
   }
 }
 

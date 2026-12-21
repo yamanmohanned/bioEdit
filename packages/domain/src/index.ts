@@ -1,4 +1,5 @@
 export * from './alphabet.js';
+export * from './annotation.js';
 export * from './anchors.js';
 export * from './bulk.js';
 export * from './coords.js';
@@ -7,6 +8,7 @@ export * from './errors.js';
 export * from './gaps.js';
 export * from './history.js';
 export * from './literal.js';
+export * from './location.js';
 export * from './marks.js';
 export * from './motif.js';
 export * from './provenance.js';

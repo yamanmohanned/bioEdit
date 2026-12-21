@@ -19,7 +19,8 @@ export type DomainErrorCode =
   | 'LENGTH_POLICY'
   | 'PROTECTED'
   | 'EMPTY_RECORD'
-  | 'ACK_REQUIRED';
+  | 'ACK_REQUIRED'
+  | 'INVALID_FEATURE';
 
 export class DomainError extends Error {
   readonly code: DomainErrorCode;

@@ -23,6 +23,7 @@ const DOMAIN_ACTIONS: Partial<Record<string, string>> = {
   COLUMN_NOT_EMPTY: 'Use “leave gaps” instead.',
   STALE_CONTENT: 'Preview the change again against the current content.',
   NOOP: 'Nothing to do.',
+  INVALID_FEATURE: 'Correct the feature and try again. Nothing was changed.',
 };
 
 /**

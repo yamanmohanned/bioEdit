@@ -1,4 +1,5 @@
 import { GAP, firstInvalidSymbol } from './alphabet.js';
+import type { AnnotationPatch } from './annotation.js';
 import { buildRowIndex, columnRangeToSequenceRange } from './coords.js';
 import { DomainError } from './errors.js';
 import { makeState, ungap, type CaseState, type Range, type SeqRecord } from './state.js';
@@ -37,7 +38,12 @@ export interface OrderPatch {
   readonly before: readonly string[];
   readonly after: readonly string[];
 }
-export type Patch = RowPatch | SpanPatch | HeaderPatch | OrderPatch;
+/**
+ * A change to the annotation of one record: what one feature is from this revision on (see `annotation.ts`). It changes no row,
+ * header or order, so applying it leaves the content of the case as it is; the annotation of a revision is read from the patches on
+ * the way to it.
+ */
+export type Patch = RowPatch | SpanPatch | HeaderPatch | OrderPatch | AnnotationPatch;
 
 /**
  * A change to the ungapped sequence of one record, in sequence coordinates.
@@ -68,6 +74,8 @@ export function invertPatch(p: Patch): Patch {
       return { t: 'header', recordId: p.recordId, before: p.after, after: p.before };
     case 'order':
       return { t: 'order', before: p.after, after: p.before };
+    case 'annotation':
+      return { t: 'annotation', recordId: p.recordId, ref: p.ref, before: p.after, after: p.before };
   }
 }
 
@@ -114,6 +122,9 @@ export function applyPatches(state: CaseState, patches: readonly Patch[]): CaseS
     } else if (p.t === 'header') {
       if (headers.has(p.recordId)) throw new DomainError('INVARIANT', `Two header patches for ${p.recordId}.`);
       headers.set(p.recordId, p);
+    } else if (p.t === 'annotation') {
+      // The annotation is not part of the state; the record must still exist.
+      if (!state.records.some((r) => r.id === p.recordId)) throw new DomainError('UNKNOWN_RECORD', `Unknown record ${p.recordId}.`, { recordId: p.recordId });
     } else {
       if (order) throw new DomainError('INVARIANT', 'Two order patches.');
       order = p;

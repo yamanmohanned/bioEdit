@@ -9,6 +9,12 @@ const int = z.number().int().min(0).max(2_000_000_000);
 const groupName = z.string().min(1).max(40).regex(/^[a-z][a-z0-9-]*$/);
 const alphabet = z.enum(['dna', 'rna', 'protein', 'unknown']);
 
+const featureData = z.object({
+  key: z.string().min(1).max(200),
+  location: z.string().min(1).max(20_000),
+  qualifiers: z.array(z.object({ name: z.string().min(1).max(200), value: z.string().max(100_000).nullable() })).max(200),
+});
+
 export const operationSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('overwrite'),
@@ -77,6 +83,17 @@ export const operationSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('removeGapColumns'), start: int, end: int }),
   z.object({ kind: z.literal('renameRecord'), recordId: id, header: z.string().max(4000) }),
   z.object({ kind: z.literal('moveRecord'), recordId: id, toIndex: int }),
+  z.object({
+    kind: z.literal('setFeature'),
+    recordId: id,
+    /** Which feature (see the domain's `parseFeatureRef`), or null for a new one. */
+    ref: z.string().min(1).max(200).nullable(),
+    /** The feature as it should be; 'removed' to delete one; null to take an edit back (the file's version returns). */
+    feature: z.union([featureData, z.literal('removed')]).nullable(),
+    /** Filled in by the application from the revision; anything sent here is replaced. */
+    before: z.union([featureData, z.literal('removed')]).nullable().optional(),
+    label: z.string().max(200).optional(),
+  }),
   z.object({ kind: z.literal('sortRecords'), by: z.enum(['name', 'file', 'length', 'gaps', 'ambiguous', 'identity']), direction: z.enum(['asc', 'desc']), referenceId: id.optional() }),
 ]);
 export type OperationInput = z.infer<typeof operationSchema>;
@@ -218,6 +235,8 @@ export const channels = {
   }),
   'reference.differences': z.object({ ...caseRef, revision: uuidish, referenceId: id }),
   'features.list': z.object({ ...caseRef, revision: uuidish }),
+  /** What the feature form starts from: one feature as it is at the revision, or a new one at a range of columns. */
+  'features.draft': z.object({ ...caseRef, revision: uuidish, recordId: id, ref: z.string().min(1).max(200).nullable(), colStart: int.optional(), colEnd: int.optional() }),
   'annotation.preview': z.object({ ...caseRef, grantId: uuidish }),
   'annotation.check': z.object({ ...caseRef, previewId: uuidish, choices: z.record(z.string().min(1).max(400), id.nullable()).refine((o) => Object.keys(o).length <= 5000) }),
   'annotation.attach': z.object({ ...caseRef, previewId: uuidish, choices: z.record(z.string().min(1).max(400), id.nullable()).refine((o) => Object.keys(o).length <= 5000) }),

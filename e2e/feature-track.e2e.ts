@@ -1,4 +1,4 @@
-/** The feature track above the grid: drawn from the annotation at this revision, aligned with the columns, read-only. */
+/** The feature track above the grid: drawn from the annotation at this revision, aligned with the columns. Looking at it and clicking it never edit; editing is in annotation-edit.e2e.ts. */
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { afterAll, beforeAll, describe, it } from 'vitest';
@@ -119,7 +119,7 @@ describe('Feature track', () => {
     await s.page.getByTestId('sequence-grid').evaluate((el) => { el.scrollLeft = 0; });
   });
 
-  it('is read-only: it never makes a revision, and the original file is not touched', async () => {
+  it('looking and clicking never make a revision, and the original file is not touched', async () => {
     const caseId = await activeCaseId(s.page);
     const sum = await invoke<{ revisionNumber: number }>(s, 'cases.open', { caseId });
     await hoverColumn(10);

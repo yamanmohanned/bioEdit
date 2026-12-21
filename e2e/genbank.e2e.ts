@@ -41,7 +41,7 @@ describe('GenBank files', () => {
     await s.page.keyboard.press('Escape');
   });
 
-  it('shows the annotation read-only, selects a feature in the grid, and says when an edit leaves a feature without a place', async () => {
+  it('shows the annotation, selects a feature in the grid, and says when an edit leaves a feature without a place', async () => {
     const seq = 'acgtacgtacgtacgtacgtacgtacgtacgtacgtacgt';
     const text = `LOCUS       FEATTEST                 40 bp    DNA     linear   SYN 05-DEC-2026\nDEFINITION  Feature view test.\nACCESSION   F00002\nVERSION     F00002.1\nFEATURES             Location/Qualifiers\n     source          1..40\n                     /organism="synthetic"\n     gene            5..20\n                     /gene="aaa"\n     CDS             join(25..30,35..40)\n                     /gene="aaa"\n                     /product="a product"\nORIGIN\n        1 ${seq.slice(0, 10)} ${seq.slice(10, 20)} ${seq.slice(20, 30)} ${seq.slice(30, 40)}\n//\n`;
     const path = writeText(join(work, 'in', 'feat.gb'), text);
@@ -51,7 +51,7 @@ describe('GenBank files', () => {
     await s.page.keyboard.press('Enter');
     const panel = s.page.getByTestId('features-panel');
     await expect(panel).toBeVisible();
-    await expect(s.page.getByTestId('features-note')).toContainText('Read-only');
+    await expect(s.page.getByTestId('features-note')).toContainText('You can add, change and delete features here');
     await expect(s.page.getByTestId('features-counts')).toContainText('3 in place');
     await expect(s.page.getByTestId('feature-item')).toHaveCount(2); // "source" is hidden by default
     await expect(s.page.getByTestId('feature-item').first()).toContainText('gene');

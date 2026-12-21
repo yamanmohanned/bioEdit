@@ -73,6 +73,10 @@ class CoreModule {
   }
 }
 
+/** The annotation of a case is read by editing (a change to a feature), the exports and the views, so it is shared. */
+@Global()
+@Module({ providers: [FeatureService], exports: [FeatureService] })
+class FeatureModule {}
 @Module({ providers: [ImportService], exports: [ImportService] })
 class ImportModule {}
 @Module({ providers: [EditService, BulkService, MarksService], exports: [EditService, BulkService, MarksService] })
@@ -81,7 +85,7 @@ class EditingModule {}
 class AnalysisModule {}
 @Module({ imports: [EditingModule], providers: [ReviewService], exports: [ReviewService] })
 class ReviewModule {}
-@Module({ imports: [ReviewModule], providers: [ViewService, FeatureService, AnnotationService], exports: [ViewService, FeatureService, AnnotationService] })
+@Module({ imports: [ReviewModule], providers: [ViewService, AnnotationService], exports: [ViewService, AnnotationService] })
 class CasesModule {}
 @Module({ imports: [CasesModule], providers: [ExportService, FlatExportService, Gff3ExportService], exports: [ExportService] })
 class ExportModule {}
@@ -91,7 +95,7 @@ class StudioModule {
   static register(o: StudioOptions): DynamicModule {
     return {
       module: StudioModule,
-      imports: [CoreModule.register(o), ImportModule, EditingModule, CasesModule, ExportModule, ReviewModule, AnalysisModule],
+      imports: [CoreModule.register(o), FeatureModule, ImportModule, EditingModule, CasesModule, ExportModule, ReviewModule, AnalysisModule],
       providers: [StudioFacade],
       exports: [StudioFacade],
     };

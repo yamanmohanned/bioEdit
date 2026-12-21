@@ -174,7 +174,7 @@ export class ExportService {
     const label: Record<string, string> = {
       overwrite: 'Overwrite', overwriteBlock: 'Paste block', insertSymbols: 'Insert symbols', insertBlock: 'Insert block', insertBlockGaps: 'Insert gaps in rows', removeBlockGaps: 'Close gaps in rows', deleteSymbols: 'Delete symbols', insertGaps: 'Insert gaps', slide: 'Slide',
       removeGapColumns: 'Remove gap columns', renameRecord: 'Rename record', moveRecord: 'Move record', sortRecords: 'Sort records', bulkDelete: 'Delete matches',
-      bulkReplace: 'Replace matches', removeAllGapColumns: 'Remove all-gap columns', restore: 'Restore revision', review: 'Review decision',
+      bulkReplace: 'Replace matches', removeAllGapColumns: 'Remove all-gap columns', restore: 'Restore revision', review: 'Review decision', setFeature: 'Change annotation',
     };
     let before = oc.rootState;
     const chain = oc.history.chain(revision);

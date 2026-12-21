@@ -4,7 +4,7 @@ export type ErrorCode =
   | 'UNKNOWN_RECORD' | 'OUT_OF_RANGE' | 'INVALID_SYMBOL' | 'GAP_TARGET' | 'SYMBOL_TARGET' | 'NOOP'
   | 'NO_GAP_SPACE' | 'STRATEGY_REQUIRED' | 'COLUMN_NOT_EMPTY' | 'STALE_CONTENT' | 'INVARIANT'
   | 'UNSUPPORTED' | 'TOO_LARGE' | 'HISTORY'
-  | 'BLANK_QUERY' | 'BLANK_REPLACEMENT' | 'LENGTH_POLICY' | 'PROTECTED' | 'EMPTY_RECORD' | 'ACK_REQUIRED'
+  | 'BLANK_QUERY' | 'BLANK_REPLACEMENT' | 'LENGTH_POLICY' | 'PROTECTED' | 'EMPTY_RECORD' | 'ACK_REQUIRED' | 'INVALID_FEATURE'
   | 'BAD_REQUEST' | 'UNKNOWN_CHANNEL' | 'NOT_FOUND' | 'STALE_REVISION' | 'PREVIEW_MISMATCH'
   | 'REQUEST_REUSED' | 'GRANT_INVALID' | 'IO_ERROR' | 'PARSE_ERROR' | 'SOURCE_MISSING'
   | 'SOURCE_MISMATCH' | 'DESTINATION_EXISTS' | 'DESTINATION_CHANGED' | 'CANCELLED' | 'STORAGE_FAILED' | 'ENGINE_FAILED'
@@ -362,12 +362,17 @@ export interface FeaturePart {
   columnEnd: number | null;
 }
 export type FeatureStatus = 'unchanged' | 'moved' | 'edited' | 'unplaced' | 'unreadable';
+/** file: as the file wrote it. changed: a feature of a file that was edited here. added: a feature made here. */
+export type FeatureOrigin = 'file' | 'changed' | 'added';
 export interface FeatureEntry {
   index: number;
+  /** Names the feature for the editor: where it comes from and its number (see the domain's `parseFeatureRef`). */
+  ref: string;
+  origin: FeatureOrigin;
   key: string;
   /** The location exactly as the file wrote it. */
   location: string;
-  /** One-based line of the feature in the original file. */
+  /** One-based line of the feature in the original file; 0 for a feature made here. */
   line: number;
   operator: 'join' | 'order' | 'bond' | null;
   parts: FeaturePart[];
@@ -379,6 +384,15 @@ export interface FeatureEntry {
   qualifiers: { name: string; value: string | null }[];
   qualifiersTruncated: boolean;
 }
+/** A feature of a file that a person deleted here. It is not drawn or exported; the file's version can be put back. */
+export interface DeletedFeature {
+  ref: string;
+  key: string;
+  /** The location as the file wrote it. */
+  location: string;
+  /** One-based line of the feature in the file. */
+  line: number;
+}
 export interface FeatureRecord {
   /** Null for the annotation of the file the case was opened from; the id of an attached annotation file otherwise. */
   annotationId: string | null;
@@ -389,6 +403,32 @@ export interface FeatureRecord {
   locus: string;
   topology: 'linear' | 'circular' | null;
   features: FeatureEntry[];
+  /** Features of the file deleted here, in file order. */
+  deleted: DeletedFeature[];
+}
+/** What the feature form starts from: one feature as it is at a revision, or a new one. */
+export interface FeatureDraft {
+  recordId: string;
+  /** Length of the record's sequence without gaps, at the revision. */
+  recordLength: number;
+  topology: 'linear' | 'circular' | null;
+  /** Null for a new feature. */
+  ref: string | null;
+  origin: FeatureOrigin | 'new';
+  key: string;
+  /** GenBank location text at this revision, one-based and inclusive; null when it cannot be worked out and the person has to write one. */
+  location: string | null;
+  /** Why the location is null, or a caution about it. */
+  locationNote: string | null;
+  /** The location as the file wrote it, shown for comparison. */
+  fileLocation: string | null;
+  qualifiers: { name: string; value: string | null }[];
+  status: FeatureStatus | null;
+  sourceName: string | null;
+  /** The file's version of this feature has been edited here, so it can be put back. */
+  restorable: boolean;
+  /** How the feature is called, for example `gene 12..60`. */
+  label: string;
 }
 /** An annotation file attached to a case after it was made (GFF3). Its bytes are kept unchanged in the case. */
 export interface AttachedAnnotation {

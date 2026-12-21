@@ -286,6 +286,8 @@ export function Toolbar({ s, onCommand }: { s: Session | null; onCommand: (id: s
               <MenuItem icon="edit" disabled={!hasSel} hint={!hasSel ? 'Select a cell first' : undefined} onClick={() => { close(); onCommand('move-row'); }}>Move the selected record to another row…</MenuItem>
               <MenuItem icon="bookmark" disabled={!s} onClick={() => { close(); onCommand('bookmarks'); }}>Bookmarks</MenuItem>
               <MenuItem icon="text" disabled={!s} onClick={() => { close(); onCommand('features'); }}>Annotated features</MenuItem>
+              <MenuItem icon="edit" disabled={!s} testid="add-feature" onClick={() => { close(); onCommand('add-feature'); }}>Add a feature at the selection…</MenuItem>
+              <MenuItem icon="edit" disabled={!hasSel} hint={!hasSel ? 'Select a cell first' : undefined} testid="edit-feature" onClick={() => { close(); onCommand('edit-feature'); }}>Edit the feature at the selection…</MenuItem>
               <MenuItem icon="text" disabled={!s || s.summary.alphabet === 'unknown'} hint={s && s.summary.alphabet === 'unknown' ? 'Needs a DNA, RNA or protein case' : undefined} onClick={() => { close(); onCommand('residue-groups'); }}>Residue groups</MenuItem>
               <MenuItem icon="text" disabled={!s} onClick={() => { close(); onCommand('text'); }}>Plain text view</MenuItem>
               <MenuItem icon="find" onClick={() => { close(); onCommand('commands'); }}>Command search</MenuItem>

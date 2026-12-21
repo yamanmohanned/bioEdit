@@ -8,7 +8,7 @@ import { moveRowTo } from '../quick';
 import type { DeletionMarkDraw, EvidenceMark, Frame, MatchDraw, ProtectionDraw } from '../render';
 import { buildTrack, coveringAt, describeItem, itemAt } from '../feature-track';
 import type { TrackHit } from '../feature-track';
-import { extendBlock, gotoMark, gotoRange, groupPaintOf, groupSchemeOf, loadFeatureTrack, loadMarks, marksOf, pinnedRows, pushNav, rowIndexOf, rowViewOf, searchIsCurrent, select, selectionRows, setPanel, setScroll, showAllRows, store, togglePinRow, useStore } from '../store';
+import { extendBlock, gotoMark, gotoRange, groupPaintOf, groupSchemeOf, loadFeatureTrack, loadMarks, marksOf, openFeatureForm, pinnedRows, pushNav, rowIndexOf, rowViewOf, searchIsCurrent, select, selectionRows, setPanel, setScroll, showAllRows, store, togglePinRow, useStore } from '../store';
 import type { Session } from '../store';
 import type { DeletionMarkView } from '@seqstudio/contracts';
 import { groupOfLetter } from '../residue-groups';
@@ -98,7 +98,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const laneH = Math.max(16, Math.round(m.cellH * 0.8));
   const trackH = 4 + (trackReady ? Math.max(1, track.lanes) : lastLanes.current) * laneH;
   const trackNote = !s.showFeatures ? '' : !trackReady ? (s.featureList ? 'Updating the features…' : 'Reading the annotation…')
-    : !s.featureList?.available ? `${s.featureList?.reason ?? 'There is no annotation.'} Attach a GFF3 file in Annotated features (Ctrl+Alt+G).`
+    : !s.featureList?.available ? `${s.featureList?.reason ?? 'There is no annotation.'} Attach a GFF3 file in Annotated features (Ctrl+Alt+G), or add a feature (Ctrl+Alt+N).`
     : track.items.length === 0 ? (track.total === 0 ? 'This record has no features.' : `No feature of this record has a place in this revision (${track.notPlaced} cannot be placed; see Annotated features).`)
     : '';
   useEffect(() => {
@@ -391,6 +391,12 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
     scroller.current?.focus({ preventScroll: true });
   };
 
+  const onTrackDoubleClick = (e: React.MouseEvent) => {
+    const hit = trackHit(e, e.currentTarget as HTMLElement);
+    if (!hit || !trackRecord) return;
+    openFeatureForm(s.caseId, hit.item.ref, trackRecord);
+  };
+
   const onOverviewClick = (e: React.MouseEvent) => {
     const el = scroller.current;
     if (!el) return;
@@ -512,12 +518,12 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
       ) : null}
       {s.showFeatures ? (
         <div className="trackrow" role="group" aria-label={`Feature track of ${describedName(s.summary.records.find((r) => r.id === trackRecord)?.header ?? '')}${trackReady && !trackNote ? `: ${track.items.length} features${track.hidden ? `, ${track.hidden} without room` : ''}${track.notPlaced ? `, ${track.notPlaced} cannot be placed` : ''}` : ''}`} data-testid="feature-track" data-features={trackReady ? track.items.length : -1} data-hidden={track.hidden} data-not-placed={track.notPlaced}>
-          <div className="tracklabel" style={{ width: gutterWidth }} title={`Features of the selected record (read-only). "source" features are not drawn.${track.hidden ? ` ${track.hidden} more have no room here; see Annotated features.` : ''}${track.notPlaced ? ` ${track.notPlaced} cannot be placed in this revision.` : ''}`}>
+          <div className="tracklabel" style={{ width: gutterWidth }} title={`Features of the selected record. Click one to select it, double-click to edit it. "source" features are not drawn.${track.hidden ? ` ${track.hidden} more have no room here; see Annotated features.` : ''}${track.notPlaced ? ` ${track.notPlaced} cannot be placed in this revision.` : ''}`}>
             <span className="name">Features · <Name text={s.summary.records.find((r) => r.id === trackRecord)?.header ?? ''} /></span>
             {track.hidden > 0 ? <span className="tag" data-testid="track-hidden">+{track.hidden} hidden</span> : null}
             {track.notPlaced > 0 ? <span className="tag" data-testid="track-not-placed">{track.notPlaced} not placed</span> : null}
           </div>
-          <div className="trackpin" style={{ height: trackH }} onPointerMove={onTrackMove} onPointerLeave={() => setTrackHover(null)} onClick={onTrackClick}>
+          <div className="trackpin" style={{ height: trackH }} onPointerMove={onTrackMove} onPointerLeave={() => setTrackHover(null)} onClick={onTrackClick} onDoubleClick={onTrackDoubleClick}>
             <canvas ref={trackCv} data-layer="features" aria-hidden="true" />
             {trackNote ? <div className="trackmsg" data-testid="track-note">{trackNote}</div> : null}
           </div>
@@ -525,7 +531,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
             <div className="track-tip" role="tooltip" data-testid="track-tip" style={{ left: Math.min(trackHover.x + 12, Math.max(0, window.innerWidth - 300)), top: trackHover.y + 16 }}>
               <strong>{trackHover.hit.item.key}{trackHover.hit.item.label ? ` ${trackHover.hit.item.label}` : ''}</strong>
               <div className="sub">{describeItem(trackHover.hit.item).split(': ').slice(1).join(': ')}</div>
-              <div className="sub">In the file: {trackHover.hit.item.location}</div>
+              <div className="sub">{trackHover.hit.item.origin === 'file' ? 'In the file' : 'As written when it was made'}: {trackHover.hit.item.location}</div>
             </div>
           ) : null}
         </div>

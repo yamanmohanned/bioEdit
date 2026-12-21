@@ -4,6 +4,7 @@ import { ungap } from '@seqstudio/domain';
 import type { ExportCheck, FeaturePart } from '@seqstudio/contracts';
 import { CaseManager, type OpenCase } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
+import { editedAnnotationNote } from './feature-location.js';
 import { FeatureService } from './features.service.js';
 
 type Strand = '+' | '-' | '.' | '?';
@@ -72,6 +73,7 @@ export class Gff3ExportService {
     const notes: string[] = [];
     const left: string[] = [];
     const names = new Set<string>();
+    const here = { changed: 0, added: 0, removed: 0 };
     const stat = { gaps: 0, written: 0, moved: 0, edited: 0, between: 0, ordered: 0, partial: 0, innerPartial: 0, flags: 0, renamedAttr: 0, droppedTranslations: 0, ids: 0, idsBare: 0, idsRenamed: 0, idsRepeated: 0, cds: 0, cdsInvalid: 0, positional: 0, circularFlagged: 0, circularLost: 0, seqidRenamed: 0, seqidDot: 0, seqidEscaped: 0, fromFlat: 0 };
 
     state.records.forEach((rec, index) => {
@@ -101,12 +103,14 @@ export class Gff3ExportService {
       const out: OutFeature[] = [];
       let anyCircularAttr = false;
       for (const set of sets) {
+        here.removed += set.removed;
         for (const e of set.entries) {
           const src = set.features[e.index] as GenbankFeature;
           const c = this.convert(src, e.status, e.parts, seq.length);
           const where = `${state.records.length > 1 ? `record ${number}, ` : ''}${src.key} ${src.location.length > 40 ? `${src.location.slice(0, 37)}…` : src.location}`;
           if (!c.ok) { left.push(`${where}: ${c.reason}`); continue; }
           stat.written++;
+          if (e.origin === 'changed') here.changed++; else if (e.origin === 'added') here.added++;
           if (e.status === 'moved') stat.moved++; else if (e.status === 'edited') stat.edited++;
           stat.between += c.between;
           if (c.ordered) stat.ordered++;
@@ -191,6 +195,8 @@ export class Gff3ExportService {
     if (stat.written > 0) notes.push(`${plural(stat.written, 'feature')} written${stat.moved + stat.edited > 0 ? ` (${[stat.moved > 0 ? `${stat.moved} moved with the sequence` : '', stat.edited > 0 ? `${stat.edited} edited inside` : '', stat.written - stat.moved - stat.edited > 0 ? `${stat.written - stat.moved - stat.edited} at their original place` : ''].filter(Boolean).join(', ')})` : ' at their original place'}, one line for each part of a feature.`);
     else if (ann.sets.length > 0) notes.push('No feature could be written.');
     else notes.push('This case has no annotation, so no feature lines were written.');
+    const editedNote = editedAnnotationNote(here);
+    if (editedNote) notes.push(editedNote);
     if (left.length > 0) notes.push(`${plural(left.length, 'feature')} left out: ${left.slice(0, 8).join('; ')}${left.length > 8 ? `; and ${left.length - 8} more` : ''}.`);
     if (stat.droppedTranslations > 0) notes.push(`${plural(stat.droppedTranslations, 'feature')} edited inside lost ${stat.droppedTranslations === 1 ? 'its' : 'their'} translation (it no longer describes the sequence) and ${stat.droppedTranslations === 1 ? 'was' : 'were'} given a Note saying so.`);
     if (stat.fromFlat > 0) notes.push(`${plural(stat.fromFlat, 'feature')} from a GenBank or EMBL file keep ${stat.fromFlat === 1 ? 'its' : 'their'} key as the GFF3 type (gene, CDS, misc_feature …) and have no source or score ("."). GFF3 asks for Sequence Ontology terms as types, so a program that requires them needs the types renamed.`);

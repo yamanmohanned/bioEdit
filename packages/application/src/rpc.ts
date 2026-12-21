@@ -87,6 +87,7 @@ export class StudioFacade {
       'marks.step': h<'marks.step'>((r) => this.marks.step(r)),
       'reference.differences': h<'reference.differences'>((r) => this.views.referenceDifferences(r.caseId, r.revision, r.referenceId)),
       'features.list': h<'features.list'>((r) => this.features.list(r.caseId, r.revision)),
+      'features.draft': h<'features.draft'>((r) => this.features.draft(r.caseId, r.revision, r.recordId, r.ref, r.colStart !== undefined && r.colEnd !== undefined ? { start: Math.min(r.colStart, r.colEnd), end: Math.max(r.colStart, r.colEnd) } : null)),
       'annotation.preview': h<'annotation.preview'>((r) => this.annotations.preview(r.caseId, r.grantId)),
       'annotation.check': h<'annotation.check'>((r) => this.annotations.check(r.caseId, r.previewId, r.choices)),
       'annotation.attach': h<'annotation.attach'>((r) => this.annotations.attach(r.caseId, r.previewId, r.choices)),

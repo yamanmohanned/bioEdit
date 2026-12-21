@@ -11,7 +11,9 @@ the table below has no duplicate binding and that the refusal rules hold. The ke
 | --- | --- |
 | Ctrl+O | Open a file |
 | Ctrl+G | Go to a position: a column, a sequence position, or a record (row number or part of its name); `100-250` selects a range, `+50` / `-50` move from the selected cell |
-| Ctrl+Alt+T | Show or hide the feature track above the grid (the features of the selected record, read-only; also in the View menu and the Annotated features panel) |
+| Ctrl+Alt+T | Show or hide the feature track above the grid (the features of the selected record; a click selects a feature's columns, a double-click edits it; also in the View menu and the Annotated features panel) |
+| Ctrl+Alt+N | Add a feature at the selection: opens the feature form with the key, the location of the selected columns and the qualifiers; shows what saving does first and writes one revision that Undo takes back (also *More → Add a feature at the selection…* and the Annotated features panel) |
+| Ctrl+Alt+I | Edit the feature at the selection: opens the form for the one feature that covers the selected place; says so when there is none or more than one (then choose in the panel or click it in the track). Inside the form Ctrl+Enter saves |
 | Ctrl+Alt+S | Sort rows: by name (s2 before s10), order in the file, length, share of gaps, ambiguity codes, or identity to a reference record; shows what it will do first and writes one revision that Undo takes back |
 | Ctrl+Alt+P | Pin or unpin the selected row above the grid (at most six); the View menu also pins the reference row |
 | Ctrl+Alt+J | Filter rows: show only the records whose name, length, share of gaps, ambiguity codes or identity to a reference meet every condition; shows how many would remain first; writes no revision |
@@ -43,7 +45,7 @@ the table below has no duplicate binding and that the refusal rules hold. The ke
 
 ## Commands reached through Ctrl+K only (no default key)
 
-Review places in this case… · Export GenBank flat file with features… · Export EMBL flat file with features… · Export GFF3 file with features and sequences… · Export GFF3 annotation only (features, no sequences)… · Export a copy of the original… · Export a change report (no symbols, no record names)… ·
+Review places in this case… · Delete the feature at the selection · Export GenBank flat file with features… · Export EMBL flat file with features… · Export GFF3 file with features and sequences… · Export GFF3 annotation only (features, no sequences)… · Export a copy of the original… · Export a change report (no symbols, no record names)… ·
 Export a change report including symbols and record names… · List changes against the original · Plain text view ·
 Switch case · Pin / unpin this case · Pin / unpin this tab · Rename this case… · Move the selected record to another row… ·
 Find all gaps · Remove all-gap columns… · Make an unaligned copy without gaps… · Insert gaps at the selection (every selected row)… · Close the gaps under the selection… ·

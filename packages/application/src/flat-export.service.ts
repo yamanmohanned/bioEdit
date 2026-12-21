@@ -1,12 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  FEATURE_KEY, QUALIFIER_NAME, emblVersion, flatDate, flatName, formatLocation, parseEmbl, parseGenbank, parseLocation, writeEmbl, writeGenbank,
-  type FlatFeature, type FlatPart, type FlatRecord, type GenbankFeature, type GenbankLocationPart, type GenbankRecord, type GenbankParse,
+  FEATURE_KEY, QUALIFIER_NAME, emblVersion, flatDate, flatName, parseEmbl, parseGenbank, writeEmbl, writeGenbank,
+  type FlatFeature, type FlatRecord, type GenbankFeature, type GenbankRecord, type GenbankParse,
 } from '@seqstudio/adapters';
 import { ungap } from '@seqstudio/domain';
 import type { ExportCheck, FeaturePart } from '@seqstudio/contracts';
 import { CaseManager, type OpenCase } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
+import { canonPart, editedAnnotationNote, locationAt } from './feature-location.js';
 import { FeatureService } from './features.service.js';
 import { CLOCK, type Clock } from './tokens.js';
 
@@ -19,8 +20,7 @@ interface ExpectedRecord {
 }
 export interface FlatBuild { data: Buffer; expected: ExpectedRecord[]; notes: string[] }
 
-const part = (p: { start: number; end: number; strand: number; startPartial: boolean; endPartial: boolean; betweenBases?: boolean; between?: boolean; remote: string | null }) =>
-  `${p.remote ?? ''}|${p.start}|${p.end}|${p.strand}|${p.startPartial ? 1 : 0}|${p.endPartial ? 1 : 0}|${(p.betweenBases ?? p.between) ? 1 : 0}`;
+const part = canonPart;
 
 const clean = (s: string): string => s.replace(/[\u0000-\u001f\u007f]+/g, ' ');
 const oneLine = (s: string): string => s.replace(/[\r\n\t]+/g, ' ').trim();
@@ -65,6 +65,7 @@ export class FlatExportService {
     const left: string[] = [];
     let gaps = 0, written = 0, moved = 0, edited = 0, droppedTranslations = 0, droppedQualifiers = 0, controlChars = 0, noSource = 0, identityDropped = 0, unanchoredOriginal = 0, renamed = 0, assumedLinear = 0;
     const unclosed: string[] = [];
+    const here = { changed: 0, added: 0, removed: 0 };
     const droppedSections = new Set<string>();
     const names = new Set<string>();
 
@@ -120,6 +121,7 @@ export class FlatExportService {
       if (stated === null && topology === 'linear') assumedLinear++;
       const out: { flat: FlatFeature; operator: string | null; parts: string[]; first: number; order: number }[] = [];
       for (const set of sets) {
+        here.removed += set.removed;
         for (const e of set.entries) {
           const src = set.features[e.index] as GenbankFeature;
           const c = this.convert(src, e.status, e.parts, seq.length, topology ?? 'linear');
@@ -127,6 +129,7 @@ export class FlatExportService {
           if (!c.ok) { left.push(`${where}: ${c.reason}`); continue; }
           if (e.status === 'moved') moved++; else if (e.status === 'edited') edited++;
           written++;
+          if (e.origin === 'changed') here.changed++; else if (e.origin === 'added') here.added++;
           if (c.droppedTranslation) droppedTranslations++;
           droppedQualifiers += c.droppedQualifiers.length;
           if (c.controlChars) controlChars++;
@@ -168,6 +171,8 @@ export class FlatExportService {
     if (written > 0) notes.push(`${plural(written, 'feature')} written${moved + edited > 0 ? ` (${[moved > 0 ? `${moved} moved with the sequence` : '', edited > 0 ? `${edited} edited inside` : '', written - moved - edited > 0 ? `${written - moved - edited} at their original place` : ''].filter(Boolean).join(', ')})` : ' at their original place'}.`);
     else if (ann.sets.length > 0) notes.push('No feature could be written.');
     else notes.push('This case has no annotation, so no features were written.');
+    const editedNote = editedAnnotationNote(here);
+    if (editedNote) notes.push(editedNote);
     if (droppedTranslations > 0) notes.push(`${plural(droppedTranslations, 'feature')} edited inside lost ${droppedTranslations === 1 ? 'its' : 'their'} /translation (it no longer describes the sequence) and ${droppedTranslations === 1 ? 'was' : 'were'} given a /note saying so.`);
     if (left.length > 0) notes.push(`${plural(left.length, 'feature')} left out: ${left.slice(0, 8).join('; ')}${left.length > 8 ? `; and ${left.length - 8} more` : ''}.`);
     if (droppedQualifiers > 0) notes.push(`${plural(droppedQualifiers, 'qualifier')} left out because ${droppedQualifiers === 1 ? 'its' : 'their'} name cannot be written in ${label}.`);
@@ -232,44 +237,10 @@ export class FlatExportService {
 
   /** One feature in the form to write, from its source form and its place at this revision. */
   private convert(src: GenbankFeature, status: string, parts: FeaturePart[], length: number, topology: 'linear' | 'circular'): Converted {
-    if (status === 'unreadable') return { ok: false, reason: `its location could not be read when the file was opened (${src.parsed.ok ? '' : src.parsed.reason})` };
-    if (status === 'unplaced') return { ok: false, reason: 'an end symbol was removed by an edit, so it has no place in this revision' };
-    if (!src.parsed.ok) return { ok: false, reason: 'its location cannot be read' };
-    if (!FEATURE_KEY.test(src.key)) return { ok: false, reason: `its key “${src.key.slice(0, 20)}” cannot be written (at most 15 letters, digits and _ - ' *)` };
-
-    let location: string;
-    let operator: string | null;
-    let expectedParts: string[];
-    // (a.b) is an uncertain position and a.b the old "one base within" form; a remote reference such as J00194.1: is neither
-    const fuzzy = src.parsed.parts.some((p: GenbankLocationPart) => p.fuzzy) || /\d\.[<>]?\d/.test(src.location.replace(/[A-Za-z_][A-Za-z0-9_.]*:/g, ''));
-    const verbatim = src.location.replace(/\s+/g, '');
-    const reread = parseLocation(verbatim, length, topology);
-    if (status === 'unchanged' && reread.ok && reread.parts.map(part).join(';') === src.parsed.parts.map(part).join(';')) {
-      // nothing moved: the location is written as it was read
-      location = verbatim;
-      operator = reread.operator;
-      expectedParts = reread.parts.map(part);
-    } else {
-      if (fuzzy) return { ok: false, reason: 'its location has an uncertain position, (a.b) or a.b, which cannot be carried through an edit' };
-      const flat: FlatPart[] = [];
-      for (const p of parts) {
-        if (p.remote !== null) { flat.push({ start: p.originalStart, end: p.originalEnd, strand: p.strand, startPartial: p.startPartial, endPartial: p.endPartial, between: p.betweenBases, remote: p.remote }); continue; }
-        if (p.start === null || p.end === null) return { ok: false, reason: 'a part of its location has no place in this revision' };
-        if (p.betweenBases) {
-          if (p.start + 2 <= length) flat.push({ start: p.start + 1, end: p.start + 2, strand: p.strand, startPartial: p.startPartial, endPartial: p.endPartial, between: true, remote: null });
-          else if (topology === 'circular' && p.start + 1 === length) flat.push({ start: length, end: 1, strand: p.strand, startPartial: p.startPartial, endPartial: p.endPartial, between: true, remote: null });
-          else return { ok: false, reason: 'its between-bases site now lies after the last base' };
-          continue;
-        }
-        flat.push({ start: p.start + 1, end: p.end, strand: p.strand, startPartial: p.startPartial, endPartial: p.endPartial, between: false, remote: null });
-      }
-      const op = src.parsed.operator ?? (flat.length > 1 ? 'join' : null);
-      location = formatLocation(flat, src.parsed.operator);
-      operator = op;
-      const check = parseLocation(location, length, topology);
-      if (!check.ok) return { ok: false, reason: `its location after the edit cannot be written (${check.reason})` };
-      expectedParts = check.parts.map(part);
-    }
+    if (!FEATURE_KEY.test(src.key) && status !== 'unreadable' && status !== 'unplaced' && src.parsed.ok) return { ok: false, reason: `its key “${src.key.slice(0, 20)}” cannot be written (at most 15 letters, digits and _ - ' *)` };
+    const placed = locationAt(src, status, parts, length, topology);
+    if (!placed.ok) return { ok: false, reason: placed.reason };
+    const { location, operator, expectedParts } = placed;
 
     const droppedQualifiers: string[] = [];
     let controlChars = false;

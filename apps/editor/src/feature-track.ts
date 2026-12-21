@@ -3,7 +3,10 @@
  * pure. A feature is shown only where the application layer could place it in this revision (a part with a first and last column);
  * features that are not placed are counted, never drawn at a guessed place. Nothing here edits.
  */
-import type { FeatureEntry, FeatureList, FeatureStatus } from '@seqstudio/contracts';
+import type { FeatureEntry, FeatureList, FeatureOrigin, FeatureStatus } from '@seqstudio/contracts';
+
+/** The annotation id the application gives to the features made in Sequence Studio (its `USER_SET`; the tests keep the two equal). */
+export const USER_FEATURES = 'user';
 
 /** How many rows of features the track draws at most. Features beyond that are counted and named, not silently dropped. */
 export const MAX_TRACK_LANES = 6;
@@ -25,6 +28,9 @@ export interface TrackPart {
 
 export interface TrackItem {
   id: string;
+  /** Names the feature for the edit (see the domain's `parseFeatureRef`). */
+  ref: string;
+  origin: FeatureOrigin;
   key: string;
   label: string;
   source: string | null;
@@ -77,7 +83,7 @@ export function buildTrack(list: FeatureList | null, recordId: string | null, o:
       parts.sort((a, b) => a.c0 - b.c0 || a.c1 - b.c1);
       const strands = new Set(f.parts.map((p) => p.strand));
       items.push({
-        id: `${r.annotationId ?? 'file'}:${f.index}`, key: f.key, label: featureLabel(f), source: r.annotationId !== null ? r.sourceName : null, location: f.location,
+        id: `${r.annotationId ?? 'file'}:${f.ref}`, ref: f.ref, origin: f.origin, key: f.key, label: featureLabel(f), source: r.annotationId !== null ? r.sourceName : null, location: f.location,
         status: f.status, strand: strands.size === 1 ? ([...strands][0] as 1 | -1) : 0, operator: f.operator, parts,
         c0: (parts[0] as TrackPart).c0, c1: Math.max(...parts.map((p) => p.c1)), lane: -1,
       });

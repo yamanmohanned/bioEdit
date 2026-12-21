@@ -5,12 +5,12 @@ import {
   activeSession, beginBlockDraft, beginDraft, copySelection, isBlock, setMode, typedSymbol, cancelDraft, closeTab, cycleTab, doRedo, doUndo, exportCopy, gotoMark, init, moveSelection, navBack, nextMark, openPanel, patchSearch, previewGapColumns,
   protectSelection, pushNav, backupCase, locateOriginal, togglePinTab, requestScroll, restoreBackup, retargetDraft, runFind, select, setLayout, setPanel, setZoom, startMoveRow, stepDifference, stepMark, stepMatch, store,
   toggleMarks, togglePinCase, togglePinRow, toggleFeatureTrack, openCase, useStore, loadProviders, pickAndPreview, gotoRange, stepRun,
-  hideSelectedRows, rowViewOf, showAllRows, showOnlySelectedRows, stepGroups,
+  hideSelectedRows, rowViewOf, showAllRows, showOnlySelectedRows, stepGroups, actOnFeatureAtSelection, closeFeatureForm, openFeatureForm,
 } from './store';
 import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
 import { Inspector, focusGrid } from './components/Inspector';
-import { AttachAnnotationDialog, BatchDialog, CloseDraftDialog, ExportDialog, FilterDialog, GotoDialog, ImportDialog, AboutDialog, RenameCaseDialog, SortDialog } from './components/Dialogs';
+import { AttachAnnotationDialog, BatchDialog, CloseDraftDialog, ExportDialog, FeatureDialog, FilterDialog, GotoDialog, ImportDialog, AboutDialog, RenameCaseDialog, SortDialog } from './components/Dialogs';
 import { TraceDialog } from './components/TraceViewer';
 import { AnalysisDialog } from './components/AnalysisDialog';
 import { BookmarksPanel, ChecksDialog, CommandPalette, FeaturesPanel, GroupsPanel, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
@@ -36,6 +36,7 @@ const NO_REPEAT = new Set(['undo', 'redo', 'close-tab', 'export', 'protect-lock'
 export function App() {
   const s = useStore(activeSession);
   const panel = useStore((x) => x.panel);
+  const featureEdit = useStore((x) => x.featureEdit);
   const fatal = useStore((x) => x.fatal);
   const inspectorOpen = useStore((x) => x.inspectorOpen);
   const info = useStore((x) => x.info);
@@ -114,6 +115,9 @@ export function App() {
       case 'history': if (cur) setPanel('history'); break;
       case 'bookmarks': if (cur) setPanel('bookmarks'); break;
       case 'features': if (cur) setPanel('features'); break;
+      case 'add-feature': if (cur) openFeatureForm(cur.caseId); break;
+      case 'edit-feature': if (cur) void actOnFeatureAtSelection(cur.caseId, 'edit'); break;
+      case 'delete-feature': if (cur) void actOnFeatureAtSelection(cur.caseId, 'delete'); break;
       case 'residue-groups': if (cur) { if (store.state.panel === 'groups') { setPanel(null); focusGrid(); } else setPanel('groups'); } break;
       case 'next-group': case 'prev-group': if (cur) void stepGroups(cur.caseId, id === 'next-group' ? 1 : -1); break;
       case 'changes': if (cur) setPanel('review'); break;
@@ -158,6 +162,9 @@ export function App() {
     { id: 'open', label: 'Open a file', run: () => runCommand('open') },
     { id: 'goto', label: 'Go to a position', run: () => runCommand('goto'), enabled: !!s },
     { id: 'toggle-features', label: 'Show or hide the feature track above the grid', run: () => runCommand('toggle-features'), enabled: !!s },
+    { id: 'add-feature', label: 'Add a feature at the selection…', run: () => runCommand('add-feature'), enabled: !!s },
+    { id: 'edit-feature', label: 'Edit the feature at the selection…', run: () => runCommand('edit-feature'), enabled: !!s?.sel },
+    { id: 'delete-feature', label: 'Delete the feature at the selection', run: () => runCommand('delete-feature'), enabled: !!s?.sel },
     { id: 'sort-rows', label: 'Sort rows…', run: () => runCommand('sort-rows'), enabled: !!s && s.summary.records.length > 1 },
     { id: 'filter-rows', label: 'Filter rows…', run: () => runCommand('filter-rows'), enabled: !!s && s.summary.records.length > 1 },
     { id: 'hide-rows', label: 'Hide the selected rows', run: () => runCommand('hide-rows'), enabled: !!s?.sel && s.summary.records.length > 1 },
@@ -375,6 +382,7 @@ export function App() {
       <StatusBar s={s} columns={columns} />
       {panel === 'rename-case' && s && <RenameCaseDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'goto' && s && <GotoDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} onGo={(rec, col, colEnd) => { if (colEnd !== undefined && colEnd !== col) gotoRange(s.caseId, { recordId: rec, col, colEnd }); else { pushNav(s.caseId); gotoMark(s.caseId, { recordId: rec, col }, false); } setPanel(null); setTimeout(focusGrid, 0); }} />}
+      {s && featureEdit && featureEdit.caseId === s.caseId && <FeatureDialog seed={featureEdit} onClose={() => { closeFeatureForm(); focusGrid(); }} />}
       {panel === 'sort' && s && <SortDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'filter' && s && <FilterDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'checks' && s && <ChecksDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}

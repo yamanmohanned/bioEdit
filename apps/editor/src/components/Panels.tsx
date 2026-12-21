@@ -5,7 +5,7 @@ import {
   addBookmark, commitBulkAction, toggleFeatureTrack, gotoMark, gotoRange, loadHistory, loadProviders, makeUnalignedCopy, OVERVIEW_KEYS, previewUnalignedCopy, patchSearch, previewBulkAction, previewGapColumns,
   protectSelection, removeProtection, restoreRevision, runFind, runReview, searchIsCurrent, setAcknowledged, setPanel, stepMatch, store, toggleExcluded,
   updateSettings, captureSelectionScope, useStore, refreshSide, setLayout, pickAnnotation, removeAnnotation, rowViewOf,
-  chooseGroupScheme, groupComposition, groupSchemeOf, loadGroupSchemes, setAllGroups, stepGroups, toggleGroup,
+  chooseGroupScheme, groupComposition, groupSchemeOf, loadGroupSchemes, setAllGroups, stepGroups, toggleGroup, openFeatureForm, removeFeature,
 } from '../store';
 import type { OverviewKey, SearchScopeKind, SearchState, Session } from '../store';
 import { Modal, GotoDialog } from './Dialogs';
@@ -15,7 +15,7 @@ import { EffectLine, focusGrid } from './Inspector';
 import { Name } from './Name';
 import { Icon } from './Icons';
 import { displayName } from '../alias';
-import { FEATURE_STATUS_WORDS, featureLabel } from '../feature-track';
+import { FEATURE_STATUS_WORDS, USER_FEATURES, featureLabel } from '../feature-track';
 import { GROUP_COLOURS, shareText } from '../residue-groups';
 
 function Side({ title, onClose, children, testid }: { title: string; onClose: () => void; children: React.ReactNode; testid: string }) {
@@ -499,9 +499,10 @@ export function FeaturesPanel({ s }: { s: Session }) {
   const matches = (f: FeatureEntry) => !q || f.key.toLowerCase().includes(q) || f.location.toLowerCase().includes(q) || f.qualifiers.some((x) => (x.value ?? '').toLowerCase().includes(q) || x.name.toLowerCase().includes(q));
   return (
     <Side title="Annotated features" onClose={() => setPanel(null)} testid="features-panel">
-      <p className="sub" data-testid="features-note">Read-only. The annotation is read from this case&apos;s own copy of the file it came from (GenBank, EMBL or GFF3) or of a GFF3 file attached to it, and carried through your edits by their record, not by looking at the text. Qualifier values (product, translation, notes) are as the file wrote them and are not recomputed.</p>
+      <p className="sub" data-testid="features-note">The annotation is read from this case&apos;s own copy of the file it came from (GenBank, EMBL or GFF3) or of a GFF3 file attached to it, and carried through your edits to the sequence by their record, not by looking at the text. You can add, change and delete features here; each change is a revision that Undo takes back, and the files are never altered. Qualifier values (product, translation, notes) are as written and are not recomputed when the sequence changes.</p>
       {error && <div className="notice error" role="alert">{error}</div>}
       <div className="row" style={{ margin: '.4rem 0' }}>
+        <button type="button" onClick={() => openFeatureForm(s.caseId)} data-testid="add-feature" title="Add a feature over the selected columns (Ctrl+Alt+N)">Add a feature at the selection…</button>
         <button type="button" onClick={() => void pickAnnotation(s.caseId)} data-testid="attach-annotation">Attach a GFF3 file…</button>
         <label className="row"><input type="checkbox" checked={s.showFeatures} onChange={() => toggleFeatureTrack(s.caseId)} data-testid="features-track-toggle" /> Show as a track above the grid</label>
       </div>
@@ -534,24 +535,29 @@ export function FeaturesPanel({ s }: { s: Session }) {
           {list.records.map((r) => {
             const shown = r.features.filter((f) => matches(f) && !(hideSource && f.key === 'source'));
             return (
-              <section key={`${r.annotationId ?? 'file'}:${r.recordId}`} aria-label={r.locus}>
-                <h3 className="sub" style={{ margin: '.6rem 0 .2rem' }}><Name text={r.header} />{r.annotationId !== null && r.sourceName ? ` · from ${r.sourceName}` : ''}{r.topology === 'circular' ? ' · circular in the file' : ''}</h3>
+              <section key={`${r.annotationId ?? 'file'}:${r.recordId}`} aria-label={r.locus} data-set={r.annotationId ?? 'file'}>
+                <h3 className="sub" style={{ margin: '.6rem 0 .2rem' }}><Name text={r.header} />{r.annotationId === USER_FEATURES ? ' · added in Sequence Studio' : r.annotationId !== null && r.sourceName ? ` · from ${r.sourceName}` : ''}{r.topology === 'circular' ? ' · circular in the file' : ''}</h3>
                 <ul className="cmdlist" data-testid="feature-list">
                   {shown.map((f) => {
                     const placed = f.parts.filter((p) => p.columnStart !== null && p.columnEnd !== null);
                     const first = placed[0];
                     const span = f.parts.length === 1 && first ? first : null;
                     return (
-                      <li key={f.index} data-testid="feature-item" data-status={f.status} data-key={f.key}>
+                      <li key={f.ref} data-testid="feature-item" data-status={f.status} data-key={f.key} data-ref={f.ref} data-origin={f.origin}>
                         <button type="button" disabled={!first} aria-describedby={`fs-${r.recordId}-${f.index}`}
                           onClick={() => first && gotoRange(s.caseId, { recordId: r.recordId, col: Math.min(first.columnStart as number, first.columnEnd as number), colEnd: Math.max(first.columnStart as number, first.columnEnd as number) })}>
-                          <span><strong>{f.key}</strong> <Name text={featureLabel(f)} /></span>
+                          <span><strong>{f.key}</strong> <Name text={featureLabel(f)} />{f.origin === 'added' ? <span className="feature-origin" data-testid="feature-origin">added here</span> : f.origin === 'changed' ? <span className="feature-origin" data-testid="feature-origin">changed here</span> : null}</span>
                           <span className="sub" id={`fs-${r.recordId}-${f.index}`}>{f.status === 'unreadable' ? f.reason : span ? partText(span) : `${f.parts.length} parts`} · {FEATURE_STATUS[f.status]}</span>
                         </button>
+                        <div className="feature-actions">
+                          <button type="button" className="quiet" onClick={() => openFeatureForm(s.caseId, f.ref, r.recordId)} data-testid="feature-edit" aria-label={`Edit ${f.key} ${featureLabel(f)}`.trim()}>Edit…</button>
+                          <button type="button" className="quiet" onClick={() => void removeFeature(s.caseId, r.recordId, f.ref, 'delete')} data-testid="feature-remove" aria-label={`Delete ${f.key} ${featureLabel(f)}`.trim()}>Delete</button>
+                          {f.origin === 'changed' && <button type="button" className="quiet" onClick={() => void removeFeature(s.caseId, r.recordId, f.ref, 'restore')} data-testid="feature-put-back">Put the file&apos;s version back</button>}
+                        </div>
                         <details style={{ padding: '0 .5rem' }}>
                           <summary>Details</summary>
                           <p className="sub">{FEATURE_STATUS_HELP[f.status]}</p>
-                          <p className="sub">In the file (line {f.line}): <code>{f.location}</code></p>
+                          <p className="sub">{f.origin === 'file' ? `In the file (line ${f.line}):` : f.origin === 'added' ? 'Made here, as written when it was made:' : 'Changed here, as written when it was changed:'} <code>{f.location}</code></p>
                           {f.parts.length > 1 && (
                             <ul className="cmdlist">
                               {f.parts.map((p, i) => (
@@ -569,6 +575,19 @@ export function FeaturesPanel({ s }: { s: Session }) {
                   })}
                   {shown.length === 0 && <li className="sub">No feature matches.</li>}
                 </ul>
+                {r.deleted.length > 0 && (
+                  <details style={{ padding: '0 .5rem' }} data-testid="features-deleted">
+                    <summary>{r.deleted.length} deleted here</summary>
+                    <ul className="cmdlist">
+                      {r.deleted.map((d) => (
+                        <li key={d.ref} data-testid="feature-deleted-item" data-ref={d.ref}>
+                          <span><strong>{d.key}</strong> <code>{d.location}</code> <span className="sub">(line {d.line} of the file)</span></span>
+                          <div className="feature-actions"><button type="button" className="quiet" onClick={() => void removeFeature(s.caseId, r.recordId, d.ref, 'restore')} data-testid="feature-undelete">Put back</button></div>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
               </section>
             );
           })}
