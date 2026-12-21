@@ -65,6 +65,8 @@ Mark the selected range as caution · Show or hide the review pane · Locate the
 | Esc | Cancel the draft and return to the grid |
 | Space (Quick edit) | Put one gap before the selected symbol: written at once when gap space follows in the row, otherwise shown first because it adds a column to every row |
 | Space (rows selected) | Put gaps into every selected row before the block (as many as the block is wide, changeable in the form); shown first, then Enter writes it. Each row uses its own gaps to the right, or choose *Widen the alignment* |
+| Delete or Backspace (rows selected, aligned case) | Replace every symbol of the selected block by a gap; shown first, Enter writes one revision, the width never changes |
+| A letter or `-` (rows selected) | Fill the selected block with that one symbol; shown first, Enter writes one revision (also for sequences that are not aligned); Escape drops it |
 | Ctrl+V / Ctrl+Shift+V | Paste rows of symbols at the selected cell, shown first and written with Enter; Ctrl+V replaces the symbols under the block, Ctrl+Shift+V inserts the rows as a block into consecutive records (needs gap space in every row or adds columns, as chosen in the form) |
 | Delete / Backspace (Quick edit) | Show the effect of deleting the selected symbols; Enter applies, Esc drops |
 | Tab / Shift+Tab | Move between controls; the keyboard is never trapped |

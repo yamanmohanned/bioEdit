@@ -93,7 +93,7 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
     : !!sel && (sel.recordId !== t.recordId || sel.col !== t.col || sel.colEnd !== t.colEnd);
   const rowsText = block ? describeRows(targetRow, t.rows ?? 1) : `record ${targetRow + 1}`;
   const where = d.mode === 'insertBlock' ? `at column ${t.col + 1}` : range;
-  const verb = d.mode === 'move' ? 'Moving' : d.mode === 'paste' ? 'Pasting at' : d.mode === 'insertBlock' ? 'Inserting into' : d.mode === 'gapBlock' ? 'Putting gaps into' : d.mode === 'closeBlock' ? 'Closing gaps in' : 'Editing';
+  const verb = d.mode === 'move' ? 'Moving' : d.mode === 'paste' ? 'Pasting at' : d.mode === 'insertBlock' ? 'Inserting into' : d.mode === 'gapBlock' ? 'Putting gaps into' : d.mode === 'closeBlock' ? 'Closing gaps in' : d.mode === 'clearBlock' ? 'Replacing by gaps' : d.mode === 'fillBlock' ? 'Filling' : 'Editing';
   return (
     <div className="stack" onKeyDown={onKey}>
       <div className="draft-target" data-testid="draft-target">
@@ -130,6 +130,18 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
           <label htmlFor="draft-count">Number of gaps in each row (1 to {MAX_BLOCK_GAPS.toLocaleString('en-US')})</label>
           <input id="draft-count" ref={input} type="number" min={1} max={MAX_BLOCK_GAPS} value={d.count} onChange={(e) => upd({ count: Math.trunc(Number(e.target.value)) || 0 })} data-testid="draft-count" />
           <span className="sub">The gaps go in front of column {t.col + 1}, in these rows only. The symbols from there on move right; none is changed or removed.</span>
+        </div>
+      )}
+      {d.mode === 'clearBlock' && (
+        <div className="field" data-testid="block-info">
+          <span className="sub">Every symbol in columns {t.col + 1}–{t.colEnd + 1} of {(t.rows ?? 1) === 1 ? 'this row' : `each of these ${t.rows} rows`} is replaced by a gap. No column is added or removed, so the width and every other symbol stay as they are.</span>
+        </div>
+      )}
+      {d.mode === 'fillBlock' && (
+        <div className="field" data-testid="block-info">
+          <label htmlFor="draft-text">Fill with one symbol</label>
+          <input id="draft-text" ref={input} type="text" className="mono" maxLength={1} autoComplete="off" spellCheck={false} value={d.text} onChange={(e) => upd({ text: e.target.value.slice(0, 1) })} data-testid="draft-text" />
+          <span className="sub">Every cell in columns {t.col + 1}–{t.colEnd + 1} of {(t.rows ?? 1) === 1 ? 'this row' : `each of these ${t.rows} rows`} is replaced by this symbol. No column is added or removed.</span>
         </div>
       )}
       {d.mode === 'closeBlock' && (

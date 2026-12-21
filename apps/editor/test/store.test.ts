@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaseSummary, CommitResult } from '@seqstudio/contracts';
 import {
-  applyResult, beginDraft, closeTab, confirmPreview, copySelection, doRedo, doUndo, extendBlock, invalidateTiles, isBlock, moveSelection, selectionRows, openCase, operationFromDraft, patchSearch,
+  applyResult, beginDraft, cancelDraft, closeTab, confirmPreview, copySelection, doRedo, doUndo, extendBlock, invalidateTiles, isBlock, moveSelection, selectionRows, openCase, operationFromDraft, patchSearch,
   rangeSelection, requestPreview, retargetDraft, runFind, searchIsCurrent, select, stepMatch, store, switchTab, updateDraft, type Session,
 } from '../src/store';
 import { TILE_COLS, TileCache } from '../src/tiles';
@@ -315,7 +315,7 @@ describe('B05 Shift+Arrow keeps an anchor, and an overwrite covers the selected 
 });
 
 describe('rectangular selection', () => {
-  it('Shift+Down and Shift+Up grow and shrink a block by rows, keeping the columns, and a block cannot be edited as one row', async () => {
+  it('Shift+Down and Shift+Up grow and shrink a block by rows, keeping the columns, and a block cannot be edited as one row, while Delete and a typed symbol edit the whole block', async () => {
     const caseId = await env.importCase('block.fasta', '>a\nACGTACGTAC\n>b\nTTTTTTTTTT\n>c\nGGGGGGGGGG\n>d\nCCCCCCCCCC\n');
     await openCase(caseId);
     const [a, b, c] = ids(caseId) as [string, string, string];
@@ -333,12 +333,19 @@ describe('rectangular selection', () => {
     sel = session(caseId).sel!;
     expect(sel.rowAnchor).toBeUndefined();
     expect(isBlock(session(caseId))).toBe(false);
-    // a block refuses to start an edit and says what to do
+    // a block refuses to start an edit of one row and says what to do
     moveSelection(caseId, 1, 0, true);
     expect(isBlock(session(caseId))).toBe(true);
-    beginDraft(caseId, 'overwrite');
+    beginDraft(caseId, 'insert');
     expect(session(caseId).draft).toBeNull();
     expect(store.state.toasts.at(-1)?.message).toContain('2 rows are selected');
+    // Delete and a typed symbol are edits of the whole block, so they start a block edit instead
+    beginDraft(caseId, 'delete');
+    expect(session(caseId).draft).toMatchObject({ mode: 'clearBlock', target: { rows: 2 } });
+    cancelDraft(caseId);
+    beginDraft(caseId, 'overwrite');
+    expect(session(caseId).draft).toMatchObject({ mode: 'fillBlock', text: '', target: { rows: 2 } });
+    cancelDraft(caseId);
     // dragging to a cell in another row makes the same rectangle from the original corner
     select(caseId, a, 2);
     extendBlock(caseId, b, 6);

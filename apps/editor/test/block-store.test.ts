@@ -231,3 +231,78 @@ describe('inserting a pasted block (Ctrl+Shift+V)', () => {
     expect(operationFromDraft(session(caseId)).op).toEqual({ kind: 'insertBlock', recordId: a, at: 3, rows: ['T-T', 'GGG'], strategy: 'consume-gaps' });
   });
 });
+
+describe('replacing a block by gaps and filling it with one symbol', () => {
+  it('Delete over a block writes gaps in every selected row as one revision, keeps the width, and Undo takes it back whole', async () => {
+    const caseId = await open();
+    const [a, , c] = ids(caseId) as [string, string, string];
+    select(caseId, a, 3);
+    select(caseId, a, 5, true);
+    extendBlock(caseId, c, 5);
+    beginDraft(caseId, 'delete');
+    expect(session(caseId).draft).toMatchObject({ mode: 'clearBlock', target: { recordId: a, col: 3, colEnd: 5, rows: 3 } });
+    await ready(caseId);
+    expect(session(caseId).preview).toMatchObject({ widthDelta: 0 });
+    expect(await rows(caseId)).toEqual(ORIGINAL); // looking is not writing
+    expect(await confirmPreview(caseId)).toBe(true);
+    expect(await rows(caseId)).toEqual(['AC----CG--', 'ACG-----GT', 'A-----ACGT', 'TTTTTTTTTT']);
+    expect(session(caseId).summary.revisionNumber).toBe(1);
+    await doUndo(caseId);
+    expect(await rows(caseId)).toEqual(ORIGINAL);
+  });
+
+  it('a typed symbol over a block fills it, shown first, one revision; a gap is allowed in an alignment', async () => {
+    const caseId = await open();
+    const [a, b] = ids(caseId) as [string, string];
+    select(caseId, a, 3);
+    select(caseId, a, 5, true);
+    extendBlock(caseId, b, 5);
+    expect(beginBlockDraft(caseId, 'fillBlock', 'N')).toBe(true);
+    expect(session(caseId).draft).toMatchObject({ mode: 'fillBlock', text: 'N', target: { recordId: a, col: 3, colEnd: 5, rows: 2 } });
+    await ready(caseId);
+    expect(await rows(caseId)).toEqual(ORIGINAL);
+    expect(await confirmPreview(caseId)).toBe(true);
+    expect(await rows(caseId)).toEqual(['AC-NNNCG--', 'ACGNNN--GT', 'A--CGTACGT', 'TTTTTTTTTT']);
+    await doUndo(caseId);
+    expect(await rows(caseId)).toEqual(ORIGINAL);
+  });
+
+  it('a symbol that is not valid is refused at the preview and nothing is written', async () => {
+    const caseId = await open();
+    const [a, b] = ids(caseId) as [string, string];
+    select(caseId, a, 3);
+    extendBlock(caseId, b, 3);
+    beginBlockDraft(caseId, 'fillBlock', 'Z');
+    await ready(caseId);
+    expect(session(caseId).preview).toBeNull();
+    expect(session(caseId).error).not.toBeNull();
+    expect(await confirmPreview(caseId)).toBe(false);
+    expect(await rows(caseId)).toEqual(ORIGINAL);
+    expect(session(caseId).summary.revisionNumber).toBe(0);
+  });
+
+  it('replacing by gaps is refused over hidden rows and in an unaligned case, which can still be filled', async () => {
+    const caseId = await open();
+    const [a, b, c] = ids(caseId) as [string, string, string];
+    select(caseId, b, 3);
+    hideSelectedRows(caseId);
+    select(caseId, a, 3);
+    extendBlock(caseId, c, 3);
+    beginBlockDraft(caseId, 'clearBlock');
+    expect(session(caseId).draft).toBeNull();
+    expect(store.state.toasts.at(-1)?.message).toMatch(/hidden, so symbols would also be replaced by gaps/);
+
+    const other = await env.importCase('plain2.fasta', '>x\nACGTACGT\n>y\nACGTACGT\n', { aligned: false });
+    await openCase(other);
+    const [x, y] = ids(other) as [string, string];
+    select(other, x, 1);
+    select(other, x, 2, true);
+    extendBlock(other, y, 2);
+    beginBlockDraft(other, 'clearBlock');
+    expect(session(other).draft).toBeNull();
+    expect(beginBlockDraft(other, 'fillBlock', 'T')).toBe(true);
+    await ready(other);
+    expect(await confirmPreview(other)).toBe(true);
+    expect(await rows(other)).toEqual(['ATTTACGT', 'ATTTACGT']);
+  });
+});

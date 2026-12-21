@@ -8,7 +8,7 @@ import type { EditorMode } from './quick-logic';
 /** The most gaps one block edit puts into a row, as the core allows. */
 export const MAX_BLOCK_GAPS = 10_000;
 
-export type BlockKind = 'gapBlock' | 'closeBlock';
+export type BlockKind = 'gapBlock' | 'closeBlock' | 'clearBlock' | 'fillBlock';
 
 export interface BlockStart {
   mode: EditorMode;
@@ -24,10 +24,12 @@ export interface BlockStart {
 export function blockRefusal(i: BlockStart): { message: string; action: string } | null {
   if (i.mode === 'review') return { message: 'Review mode does not edit.', action: 'Switch to Navigate or Quick edit to change the rows (Ctrl+Alt+E).' };
   if (i.hasDraft) return { message: 'An edit is unfinished, so nothing was started.', action: 'Press Enter to apply it or Escape to cancel it, then try again.' };
-  if (!i.aligned) return { message: 'Gaps exist only in aligned cases.', action: 'Open the sequences as an alignment, or align them first.' };
+  // Filling a block with a symbol also makes sense for sequences that are not aligned; every other block edit is about gaps.
+  if (!i.aligned && i.kind !== 'fillBlock') return { message: 'Gaps exist only in aligned cases.', action: 'Open the sequences as an alignment, or align them first.' };
   if (i.hiddenInside) {
+    const what = i.kind === 'gapBlock' ? 'gaps would also go into' : i.kind === 'closeBlock' ? 'gaps would also be closed in' : i.kind === 'clearBlock' ? 'symbols would also be replaced by gaps in' : 'symbols would also be replaced in';
     return {
-      message: i.kind === 'gapBlock' ? 'Some of the selected rows are hidden, so gaps would also go into rows you cannot see. Nothing was started.' : 'Some of the selected rows are hidden, so gaps would also be closed in rows you cannot see. Nothing was started.',
+      message: `Some of the selected rows are hidden, so ${what} rows you cannot see. Nothing was started.`,
       action: 'Show all rows (Ctrl+Alt+U), or select rows that are all shown.',
     };
   }
@@ -49,4 +51,12 @@ export function describeRows(first: number, rows: number): string {
 export function checkGapCount(count: number): string | null {
   if (!Number.isInteger(count) || count < 1 || count > MAX_BLOCK_GAPS) return `Enter a number of gaps from 1 to ${MAX_BLOCK_GAPS.toLocaleString('en-US')}.`;
   return null;
+}
+
+/**
+ * The rows an overwrite of a rectangle writes: `rows` rows of `span` columns, all of the one `symbol` (a gap for "replace by
+ * gaps"). The core writes them as one revision with the same checks as a paste, so the width never changes.
+ */
+export function uniformBlock(rows: number, span: number, symbol: string): string[] {
+  return Array.from({ length: rows }, () => symbol.repeat(span));
 }

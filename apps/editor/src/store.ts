@@ -14,7 +14,7 @@ import { displayName } from './alias';
 import { buildTrack, coveringAt } from './feature-track';
 import { copyText } from './clipboard';
 import { symbolFor, type EditorMode } from './quick-logic';
-import { blockRefusal, checkGapCount, defaultGapCount, type BlockKind } from './block-logic';
+import { blockRefusal, checkGapCount, defaultGapCount, uniformBlock, type BlockKind } from './block-logic';
 import { MAX_PINNED_ROWS, livePins, togglePin, type SortOperation } from './rows-logic';
 import { MAX_STORED_HIDDEN, buildRowView, identityRowView, liveHidden, type RowView } from './row-view';
 import { applyFilter, neededMeasures, type FilterCriteria, type FilterOutcome, type FilterValues } from './row-filter';
@@ -34,9 +34,9 @@ export interface Settings {
 
 const DEFAULT_SETTINGS: Settings = { theme: 'light', zoom: 1, density: 'comfortable', contrast: 'normal', privacy: false, autoAdvance: false, textScale: 1, keymap: {} };
 
-export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename' | 'move' | 'paste' | 'insertBlock' | 'gapBlock' | 'closeBlock';
+export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename' | 'move' | 'paste' | 'insertBlock' | 'gapBlock' | 'closeBlock' | 'clearBlock' | 'fillBlock';
 /** The edits that apply to several rows at once. They are always shown first, in every mode. */
-export const BLOCK_MODES: readonly EditMode[] = ['insertBlock', 'gapBlock', 'closeBlock'];
+export const BLOCK_MODES: readonly EditMode[] = ['insertBlock', 'gapBlock', 'closeBlock', 'clearBlock', 'fillBlock'];
 /** The one place an unfinished edit applies to. It is fixed when the edit begins and never follows the selection. */
 export interface DraftTarget {
   recordId: string;
@@ -1201,10 +1201,12 @@ export function beginDraft(caseId: string, mode: EditMode): void {
     return;
   }
   if (isBlock(s)) {
-    // Gaps are the one edit that has a form of its own for several rows.
+    // Gaps, clearing to gaps and filling with one symbol are the edits that have a form of their own for several rows.
     if (mode === 'gaps') { beginBlockDraft(caseId, 'gapBlock'); return; }
+    if (mode === 'delete') { beginBlockDraft(caseId, 'clearBlock'); return; }
+    if (mode === 'overwrite') { beginBlockDraft(caseId, 'fillBlock'); return; }
     const r = selectionRows(s) as { first: number; last: number };
-    store.toast('info', `${r.last - r.first + 1} rows are selected, and this edit applies to one row.`, 'Press Escape to select one row. With rows selected, Space puts gaps into them, Ctrl+V pastes over them and Ctrl+Shift+V inserts a block; Find and replace changes many rows at once.');
+    store.toast('info', `${r.last - r.first + 1} rows are selected, and this edit applies to one row.`, 'Press Escape to select one row. With rows selected, Space puts gaps into them, Delete replaces the block by gaps, a typed symbol fills it, Ctrl+V pastes over them and Ctrl+Shift+V inserts a block; Find and replace changes many rows at once.');
     return;
   }
   const rec = s.summary.records.find((r) => r.id === s.sel!.recordId);
@@ -1247,7 +1249,7 @@ export function hiddenInSelection(s: Session): boolean {
  * block ('closeBlock'). The effect on every row is looked up at once, so one Enter writes it; Escape drops it. A single row or a
  * single cell is a block of one row. Nothing is written by starting it, in any mode.
  */
-export function beginBlockDraft(caseId: string, kind: BlockKind): boolean {
+export function beginBlockDraft(caseId: string, kind: BlockKind, symbol = ''): boolean {
   const s = store.state.sessions[caseId];
   if (!s?.sel) return false;
   const target = blockTarget(s);
@@ -1259,7 +1261,7 @@ export function beginBlockDraft(caseId: string, kind: BlockKind): boolean {
   }
   const mode: EditMode = kind;
   store.patchSession(caseId, {
-    draft: { mode, target, text: '', strategy: kind === 'gapBlock' ? 'consume-gaps' : '', count: kind === 'gapBlock' ? defaultGapCount(target.col, target.colEnd) : 1, delta: 1, header: '' },
+    draft: { mode, target, text: kind === 'fillBlock' ? symbol : '', strategy: kind === 'gapBlock' ? 'consume-gaps' : '', count: kind === 'gapBlock' ? defaultGapCount(target.col, target.colEnd) : 1, delta: 1, header: '' },
     preview: null, error: null,
   });
   schedulePersist(caseId);
@@ -1344,6 +1346,13 @@ export function operationFromDraft(s: Pick<Session, 'draft' | 'summary'>): { op:
       const bad = checkGapCount(d.count);
       if (bad) return { op: null, error: bad };
       return { op: { kind: 'insertBlockGaps', recordId: t.recordId, rowCount: t.rows ?? 1, at: t.col, count: d.count, strategy: strategy === 'widen' ? 'widen' : 'consume-gaps' }, error: null };
+    }
+    case 'clearBlock':
+      return { op: { kind: 'overwriteBlock', recordId: t.recordId, start: t.col, rows: uniformBlock(t.rows ?? 1, span, '-'), policy: 'allow-gaps' }, error: null };
+    case 'fillBlock': {
+      if (d.text.length === 0) return { op: null, error: null };
+      if (d.text.length !== 1) return { op: null, error: 'Enter one symbol to fill the block with.' };
+      return { op: { kind: 'overwriteBlock', recordId: t.recordId, start: t.col, rows: uniformBlock(t.rows ?? 1, span, d.text), ...(s.summary.aligned ? { policy: 'allow-gaps' as const } : {}) }, error: null };
     }
     case 'closeBlock':
       return { op: { kind: 'removeBlockGaps', recordId: t.recordId, rowCount: t.rows ?? 1, start: t.col, end: t.colEnd + 1 }, error: null };

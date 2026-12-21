@@ -123,7 +123,7 @@ const viewState = z.object({
    * person to what they were typing. An invalid draft is dropped instead of failing the whole save.
    */
   draft: z.object({
-    mode: z.enum(['overwrite', 'insert', 'delete', 'gaps', 'slide', 'rename', 'move', 'paste', 'insertBlock', 'gapBlock', 'closeBlock']),
+    mode: z.enum(['overwrite', 'insert', 'delete', 'gaps', 'slide', 'rename', 'move', 'paste', 'insertBlock', 'gapBlock', 'closeBlock', 'clearBlock', 'fillBlock']),
     /** Where the unfinished edit applies. Stored with it so a restart cannot attach it to a different place. `rows` is how many records a block covers. */
     target: z.object({ recordId: id, col: int, colEnd: int, rows: z.number().int().min(1).max(1000).optional() }).optional(),
     text: z.string().max(100_000),

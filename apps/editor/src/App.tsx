@@ -364,6 +364,7 @@ export function App() {
               if (quickKey(id, key)) break;
             }
             if (e.repeat) break;
+            if (isBlock(cur)) { beginBlockDraft(id, 'fillBlock', typedSymbol(key, cur.readout, cur.sel)); break; }
             beginDraft(id, 'overwrite');
             const fresh = store.state.sessions[id];
             if (fresh?.draft) store.patchSession(id, { draft: { ...fresh.draft, text: typedSymbol(key, fresh.readout, fresh.sel) } });

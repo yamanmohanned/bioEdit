@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_BLOCK_GAPS, blockRefusal, checkGapCount, defaultGapCount, describeRows } from '../src/block-logic';
+import { MAX_BLOCK_GAPS, blockRefusal, checkGapCount, defaultGapCount, describeRows, uniformBlock } from '../src/block-logic';
 
 const ok = { mode: 'navigation', hasDraft: false, aligned: true, kind: 'gapBlock', hiddenInside: false } as const;
 
@@ -47,5 +47,23 @@ describe('describeRows and checkGapCount', () => {
     expect(checkGapCount(1)).toBeNull();
     expect(checkGapCount(MAX_BLOCK_GAPS)).toBeNull();
     for (const bad of [0, -2, 1.5, Number.NaN, MAX_BLOCK_GAPS + 1]) expect(checkGapCount(bad), String(bad)).toMatch(/from 1 to 10,000/);
+  });
+});
+
+describe('clear and fill block rules', () => {
+  const base = { mode: 'navigation' as const, hasDraft: false, aligned: true, hiddenInside: false };
+  it('clearing needs an alignment and shown rows; filling also works for sequences that are not aligned', () => {
+    expect(blockRefusal({ ...base, kind: 'clearBlock' })).toBeNull();
+    expect(blockRefusal({ ...base, kind: 'fillBlock' })).toBeNull();
+    expect(blockRefusal({ ...base, aligned: false, kind: 'clearBlock' })?.message).toMatch(/only in aligned/);
+    expect(blockRefusal({ ...base, aligned: false, kind: 'fillBlock' })).toBeNull();
+    expect(blockRefusal({ ...base, kind: 'clearBlock', hiddenInside: true })?.message).toMatch(/hidden.*replaced by gaps/);
+    expect(blockRefusal({ ...base, kind: 'fillBlock', hiddenInside: true })?.message).toMatch(/hidden.*replaced in rows you cannot see/);
+    expect(blockRefusal({ ...base, kind: 'fillBlock', hasDraft: true })?.message).toMatch(/unfinished/);
+    expect(blockRefusal({ ...base, kind: 'fillBlock', mode: 'review' })?.message).toMatch(/Review mode/);
+  });
+  it('builds the rectangle that is written', () => {
+    expect(uniformBlock(3, 4, '-')).toEqual(['----', '----', '----']);
+    expect(uniformBlock(1, 1, 'N')).toEqual(['N']);
   });
 });
