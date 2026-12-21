@@ -1,24 +1,48 @@
-# Release gates (Update 2.1)
+# Release gates (Update 2.1, Milestone 1 checkpoint)
 
-Re-run 2026-12-21 on the same Linux container class after the session-3 hardening (key order, dialog focus, display ratio, progress and Stop, Windows-safe atomic writes: EV-U45 to U50). Lint, typecheck, test, build, e2e, package and verify:package are green. Branch `claude/kind-ritchie-hcpm0s`.
-Environment of the results below: Linux x64 container, Xvfb 2560x1440, Electron 45.8.1, Node 24.24 runtime. No Windows host.
+Branch `claude/kind-ritchie-hcpm0s`; the milestone started at `fa1346a79a05b795d688b7d74562e34bb1befcbd`. Results below were produced at commit `a4d7eeb` (Linux, all gates) and on the same code on Windows (the later commit differs only in diagnostic scripts). Linux: x64 container, Xvfb 2560x1440, Electron 45.8.1, Node 22. Windows: GitHub-hosted `windows-2022`, display 1920x1080.
 
-| Gate | State | Evidence |
+| Gate | Linux | Windows (hosted runner) | Evidence |
+| --- | --- | --- | --- |
+| Lint (`pnpm lint`) | PASS | PASS (inside `pnpm check`) | 129 source files, 13 rules, 450 text files audited, no violations |
+| Typecheck (`pnpm typecheck`) | PASS | PASS (inside `pnpm check`) | clean |
+| Unit / application (`pnpm test`) | PASS: 100 files, **1,292 passed, 0 skipped** with all oracles and real-data folders | PASS: 95 files passed and 5 skipped, **933 passed**, 239 skipped | see "Skipped tests" |
+| End-to-end, real Electron window (`pnpm test:e2e`) | PASS: 52 files, **265 passed, 0 skipped** (KAT file set) | PASS: 51 files passed and 1 skipped, **261 passed**, 4 skipped, 0 failed | `windows-validation.md` |
+| Production build (`pnpm build`) | PASS | PASS | |
+| Package folder (`pnpm package`, `pnpm verify:package`) | PASS: 3,078 files, static checks, **6** packaged tests | **FAIL, 1 of 6**: static checks and 5 packaged tests pass; "runs from a copy in a folder with spaces and Arabic letters" does not launch | `windows-validation.md` section 4 |
+| Benchmarks (`pnpm bench`) | PASS 8 of 8, no regression against the baseline (table below) | not run (software rendering; not comparable) | `docs/benchmarks.md` |
+| Installer (NSIS, unsigned) | script compiled against a stub folder | **PASS**: silent install, same files as the portable folder, starts and draws, upgrade keeps user data, uninstall removes program and registry entry and keeps user data (13 of 13 checks) | `scripts/win-installer-smoke.ps1` |
+| Real-data and oracle validation | PASS | not applicable (no oracles on the runner) | `real-data-validation.md`, `scientific-validation.md` |
+| Real monitors, per-monitor DPI, UNC and long paths, FAT/exFAT, antivirus locks, SmartScreen | not applicable | **NOT TESTED** (no such host) | `windows-validation.md` W1 to W9 |
+| Owner's Windows "changes not immediately visible" | not reproduced | **NOT REPRODUCED, NOT CLAIMED FIXED** (the pixel regression test passes on the runner) | EV-U47, EV-U65 |
+| Signing | NOT DONE | NOT DONE | owner decision |
+
+**Release candidate: NOT declared.** Mandatory gates that are not green: `verify:package` on Windows (1 test), the Windows hardware cases (W1 to W7, W9), B02 items still open (independent two-pane split view, a command map from BioEdit, screen-reader and user testing), the B01 remainder (see `requirements-matrix.md`). A Windows-ready or research-ready claim is not made.
+
+## Performance against the baseline (`docs/benchmarks.md`, Linux, software rendering)
+
+| Measure | Baseline (session 3) | Now |
 | --- | --- | --- |
-| Lint (`pnpm lint`) | PASS | 124 source files, 13 rules, 426 text files audited, no violations |
-| Typecheck (`pnpm typecheck`) | PASS | clean |
-| Unit / application (`pnpm test`) | PASS | 87 files, **882** tests run, 4 files / 232 tests skipped (with Biopython 1.89 and BCBio-GFF on PATH for the independent-oracle tests) (real-data tests, offline by default; they pass when their `SEQSTUDIO_*` folders are set, see `real-data-validation.md`: with them, 81 files, **1,054** tests run, 126 skipped, including the GenBank, EMBL and GFF3 export tests on real files after the location code was moved into its own module) |
-| End-to-end (`xvfb-run -s "-screen 0 2560x1440x24" pnpm test:e2e`) | PASS | 44 files, **239** tests run, 1 file / 4 tests skipped (session 3, last full run at `d3053a1` after codon usage, protein matrices and Stockholm/MSF were added: the first full run on the unchanged base was 218; the added tests are `key-order`, `display`, `jobs`, `workflow-measure`, `block-fill`, `palette`, `sample`; `block-selection` was changed on purpose because Enter on a block now opens the fill form; that one test failed once in the full run for exactly this reason and was updated) (**Annotation editing run:** the first full run of the milestone had two failures, both mine: `genbank.e2e.ts` still expected the old "Read-only" note of the features panel, which the milestone changed on purpose, and `annotation-edit.e2e.ts` was edited while that run was in progress and met the build from before the edit. Both were fixed and the next full run passed in full, 218 of 218. **Row filtering run:** one full run failed on `feature-track.e2e.ts` and an earlier one on `flat-export.e2e.ts`; both pressed Enter immediately after Delete in Quick edit, before the confirming chip had appeared, and the key was lost. The same loss reproduces on the previous commit with a test that presses Enter at once (9 to 17 of 30 trials lost there, 15 to 18 of 30 now), so it is not caused by row filtering; both tests now wait for the confirming chip, the same way the other Quick edit tests do. A person who types Delete and Enter faster than the preview arrives can still lose the Enter; the status shows the pending edit, so nothing is applied silently. Last full run: 201 passed (residue groups added 10 real-window tests). Earlier note: one scene failed once during this session when the mode switch lengthened the status bar; fixed, EV-U25). **Intermittent, now captured:** the `layout.e2e.ts` case that opens the Find panel at 1440x900 and 150% text failed in 1 of about 17 full runs (and in 2 earlier runs right after a rebuild), with `button[pane-toggle] "Collapse the review pane" is covered by div` measured at the moment the search box took focus. It passed alone 3 of 3 and in the next full runs. The cause is **not proven**; the working explanation is a short re-layout of the toolbar after a panel docks, caught by a measurement that was taken immediately. The check now polls for up to 3 s and still fails if the overlap does not go away, so a persistent overlap would be caught; a transient one is not reported. **Second intermittent, Go to dialog:** in 3 of about 20 runs of `goto.e2e.ts` (right after a rebuild, and once in a full run) a Ctrl+G was ignored or Escape did not close the dialog; it did not reproduce in 16 further runs, also under CPU load. Cause not proven (working explanation: focus had not yet returned to the grid when the next key was sent). Two changes: the test now waits for the dialog to close and for focus to be back in the grid, and every dialog now also closes on Escape when focus has strayed outside it (`Modal`). The last full run, 155/155, was made with both. With xvfb-run's default 640x480 screen 8 layout tests fail (screen too small), not a product change. |
-| Packaged Linux folder (`pnpm package`, `pnpm verify:package`) | PASS | 3,076 program files, static checks incl. branding digests and the two worker files, **6** packaged tests (the added one runs a pairwise alignment in the packaged program; it passes with or without the worker file because the code falls back to the main thread, so the worker file is guarded by the static check, which was shown to fail when the file is removed) |
-| Benchmarks (`xvfb-run pnpm bench`) | PASS (8 of 8, targets met on this machine) | re-run 2026-12-21, `docs/benchmarks.md` regenerated; key-to-paint p95 31.3 ms, 100 x 10,000 first paint median 334 ms, 1,000 x 50,000 stress preview 3.1 s; Linux container, software rendering |
-| A: files-to-file correctness with real KAT bytes | **PASS (Linux only)** | 53 x 4,343 real file, SHA-256 `db89dd37c9bdd7b491968298128cb9233e53a11d2b55685961d83f9dd26dae4d`; `kat-real.test.ts` 3/3 and `e2e/kat-real.e2e.ts` 4/4 with `SEQSTUDIO_KAT_FASTA` set. The owner's report is not reproduced; see EV-U04. |
-| Real unaligned DNA (`anolis-raw.fst`) | PASS | `anolis-real.test.ts` 1/1 with `SEQSTUDIO_ANOLIS_FST` set |
-| A: Windows validation, portable zip, installer upgrade/uninstall, DPI 100–200%, UNC/long paths | **BLOCKED** | no Windows host; `windows-portable.yml` unrun; owner-side procedure in `windows-validation.md` |
-| Owner's Windows visual-update report | **NOT REPRODUCED, NOT CLAIMED FIXED** | hypotheses fixed on Linux (EV-U47); see `windows-validation.md` W1, W2 |
-| Windows exe icon (rcedit) | **UNVERIFIED** | code path exists in `scripts/package.mjs`; `verify-package.mjs` will check the exe embeds all 7 images on Windows |
-| Installer (NSIS) | PARTIAL | script compiled on Linux against a stub folder; not run |
-| Signing | NOT DONE | owner decision; nothing is signed |
-| B01 / B02 / B03 | PARTIAL | see `requirements-matrix.md` |
-| Gates C–F | PARTIAL / NOT STARTED | see `requirements-matrix.md` |
+| key-to-paint p95 | 31.3 ms | 31.3 ms |
+| 100 x 10,000 first paint, median | 334 ms | 323 ms |
+| 1,000 x 50,000 stress preview | 3,052 ms | 2,965 ms |
+| cold launch, median | not recorded | 426 ms |
 
-**Release candidate: NOT declared.** The Windows gates are blocked and several B-phase items are open. A Windows-ready or research-ready claim is **not** made.
+## Skipped tests: classification
+
+Every skip is conditional. None is obsolete, none hides a failing assertion, none was added to get a run green.
+
+| Skipped when | Files / tests | Kind |
+| --- | --- | --- |
+| `SEQSTUDIO_ABIF_DIR`, `_FASTQ_DIR`, `_ALIGNMENT_DIR`, `_GENBANK_DIR`, `_EMBL_DIR`, `_GFF3_DIR`, `_KAT_FASTA`, `_ANOLIS_FST` are unset | real-data tests | conditional: third-party files, offline by default |
+| Python with Biopython 1.89, BCBio-GFF 0.7.1, scipy 1.18.1 not on PATH; MAFFT absent | oracle tests | conditional: independent oracles are not installed (on the Windows runner too) |
+| `db-handle.test.ts` | 1 file | platform-specific: reads `/proc/self/fd` (Linux only) |
+| e2e: real KAT file absent | 4 tests, 1 file | conditional, as the real-data rows |
+
+On Linux with every variable set and every oracle installed nothing is skipped (1,292 of 1,292 unit tests, 265 of 265 e2e tests; the unit runs need `PATH` with the Biopython virtual environment and `SEQSTUDIO_ABIF_DIR=<Tests>/Abi`, `SEQSTUDIO_FASTQ_DIR=<Tests>/Quality`, and the Biopython `Tests` folder itself for the alignment, GenBank and EMBL variables). Without them the Linux default is about 4 files / 232 tests skipped.
+
+## Intermittents (history)
+
+**Intermittent, now captured:** the `layout.e2e.ts` case that opens the Find panel at 1440x900 and 150% text failed in 1 of about 17 full runs (and in 2 earlier runs right after a rebuild), with `button[pane-toggle] "Collapse the review pane" is covered by div` measured at the moment the search box took focus. It passed alone 3 of 3 and in the next full runs. The cause is **not proven**; the working explanation is a short re-layout of the toolbar after a panel docks, caught by a measurement that was taken immediately. The check now polls for up to 3 s and still fails if the overlap does not go away, so a persistent overlap would be caught; a transient one is not reported. **Second intermittent, Go to dialog:** in 3 of about 20 runs of `goto.e2e.ts` (right after a rebuild, and once in a full run) a Ctrl+G was ignored or Escape did not close the dialog; it did not reproduce in 16 further runs, also under CPU load. Cause not proven (working explanation: focus had not yet returned to the grid when the next key was sent). Two changes: the test now waits for the dialog to close and for focus to be back in the grid, and every dialog now also closes on Escape when focus has strayed outside it (`Modal`). The last full run, 155/155, was made with both. With xvfb-run's default 640x480 screen 8 layout tests fail (screen too small), not a product change.
+
+Milestone 1 note: on the Windows runner `layout.e2e.ts` passed in the last two runs; the overlap still has no proven root cause.

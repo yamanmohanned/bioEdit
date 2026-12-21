@@ -4,10 +4,12 @@ Each item is a limit of this release or something that was **not tested**. Nothi
 
 ## Not verified
 
-- **Windows.** The product is designed Windows-first, but every build, test and benchmark ran on Linux x64 in a container under
-  Xvfb with software rendering. No Windows build, no Windows installer, no code signing (no certificate exists), no
-  file-association registry entries. **Windows runtime validation is pending.** Do not call it Windows-verified.
-  `.github/workflows/windows-portable.yml` is prepared (manual start only) and has never been run.
+- **Windows.** The program was built, packaged, tested (unit 933 passed, real-window e2e 261 passed) and its installer installed,
+  upgraded and uninstalled on a GitHub-hosted `windows-2022` runner (`windows-validation.md`). That runner has no real monitor, no
+  per-monitor DPI scaling, no UNC share, no FAT/exFAT drive and no antivirus filter, and its display tops out at 1920x1080, so those
+  cases (W1 to W7, W9) are **not verified**. One packaged test, a copy of the program in a folder named with Arabic letters made by
+  Node, does not launch on Windows (investigation open). No code signing (no certificate exists). The owner's "changes not
+  immediately visible" report is not reproduced and not claimed fixed. Do not call the program Windows-verified.
 - **Performance on a real workstation.** All numbers in `benchmarks.md` come from the container. They are not a statement about
   any other machine, and not a comparison with BioEdit: no equivalent baseline run exists (the study's BioEdit numbers come from
   a different machine and operating system and are quoted only for reference).

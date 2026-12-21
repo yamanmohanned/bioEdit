@@ -1,0 +1,40 @@
+# Milestone checklist (single authoritative list)
+
+Branch `claude/kind-ritchie-hcpm0s`. Milestone 1 started at `fa1346a79a05b795d688b7d74562e34bb1befcbd`. States: DONE (tested, evidence in `evidence.md`), PARTIAL, BLOCKED, OPEN, NOT STARTED, DESIGN ONLY. The detailed rows are in `requirements-matrix.md`; the gate results are in `release-gates.md`.
+
+## Milestone 1
+
+| # | Item | State | Evidence / what is left |
+| --- | --- | --- | --- |
+| A1 | Independent correctness review of bulk logic; adversarial, property, regression and mutation-style tests | DONE | EV-U52, EV-U58 (a real defect found and fixed: a locked range stopped only Find and replace); 6 mutations caught |
+| B1 | Paste names and FASTA text | DONE | EV-U59 (pasting FASTA never creates records, by design) |
+| B2 | Multi-row and block editing, preview and confirm, one revision, identity kept | DONE | EV-U43, U51; block of unaligned rows cannot be deleted as a block (would make rows of different lengths) |
+| C1 | Progress and safe Stop: file read, batch check, pairwise, built-in and MAFFT alignment, bulk replace, export | DONE | EV-U48, EV-U60 (9 tests, 2 mutations caught); a point of no return after which Stop is refused and the result is reported |
+| C2 | Stop for the remaining analysis tasks (composition, identity, ORFs, codon usage, trees) | OPEN | fast; no Stop (known-limits) |
+| D1 | Guided onboarding on the sample case | DONE | EV-U61 |
+| D2 | Synchronized split view | PARTIAL | the original-and-current strip below the grid (EV-U52 note, `e2e/compare-strip.e2e.ts`); **no independent two-pane view** |
+| D3 | Keyboard, focus, accessibility | PARTIAL | structural audit in the real window (EV-U62); **no screen-reader or user testing** |
+| D4 | Command map from BioEdit to Sequence Studio | NOT STARTED | |
+| D5 | English-only user-facing text | DONE | enforced by `pnpm lint` (450 text files) |
+| W1 | Windows: build, unit, e2e, package, installer on a real runner | DONE (hosted runner) | `windows-validation.md`, EV-U64, EV-U65 |
+| W2 | Windows: `verify:package` fully green | **OPEN** | copy in an Arabic-named folder made by Node does not launch; the same folder made by `Copy-Item` works |
+| W3 | Windows: real monitors, DPI, UNC, long paths, FAT/exFAT, antivirus | BLOCKED | no such host; procedure W1 to W9 |
+| W4 | "Modifications not immediately visible" | NOT REPRODUCED | tile revision guard, pixel regression test `e2e/repaint.e2e.ts` (passes on Linux and on the Windows runner); not claimed fixed |
+| W5 | Intermittent pane-toggle overlap in `layout.e2e.ts` | NOT REPRODUCED | no failure in the last runs on either OS; root cause unproven; the check polls up to 3 s |
+| T1 | Skipped tests reviewed and classified | DONE | `release-gates.md` |
+| T2 | Full validation at checkpoint | DONE | `release-gates.md` |
+| S1 | Scientific validation with real data | DONE (except SCF) | `real-data-validation.md`, `scientific-validation.md` |
+
+## Milestone 2 (capacity permitting)
+
+| # | Item | State | What is left |
+| --- | --- | --- | --- |
+| M2-1 | SCF validation with real instrument files | BLOCKED | no real SCF file obtainable from the allowed sources; no independent reader |
+| M2-2 | FASTQ as an editable case, trimming, QC | NOT STARTED | |
+| M2-3 | Phylogenetic trees | PARTIAL | NJ, UPGMA and Newick done and validated (EV-U63); no drawing, no tree import, no bootstrap |
+| M2-4 | BLAST workflow | DESIGN ONLY | `blast-design.md` |
+| M2-5 | Codon usage and protein matrices | DONE | EV-U56, EV-U57 |
+
+## Not declared
+
+Release candidate: not declared (open: W2, W3, D2, D3, D4, M2-1, M2-2). No pull request has been merged; the draft pull request is prepared from this branch and not merged.

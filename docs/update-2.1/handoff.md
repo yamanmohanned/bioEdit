@@ -29,3 +29,13 @@
 * Then Milestone 2 (C/D: SCF against real files, FASTQ as an editable case with trimming and QC, trees, BLAST design, trees, BLAST design; codon usage table EV-U57, protein matrices EV-U56 and Stockholm/MSF EV-U55 are done) and Milestone 3 (E/F: project workspace, guided pipeline, reports, deterministic QC). Not started.
 * Commands: `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, `xvfb-run -a -s "-screen 0 2560x1440x24" pnpm test:e2e` (always `pnpm build` first: e2e uses `dist`), `pnpm package`, `xvfb-run -a -s "-screen 0 2560x1440x24" pnpm verify:package`, `xvfb-run -a -s "-screen 0 2560x1440x24" pnpm bench`.
 * Checkpoint: commit `d3053a1` on `claude/kind-ritchie-hcpm0s` (pushed) is the last commit with all gates run (lint, typecheck, unit, e2e, package, verify:package). `pnpm bench` was last run before EV-U55 to U57 (8 of 8). Windows still BLOCKED; no release candidate declared; no pull request created.
+
+# Handoff (Update 2.1, session 4: Milestone 1 completion and Windows)
+
+* Branch `claude/kind-ritchie-hcpm0s`, start of the milestone `fa1346a79a05b795d688b7d74562e34bb1befcbd`. One authoritative list: `milestone-checklist.md`.
+* Done: independent review of bulk logic with a defect fixed (locks), paste of FASTA and names, progress and Stop for every writing path with a point of no return, guided tour, compare strip, accessibility audit, distance trees validated against Biopython and scipy, BLAST design, repaint regression test, benchmarks (no regression).
+* Windows: first real runs on a hosted `windows-2022` runner. Found and fixed: CRLF checkout and clipboard, case-colliding test names, a leaked database handle, packaging stage on another drive, window size including the frame, and a real product defect (a program folder named with non-English letters showed a storage error; `apps/desktop/src/trust.ts`). Now green on Windows: unit (933 passed, 239 conditional skips), real-window e2e (261 passed, 4 conditional skips), installer smoke test 13 of 13. **Open:** one packaged test (Node copy in an Arabic-named folder); real-hardware cases W1 to W7, W9.
+* Linux gates at `a4d7eeb`: lint, typecheck, unit 1,292 of 1,292 (all oracles and real data), e2e 265 of 265, package and verify, bench 8 of 8.
+* Not done: independent two-pane split view, BioEdit command map, screen-reader testing, editable FASTQ, SCF real files (blocked), tree drawing, BLAST (design only), project workspace, reports.
+* Release candidate: not declared. Draft pull request prepared from this branch; **not merged**.
+* Commands as in session 3; Windows: push to the branch starts `windows-portable.yml`; read logs with `gh api repos/<owner>/<repo>/actions/jobs/<id>/logs`.
