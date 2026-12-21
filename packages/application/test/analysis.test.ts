@@ -45,6 +45,27 @@ describe('analysis channels', () => {
     expect(tr.blocks[0]!.text).toBe('MKFGP*G'.slice(0, 6));
   });
 
+  it('a distance tree needs an alignment, reports its definition, and refuses rows that share no residue column', async () => {
+    h = await startHarness();
+    const un = await open(h, '>a\nACGT\n>b\nACGA\n', false);
+    expect(await h.call('analysis.run', { caseId: un.caseId, revision: un.summary.revision, request: { task: 'tree', method: 'nj' } })).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED' } });
+    const al = await open(h, '>seq 1\nACGT-A\n>seq 2\nACGAGA\n>seq 3\nACGA-A\n', true);
+    // identities (compared columns): 1-2 80 %, 1-3 80 %, 2-3 100 %; distances .2 .2 0; neighbour joining by hand: (1:.2, 2:0, 3:0): a-b .2, a-c .2, b-c 0
+    const nj = await h.ok<AnalysisResult>('analysis.run', { caseId: al.caseId, revision: al.summary.revision, request: { task: 'tree', method: 'nj' } });
+    expect(nj.table!.rows).toEqual([['seq 1', 0, 0.2, 0.2], ['seq 2', 0.2, 0, 0], ['seq 3', 0.2, 0, 0]]);
+    expect(nj.blocks[0]).toEqual({ title: 'Newick', text: "('seq 1':0.2,'seq 2':0,'seq 3':0);" });
+    expect(nj.definition).toMatch(/not a tested phylogeny/);
+    expect(nj.parameters).toMatchObject({ method: 'nj', records: 3 });
+    const up = await h.ok<AnalysisResult>('analysis.run', { caseId: al.caseId, revision: al.summary.revision, request: { task: 'tree', method: 'upgma' } });
+    expect(up.blocks[0]!.text).toBe("(('seq 3':0,'seq 2':0):0.1,'seq 1':0.1);");
+    expect(up.blocks[1]!.text).toContain('+');
+    // two rows with residues in different columns only: no distance exists
+    const apart = await open(h, '>x\nAC--\n>y\n--GT\n>z\nACGT\n', true);
+    const refused = await h.call('analysis.run', { caseId: apart.caseId, revision: apart.summary.revision, request: { task: 'tree', method: 'nj' } });
+    expect(refused).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED' } });
+    expect((refused as { error: { message: string } }).error.message).toMatch(/"x" and "y"/);
+  });
+
   it('identity and column statistics need an alignment and use the stated denominators', async () => {
     h = await startHarness();
     const un = await open(h, '>a\nACGT\n>b\nACGA\n', false);

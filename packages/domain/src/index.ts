@@ -24,4 +24,5 @@ export * from './analysis/stats.js';
 export * from './analysis/align.js';
 export * from './analysis/matrices.js';
 export * from './analysis/msa.js';
+export * from './analysis/tree.js';
 export * from './residue-groups.js';

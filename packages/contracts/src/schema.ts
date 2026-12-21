@@ -259,6 +259,7 @@ export const channels = {
     request: z.discriminatedUnion('task', [
       z.object({ task: z.literal('composition'), recordIds: z.array(id).max(5000).optional() }),
       z.object({ task: z.literal('identity'), recordIds: z.array(id).max(300).optional(), denominator: z.enum(['compared', 'shorter', 'alignment']), caseSensitive: z.boolean().optional() }),
+      z.object({ task: z.literal('tree'), recordIds: z.array(id).max(300).optional(), method: z.enum(['nj', 'upgma']), caseSensitive: z.boolean().optional() }),
       z.object({ task: z.literal('columns'), recordIds: z.array(id).max(5000).optional(), threshold: z.number().min(0.3).max(1).optional(), gapShare: z.number().min(0).max(1).optional() }),
       z.object({ task: z.literal('translate'), recordId: id, code: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(11)]), frame: z.union([z.literal(1), z.literal(2), z.literal(3)]), strand: z.enum(['+', '-']) }),
       z.object({ task: z.literal('codons'), recordId: id, code: z.union([z.literal(1), z.literal(2), z.literal(4), z.literal(11)]), frame: z.union([z.literal(1), z.literal(2), z.literal(3)]) }),

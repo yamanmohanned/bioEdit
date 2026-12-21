@@ -8,11 +8,12 @@ import { JobStrip } from './Shell';
 import type { Session } from '../store';
 import { Modal } from './Dialogs';
 
-type Tab = 'composition' | 'identity' | 'columns' | 'translate' | 'codons' | 'orfs' | 'pairwise' | 'align';
+type Tab = 'composition' | 'identity' | 'columns' | 'translate' | 'codons' | 'orfs' | 'pairwise' | 'align' | 'tree';
 const TABS: { id: Tab; label: string; needsAligned?: boolean }[] = [
   { id: 'composition', label: 'Composition' },
   { id: 'identity', label: 'Identity', needsAligned: true },
   { id: 'columns', label: 'Conservation and consensus', needsAligned: true },
+  { id: 'tree', label: 'Distance tree', needsAligned: true },
   { id: 'translate', label: 'Translate' },
   { id: 'codons', label: 'Codon usage' },
   { id: 'orfs', label: 'Open reading frames' },
@@ -62,6 +63,7 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
   const [gapOpen, setGapOpen] = useState(protein ? 11 : 5);
   const [gapExtend, setGapExtend] = useState(protein ? 1 : 2);
   const [matrix, setMatrix] = useState<'BLOSUM62' | 'BLOSUM45' | 'BLOSUM80' | 'PAM250'>('BLOSUM62');
+  const [treeMethod, setTreeMethod] = useState<'nj' | 'upgma'>('nj');
   const [engines, setEngines] = useState<EngineInfo[]>([]);
   const [engine, setEngine] = useState<'centre-star' | 'mafft'>('centre-star');
   const [alias, setAlias] = useState('');
@@ -83,6 +85,7 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
         tab === 'composition' ? { task: 'composition' } :
         tab === 'identity' ? { task: 'identity', denominator } :
         tab === 'columns' ? { task: 'columns', threshold, gapShare } :
+        tab === 'tree' ? { task: 'tree', method: treeMethod } :
         tab === 'translate' ? { task: 'translate', recordId, code, frame, strand } :
         tab === 'codons' ? { task: 'codons', recordId, code, frame } :
         tab === 'orfs' ? { task: 'orfs', recordId, code, minAminoAcids: minAa, strands: ['+', '-'], allowOpenEnd: openEnd } :
@@ -133,6 +136,13 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
               <option value="compared">columns where both rows have a residue</option>
               <option value="shorter">the residues of the shorter row</option>
               <option value="alignment">columns where at least one row has a residue</option>
+            </select></div>
+        )}
+        {tab === 'tree' && (
+          <div className="field"><label htmlFor="an-tree-method">Method</label>
+            <select id="an-tree-method" value={treeMethod} onChange={(e) => setTreeMethod(e.target.value as typeof treeMethod)} data-testid="an-tree-method">
+              <option value="nj">Neighbour joining (unrooted)</option>
+              <option value="upgma">UPGMA (rooted, equal rates)</option>
             </select></div>
         )}
         {tab === 'columns' && <div className="row">{num('Consensus threshold', threshold, setThreshold, 0.3, 1, 0.05, 'threshold')}{num('Gap share', gapShare, setGapShare, 0, 1, 0.05, 'gapshare')}</div>}

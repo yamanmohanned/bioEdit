@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { existsSync, rmSync } from 'node:fs';
 import { CaseStore, SourceStore, findMafft, runMafft, serializeFasta, sha256, FASTA_PARSER_VERSION } from '@seqstudio/adapters';
 import {
-  codonTable, columnStats, composition, consensus, countGroups, findOrfs, findScheme, identityMatrix, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
+  buildTree, negativeBranches, outline, toNewick, codonTable, columnStats, composition, consensus, countGroups, findOrfs, findScheme, identityMatrix, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
   type AlphabetKind, type CaseState, type SeqRecord,
 } from '@seqstudio/domain';
 import type { AlignResult, AnalysisResult, AnalysisTable, EngineInfo, GroupComposition, GroupSchemeView, Request, RowMeasures } from '@seqstudio/contracts';
@@ -133,6 +133,40 @@ export class AnalysisService {
           task: 'identity', inputDigest: this.digest(recs), algorithm: 'pairwise identity of aligned rows', parameters: { denominator: req.denominator, caseSensitive: req.caseSensitive ?? false },
           definition: `Percent identity = identical columns / ${denomText}. Empty cells mean the denominator is 0. Identity of an alignment depends on the alignment; it is not a measure of relatedness by itself.`,
           table: table(['Record', ...recs.map((r) => name(r))], m.map((row, i) => [name(recs[i] as SeqRecord), ...row.map((v) => (v === null ? null : round(v, 2)))])),
+        });
+      }
+      case 'tree': {
+        if (!state.aligned) throw new AppFailure('UNSUPPORTED', 'A tree needs an alignment.', 'Align the records first (Tools, Align).');
+        const recs = this.pick(state, req.recordIds);
+        if (recs.length < 2) throw new AppFailure('OUT_OF_RANGE', 'Choose at least two records.');
+        const ident = identityMatrix(recs.map((r) => r.row), { denominator: 'compared', caseSensitive: req.caseSensitive ?? false });
+        const names = recs.map((r) => name(r));
+        const dist: number[][] = [];
+        for (let i = 0; i < recs.length; i++) {
+          dist.push([]);
+          for (let j = 0; j < recs.length; j++) {
+            const v = (ident[i] as (number | null)[])[j] ?? null;
+            if (v === null) {
+              throw new AppFailure('UNSUPPORTED', `"${names[i]}" and "${names[j]}" have no column where both rows have a residue, so their distance cannot be worked out.`, 'Leave one of them out, or align the records again.');
+            }
+            (dist[i] as number[]).push(i === j ? 0 : 1 - v / 100);
+          }
+        }
+        // distinct labels: a repeated name would make the tree ambiguous, so repeats get their row number
+        const counts = new Map<string, number>();
+        for (const n of names) counts.set(n, (counts.get(n) ?? 0) + 1);
+        const labels = names.map((n, i) => ((counts.get(n) ?? 0) > 1 ? `${n} (row ${i + 1})` : n));
+        const tree = buildTree(req.method, labels, dist);
+        const methodText = req.method === 'nj' ? 'neighbour joining (Saitou and Nei 1987)' : 'UPGMA (average linkage)';
+        const negative = negativeBranches(tree);
+        return done({
+          task: 'tree', inputDigest: this.digest(recs), algorithm: `distance tree by ${methodText}`, parameters: { method: req.method, caseSensitive: req.caseSensitive ?? false, records: recs.length },
+          definition: `Distance = 1 - identity, where identity is the share of identical columns among the columns where both rows have a residue (gaps are never compared). The tree is built from these distances by ${methodText}. `
+            + (req.method === 'nj' ? 'Neighbour joining gives an unrooted tree (written with a three-way split at the top); the position of a root is not claimed. ' : 'UPGMA gives a rooted tree and assumes the same rate of change in every branch. ')
+            + 'Branch lengths are in substitutions per compared column (as a fraction). This is a description of the distances in this alignment, not a tested phylogeny: there are no bootstrap values and no model correction for multiple changes at one site.'
+            + (negative > 0 ? ` ${negative} branch${negative === 1 ? ' has' : 'es have'} a negative length: the distances do not fit a tree well. The lengths are shown as computed.` : ''),
+          table: table(['Record', ...labels], dist.map((row, i) => [labels[i] as string, ...row.map((v) => round(v, 4))])),
+          blocks: [{ title: 'Newick', text: toNewick(tree) }, { title: 'Outline (branch length in brackets)', text: outline(tree) }],
         });
       }
       case 'columns': {
