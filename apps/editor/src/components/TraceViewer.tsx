@@ -58,6 +58,7 @@ function Warnings({ list }: { list: string[] }) {
 const H = 250, TOP = 64;
 
 function AbifView({ t }: { t: TraceAbif | TraceScf }) {
+  const look = useStore((x) => `${x.settings.theme}/${x.settings.contrast}/${x.settings.palette}`);
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [width, setWidth] = useState(840);
@@ -155,7 +156,7 @@ function AbifView({ t }: { t: TraceAbif | TraceScf }) {
         g.beginPath(); g.moveTo(px + 0.5, TOP - 6); g.lineTo(px + 0.5, TOP - 2); g.stroke();
       }
     }
-  }, [t, width, zoom, start, sel, peaks, yMax, viewSamples, dpr]);
+  }, [t, width, zoom, start, sel, peaks, yMax, viewSamples, dpr, look]);
 
   const onPointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();

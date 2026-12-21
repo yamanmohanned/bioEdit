@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import {
-  ALIGNMENT_PARSER_VERSION, CaseStore, EMBL_PARSER_VERSION, FASTA_PARSER_VERSION, GENBANK_PARSER_VERSION, GFF3_PARSER_VERSION, SourceStore, checkProfile, type ParsedFasta,
+  ALIGNMENT_PARSER_VERSION, CaseStore, DEFAULT_FASTA_LIMITS, EMBL_PARSER_VERSION, FASTA_PARSER_VERSION, GENBANK_PARSER_VERSION, GFF3_PARSER_VERSION, SourceStore, checkProfile, parseFasta, sha256, type ParsedFasta,
 } from '@seqstudio/adapters';
 import { detectAlphabet, makeState, type AlphabetKind, type SeqRecord } from '@seqstudio/domain';
 import { runParseJob } from '@seqstudio/workers';
@@ -11,6 +11,7 @@ import type { BatchItem, ImportIssue, ImportPreview } from '@seqstudio/contracts
 import { CaseManager, contentDigest } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
 import { GrantService } from './grants.service.js';
+import { SAMPLE_ALIAS, SAMPLE_FASTA, SAMPLE_FILE_NAME } from './sample.js';
 import { CLOCK, FAULTS, IDS, type Clock, type Faults, type IdSource } from './tokens.js';
 
 interface PreviewEntry {
@@ -18,8 +19,8 @@ interface PreviewEntry {
   parsed: ParsedFasta;
   digest: string;
   fileName: string;
-  originPath: string;
-  originIdentity: string;
+  originPath: string | null;
+  originIdentity: string | null;
   createdAt: number;
 }
 
@@ -184,6 +185,21 @@ export class ImportService {
     const oc = this.cases.load(caseId);
     this.cases.touchIndex(oc);
     return { caseId };
+  }
+
+  /**
+   * The bundled sample alignment as a case. Nothing is read from disk and no file is named: the text is part of the program. If a
+   * case made from the same text already exists it is opened again, so a sample is never listed twice by accident.
+   */
+  sample(): { caseId: string; created: boolean } {
+    const bytes = Buffer.from(SAMPLE_FASTA, 'utf8');
+    const digest = sha256(bytes);
+    const existing = this.existingCase(digest);
+    if (existing) return { caseId: existing, created: false };
+    const entry: PreviewEntry = {
+      bytes, parsed: parseFasta(bytes, DEFAULT_FASTA_LIMITS), digest, fileName: SAMPLE_FILE_NAME, originPath: null, originIdentity: null, createdAt: Date.now(),
+    };
+    return { caseId: this.create(entry, true, 'dna', SAMPLE_ALIAS).caseId, created: true };
   }
 
   /** Several inputs at once. Each is isolated: one damaged file cannot affect another. */

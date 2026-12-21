@@ -173,6 +173,7 @@ export const channels = {
     alphabet,
     alias: z.string().min(1).max(120).optional(),
   }),
+  'sample.open': z.object({}),
   'import.batch': z.object({ grantIds: z.array(uuidish).min(1).max(200), commit: z.boolean(), assumeAlphabet: alphabet.optional() }),
   'case.window': z.object({
     ...caseRef,

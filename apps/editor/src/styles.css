@@ -27,6 +27,10 @@
   --focus: #4FD1C1; --on-teal: #06201D; --shadow: 0 8px 28px rgba(0,0,0,.5);
   color-scheme: dark;
 }
+/* Symbol colours for people who confuse red and green or blue and yellow: the four bases differ in hue and in lightness, so they stay
+   apart under protan, deutan and tritan vision (checked by apps/editor/test/palette.test.ts). Letters are always drawn as well. */
+:root[data-palette='color-blind'] { --sym-a: #125949; --sym-c: #002CF2; --sym-g: #8542A6; --sym-t: #B23B00; }
+:root[data-theme='dark'][data-palette='color-blind'] { --sym-a: #2EE684; --sym-c: #618AF2; --sym-g: #D9579C; --sym-t: #F25100; }
 :root[data-contrast='high'] { --grid: var(--faint); --line: var(--ink); --dim: var(--faint); --band: rgba(128,128,128,.18); }
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }

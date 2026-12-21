@@ -76,7 +76,7 @@ export function SequenceView({ s, ready }: { s: Session; ready: (columns: number
   const fontPx = Math.max(8, Math.round(16 * s.zoom * settings.textScale));
   const RULER_H = Math.round(RULER_BASE * settings.textScale);
   const m = useMemo(() => measureCell(fontPx, settings.density), [fontPx, settings.density]);
-  const pal = useMemo(() => readPalette(), [settings.theme, settings.contrast]);
+  const pal = useMemo(() => readPalette(), [settings.theme, settings.contrast, settings.palette]);
   // `rv` says which records are shown. Everything drawn in the grid is placed by `rows` (the places on screen); everything the
   // application layer knows is placed by the record's row in the case. Pinned rows are drawn from the record's own row.
   const rv = rowViewOf(s);

@@ -29,10 +29,14 @@ describe('rectangular selection', () => {
     await expect(s.page.getByTestId('undo')).toBeDisabled();
   });
 
-  it('a block is not edited: Enter says so, and Escape returns to one cell', async () => {
+  it('Enter on a block opens the fill form (nothing is written); Escape drops it, and a second Escape returns to one cell', async () => {
     await s.page.keyboard.press('Enter');
+    await expect(s.page.getByTestId('draft-text')).toHaveValue('');
+    await expect(s.page.getByTestId('draft-target')).toContainText('Filling');
+    await expect(s.page.getByTestId('undo')).toBeDisabled();
+    await s.page.keyboard.press('Escape');
     await expect(s.page.getByTestId('draft-text')).toHaveCount(0);
-    await expect(s.page.getByTestId('status-message')).toContainText('3 rows are selected');
+    await expect.poll(where).toContain('rows ×');
     await s.page.keyboard.press('Escape');
     await expect.poll(where).not.toContain('rows ×');
   });

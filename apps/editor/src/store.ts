@@ -25,6 +25,8 @@ export interface Settings {
   zoom: number;
   density: 'comfortable' | 'compact';
   contrast: 'normal' | 'high';
+  /** Colours of the symbols: the standard set, or one chosen to stay apart for colour-blind readers. */
+  palette: 'standard' | 'color-blind';
   privacy: boolean;
   autoAdvance: boolean;
   textScale: number;
@@ -32,7 +34,7 @@ export interface Settings {
   keymap: Overrides;
 }
 
-const DEFAULT_SETTINGS: Settings = { theme: 'light', zoom: 1, density: 'comfortable', contrast: 'normal', privacy: false, autoAdvance: false, textScale: 1, keymap: {} };
+const DEFAULT_SETTINGS: Settings = { theme: 'light', zoom: 1, density: 'comfortable', contrast: 'normal', palette: 'standard', privacy: false, autoAdvance: false, textScale: 1, keymap: {} };
 
 export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename' | 'move' | 'paste' | 'insertBlock' | 'gapBlock' | 'closeBlock' | 'clearBlock' | 'fillBlock';
 /** The edits that apply to several rows at once. They are always shown first, in every mode. */
@@ -346,6 +348,7 @@ export function applySettingsToDocument(s: Settings): void {
   const root = document.documentElement;
   root.dataset.theme = s.theme;
   root.dataset.contrast = s.contrast;
+  root.dataset.palette = s.palette;
   root.style.setProperty('--ts', String(s.textScale));
   root.style.setProperty('--ruler-h', `${Math.round(26 * s.textScale)}px`);
   root.style.setProperty('--rem', `${14 * s.textScale}px`);
@@ -2572,6 +2575,18 @@ export async function locateOriginal(caseId: string): Promise<void> {
       store.patchSession(caseId, { summary, status: 'Original reconnected' });
     }
     store.toast(check.ok ? 'info' : 'error', check.message, check.action);
+  } catch (e) {
+    store.toast('error', errorOf(e).message, errorOf(e).action);
+  }
+}
+
+/** Open the sample alignment that ships with the program (invented sequences, for learning). Opened again if it already exists. */
+export async function openSample(): Promise<void> {
+  try {
+    const r = await api<{ caseId: string; created: boolean }>('sample.open', {});
+    await refreshCases();
+    await openCase(r.caseId);
+    store.toast('info', r.created ? 'Sample alignment opened. The sequences are invented; change them freely, Undo (Ctrl+Z) takes each change back.' : 'Sample alignment opened again.');
   } catch (e) {
     store.toast('error', errorOf(e).message, errorOf(e).action);
   }
