@@ -46,3 +46,25 @@ $d = Join-Path $base "sstudio-$word1 $word2-x\$word2 $word1 with spaces"
 New-Item -ItemType Directory -Force (Split-Path $d) | Out-Null
 Copy-Item $release.FullName $d -Recurse
 Try-Launch 'D-test-layout' $d @()
+
+# E to H: the layout of the failing packaged test, in the system temporary folder (a different drive from the checkout on the runner)
+"TEMP = $env:TEMP"
+"checkout drive: $((Get-Location).Drive.Name), temp drive: $((Get-Item $env:TEMP).PSDrive.Name)"
+$tmpBase = Join-Path $env:TEMP "sstudio-$word1 $word2-diag"
+Remove-Item $tmpBase -Recurse -Force -ErrorAction SilentlyContinue
+$e = Join-Path $tmpBase "$word2 $word1 with spaces"
+New-Item -ItemType Directory -Force $tmpBase | Out-Null
+Copy-Item $release.FullName $e -Recurse
+$runDir = Join-Path $tmpBase 'clean run'
+New-Item -ItemType Directory -Force $runDir | Out-Null
+$fileE = Join-Path $runDir "$word1.fasta"
+">a`nACGT`n>b`nACGA`n" | Out-File -Encoding ascii $fileE
+$base = $tmpBase   # work files of the next launches go here
+Try-Launch 'E-temp-arabic-plain-args' $e @()
+Try-Launch 'F-temp-arabic-test-args' $e @('--inspect=0', '--remote-debugging-port=0', '--disable-dev-shm-usage', "`"$fileE`"")
+$g = Join-Path $env:TEMP 'sstudio-ascii-diag\ascii copy'
+New-Item -ItemType Directory -Force (Split-Path $g) | Out-Null
+Copy-Item $release.FullName $g -Recurse
+Try-Launch 'G-temp-ascii-test-args' $g @('--inspect=0', '--remote-debugging-port=0', '--disable-dev-shm-usage')
+# H: an Arabic profile folder that does not exist yet, as in the test
+Try-Launch 'H-temp-arabic-with-file-only' $g @("`"$fileE`"")
