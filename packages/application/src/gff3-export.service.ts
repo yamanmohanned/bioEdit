@@ -35,7 +35,7 @@ interface OutFeature {
   whole: boolean;
 }
 type Converted = {
-  ok: true; f: OutFeature; between: number; ordered: boolean; flags: number; reservedRenamed: number; partial: boolean; innerPartial: boolean;
+  ok: true; f: OutFeature; between: number; ordered: boolean; reordered: boolean; flags: number; reservedRenamed: number; partial: boolean; innerPartial: boolean;
   droppedTranslation: boolean; cdsFrom: 'codon_start' | 'invalid' | null; positional: boolean;
 } | { ok: false; reason: string };
 
@@ -74,7 +74,7 @@ export class Gff3ExportService {
     const left: string[] = [];
     const names = new Set<string>();
     const here = { changed: 0, added: 0, removed: 0 };
-    const stat = { gaps: 0, written: 0, moved: 0, edited: 0, between: 0, ordered: 0, partial: 0, innerPartial: 0, flags: 0, renamedAttr: 0, droppedTranslations: 0, ids: 0, idsBare: 0, idsRenamed: 0, idsRepeated: 0, cds: 0, cdsInvalid: 0, positional: 0, circularFlagged: 0, circularLost: 0, seqidRenamed: 0, seqidDot: 0, seqidEscaped: 0, fromFlat: 0 };
+    const stat = { gaps: 0, written: 0, moved: 0, edited: 0, between: 0, ordered: 0, reordered: 0, partial: 0, innerPartial: 0, flags: 0, renamedAttr: 0, droppedTranslations: 0, ids: 0, idsBare: 0, idsRenamed: 0, idsRepeated: 0, cds: 0, cdsInvalid: 0, positional: 0, circularFlagged: 0, circularLost: 0, seqidRenamed: 0, seqidDot: 0, seqidEscaped: 0, fromFlat: 0 };
 
     state.records.forEach((rec, index) => {
       const number = index + 1;
@@ -114,6 +114,7 @@ export class Gff3ExportService {
           if (e.status === 'moved') stat.moved++; else if (e.status === 'edited') stat.edited++;
           stat.between += c.between;
           if (c.ordered) stat.ordered++;
+          if (c.reordered) stat.reordered++;
           stat.flags += c.flags;
           stat.renamedAttr += c.reservedRenamed;
           if (c.partial) stat.partial++;
@@ -203,6 +204,7 @@ export class Gff3ExportService {
     if (stat.cds > 0) notes.push(`The phase of ${plural(stat.cds, 'CDS feature')} was worked out from /codon_start (1 when absent) and the lengths of the parts before each part, in the direction of the feature.`);
     if (stat.cdsInvalid > 0) notes.push(`${plural(stat.cdsInvalid, 'CDS feature')} had a /codon_start that is not 1, 2 or 3, so ${stat.cdsInvalid === 1 ? 'its' : 'their'} phase is “.”.`);
     if (stat.ordered > 0) notes.push(`${plural(stat.ordered, 'feature')} had order() or bond(); GFF3 has no such distinction, so ${stat.ordered === 1 ? 'it was' : 'they were'} written as ${stat.ordered === 1 ? 'a feature' : 'features'} of several lines like a join.`);
+    if (stat.reordered > 0) notes.push(`${plural(stat.reordered, 'feature')} had parts that are not in ascending order on the + strand (descending on the − strand), such as a join across the origin of a circular record; GFF3 lines carry no order, so the parts were written in ascending order of position and the order of the original location is not kept.`);
     if (stat.between > 0) notes.push(`${plural(stat.between, 'between-bases site')} (a^b) ${stat.between === 1 ? 'was' : 'were'} written as GFF3 writes an insertion site: start and end both at the base on the left. A reader sees one base.`);
     if (stat.partial > 0) notes.push(`${plural(stat.partial, 'feature')} had an open end (< or >), written as partial=true with start_range / end_range as NCBI does; GFF3 itself has no such mark.`);
     if (stat.innerPartial > 0) notes.push(`${plural(stat.innerPartial, 'feature')} had an open end on a part that is not the first or the last, which cannot be said in GFF3; it was not written.`);
@@ -309,6 +311,7 @@ export class Gff3ExportService {
 
     const ascending = along.map((a, i) => ({ start: a.start, end: a.end, phase: phases[i] as string, p: a.p, i }));
     ascending.sort((a, b) => a.start - b.start || a.end - b.end || a.i - b.i);
+    const reordered = along.some((a, k) => k > 0 && (strand === '-' ? a.start > (along[k - 1] as (typeof along)[number]).start : a.start < (along[k - 1] as (typeof along)[number]).start));
     const outParts: ExpectedPart[] = ascending.map((a) => ({ start: a.start, end: a.end, phase: a.phase }));
 
     // ---- attributes
@@ -354,7 +357,7 @@ export class Gff3ExportService {
     return {
       ok: true,
       f: { type: src.key, source: gff?.source ?? '', score: gff?.score ?? '', strand, parts: outParts, attrs, id, first: (outParts[0] as ExpectedPart).start, set: 0, whole },
-      between, ordered: operator === 'order' || operator === 'bond', flags, reservedRenamed, partial, innerPartial, droppedTranslation, cdsFrom,
+      between, ordered: operator === 'order' || operator === 'bond', reordered, flags, reservedRenamed, partial, innerPartial, droppedTranslation, cdsFrom,
       positional,
     };
   }

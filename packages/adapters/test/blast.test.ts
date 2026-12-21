@@ -8,7 +8,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import {
   checkParams, databasePrefix, describeDatabase, findBlast, hspCounts, orientedCoords, parseBlastXml, runBlast, versionAtLeast,
   type BlastParams, type BlastSubject,
@@ -27,6 +27,12 @@ const install = findBlast();
 const have = install.dir !== null && install.problems.length === 0;
 const d = have ? describe : describe.skip;
 const close = (a: number, b: number, rel: number) => Math.abs(a - b) <= rel * Math.max(Math.abs(a), Math.abs(b), 1e-300);
+// A private temporary folder for this file: other test files that run in parallel also create "sstudio-blast-" folders in the shared
+// one, which made the leftover count below change under a correct run.
+const sharedTmp = tmpdir();
+const privateTmp = mkdtempSync(join(sharedTmp, 'sstudio-blasttest-'));
+for (const k of ['TMPDIR', 'TEMP', 'TMP']) process.env[k] = privateTmp;
+afterAll(() => { for (const k of ['TMPDIR', 'TEMP', 'TMP']) process.env[k] = sharedTmp; rmSync(privateTmp, { recursive: true, force: true }); });
 const leftovers = () => readdirSync(tmpdir()).filter((f) => f.startsWith('sstudio-blast-'));
 
 describe('the BLAST+ XML reader', () => {

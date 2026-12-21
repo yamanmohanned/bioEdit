@@ -98,7 +98,7 @@ Each item is a limit of this release or something that was **not tested**. Nothi
   keeps its own. GFF3 has no open ends, flags or `order()`: they are written as NCBI writes them (`partial=true` with
   `start_range`/`end_range`, `tag=true`, a join) and counted in the result. Parts that are not ascending on `+` (or descending on
   `-`), such as a join across the origin, are written in ascending order, so their order is lost (7 of 553 features of the real
-  test files). The topology of a circular record is carried only on a feature that spans it (`Is_circular=true`). No `Parent`
+  test files); the export result says how many features this affected. The topology of a circular record is carried only on a feature that spans it (`Is_circular=true`). No `Parent`
   links are made. A position held in `Target`, `Gap`, `start_range` or `end_range` of an imported GFF3 feature is not
   recomputed after an edit. Protein cases are refused. An attribute word with no `=` in an imported file is skipped on import
   (named there), so it is not exported. BCBio-GFF 0.7.1 cannot read an empty attribute column or a sequence named `.`: a feature

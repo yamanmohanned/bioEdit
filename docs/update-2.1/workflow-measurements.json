@@ -14,7 +14,7 @@
         "pointer": 1,
         "inAppDialogs": 1,
         "nativeDialogs": 0,
-        "ms": 126
+        "ms": 158
       },
       "wrongPositionEvents": 0,
       "note": "Quick edit writes at once; the edit is one undoable revision"
@@ -28,7 +28,7 @@
         "pointer": 1,
         "inAppDialogs": 1,
         "nativeDialogs": 0,
-        "ms": 87
+        "ms": 93
       },
       "wrongPositionEvents": 0,
       "note": "Navigate stages the edit, shows the preview and applies on Enter"
@@ -42,7 +42,7 @@
         "pointer": 21,
         "inAppDialogs": 2,
         "nativeDialogs": 0,
-        "ms": 2125
+        "ms": 2229
       },
       "wrongPositionEvents": 0,
       "note": "one key press (F8) and one click (Resolve) per place, after a one-time setup of 3 key groups and one click; focus is returned to the grid by the harness, not counted"
@@ -56,7 +56,7 @@
         "pointer": 1,
         "inAppDialogs": 2,
         "nativeDialogs": 2,
-        "ms": 171
+        "ms": 193
       },
       "wrongPositionEvents": 0,
       "note": "one key press exports (the save dialog is native); the report of the checks is dismissed with Escape; the copy then goes through the import preview"

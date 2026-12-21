@@ -145,6 +145,7 @@ describe('GFF3 export of a case opened from a GenBank file', () => {
     expect(notes).toMatch(/1 feature left out: misc_feature join\(1\.\.10,J00194\.1:100\.\.202\): a part of its location lies on another sequence/);
     expect(notes).toMatch(/phase of 2 CDS features was worked out from \/codon_start/);
     expect(notes).toMatch(/1 feature had order\(\) or bond\(\)/);
+    expect(notes).toMatch(/1 feature had parts that are not in ascending order on the \+ strand .*such as a join across the origin/);
     expect(notes).toMatch(/1 between-bases site \(a\^b\) was written as GFF3 writes an insertion site/);
     expect(notes).toMatch(/1 feature had an open end \(< or >\), written as partial=true with start_range \/ end_range/);
     expect(notes).toMatch(/1 qualifier with no value \(such as \/pseudo\) was written as tag=true/);
