@@ -1,24 +1,59 @@
-# Windows validation (owner-side procedure)
+# Windows validation
 
-**State: BLOCKED.** No Windows host was available to any session of Update 2.1. Nothing below has been run. No statement that the
-program is "Windows-verified", "Windows-ready" or that the owner's Windows visual-update report is fixed is made anywhere in
-this repository. This file is the exact procedure that turns BLOCKED into PASS or into a recorded failure.
+**State: PARTIAL (hosted `windows-2022` runner only; no real monitor, no real DPI scaling, no owner machine).** The workflow
+`.github/workflows/windows-portable.yml` has been run on a real Windows runner (eight recorded runs on this branch, table below). What it proves is
+listed below, and so is what it cannot prove. Linux results are never used as Windows evidence. The owner's report "modifications are
+not immediately visible" was **not reproduced** and is **not claimed fixed**: a pixel-level regression test (`e2e/repaint.e2e.ts`) passes
+on the Windows runner, but the runner has no real monitor, so that is not proof about the owner's machine.
+
+## 0. What ran on the Windows runner
+
+Runner: GitHub-hosted `windows-2022`, Node 22, Electron 45.8.1, display set to 1920x1080 (the runner starts at 1024x768 and refuses 2560x1440).
+Each gate runs even if an earlier one failed; the last step fails the job and names the failed gates.
+
+| # | Commit | Result | What it taught |
+| --- | --- | --- | --- |
+| 1 | `cc839e9` | unit tests failed | CRLF checkout changed fixture bytes (`.gitattributes` now pins LF), case-colliding export names, a database handle left open |
+| 2 | `fb8b798` | `pnpm check` PASS; package failed | the Electron binary was not downloaded (explicit step added) |
+| 3 | `41ef9eb`, `1d3aed5` | package failed, then built | `pnpm deploy` stage on another drive than the checkout (stage now placed next to the checkout); 3,077 files |
+| 4 | `b74666d` | e2e 34 failed / 208 passed | 1024x768 display (controls out of the window), CRLF in clipboard text, window size included the frame |
+| 5 | `9cebe5a` | e2e 8 failed / 251 passed | window size vs content size (`useContentSize`), clipboard CRLF in 4 tests |
+| 6 | `e03a1b5` | e2e 2 failed / 259 passed / 4 skipped | the two failures were the 1920x1080 view cases: the window cannot be larger than the screen |
+| 7 | `6516616` | same 2 failures; installer smoke test **all 13 checks passed**; `verify:package` 5 of 6 | non-English folder-name defect found by probes (below) |
+| 8 | `a4d7eeb` | unit 933 passed / 239 skipped; **e2e 261 passed / 4 skipped (51 of 52 files), 0 failed**; `verify:package` 5 of 6 | the two view cases pass with a screen-limited size check; the Arabic-folder launch is still failing in the packaged test (below) |
+
+Skipped on Windows, all conditional: 5 unit files / 239 tests need the Biopython, BCBio-GFF, scipy or MAFFT oracles and the real-data folders (`SEQSTUDIO_*`), none of which exist on the runner; `db-handle.test.ts` reads `/proc` (Linux only); 4 e2e tests need the real KAT file.
+
+### Defects found only because a real Windows host was used
+
+1. CRLF checkout changed bytes of fixtures and the clipboard returns CRLF: tests now compare normalised text; fixtures are pinned to LF.
+2. Case-colliding names in an export test (NTFS is case-insensitive): fixed in the test data.
+3. A database handle was not released before a folder was removed: fixed.
+4. Packaging stage on another drive: fixed in `scripts/package.mjs`.
+5. **A packaged program placed in a folder with non-English letters showed "Sequence Studio could not start its storage"** (the check that a request comes from the application's own page compared two address strings). Probes (run 7) showed that a copy made with `Copy-Item` into an Arabic-named folder failed while ASCII copies in every place worked. The check is now a path comparison (`apps/desktop/src/trust.ts`, tests `apps/desktop/test/trust.test.ts`); in run 8 the probe `I-temp-arabic-copy-item` launches and draws in 813 ms. Before this change the same probe showed the error screen.
+
+### Still failing on Windows (open)
+
+`e2e/package/package.pkg.ts` "runs from a copy in a folder with spaces and Arabic letters": the program started from a folder made by Node's `fs.cpSync` exits at once with "The system cannot find the path specified." (exit code 1) before it has a window. Folders made by `Copy-Item` or `robocopy`, with Arabic letters, work. See section 4 for the investigation state.
+
+### Installer (NSIS, unsigned) on the runner
+
+`scripts/win-installer-smoke.ps1`: silent per-user install exits 0; installed files equal the portable folder (3,152 files, `SequenceStudio.exe` byte-identical); the uninstall registry entry exists; the installed program starts and draws; installing the next build over it keeps user data and starts; silent uninstall removes the files and the registry entry and keeps the user data. All 13 checks passed (runs 7 and 8). SmartScreen behaviour and signing are not tested (unsigned).
 
 ## 1. What was prepared on Linux (and what it does and does not prove)
-
 | Item | Where | Proves | Does not prove |
 | --- | --- | --- | --- |
-| Manual workflow `Windows portable build` (`windows-2022`, unsigned, no upload except the run's own artifact store) | `.github/workflows/windows-portable.yml` | nothing yet: never run | that the build, package, installer or e2e pass on Windows |
+| Workflow `Windows portable build` (`windows-2022`, unsigned, artifact only) | `.github/workflows/windows-portable.yml` | see section 0 | anything about real monitors, DPI scaling, UNC paths, FAT/exFAT, antivirus locks |
 | Transient-lock retry (EPERM/EBUSY/EACCES, win32 only), no-hard-link fallback (exFAT, FAT, some shares), case-insensitive protected-path comparison on win32/darwin, `bigint` file ids | `packages/adapters/src/atomic-write.ts`, tests `packages/adapters/test/atomic-windows.test.ts` (12) | the logic is correct when the platform and the file-system calls are *simulated* (injected `platform`, `rename`, `link`) | that real Windows antivirus/indexer locks, real FAT/exFAT or real network shares behave as simulated |
 | Display-ratio hook (`useDevicePixelRatio`) and resize-before-paint (`flushSync` in `ResizeObserver`) | `apps/editor/src/hooks.ts`, `e2e/display.e2e.ts` | the canvas ratio follows CDP-emulated ratios 1.25 / 1.5 / 2 / 1 on Linux | that a real Windows monitor change, DPI scaling or per-monitor DPI move produces the same events |
 | Packaged folder checks (`pnpm verify:package`), including worker files and branding digests | `scripts/verify-package.mjs`, `e2e/package/package.pkg.ts` | the **Linux** folder is complete | the Windows folder, the exe icon resource, the installer |
 
-## 2. Procedure for the owner (or any Windows machine)
+## 2. Procedure for the owner (or any Windows machine) — still required: W1 to W9 need real hardware
 
 1. GitHub: *Actions → Windows portable build → Run workflow* on branch `claude/kind-ritchie-hcpm0s` (or the integration branch). Leave *Run the Electron end-to-end tests* on.
 2. Record: runner image, run URL, each step's result, the artifact SHA-256 files. A red step is a finding, not something to retry until green.
 3. Download the zip artifact; check its SHA-256 against the recorded file.
-4. On a real Windows 10/11 machine, run `SequenceStudio.exe` from the unzipped folder, then each case below. Write the result next to the case in `release-gates.md`.
+4. On a real Windows 10/11 machine, run `SequenceStudio.exe` from the unzipped folder, then each case below. Write the result next to the case in `release-gates.md`. W8 (installer) is covered on the runner by the smoke test; W1, W2 (real monitors), W4 (UNC, long path), W5 (read-only, FAT, share), W6 and W9 are not.
 
 | # | Case | Expected |
 | --- | --- | --- |
@@ -36,3 +71,7 @@ this repository. This file is the exact procedure that turns BLOCKED into PASS o
 
 Windows version and build, scaling and monitor layout, the program version from *About*, the exact steps, a screenshot at the
 actual scaling, and the file `…/user data/logs` if present. Do not report a fix from the Linux tests.
+
+## 4. Open investigation: Node copy of the packaged folder (next run, `8a8b933`, diagnostics)
+
+Run 8 showed that the packaged test fails only when the copy is made by `fs.cpSync`. `scripts/win-copy-probe.mjs` (variants L1 ASCII and L2 Arabic in `scripts/win-launch-diagnostics.ps1`) copies the folder with `cpSync`, compares file count, link count, bytes and names with the source, and launches the copy. Its result is recorded in `release-gates.md` once the run is read. Until that is understood the packaged-test failure stays open and is not hidden: the gate `verify:package` is reported as failing on Windows.

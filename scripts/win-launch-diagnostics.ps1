@@ -106,3 +106,13 @@ $l2 = Join-Path $runDir "$word1 $word2 with spaces"
 "=== L2-node-cpsync-arabic"
 node scripts/win-copy-probe.mjs $release.FullName $l2
 Probe 'L2-node-cpsync-arabic' $l2 (Join-Path $base 'profile-l2') ''
+
+# L3: an ASCII folder deep enough that the longest file path passes 260 characters; L4: a short Arabic folder (well under 260)
+$l3 = Join-Path $env:TEMP 'sstudio-cp-long-ascii-folder-name-padding-padding-padding-padding\copy'
+"=== L3-node-cpsync-ascii-over-260"
+node scripts/win-copy-probe.mjs $release.FullName $l3
+Probe 'L3-node-cpsync-ascii-over-260' $l3 (Join-Path $base 'profile-l3') ''
+$l4 = "C:\sa\$word1"
+"=== L4-node-cpsync-arabic-short"
+node scripts/win-copy-probe.mjs $release.FullName $l4
+Probe 'L4-node-cpsync-arabic-short' $l4 (Join-Path $base 'profile-l4') ''
