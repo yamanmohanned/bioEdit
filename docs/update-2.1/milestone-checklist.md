@@ -12,7 +12,7 @@ Branch `claude/kind-ritchie-hcpm0s`. Milestone 1 started at `fa1346a79a05b795d68
 | C1 | Progress and safe Stop: file read, batch check, pairwise, built-in and MAFFT alignment, bulk replace, export | DONE | EV-U48, EV-U60 (9 tests, 2 mutations caught); a point of no return after which Stop is refused and the result is reported |
 | C2 | Stop for the remaining analysis tasks (composition, identity, ORFs, codon usage, trees) | OPEN | fast; no Stop (known-limits) |
 | D1 | Guided onboarding on the sample case | DONE | EV-U61 |
-| D2 | Synchronized split view | PARTIAL | the original-and-current strip below the grid (EV-U52 note, `e2e/compare-strip.e2e.ts`); **no independent two-pane view** |
+| D2 | Synchronized split view | PARTIAL | the original-and-current strip below the grid (`e2e/compare-strip.e2e.ts`, pixel equality before and after edit and undo; no separate evidence row); **no independent two-pane view** |
 | D3 | Keyboard, focus, accessibility | PARTIAL | structural audit in the real window (EV-U62); **no screen-reader or user testing** |
 | D4 | Command map from BioEdit to Sequence Studio | NOT STARTED | |
 | D5 | English-only user-facing text | DONE | enforced by `pnpm lint` (450 text files) |
