@@ -177,6 +177,47 @@ describe('quality stored with a case made from FASTQ reads', () => {
     expect(readFileSync(out, 'latin1')).toBe('@e1\nACGAAC\n+\nIII-55\n@e2\nTTGCAA\n+\n#5I5#I\n');
   });
 
+  it('refuses reads that hold a gap character, which is not a base and would shift every quality after it', async () => {
+    h = await startHarness();
+    const src = writeFixture(h.work, 'gap.fastq', '@g1\nACGTAC\n+\nIIIIII\n@g2\nAC-TAC\n+\nIIIIII\n');
+    const r = await h.call('trace.fastqCase', { grantId: h.openGrant(src), params: WHOLE });
+    expect(r).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED' } });
+    expect((r as { error: { message: string } }).error.message).toMatch(/Read 2 \(g2\) has a "-" in its bases/);
+    expect(await h.ok<unknown[]>('cases.list')).toHaveLength(0);
+    // when trimming cuts the "-" off (the quality there is low) the rest can be opened
+    const low = writeFixture(h.work, 'gap2.fastq', '@g1\nACGTAC\n+\nIIIIII\n@g2\nACGT-C\n+\nIIII##\n');
+    const ok = await h.ok<ImportPreview>('trace.fastqCase', { grantId: h.openGrant(low), params: { ...WHOLE, cut3: 10 } });
+    expect(ok.records.map((x) => x.length)).toEqual([6, 4]);
+  });
+
+  it('does not take another file for the case that holds these reads: the same bases with other quality, or no quality, are not the same case', async () => {
+    h = await startHarness();
+    const src = writeFixture(h.work, 'a.fastq', FQ);
+    const { caseId } = await openReads(h, src);
+    // the same file again: it is the case that exists
+    const again = await h.ok<ImportPreview>('trace.fastqCase', { grantId: h.openGrant(src), params: WHOLE });
+    expect(again.existingCaseId).toBe(caseId);
+    // the same names and bases, other quality values: a different case
+    const other = writeFixture(h.work, 'b.fastq', FQ.replace('IIII5555##', 'IIII5555II'));
+    const p = await h.ok<ImportPreview>('trace.fastqCase', { grantId: h.openGrant(other), params: WHOLE });
+    expect(p.digest).toBe(again.digest); // the sequences and names are the same text
+    expect(p.existingCaseId).toBeUndefined();
+    // the same file read on the other scale gives other quality values: a different case
+    const hh = writeFixture(h.work, 'hh.fastq', '@p1\nACGT\n+\nhhhh\n');
+    const as33 = await openReads(h, hh, 'phred33');
+    const as64 = await h.ok<ImportPreview>('trace.fastqCase', { grantId: h.openGrant(hh), encoding: 'phred64', params: WHOLE });
+    expect(as64.existingCaseId).toBeUndefined();
+    expect((await h.ok<ImportPreview>('trace.fastqCase', { grantId: h.openGrant(hh), encoding: 'phred33', params: WHOLE })).existingCaseId).toBe(as33.caseId);
+    // a FASTA file with exactly the text of the reads is not the case that holds quality either
+    const fa = writeFixture(h.work, 'same.fasta', `>r1 first read\nACGTACGTAA\n>r2\nACGT\n>r3 third\nTTGCA\n`);
+    expect((await h.ok<ImportPreview>('import.preview', { grantId: h.openGrant(fa) })).existingCaseId).toBeUndefined();
+    // and the other way round: reads are not the plain FASTA case
+    const plain = await h.ok<ImportPreview>('import.preview', { grantId: h.openGrant(fa) });
+    await h.ok('import.commit', { previewId: plain.previewId, aligned: false, alphabet: 'dna' });
+    expect((await h.ok<ImportPreview>('trace.fastqCase', { grantId: h.openGrant(src), params: WHOLE })).existingCaseId).toBe(caseId);
+    expect((await h.ok<ImportPreview>('import.preview', { grantId: h.openGrant(fa) })).existingCaseId).toBeDefined();
+  });
+
   it('cuts the quality with the bases when the reads are trimmed before the case is made', async () => {
     h = await startHarness();
     const src = writeFixture(h.work, 'in.fastq', FQ);

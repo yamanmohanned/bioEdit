@@ -8,7 +8,7 @@ import { detectAlphabet, makeState, type AlphabetKind, type SeqRecord } from '@s
 import { runParseJob } from '@seqstudio/workers';
 import { JobService, type JobContext } from './jobs.service.js';
 import type { BatchItem, ImportIssue, ImportPreview } from '@seqstudio/contracts';
-import { CaseManager, contentDigest } from './case-manager.service.js';
+import { CaseManager, contentDigest, qualityKey } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
 import { GrantService } from './grants.service.js';
 import { SAMPLE_ALIAS, SAMPLE_FASTA, SAMPLE_FILE_NAME } from './sample.js';
@@ -71,10 +71,15 @@ export class ImportService {
     return { entry, previewId };
   }
 
-  private existingCase(digest: string): string | undefined {
+  /**
+   * The case that already holds exactly this file. The same sequences with different quality (another FASTQ file, another scale), or
+   * with quality and without, are not the same case: opening that one would attach the wrong quality, or none.
+   */
+  private existingCase(digest: string, quality: string | null = null): string | undefined {
     for (const row of this.cases.index.list()) {
       try {
-        if ((JSON.parse(row.summaryJson) as { sourceDigest?: string }).sourceDigest === digest) return row.caseId;
+        const s = JSON.parse(row.summaryJson) as { sourceDigest?: string; qualityKey?: string | null };
+        if (s.sourceDigest === digest && (s.qualityKey ?? null) === quality) return row.caseId;
       } catch {
         /* ignore a malformed summary */
       }
@@ -116,7 +121,7 @@ export class ImportService {
         action: 'Open it as an alignment instead.',
       });
     }
-    const existing = this.existingCase(e.digest);
+    const existing = this.existingCase(e.digest, e.quality ? qualityKey(e.quality.origin) : null);
     return {
       previewId, fileName: e.fileName, size: e.bytes.length, digest: e.digest, format: e.parsed.format, lineEnding: e.parsed.lineEnding,
       recordCount: recs.length, width, rectangular, hasGaps,

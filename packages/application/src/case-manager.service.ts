@@ -53,6 +53,11 @@ export interface RecordQuality {
 }
 const QUALITY_CACHE = 6;
 
+/** What makes the quality of a case the same as another's: the FASTQ file it was read from and the scale it was read with. */
+export function qualityKey(q: Pick<QualityOrigin, 'digest' | 'encoding'>): string {
+  return `${q.digest}:${q.encoding}`;
+}
+
 export function contentDigest(state: CaseState): string {
   return sha256(canonicalize(state));
 }
@@ -311,6 +316,7 @@ export class CaseManager {
     const marks = counts.pending + counts.deferred;
     const summary = {
       sourceDigest: oc.store.source().digest,
+      qualityKey: oc.quality ? qualityKey(oc.quality) : null,
       recordLengths: state.records.slice(0, 64).map((r) => this.rowIndex(oc, r.id, r.row).symbols),
       reviewMarks: marks,
       stateText: marks > 0 ? `${marks} place${marks === 1 ? '' : 's'} to review` : 'Saved locally',

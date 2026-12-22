@@ -173,6 +173,10 @@ export class TraceService {
     for (const t of res.reads) {
       if (!t.kept) continue;
       const r = f.reads[t.index] as FastqRead;
+      // a gap character is not a base: it would shift every quality after it, so such reads are not made into a case
+      if (r.sequence.slice(t.start, t.end).includes('-')) {
+        throw new AppFailure('UNSUPPORTED', `Read ${t.index + 1} (${r.id}) has a "-" in its bases. A gap is not a base and has no quality, so these reads cannot be opened as a case.`, 'Nothing was created. Trim the read so that the "-" is cut off, or open the file in the FASTQ viewer.');
+      }
       const cut = t.start !== 0 || t.end !== r.sequence.length;
       const head = `${r.id}${r.description ? ` ${r.description}` : ''}${cut ? ` [trimmed to bases ${t.start + 1}-${t.end} of ${r.sequence.length}]` : ''}`;
       lines.push(`>${head}`, r.sequence.slice(t.start, t.end));
