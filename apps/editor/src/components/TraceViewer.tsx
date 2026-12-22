@@ -257,7 +257,7 @@ function FastqView({ t, grantIndex, grantId }: { t: TraceFastq; grantIndex: numb
   return (
     <div className="stack" data-testid="trace-fastq">
       <Facts rows={[
-        ['File', `${t.fileName} · ${int(t.size)} bytes`],
+        ['File', `${t.fileName} · ${int(t.size)} bytes${t.compressed ? ` compressed (${int(t.uncompressedSize)} bytes of FASTQ text)` : ''}`],
         ['SHA-256', <code key="h" className="hash" data-testid="trace-sha">{t.sha256}</code>],
         ['Reads', `${int(t.reads)} reads · ${int(t.bases)} bases · length ${int(t.minLength)}–${int(t.maxLength)}`],
         ['Quality', `mean ${num(t.meanQuality)} · ${num(t.q20 * 100, 1)}% ≥ Q20 · ${num(t.q30 * 100, 1)}% ≥ Q30 · range ${t.minScore}–${t.maxScore}`],

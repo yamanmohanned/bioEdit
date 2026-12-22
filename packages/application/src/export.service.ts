@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import {
-  AlignmentExportError, CaseStore, Db, ExportError, SourceStore, exportNames, parseFasta, serializeClustal, serializeMsf, serializeStockholm, serializeFasta, serializeNexus, serializePhylip, sha256, writeAtomic, type WriteOps,
+  AlignmentExportError, CaseStore, Db, ExportError, SourceStore, decodeForName, encodeForName, exportNames, parseFasta, serializeClustal, serializeMsf, serializeStockholm, serializeFasta, serializeNexus, serializePhylip, sha256, writeAtomic, type WriteOps,
 } from '@seqstudio/adapters';
 import { History, applyPatches, buildRowIndex, eventsOfNode, ungap, type CaseState, type ChangeEvent } from '@seqstudio/domain';
 import type { BackupResult, ExportCheck, ExportResult } from '@seqstudio/contracts';
@@ -118,7 +118,7 @@ export class ExportService {
     await job.yieldNow();
     job.check();
     job.commitPoint();
-    const w = writeAtomic(dest, data, writeOpts);
+    const w = writeAtomic(dest, args.kind === 'fastq' ? encodeForName(data, dest) : data, writeOpts);
     job.progress(2, 4);
     const written = readFileSync(dest);
     checks.push({ name: 'Destination digest', passed: sha256(written) === w.digest, detail: 'The saved file matches the bytes written.' });
@@ -131,7 +131,17 @@ export class ExportService {
     }
     if (gffBuild) checks.push(...this.gff3.verify(written, gffBuild));
     if (fastqBuild) {
-      checks.push(...this.fastq.verify(written, fastqBuild));
+      let text: Buffer = written;
+      if (/\.gz$/i.test(dest)) {
+        try {
+          text = decodeForName(written, dest, 256 * 1024 * 1024);
+          checks.push({ name: 'The compressed file expands to the FASTQ text that was meant', passed: text.equals(data), detail: `${written.length.toLocaleString('en-US')} bytes on disk, ${text.length.toLocaleString('en-US')} bytes of FASTQ text.` });
+        } catch (e) {
+          text = Buffer.alloc(0);
+          checks.push({ name: 'The compressed file expands to the FASTQ text that was meant', passed: false, detail: e instanceof Error ? e.message : 'The compressed file cannot be read.' });
+        }
+      }
+      checks.push(...this.fastq.verify(text, fastqBuild));
       const from = oc.quality;
       if (from?.path && existsSync(from.path)) {
         let same = false;

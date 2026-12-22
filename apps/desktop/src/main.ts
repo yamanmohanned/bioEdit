@@ -8,7 +8,7 @@ const SEQUENCE_FILTERS = [
   { name: 'Sequence files', extensions: ['fasta', 'fa', 'fna', 'faa', 'fas', 'fsa', 'txt'] },
   { name: 'Alignment files', extensions: ['aln', 'phy', 'phylip', 'sto', 'stk', 'nex', 'nexus'] },
   { name: 'GenBank, EMBL and GFF3 files', extensions: ['gb', 'gbk', 'gbff', 'genbank', 'gp', 'embl', 'emb', 'gff', 'gff3'] },
-  { name: 'Sequencing traces and reads', extensions: ['ab1', 'abi', 'scf', 'fastq', 'fq'] },
+  { name: 'Sequencing traces and reads (FASTQ may be .gz)', extensions: ['ab1', 'abi', 'scf', 'fastq', 'fq', 'gz'] },
   { name: 'Case backup', extensions: ['ssbackup'] },
   { name: 'All files', extensions: ['*'] },
 ];
@@ -26,7 +26,7 @@ function dialogs(win: () => BrowserWindow | null): DialogPort {
     },
     async pickSave(suggestedName, kind) {
       const w = win();
-      const filters = kind === 'report' ? [{ name: 'Tab-separated text', extensions: ['tsv'] }] : kind === 'backup' ? [{ name: 'Case backup', extensions: ['ssbackup'] }] : kind === 'clustal' ? [{ name: 'Clustal alignment', extensions: ['aln'] }] : kind === 'phylip' ? [{ name: 'PHYLIP alignment', extensions: ['phy'] }] : kind === 'stockholm' ? [{ name: 'Stockholm alignment', extensions: ['sto', 'stk'] }] : kind === 'msf' ? [{ name: 'GCG MSF alignment', extensions: ['msf'] }] : kind === 'nexus' ? [{ name: 'NEXUS', extensions: ['nex', 'nexus'] }] : kind === 'genbank' ? [{ name: 'GenBank flat file', extensions: ['gb', 'gbk', 'genbank'] }] : kind === 'embl' ? [{ name: 'EMBL flat file', extensions: ['embl', 'txt'] }] : kind === 'gff3' ? [{ name: 'GFF3 annotation', extensions: ['gff3', 'gff'] }] : kind === 'fastq' ? [{ name: 'FASTQ reads', extensions: ['fastq', 'fq'] }] : kind === 'blast' ? [{ name: 'Tab-separated text', extensions: ['tsv'] }] : kind === 'newick' ? [{ name: 'Newick tree', extensions: ['nwk', 'newick'] }] : [{ name: 'FASTA', extensions: ['fasta', 'fa'] }];
+      const filters = kind === 'report' ? [{ name: 'Tab-separated text', extensions: ['tsv'] }] : kind === 'backup' ? [{ name: 'Case backup', extensions: ['ssbackup'] }] : kind === 'clustal' ? [{ name: 'Clustal alignment', extensions: ['aln'] }] : kind === 'phylip' ? [{ name: 'PHYLIP alignment', extensions: ['phy'] }] : kind === 'stockholm' ? [{ name: 'Stockholm alignment', extensions: ['sto', 'stk'] }] : kind === 'msf' ? [{ name: 'GCG MSF alignment', extensions: ['msf'] }] : kind === 'nexus' ? [{ name: 'NEXUS', extensions: ['nex', 'nexus'] }] : kind === 'genbank' ? [{ name: 'GenBank flat file', extensions: ['gb', 'gbk', 'genbank'] }] : kind === 'embl' ? [{ name: 'EMBL flat file', extensions: ['embl', 'txt'] }] : kind === 'gff3' ? [{ name: 'GFF3 annotation', extensions: ['gff3', 'gff'] }] : kind === 'fastq' ? [{ name: 'FASTQ reads', extensions: ['fastq', 'fq'] }, { name: 'Compressed FASTQ reads', extensions: ['gz'] }] : kind === 'blast' ? [{ name: 'Tab-separated text', extensions: ['tsv'] }] : kind === 'newick' ? [{ name: 'Newick tree', extensions: ['nwk', 'newick'] }] : [{ name: 'FASTA', extensions: ['fasta', 'fa'] }];
       const opts = { defaultPath: join(app.getPath('documents'), suggestedName), filters };
       const r = await (w ? dialog.showSaveDialog(w, opts) : dialog.showSaveDialog(opts));
       return r.canceled || !r.filePath ? null : r.filePath;

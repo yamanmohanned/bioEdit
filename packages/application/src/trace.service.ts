@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { readFileSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
 import {
-  AbifError, FastqError, ScfError, TrimSettingsError, applyTrim, fastqQc, looksLikeScf, parseAbif, parseFastq, parseScf, serializeFastq, sha256, trimReads, writeAtomic,
+  AbifError, FastqError, GzipError, ScfError, TrimSettingsError, applyTrim, decodeForName, encodeForName, fastqQc, gunzipChecked, isGzip, looksLikeScf, parseAbif, parseFastq, parseScf, serializeFastq, sha256, trimReads, writeAtomic,
   type FastqRead, type QualityOrigin, type TrimParams,
 } from '@seqstudio/adapters';
 import { FastqEditError, applyOps, correspondenceProblems, countEdits, describeOps, toRead, type FastqEditOp, type ReadCell } from '@seqstudio/domain';
@@ -28,20 +28,42 @@ export class TraceService {
     @Inject(CaseManager) private readonly cases: CaseManager,
   ) {}
 
-  open(grantId: string, encoding: 'phred33' | 'phred64' = 'phred33'): TraceOpenResult {
-    const path = this.grants.resolve(grantId, 'open');
+  /**
+   * The bytes of a file as they are on disk and the text they hold: the same, or, when the file is gzip-compressed, the expanded
+   * text (never more than the limit). Digests and "is the file unchanged" checks are about the bytes on disk.
+   */
+  private readSource(path: string): { raw: Buffer; text: Buffer; size: number; compressed: boolean } {
     let size: number;
-    let bytes: Buffer;
+    let raw: Buffer;
     try {
       size = statSync(path).size;
-      if (size > MAX_BYTES) throw new AppFailure('TOO_LARGE', 'That file is larger than the 256 MB this viewer opens.', 'Open a smaller file.');
-      bytes = readFileSync(path);
+      if (size > MAX_BYTES) throw new AppFailure('TOO_LARGE', 'That file is larger than the 256 MB this tool opens.', 'Open a smaller file.');
+      raw = readFileSync(path);
     } catch (e) {
       if (e instanceof AppFailure) throw e;
       throw new AppFailure('IO_ERROR', 'The file could not be read.', 'Check that it still exists and that you may open it.');
     }
+    if (!isGzip(raw)) return { raw, text: raw, size, compressed: false };
+    try {
+      return { raw, text: gunzipChecked(raw, MAX_BYTES), size, compressed: true };
+    } catch (e) {
+      if (e instanceof GzipError) {
+        throw new AppFailure(e.tooLarge ? 'TOO_LARGE' : 'PARSE_ERROR', `This compressed file cannot be read: ${e.message}`, 'The file was not changed.');
+      }
+      throw e;
+    }
+  }
+
+  open(grantId: string, encoding: 'phred33' | 'phred64' = 'phred33'): TraceOpenResult {
+    const path = this.grants.resolve(grantId, 'open');
+    const src = this.readSource(path);
+    const { size, compressed } = src;
+    const bytes = src.text;
+    if (compressed && (bytes.length === 0 || bytes[0] !== 0x40)) {
+      throw new AppFailure('UNSUPPORTED', 'This compressed file does not hold FASTQ reads.', 'Only FASTQ files are read compressed. Sequence files such as FASTA are opened with Open.');
+    }
     const fileName = basename(path);
-    const digest = sha256(bytes);
+    const digest = sha256(src.raw);
     try {
       if (bytes.length >= 4 && bytes.toString('latin1', 0, 4) === 'ABIF') {
         const c = parseAbif(bytes);
@@ -63,7 +85,7 @@ export class TraceService {
         const { reads, summary, truncated } = parseFastq(bytes, { encoding });
         const sample = reads.slice(0, SAMPLE_READS).map((r) => ({ id: r.id, description: r.description, sequence: r.sequence.slice(0, SAMPLE_BASES), quality: r.quality.slice(0, SAMPLE_BASES) }));
         return {
-          kind: 'fastq', fileName, size, sha256: digest, encoding: summary.encoding, reads: summary.reads, bases: summary.bases, minLength: summary.minLength,
+          kind: 'fastq', fileName, size, sha256: digest, compressed, uncompressedSize: bytes.length, encoding: summary.encoding, reads: summary.reads, bases: summary.bases, minLength: summary.minLength,
           maxLength: summary.maxLength, meanQuality: summary.meanQuality, histogram: summary.histogram, minScore: summary.minScore, maxScore: summary.maxScore,
           q20: summary.q20, q30: summary.q30, warnings: summary.warnings, sample, shown: sample.length, truncated,
         };
@@ -77,22 +99,16 @@ export class TraceService {
     throw new AppFailure('UNSUPPORTED', 'This is not a sequencing trace (AB1 or SCF) or FASTQ file.', 'Sequence files such as FASTA are opened with Open.');
   }
 
-  /** Reads a whole FASTQ file for trimming. A file with more reads than this release holds is refused, never cut short. */
-  private loadFastq(grantId: string, encoding: 'phred33' | 'phred64' = 'phred33'): { path: string; bytes: Buffer; digest: string; reads: FastqRead[]; warnings: string[] } {
+  /** Reads a whole FASTQ file (plain or gzip) for trimming. A file with more reads than this release holds is refused, never cut short. */
+  private loadFastq(grantId: string, encoding: 'phred33' | 'phred64' = 'phred33'): { path: string; bytes: Buffer; digest: string; reads: FastqRead[]; warnings: string[]; compressed: boolean } {
     const path = this.grants.resolve(grantId, 'open');
-    let bytes: Buffer;
-    try {
-      if (statSync(path).size > MAX_BYTES) throw new AppFailure('TOO_LARGE', 'That file is larger than the 256 MB this tool handles.', 'Trim a smaller file.');
-      bytes = readFileSync(path);
-    } catch (e) {
-      if (e instanceof AppFailure) throw e;
-      throw new AppFailure('IO_ERROR', 'The file could not be read.', 'Check that it still exists and that you may open it.');
-    }
-    if (bytes.length === 0 || bytes[0] !== 0x40) throw new AppFailure('UNSUPPORTED', 'This is not a FASTQ file.', 'Trimming works on FASTQ reads.');
+    const src = this.readSource(path);
+    const bytes = src.text;
+    if (bytes.length === 0 || bytes[0] !== 0x40) throw new AppFailure('UNSUPPORTED', src.compressed ? 'This compressed file does not hold FASTQ reads.' : 'This is not a FASTQ file.', 'Trimming works on FASTQ reads.');
     try {
       const r = parseFastq(bytes, { encoding });
       if (r.truncated) throw new AppFailure('TOO_LARGE', 'This file has more reads than this release trims in one go (200,000).', 'Nothing was changed. Split the file, or trim it with a command-line tool.');
-      return { path, bytes, digest: sha256(bytes), reads: r.reads, warnings: r.summary.warnings };
+      return { path, bytes, digest: sha256(src.raw), reads: r.reads, warnings: r.summary.warnings, compressed: src.compressed };
     } catch (e) {
       if (e instanceof FastqError) throw new AppFailure('PARSE_ERROR', `This FASTQ file cannot be read: ${e.message}`, 'The file was not changed.');
       throw e;
@@ -106,6 +122,22 @@ export class TraceService {
       if (e instanceof TrimSettingsError) throw new AppFailure('BAD_REQUEST', e.message, 'Change the setting and try again.');
       throw e;
     }
+  }
+
+  /**
+   * The text of the file that was just written, read back for the checks: a name ending in `.gz` was written compressed, so it is
+   * expanded here and must equal the text that was meant. A file that cannot be expanded is reported, not read as far as it goes.
+   */
+  private readBack(written: Buffer, dest: string, meant: Buffer, checks: ExportCheck[]): Buffer {
+    if (!/\.gz$/i.test(dest)) return written;
+    let text: Buffer;
+    try {
+      text = decodeForName(written, dest, MAX_BYTES);
+    } catch (e) {
+      throw new AppFailure('IO_ERROR', `The compressed file that was written cannot be read back: ${e instanceof Error ? e.message : 'it is damaged'}`, 'It may be damaged. Write it again, or write a plain .fastq file.');
+    }
+    checks.push({ name: 'The compressed file expands to the FASTQ text that was meant', passed: text.equals(meant), detail: `${written.length.toLocaleString('en-US')} bytes on disk, ${text.length.toLocaleString('en-US')} bytes of FASTQ text.` });
+    return text;
   }
 
   /** What trimming would do. Nothing is written. */
@@ -136,10 +168,10 @@ export class TraceService {
     if (kept.length === 0) throw new AppFailure('OUT_OF_RANGE', 'No read is left after trimming with these settings.', 'Nothing was written. Relax the settings.');
     const dest = this.grants.resolve(saveGrantId, 'save');
     const data = serializeFastq(kept, encoding ?? 'phred33');
-    const w = writeAtomic(dest, data, { overwrite, protectedPaths: [f.path], protectedDirs: [this.cases.paths.root] });
+    const w = writeAtomic(dest, encodeForName(data, dest), { overwrite, protectedPaths: [f.path], protectedDirs: [this.cases.paths.root] });
     const written = readFileSync(dest);
     const checks: ExportCheck[] = [{ name: 'Destination digest', passed: sha256(written) === w.digest, detail: 'The saved file matches the bytes written.' }];
-    const back = parseFastq(written, { encoding: encoding ?? 'phred33' }).reads;
+    const back = parseFastq(this.readBack(written, dest, data, checks), { encoding: encoding ?? 'phred33' }).reads;
     const same = back.length === kept.length && back.every((r, i) => {
       const k = kept[i] as FastqRead;
       return r.id === k.id && r.description === k.description && r.sequence === k.sequence && r.quality.length === k.quality.length && r.quality.every((v, j) => v === k.quality[j]);
@@ -183,7 +215,7 @@ export class TraceService {
       phred.push(Uint8Array.from(r.quality.slice(t.start, t.end)));
     }
     if (lines.length === 0) throw new AppFailure('OUT_OF_RANGE', 'No read is left after trimming with these settings.', 'Nothing was created. Relax the settings.');
-    const stem = basename(f.path).replace(/\.(fastq|fq)$/i, '');
+    const stem = basename(f.path).replace(/(\.(fastq|fq))?\.gz$/i, '').replace(/\.(fastq|fq)$/i, '');
     const origin: QualityOrigin = {
       encoding: encoding ?? 'phred33', fileName: basename(f.path), digest: f.digest, path: f.path, readsInFile: f.reads.length, readsInCase: phred.length, trimming: this.describeTrim(params),
     };
@@ -273,10 +305,10 @@ export class TraceService {
     const reportDest = reportGrantId ? this.grants.resolve(reportGrantId, 'save') : null;
     if (reportDest !== null && reportDest === dest) throw new AppFailure('BAD_REQUEST', 'The report and the FASTQ file must be two different files.');
     const data = serializeFastq(out, enc);
-    const w = writeAtomic(dest, data, { overwrite, protectedPaths: [f.path, ...(reportDest ? [reportDest] : [])], protectedDirs: [this.cases.paths.root] });
+    const w = writeAtomic(dest, encodeForName(data, dest), { overwrite, protectedPaths: [f.path, ...(reportDest ? [reportDest] : [])], protectedDirs: [this.cases.paths.root] });
     const written = readFileSync(dest);
     const checks: ExportCheck[] = [{ name: 'Destination digest', passed: sha256(written) === w.digest, detail: 'The saved file matches the bytes written.' }];
-    const back = parseFastq(written, { encoding: enc }).reads;
+    const back = parseFastq(this.readBack(written, dest, data, checks), { encoding: enc }).reads;
     const sameRead = (a: FastqRead, b: FastqRead) => a.id === b.id && a.description === b.description && a.sequence === b.sequence && a.quality.length === b.quality.length && a.quality.every((v, j) => v === b.quality[j]);
     checks.push({ name: 'Every read of the saved file equals the edited read', passed: back.length === out.length && back.every((r, i) => sameRead(r, out[i] as FastqRead)), detail: `${out.length} reads compared (ids, descriptions, bases and qualities).` });
     const untouched = back.every((r, i) => byIndex.has(i) || sameRead(r, f.reads[i] as FastqRead));

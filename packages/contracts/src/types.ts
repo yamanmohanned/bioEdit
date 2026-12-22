@@ -841,8 +841,13 @@ export interface TraceFastqRead { id: string; description: string; sequence: str
 export interface TraceFastq {
   kind: 'fastq';
   fileName: string;
+  /** Bytes on disk (the compressed size for a .gz file); the SHA-256 is of those bytes. */
   size: number;
   sha256: string;
+  /** The file is gzip-compressed; the reads are those of the expanded text. */
+  compressed: boolean;
+  /** Bytes of FASTQ text (equal to `size` for a plain file). */
+  uncompressedSize: number;
   encoding: 'phred33' | 'phred64';
   reads: number;
   bases: number;

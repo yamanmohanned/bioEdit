@@ -545,7 +545,7 @@ export async function removeAnnotation(caseId: string, annotationId: string): Pr
 }
 
 /** Sequencing traces and read files are viewed, not imported as cases. */
-const TRACE_FILE = /\.(ab1|abi|scf|fastq|fq)$/i;
+const TRACE_FILE = /\.(ab1|abi|scf)$|\.(fastq|fq)(\.gz)?$/i;
 export const isTraceName = (name: string): boolean => TRACE_FILE.test(name);
 
 export async function openTraceFiles(files: { grantId: string; name: string }[]): Promise<void> {
@@ -611,10 +611,11 @@ export async function saveTrimmed(): Promise<void> {
   if (!c || !trimIsCurrent(c.ui)) return;
   const t = store.state.trace;
   const name = t?.files[t.index]?.name ?? 'reads.fastq';
-  const stem = name.replace(/\.(fastq|fq)$/i, '');
+  const gz = /\.gz$/i.test(name);
+  const stem = name.replace(/(\.(fastq|fq))?\.gz$/i, '').replace(/\.(fastq|fq)$/i, '');
   putTrim(c.grantId, { busy: true, error: null, saved: null, note: null });
   try {
-    const picked = await api<PickSaveResult>('files.pickSave', { suggestedName: `${stem}.trimmed.fastq`, kind: 'fastq' });
+    const picked = await api<PickSaveResult>('files.pickSave', { suggestedName: `${stem}.trimmed.fastq${gz ? '.gz' : ''}`, kind: 'fastq' });
     if (picked.cancelled) { putTrim(c.grantId, { busy: false }); return; }
     const saved = await api<FastqSaveResult>('trace.fastqSave', { grantId: c.grantId, saveGrantId: picked.grant.grantId, encoding: c.encoding, params: c.ui.params });
     putTrim(c.grantId, { busy: false, saved });
