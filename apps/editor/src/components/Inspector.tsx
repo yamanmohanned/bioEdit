@@ -375,6 +375,14 @@ export function Inspector({ s }: { s: Session }) {
           <>
             <div className="readout" data-testid="readout" aria-live="polite">{s.readout?.text ?? '…'}</div>
             <div className="sub"><Name text={rec.header} />{sel.colEnd > sel.col ? ` · columns ${sel.col + 1}–${sel.colEnd + 1}` : ''}</div>
+            {s.readout?.quality && (
+              <div className="sub" style={{ marginTop: '.3rem' }} data-testid="quality-readout">
+                {s.readout.quality.value === null
+                  ? 'Quality: unknown. An edit changed or added this base, so no measured quality belongs to it.'
+                  : `Quality: Q${s.readout.quality.value}, measured by the instrument.`}
+                {` This read: ${s.readout.quality.measured.toLocaleString('en-US')} bases measured, ${s.readout.quality.unknown.toLocaleString('en-US')} unknown.`}
+              </div>
+            )}
             {s.readout?.ambiguous && <div className="sub" style={{ marginTop: '.3rem' }}>◇ This symbol stands for more than one base. It is kept as it is.</div>}
             {guard && (
               <div className={`note ${guard.level === 'lock' ? 'error' : ''}`} role="note" data-testid="protection-note">

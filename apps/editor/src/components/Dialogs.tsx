@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FeatureDraft, ImportPreview, PreviewResult } from '@seqstudio/contracts';
 import {
-  cancelClosing, chooseAnnotationRecord, closeTab, commitAnnotation, commitFeature, commitImport, commitSort, loadFeatureDraft, loadFilterData, needsMeasures, previewFeature, previewRowFilter, previewSort, openBatch, openExisting, removeFeature, renameCase, revalidateImport,
+  cancelClosing, chooseAnnotationRecord, closeTab, commitAnnotation, commitFeature, commitImport, commitSort, exportCopy, loadFeatureDraft, loadFilterData, needsMeasures, previewFeature, previewRowFilter, previewSort, openBatch, openExisting, removeFeature, renameCase, revalidateImport,
   rowViewOf, setBatchAlphabet, setHiddenRows, showAllRows, stopBatch, store, useStore,
 } from '../store';
 import type { FeatureCheck, FeatureSeed, FilterData } from '../store';
@@ -213,6 +213,36 @@ export function ExportDialog() {
           </ul>
         </>
       )}
+    </Modal>
+  );
+}
+
+/**
+ * Write the case back as a FASTQ file. A base that an edit changed or added has no measured quality, and a FASTQ file cannot say
+ * "unknown": a quality to write for such bases can be given here, and the file's notes say that it was declared, not measured.
+ */
+export function ExportFastqDialog({ caseId, onClose }: { caseId: string; onClose: () => void }) {
+  const s = useStore((x) => x.sessions[caseId]);
+  const [declared, setDeclared] = useState('');
+  const [err, setErr] = useState('');
+  if (!s?.summary.quality) return null;
+  const go = () => {
+    const t = declared.trim();
+    if (t !== '' && !(/^\d+$/.test(t) && Number(t) <= 93)) { setErr('Enter a whole number from 0 to 93, or leave the field empty.'); return; }
+    onClose();
+    void exportCopy('fastq', t === '' ? {} : { declaredQuality: Number(t) });
+  };
+  return (
+    <Modal title="Export FASTQ reads" onClose={onClose} testid="export-fastq-dialog" footer={<><button type="button" onClick={onClose}>Cancel</button><button type="button" className="primary" onClick={go} data-testid="export-fastq-go">Choose file and export…</button></>}>
+      <div className="stack" onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) { e.preventDefault(); go(); } }}>
+        <div className="sub">Every base keeps the quality the instrument measured, unless an edit changed or added it. The file is read again and checked before it is reported as saved, and the file the reads came from is never changed.</div>
+        <div className="field">
+          <label htmlFor="export-fastq-declared">Quality to write for bases that have none (optional)</label>
+          <input id="export-fastq-declared" type="text" inputMode="numeric" autoComplete="off" autoFocus maxLength={2} value={declared} onChange={(e) => { setDeclared(e.target.value); setErr(''); }} data-testid="export-fastq-declared" />
+          <span className="sub">A FASTQ file cannot hold an unknown quality. Leave this empty and the export stops if any base has none; give a number (0 to 93) and those bases are written with it. It is recorded in the notes as declared, not measured.</span>
+        </div>
+        {err && <div className="note error" role="alert" data-testid="export-fastq-error">{err}</div>}
+      </div>
     </Modal>
   );
 }

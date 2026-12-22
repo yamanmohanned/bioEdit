@@ -10,7 +10,7 @@ import {
 import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
 import { Inspector, focusGrid } from './components/Inspector';
-import { AttachAnnotationDialog, BatchDialog, CloseDraftDialog, ExportDialog, FeatureDialog, FilterDialog, GotoDialog, ImportDialog, AboutDialog, RenameCaseDialog, SortDialog } from './components/Dialogs';
+import { AttachAnnotationDialog, BatchDialog, CloseDraftDialog, ExportDialog, ExportFastqDialog, FeatureDialog, FilterDialog, GotoDialog, ImportDialog, AboutDialog, RenameCaseDialog, SortDialog } from './components/Dialogs';
 import { TraceDialog } from './components/TraceViewer';
 import { AnalysisDialog } from './components/AnalysisDialog';
 import { BookmarksPanel, ChecksDialog, CommandPalette, FeaturesPanel, GroupsPanel, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
@@ -32,7 +32,7 @@ function inGrid(t: EventTarget | null): boolean {
 }
 
 /** Dialogs that hold the keyboard until they are closed. */
-const DIALOG_PANELS = new Set(['goto', 'sort', 'filter', 'rename-case']);
+const DIALOG_PANELS = new Set(['goto', 'sort', 'filter', 'rename-case', 'export-fastq']);
 
 /**
  * Open a dialog from its shortcut. Unlike a toolbar toggle it never closes the dialog: a shortcut typed while the dialog is open
@@ -96,6 +96,7 @@ export function App() {
       case 'export-clustal-first': case 'export-phylip-first': case 'export-stockholm-first': case 'export-msf-first':
         if (cur) void exportCopy(id === 'export-clustal-first' ? 'clustal' : id === 'export-phylip-first' ? 'phylip' : id === 'export-stockholm-first' ? 'stockholm' : 'msf', { nameMode: 'first-word' });
         break;
+      case 'export-fastq': if (cur?.summary.quality) openDialog('export-fastq'); break;
       case 'export-original': if (cur) void exportCopy('original-copy'); break;
       case 'export-report': if (cur) void exportCopy('change-report'); break;
       case 'export-report-full': if (cur) void exportCopy('change-report', { includeSymbols: true, includeHeaders: true }); break;
@@ -248,6 +249,7 @@ export function App() {
     { id: 'export-msf', label: 'Export GCG MSF alignment…', run: () => runCommand('export-msf'), enabled: !!s?.summary.aligned && s.summary.alphabet !== 'unknown' },
     { id: 'export-genbank', label: 'Export GenBank flat file with features…', run: () => runCommand('export-genbank'), enabled: !!s && (s.summary.alphabet === 'dna' || s.summary.alphabet === 'protein') },
     { id: 'export-embl', label: 'Export EMBL flat file with features…', run: () => runCommand('export-embl'), enabled: !!s && s.summary.alphabet === 'dna' },
+    { id: 'export-fastq', label: 'Export FASTQ reads with quality…', run: () => runCommand('export-fastq'), enabled: !!s?.summary.quality },
     { id: 'export-gff3', label: 'Export GFF3 file with features and sequences…', run: () => runCommand('export-gff3'), enabled: !!s && s.summary.alphabet !== 'protein' },
     { id: 'export-gff3-features', label: 'Export GFF3 annotation only (features, no sequences)…', run: () => runCommand('export-gff3-features'), enabled: !!s && s.summary.alphabet !== 'protein' },
     { id: 'export-phylip', label: 'Export PHYLIP alignment…', run: () => runCommand('export-phylip'), enabled: !!s?.summary.aligned },
@@ -448,6 +450,7 @@ export function App() {
       {panel === 'rename-case' && s && <RenameCaseDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'goto' && s && <GotoDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} onGo={(rec, col, colEnd) => { if (colEnd !== undefined && colEnd !== col) gotoRange(s.caseId, { recordId: rec, col, colEnd }); else { pushNav(s.caseId); gotoMark(s.caseId, { recordId: rec, col }, false); } setPanel(null); setTimeout(focusGrid, 0); }} />}
       {s && featureEdit && featureEdit.caseId === s.caseId && <FeatureDialog seed={featureEdit} onClose={() => { closeFeatureForm(); focusGrid(); }} />}
+      {panel === 'export-fastq' && s && <ExportFastqDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'sort' && s && <SortDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'filter' && s && <FilterDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'checks' && s && <ChecksDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}

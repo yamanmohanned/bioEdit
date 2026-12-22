@@ -200,7 +200,7 @@ export function freshSearch(): SearchState {
   };
 }
 
-export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter' | 'groups';
+export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter' | 'groups' | 'export-fastq';
 
 export type OverviewKey = 'changes' | 'pending' | 'deferred' | 'accepted' | 'modified' | 'reversed' | 'bookmarks';
 export const OVERVIEW_KEYS: { key: OverviewKey; label: string }[] = [
@@ -630,7 +630,7 @@ export async function trimToCase(): Promise<void> {
   putTrim(c.grantId, { busy: true, error: null, saved: null, note: null });
   try {
     const p = await api<ImportPreview>('trace.fastqCase', { grantId: c.grantId, encoding: c.encoding, params: c.ui.params });
-    putTrim(c.grantId, { busy: false, note: 'The trimmed reads are shown as a new case to confirm. Quality values stay in the FASTQ file; the case holds the sequences.' });
+    putTrim(c.grantId, { busy: false, note: 'The trimmed reads are shown as a new case to confirm. The case keeps the quality the instrument measured next to each base; a base you change or add later has no measured quality.' });
     store.set({ trace: null, importing: { previews: [p], index: 0, aligned: false, alphabet: p.detection.unambiguous ? p.suggested.alphabet : 'dna', busy: false, error: null } });
   } catch (e) {
     putTrim(c.grantId, { busy: false, error: errorOf(e) });
@@ -2598,14 +2598,14 @@ export async function addBookmark(caseId: string, note: string): Promise<void> {
   }
 }
 
-export async function exportCopy(kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip' | 'stockholm' | 'msf' | 'nexus' | 'genbank' | 'embl' | 'gff3', opts: { includeSymbols?: boolean; includeHeaders?: boolean; nameMode?: 'whole' | 'first-word'; withSequences?: boolean } = {}): Promise<void> {
+export async function exportCopy(kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip' | 'stockholm' | 'msf' | 'nexus' | 'genbank' | 'embl' | 'gff3' | 'fastq', opts: { includeSymbols?: boolean; includeHeaders?: boolean; nameMode?: 'whole' | 'first-word'; withSequences?: boolean; declaredQuality?: number } = {}): Promise<void> {
   const s = activeSession(store.state);
   if (!s) return;
   const base = fileStem(s.summary.alias);
-  const suggested = kind === 'clustal' ? `${base}.aln` : kind === 'phylip' ? `${base}.phy` : kind === 'stockholm' ? `${base}.sto` : kind === 'msf' ? `${base}.msf` : kind === 'nexus' ? `${base}.nex` : kind === 'genbank' ? `${base}.gb` : kind === 'embl' ? `${base}.embl` : kind === 'gff3' ? `${base}.gff3` : kind === 'aligned-fasta' ? `${base}-reviewed.fasta` : kind === 'original-copy' ? `${base}-original.fasta` : `${base}-changes.tsv`;
+  const suggested = kind === 'clustal' ? `${base}.aln` : kind === 'phylip' ? `${base}.phy` : kind === 'stockholm' ? `${base}.sto` : kind === 'msf' ? `${base}.msf` : kind === 'nexus' ? `${base}.nex` : kind === 'genbank' ? `${base}.gb` : kind === 'embl' ? `${base}.embl` : kind === 'gff3' ? `${base}.gff3` : kind === 'fastq' ? `${base}.fastq` : kind === 'aligned-fasta' ? `${base}-reviewed.fasta` : kind === 'original-copy' ? `${base}-original.fasta` : `${base}-changes.tsv`;
   store.set({ exporting: { result: null, error: null, busy: true, kind } });
   try {
-    const picked = await api<PickSaveResult>('files.pickSave', { suggestedName: suggested, kind: kind === 'change-report' ? 'report' : kind === 'clustal' || kind === 'phylip' || kind === 'stockholm' || kind === 'msf' || kind === 'nexus' || kind === 'genbank' || kind === 'embl' || kind === 'gff3' ? kind : 'fasta' });
+    const picked = await api<PickSaveResult>('files.pickSave', { suggestedName: suggested, kind: kind === 'change-report' ? 'report' : kind === 'clustal' || kind === 'phylip' || kind === 'stockholm' || kind === 'msf' || kind === 'nexus' || kind === 'genbank' || kind === 'embl' || kind === 'gff3' || kind === 'fastq' ? kind : 'fasta' });
     if (picked.cancelled) {
       store.set({ exporting: null });
       return;
