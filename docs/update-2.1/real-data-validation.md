@@ -76,3 +76,39 @@ Added later (quality-aware changes on a case, Milestone 3 B3, EV-U79): `packages
 All downloaded files were checked again against the recorded SHA-256 values: Biopython 1.89 source distribution `d1cbe213...`, `KAT-alignment.fasta` `db89dd37c9bdd7b491968298128cb9233e53a11d2b55685961d83f9dd26dae4d`, `anolis-raw.fst` `c5e87e5c...`, gffutils 0.14 source distribution `0246a163...` (GFF3 files). With every `SEQSTUDIO_*` folder set, Biopython 1.89, BCBio-GFF 0.7.1, scipy 1.18.1 and MAFFT 7.505 available: 100 files, **1,292 tests passed, 0 skipped**; real-window e2e 52 files, **265 passed, 0 skipped**. The folders to give: `SEQSTUDIO_ABIF_DIR=<Tests>/Abi`, `SEQSTUDIO_FASTQ_DIR=<Tests>/Quality`, and `<Tests>` itself for the alignment, GenBank and EMBL variables.
 
 Not covered: SCF 1-byte samples, version 3.10 and non-zero clip points on a real file (none found), SCF instrument provenance (not documented by the source), real Windows data paths (the runner has none of these files).
+
+## Real Illumina reads (Milestone 3, B4, EV-U80; Linux, 2026-12-22)
+
+Retrieved 2026-12-22 (UTC) into an empty folder outside the repository; **not committed**. The tests read the folder given by `SEQSTUDIO_ILLUMINA_DIR` and check the SHA-256 of each file first (the values are pinned in `packages/application/test/fastq-readback.test.ts`), so a result is about these bytes only.
+
+| | R1 | R2 |
+| --- | --- | --- |
+| Source | https://zenodo.org/records/8303276 (DOI 10.5281/zenodo.8303276) | the same record |
+| Record | "MURI Metabarcoding Sample Dataset", published 2023-08-30, creator as listed on the record: Alexandria Im | |
+| Licence | **CC-BY-4.0**, open access (Zenodo metadata). Attribution required; not redistributed here. | |
+| What the record says it is | eDNA metabarcoding reads "sequenced on the Illumina Miseq platform" | |
+| File | `MFU-52193-1445-d1_S200_L001_R1_001.fastq.gz` | `MFU-52193-1445-d1_S200_L001_R2_001.fastq.gz` |
+| Size | 21,014,221 bytes | 21,757,106 bytes |
+| SHA-256 | `4333cc8606125a0c32b05ed9427c205213aacecbd9f5c8a54dd2301280c43918` | `628be89098b9a3bd4f92cc2ef1fa42354eeb67d7bae8f79f0ba899adb6930db5` |
+| MD5 (equals Zenodo's) | `6db2c72c24ddd452211da5b78d811964` | `653212f55f6892fbc340849df7b63ee8` |
+| Reads (Biopython 1.89) | **96,255** | **96,255** |
+| Bases | 26,381,007 | 26,514,515 |
+| Read length | 43 to 301 | 43 to 301 |
+| N | 2,209 | 5,136 |
+| Quality (Phred+33) | 2 to 38 | 2 to 38 |
+| Names | `@M08469:14:000000000-KY2CN:1:1101:17886:1029 1:N:0:200` (Casava 1.8: instrument, run, flowcell, lane, tile, x, y, then the read number, filter flag, control bits and index) | the same names with `2:N:0:200` |
+
+| | test_1 | test_2 |
+| --- | --- | --- |
+| Source | https://raw.githubusercontent.com/nf-core/test-datasets/modules/data/genomics/sarscov2/illumina/fastq/test_1.fastq.gz | `.../test_2.fastq.gz` |
+| Licence | the repository's own file `LICENSE`: **MIT, Copyright (c) 2018 nf-core** (fetched 2026-12-22 from the `master` branch). The licence covers the repository; the reads come from a public sequencing run whose accession is in their names (`ERR5069949`), and **that run's record was not looked up** (its host is not reachable from the build machine), so the origin of the reads is the file's own claim. | |
+| What the file says it is | names such as `@ERR5069949.2151832 NS500628:121:HK3MMAFX2:2:21208:10793:15304/1`: an Illumina NextSeq 500 style name with `/1` and `/2` | |
+| Stored as (test folder) | `sarscov2_illumina_test_1.fastq.gz` | `sarscov2_illumina_test_2.fastq.gz` |
+| Size | 9,413 bytes | 9,395 bytes |
+| SHA-256 | `0515ba304cb1bf7abcdd9c156b6affad7e580273f983dfed2e8fe2d918e800ff` | `0080f40cab58c7e7b85443e37de22775e3ed6b7afdef9a3271ac3147576f3027` |
+| Reads / bases | 100 / 13,897 | 100 / 13,748 |
+| Read length / quality | 72 to 151 / Q14 to Q36 | 53 to 151 / Q14 to Q36 |
+
+What was done with them (`packages/application/test/fastq-readback.test.ts`, 8 tests, about 2 minutes; `fastq_readback.py` beside it): the viewer's numbers equal Biopython's; each writer's output (trimming save, paired save, case export, after a quality trim) is read back by Biopython and by the byte-level check and compared with the source or with cutadapt 5.2 (single and paired mode); the files that were read are unchanged. The nine files of Biopython's `Tests/Quality` go through the same four writers in the same test file (72 written files). One more file was fetched and not used: a 16 MB human FASTQ of the same repository (266,736 reads, `homo_sapiens/illumina/fastq/test_1.fastq.gz`) whose origin the repository does not state; it is not part of the evidence.
+
+Not covered: Nanopore and PacBio reads; Illumina reads of other kits; Phred+64 Illumina reads of the same kind (the Phred+64 files are Biopython's own).
