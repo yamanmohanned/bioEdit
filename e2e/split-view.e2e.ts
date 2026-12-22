@@ -197,6 +197,9 @@ describe('second view of the grid', () => {
       await s.page.waitForTimeout(250);
     }
     await expect(s.page.getByTestId('draft-text')).toHaveValue('C');
+    // Enter goes to the box only when it has the focus; a run on the Windows runner (run 51106049232, first attempt) pressed it with
+    // the value in place and got no preview, so the focus is a precondition of the key, not something to hope for.
+    await expect(s.page.getByTestId('draft-text')).toBeFocused();
     await s.page.keyboard.press('Enter');
     await expect(s.page.getByTestId('preview-card')).toBeVisible();
     await s.page.keyboard.press('Enter');
