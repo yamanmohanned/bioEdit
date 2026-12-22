@@ -200,7 +200,7 @@ export function freshSearch(): SearchState {
   };
 }
 
-export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter' | 'groups' | 'export-fastq' | 'remove-records';
+export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter' | 'groups' | 'export-fastq' | 'remove-records' | 'quality-trim' | 'quality-remove';
 
 export type OverviewKey = 'changes' | 'pending' | 'deferred' | 'accepted' | 'modified' | 'reversed' | 'bookmarks';
 export const OVERVIEW_KEYS: { key: OverviewKey; label: string }[] = [
@@ -2662,6 +2662,40 @@ export async function commitRemoveRecords(caseId: string, preview: PreviewResult
       store.patchSession(caseId, { changed: true });
     });
     store.toast('info', `${preview.summary}. Undo brings ${preview.summary.startsWith('Remove record ') ? 'it' : 'them'} back.`);
+    return true;
+  } catch (e) {
+    const err = errorOf(e);
+    store.toast('error', err.message, err.action);
+    return false;
+  }
+}
+
+export type QualityOpInput = Extract<OperationInput, { kind: 'qualityTrim' | 'qualityRemove' }>;
+
+/** What a change decided by measured quality would do to this case, from the application layer. Nothing is written. */
+export async function previewQualityOp(caseId: string, operation: QualityOpInput): Promise<RemovePreview> {
+  const s = store.state.sessions[caseId];
+  if (!s) return { ok: false, message: 'This case is not open.' };
+  try {
+    const preview = await api<PreviewResult>('edit.preview', { caseId, baseRevision: s.summary.revision, operation });
+    return { ok: true, preview };
+  } catch (e) {
+    const err = errorOf(e);
+    return { ok: false, message: err.message, action: err.action };
+  }
+}
+
+/** Write a previewed change on measured quality as one revision. Undo gives back every base and every read, with its measured quality. */
+export async function commitQualityOp(caseId: string, preview: PreviewResult): Promise<boolean> {
+  const s = store.state.sessions[caseId];
+  if (!s) return false;
+  try {
+    await ownWrite(caseId, async () => {
+      const r = await api<CommitResult>('edit.commit', { caseId, requestId: requestId(), previewId: preview.previewId, baseRevision: preview.baseRevision });
+      await applyResult(caseId, r, false);
+      store.patchSession(caseId, { changed: true });
+    });
+    store.toast('info', `${preview.summary}. Undo ${preview.kind === 'trimRecords' ? 'puts the cut bases back' : 'brings the reads back'}.`);
     return true;
   } catch (e) {
     const err = errorOf(e);

@@ -10,6 +10,7 @@ import {
 import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
 import { Inspector, focusGrid } from './components/Inspector';
+import { QualityDialog } from './components/QualityDialog';
 import { AttachAnnotationDialog, BatchDialog, CloseDraftDialog, ExportDialog, ExportFastqDialog, FeatureDialog, FilterDialog, GotoDialog, ImportDialog, AboutDialog, RemoveRecordsDialog, RenameCaseDialog, SortDialog } from './components/Dialogs';
 import { TraceDialog } from './components/TraceViewer';
 import { AnalysisDialog } from './components/AnalysisDialog';
@@ -32,7 +33,7 @@ function inGrid(t: EventTarget | null): boolean {
 }
 
 /** Dialogs that hold the keyboard until they are closed. */
-const DIALOG_PANELS = new Set(['goto', 'sort', 'filter', 'rename-case', 'export-fastq', 'remove-records']);
+const DIALOG_PANELS = new Set(['goto', 'sort', 'filter', 'rename-case', 'export-fastq', 'remove-records', 'quality-trim', 'quality-remove']);
 
 /**
  * Open a dialog from its shortcut. Unlike a toolbar toggle it never closes the dialog: a shortcut typed while the dialog is open
@@ -106,6 +107,8 @@ export function App() {
       case 'switch-pane': if (cur) { if (!store.state.split.open) toggleSplit(); setSplit({ focus: store.state.split.focus === 'main' ? 'split' : 'main' }); focusGrid(); } break;
       case 'sort-rows': if (cur) openDialog('sort'); break;
       case 'remove-records': if (cur?.sel) openDialog('remove-records'); break;
+      case 'quality-trim': if (cur?.summary.quality) openDialog('quality-trim'); break;
+      case 'quality-remove': if (cur?.summary.quality && cur.summary.records.length > 1) openDialog('quality-remove'); break;
       case 'pin-row': if (cur) togglePinRow(cur.caseId); break;
       case 'filter-rows': if (cur) openDialog('filter'); break;
       case 'hide-rows': if (cur) hideSelectedRows(cur.caseId); break;
@@ -197,6 +200,8 @@ export function App() {
     { id: 'delete-feature', label: 'Delete the feature at the selection', run: () => runCommand('delete-feature'), enabled: !!s?.sel },
     { id: 'sort-rows', label: 'Sort rows…', run: () => runCommand('sort-rows'), enabled: !!s && s.summary.records.length > 1 },
     { id: 'remove-records', label: 'Remove the selected records from the case…', run: () => runCommand('remove-records'), enabled: !!s?.sel && s.summary.records.length > 1 },
+    { id: 'quality-trim', label: 'Trim the reads by quality…', run: () => runCommand('quality-trim'), enabled: !!s?.summary.quality },
+    { id: 'quality-remove', label: 'Remove reads by quality, length or N…', run: () => runCommand('quality-remove'), enabled: !!s?.summary.quality && s.summary.records.length > 1 },
     { id: 'filter-rows', label: 'Filter rows…', run: () => runCommand('filter-rows'), enabled: !!s && s.summary.records.length > 1 },
     { id: 'hide-rows', label: 'Hide the selected rows', run: () => runCommand('hide-rows'), enabled: !!s?.sel && s.summary.records.length > 1 },
     { id: 'show-only-rows', label: 'Show only the selected rows', run: () => runCommand('show-only-rows'), enabled: !!s?.sel && s.summary.records.length > 1 },
@@ -400,7 +405,7 @@ export function App() {
     const onPasteKey = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'v' || e.key === 'V')) insertPaste = e.shiftKey; };
     const onPaste = (e: ClipboardEvent) => {
       const cur = activeSession(store.state);
-      if (!cur || isTyping(e.target) || !inGrid(e.target) || store.state.panel === 'goto' || store.state.panel === 'sort' || store.state.panel === 'filter' || store.state.panel === 'remove-records') return;
+      if (!cur || isTyping(e.target) || !inGrid(e.target) || store.state.panel === 'goto' || store.state.panel === 'sort' || store.state.panel === 'filter' || store.state.panel === 'remove-records' || store.state.panel === 'quality-trim' || store.state.panel === 'quality-remove') return;
       e.preventDefault();
       const text = e.clipboardData?.getData('text/plain') ?? '';
       if (pasteNamesArmed()) { disarmPasteNames(); pasteNames(cur.caseId, text); } else pasteText(cur.caseId, text, insertPaste);
@@ -454,6 +459,7 @@ export function App() {
       {s && featureEdit && featureEdit.caseId === s.caseId && <FeatureDialog seed={featureEdit} onClose={() => { closeFeatureForm(); focusGrid(); }} />}
       {panel === 'export-fastq' && s && <ExportFastqDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'remove-records' && s && <RemoveRecordsDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
+      {(panel === 'quality-trim' || panel === 'quality-remove') && s && <QualityDialog caseId={s.caseId} mode={panel === 'quality-trim' ? 'trim' : 'remove'} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'sort' && s && <SortDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'filter' && s && <FilterDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'checks' && s && <ChecksDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}

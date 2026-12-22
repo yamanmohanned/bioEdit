@@ -168,6 +168,30 @@ describe('trimming the low-quality ends of the reads of a case', () => {
   });
 });
 
+describe('the change report says what was done and why', () => {
+  it('lists each cut with the bases that went, and the reason of the revision, for a trim and for a removal', async () => {
+    h = await startHarness();
+    const { caseId, summary } = await openReads(writeFixture(H().work, 'in.fastq', READS));
+    const a = await change(caseId, summary.revision, trimOp(10, 10));
+    await change(caseId, a.revision, removeOp(20, null, null));
+    const out = join(H().work, 'report.tsv');
+    await H().ok<ExportResult>('export.run', { caseId, requestId: 'qo-rep', grantId: H().saveGrant(out), kind: 'change-report', includeSymbols: true, includeHeaders: true });
+    const text = readFileSync(out, 'utf8');
+    expect(text).toContain('Trim 2 records: by quality (start below Q10, end below Q10); 1 read left alone, nothing would remain');
+    expect(text).toContain('Remove record “t3”: mean quality below Q20');
+    const rows = text.split('\n').filter((l) => l.includes('trimRecords'));
+    // t1 loses AC at the start and AC at the end, t4 loses ACG... the three bases after position 7
+    expect(rows.length).toBe(3);
+    expect(rows.some((r) => r.includes('\tAC\t') && r.includes('t1'))).toBe(true);
+    // the report without symbols and names says the kind of change and the counts, and not the reason's text
+    const plain = join(H().work, 'report2.tsv');
+    await H().ok<ExportResult>('export.run', { caseId, requestId: 'qo-rep2', grantId: H().saveGrant(plain), kind: 'change-report' });
+    const safe = readFileSync(plain, 'utf8');
+    expect(safe).toContain('Trim records: 2 symbols removed');
+    expect(safe).not.toContain('start below Q10');
+  });
+});
+
 describe('removing the reads that fail a rule on quality, length or N', () => {
   const FQ = '@r1 first read\nACGTACGTAA\n+\nIIII5555##\n@r2\nACGT\n+\nIIII\n@r3 third\nTTGCA\n+\n#5I5#\n@r4\nNNNACGTACG\n+\nIIIIIIIIII\n';
   // mean quality: r1 = 24.4, r2 = 40, r3 = 16.8, r4 = 40
