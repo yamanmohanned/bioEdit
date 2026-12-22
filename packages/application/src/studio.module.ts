@@ -24,6 +24,7 @@ import {
 } from './tokens.js';
 import { FeatureService } from './features.service.js';
 import { FlatExportService } from './flat-export.service.js';
+import { FastqExportService } from './fastq-export.service.js';
 import { Gff3ExportService } from './gff3-export.service.js';
 import { AnnotationService } from './annotation.service.js';
 import { ViewService } from './view.service.js';
@@ -90,7 +91,7 @@ class AnalysisModule {}
 class ReviewModule {}
 @Module({ imports: [ReviewModule], providers: [ViewService, AnnotationService], exports: [ViewService, AnnotationService] })
 class CasesModule {}
-@Module({ imports: [CasesModule], providers: [ExportService, FlatExportService, Gff3ExportService], exports: [ExportService] })
+@Module({ imports: [CasesModule], providers: [ExportService, FlatExportService, Gff3ExportService, FastqExportService], exports: [ExportService] })
 class ExportModule {}
 
 @Module({})

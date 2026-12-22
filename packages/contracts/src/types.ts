@@ -146,8 +146,41 @@ export interface CaseSummary {
   view: ViewStateInput | null;
   pendingReviewCount: number;
   changeCount: number;
+  /** Where the measured quality of this case came from, or null when the case holds none (most cases). */
+  quality: QualityInfo | null;
   /** Set when this case is an unaligned copy of another case. */
   derivedFrom: { parentCaseId: string; parentAlias: string | null; parentRevision: string; kind: string; provenance: string | null } | null;
+}
+
+/** A case made from sequencing reads keeps the quality the instrument measured; edits make the quality of the bases they touch unknown. */
+export interface QualityInfo {
+  encoding: 'phred33' | 'phred64';
+  fileName: string;
+  /** SHA-256 of the FASTQ file the reads were taken from. */
+  digest: string;
+  /** Where that file was when the case was made; null when not known. */
+  path: string | null;
+  readsInFile: number;
+  readsInCase: number;
+  trimming: string | null;
+}
+
+/** The quality of one record in one revision, base by base (the record's own sequence, not alignment columns). `null` = unknown. */
+export interface QualityView {
+  caseId: string;
+  revision: string;
+  recordId: string;
+  /** Zero-based sequence positions of the first value and one past the last. */
+  start: number;
+  end: number;
+  values: (number | null)[];
+  /** The whole record, not only the range. */
+  length: number;
+  measured: number;
+  unknown: number;
+  mean: number | null;
+  min: number | null;
+  max: number | null;
 }
 
 export interface CaseListItem {
@@ -179,6 +212,8 @@ export interface Readout {
   recordId: string;
   header: string;
   ambiguous: boolean;
+  /** Present only in a case that holds sequencing quality: this base's quality (`null` = unknown) and what the record holds. */
+  quality?: { value: number | null; measured: number; unknown: number };
 }
 
 export interface OverviewBin {

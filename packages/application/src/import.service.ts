@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import {
-  ALIGNMENT_PARSER_VERSION, CaseStore, DEFAULT_FASTA_LIMITS, EMBL_PARSER_VERSION, FASTA_PARSER_VERSION, GENBANK_PARSER_VERSION, GFF3_PARSER_VERSION, SourceStore, checkProfile, parseFasta, sha256, type ParsedFasta,
+  ALIGNMENT_PARSER_VERSION, CaseStore, type QualityOrigin, DEFAULT_FASTA_LIMITS, EMBL_PARSER_VERSION, FASTA_PARSER_VERSION, GENBANK_PARSER_VERSION, GFF3_PARSER_VERSION, SourceStore, checkProfile, parseFasta, sha256, type ParsedFasta,
 } from '@seqstudio/adapters';
 import { detectAlphabet, makeState, type AlphabetKind, type SeqRecord } from '@seqstudio/domain';
 import { runParseJob } from '@seqstudio/workers';
@@ -22,6 +22,8 @@ interface PreviewEntry {
   originPath: string | null;
   originIdentity: string | null;
   createdAt: number;
+  /** Measured quality of the reads that became the records, in the order of the records (only for reads staged by the program). */
+  quality?: { origin: QualityOrigin; phred: Uint8Array[] };
 }
 
 const MAX_PREVIEWS = 4;
@@ -140,9 +142,14 @@ export class ImportService {
    * Offer text that the program itself made (for example trimmed FASTQ reads written as FASTA) as an import preview. Nothing is stored
    * until the preview is confirmed, exactly as for a file; the preview names no file on disk, so the case has no origin to protect.
    */
-  stage(bytes: Buffer, fileName: string): ImportPreview {
+  stage(bytes: Buffer, fileName: string, quality?: { origin: QualityOrigin; phred: Uint8Array[] }): ImportPreview {
     const parsed = parseFasta(bytes);
-    const entry: PreviewEntry = { bytes, parsed, digest: sha256(bytes), fileName, originPath: null, originIdentity: null, createdAt: Date.now() };
+    if (quality) {
+      // The quality belongs to the reads by position. A text that does not hold exactly those reads is never given quality.
+      const bad = parsed.records.length !== quality.phred.length || parsed.records.some((r, i) => r.seq.length !== (quality.phred[i] as Uint8Array).length);
+      if (bad) throw new AppFailure('INVARIANT', 'The reads and their quality values do not match, so no case was made.', 'Nothing was created.');
+    }
+    const entry: PreviewEntry = { bytes, parsed, digest: sha256(bytes), fileName, originPath: null, originIdentity: null, createdAt: Date.now(), ...(quality ? { quality } : {}) };
     const previewId = `p-${this.ids.next()}`;
     this.prune();
     this.previews.set(previewId, entry);
@@ -188,6 +195,7 @@ export class ImportService {
         },
         originalHeaders: records.map((r) => ({ id: r.id, header: r.header })),
         now,
+        ...(e.quality ? { quality: { origin: e.quality.origin, records: records.map((r, i) => ({ recordId: r.id, phred: e.quality!.phred[i] as Uint8Array })) } } : {}),
       }).close();
     } catch (err) {
       // Nothing becomes reachable unless the whole import succeeded.

@@ -1,10 +1,10 @@
 import { mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ImportIssue, ViewStateInput } from '@seqstudio/contracts';
-import { makeState, type AlphabetKind, type CaseState, type Effect, type Patch, type RevisionNode, type SeqEdit } from '@seqstudio/domain';
+import { makeState, ungap, type AlphabetKind, type CaseState, type Effect, type Patch, type RevisionNode, type SeqEdit } from '@seqstudio/domain';
 import { Db, migrate, type Migration } from './sqlite.js';
 
-export const CASE_SCHEMA_VERSION = 4;
+export const CASE_SCHEMA_VERSION = 5;
 
 export const CASE_MIGRATIONS: Migration[] = [
   {
@@ -86,7 +86,39 @@ CREATE TABLE annotation(
   attached_at TEXT NOT NULL, removed_at TEXT);
 `,
   },
+  {
+    version: 5,
+    // The quality the instrument measured for each base of a record, as it was in the first revision (one byte per base, a Phred
+    // value 0 to 93). It is written once, when the case is made, and never changed: the quality of any later revision is worked out
+    // from it by walking the operation log (domain/quality.ts). A case with no sequencing quality has no rows here and is unchanged
+    // by this version. Where the values came from is kept as JSON under meta 'quality_origin'.
+    sql: `
+CREATE TABLE quality(record_id TEXT PRIMARY KEY, bases INTEGER NOT NULL, phred BLOB NOT NULL);
+`,
+  },
 ];
+
+/** Where the stored quality values came from. Written once with the case. */
+export interface QualityOrigin {
+  /** The ASCII offset the values were read with: 33 (Sanger/Illumina 1.8+) or 64 (Illumina 1.3 to 1.7). */
+  encoding: 'phred33' | 'phred64';
+  fileName: string;
+  /** SHA-256 of the FASTQ file the reads were taken from. */
+  digest: string;
+  /** Where that file was when the case was made, so that an export can never be written over it; null when not known. */
+  path: string | null;
+  /** Reads in that file, and reads in this case (a read cut to nothing is not a record). */
+  readsInFile: number;
+  readsInCase: number;
+  /** The trimming that was applied before the case was made, in words, or null when the reads are whole. */
+  trimming: string | null;
+}
+
+export interface NewQuality {
+  origin: QualityOrigin;
+  /** In the order of the case's records; `phred.length` equals the length of the record's sequence. */
+  records: { recordId: string; phred: Uint8Array }[];
+}
 
 export interface CaseMeta {
   caseId: string;
@@ -117,6 +149,8 @@ export interface NewCase {
   source: SourceInfo;
   originalHeaders: { id: string; header: string }[];
   now: string;
+  /** The measured quality of every record of the first revision, for a case made from sequencing reads. */
+  quality?: NewQuality | undefined;
   /** Present when the case is an unaligned copy of another case. */
   derivation?: {
     parentCaseId: string;
@@ -192,7 +226,19 @@ function stateFromJson(json: string): CaseState {
 export class CaseStore {
   private constructor(readonly db: Db, readonly dir: string) {}
 
+  /** Quality is stored only for a whole case: one entry for each record, one value 0 to 93 for each base. */
+  private static checkQuality(state: CaseState, q: NewQuality): void {
+    const byId = new Map(q.records.map((r) => [r.recordId, r.phred] as const));
+    if (byId.size !== q.records.length || byId.size !== state.records.length) throw new Error('The quality does not cover exactly the records of the case.');
+    for (const r of state.records) {
+      const p = byId.get(r.id);
+      if (!p || p.length !== ungap(r.row).length) throw new Error(`The quality of record ${r.id} does not have one value for each base.`);
+      for (const v of p) if (v > 93) throw new Error('A quality value is outside 0 to 93.');
+    }
+  }
+
   static create(dir: string, backupsDir: string, c: NewCase): CaseStore {
+    if (c.quality) CaseStore.checkQuality(c.rootState, c.quality);
     mkdirSync(dir, { recursive: true });
     const db = new Db(join(dir, 'case.db'));
     migrate(db, CASE_MIGRATIONS, backupsDir);
@@ -214,6 +260,10 @@ export class CaseStore {
       );
       db.run('INSERT INTO checkpoint(revision_id,state_json) VALUES(?,?)', c.rootRevisionId, stateToJson(c.rootState));
       db.run('INSERT INTO case_head(id,revision_id,updated_at) VALUES(1,?,?)', c.rootRevisionId, c.now);
+      if (c.quality) {
+        db.run("INSERT INTO meta(key,value) VALUES('quality_origin',?)", JSON.stringify(c.quality.origin));
+        for (const q of c.quality.records) db.run('INSERT INTO quality(record_id,bases,phred) VALUES(?,?,?)', q.recordId, q.phred.length, q.phred);
+      }
       if (c.derivation) {
         const d = c.derivation;
         db.run("INSERT INTO meta(key,value) VALUES('parent_case_id',?),('parent_revision',?),('derivation',?)", d.parentCaseId, d.parentRevision, d.kind);
@@ -254,6 +304,20 @@ export class CaseStore {
   provenance(): string | null {
     const r = this.db.all<{ value: string }>("SELECT value FROM meta WHERE key='provenance'")[0];
     return r ? r.value : null;
+  }
+
+  /** Where the quality of this case came from, or null when the case has none. */
+  qualityOrigin(): QualityOrigin | null {
+    const r = this.db.get<{ value: string }>("SELECT value FROM meta WHERE key='quality_origin'");
+    return r ? (JSON.parse(r.value) as QualityOrigin) : null;
+  }
+  /** The measured quality of one record in the first revision, or null when it has none. */
+  rootQuality(recordId: string): Uint8Array | null {
+    const r = this.db.get<{ bases: number; phred: Uint8Array }>('SELECT bases,phred FROM quality WHERE record_id=?', recordId);
+    if (!r) return null;
+    const out = new Uint8Array(r.phred);
+    if (out.length !== Number(r.bases)) throw new Error('The stored quality of a record is damaged.');
+    return out;
   }
 
   inheritedEvents(): InheritedRow[] {

@@ -68,6 +68,7 @@ export class StudioFacade {
       'import.batch': h<'import.batch'>((r) => this.imports.batch(r.grantIds, r.commit, r.assumeAlphabet, r.jobId)),
       'case.window': h<'case.window'>((r) => this.views.window(r.caseId, r.revision, r.rowStart, r.rowEnd, r.colStart, r.colEnd)),
       'case.locate': h<'case.locate'>((r) => this.views.locate(r.caseId, r.revision, r.recordId, r.sequence)),
+      'case.quality': h<'case.quality'>((r) => this.views.quality(r.caseId, r.revision, r.recordId, r.start, r.end)),
       'case.readout': h<'case.readout'>((r) => this.views.readout(r.caseId, r.revision, r.recordId, r.column)),
       'case.overview': h<'case.overview'>((r) => this.views.overview(r.caseId, r.revision, r.bins)),
       'edit.preview': h<'edit.preview'>((r) => this.edits.preview(r.caseId, r.baseRevision, r.operation)),

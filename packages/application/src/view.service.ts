@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { sha256 } from '@seqstudio/adapters';
 import { isAmbiguousSymbol, describeColumn, readoutText, findMotif, referenceDifferences, searchState, stepGroupRun, stepInRow, sequenceToColumn } from '@seqstudio/domain';
 import type {
-  BookmarkView, CaseListItem, CaseSummary, MotifResultView, OverviewData, Readout, RowStep, SearchResult, SourceCheck, ViewStateInput, WindowData,
+  BookmarkView, CaseListItem, CaseSummary, MotifResultView, OverviewData, QualityView, Readout, RowStep, SearchResult, SourceCheck, ViewStateInput, WindowData,
 } from '@seqstudio/contracts';
 import { CaseManager } from './case-manager.service.js';
 import { ReviewService } from './review.service.js';
@@ -75,11 +75,28 @@ export class ViewService {
     const rec = state.records.find((r) => r.id === recordId);
     if (!rec) throw new AppFailure('UNKNOWN_RECORD', 'That record does not exist.');
     const info = describeColumn(rec.row, this.cases.rowIndex(oc, rec.id, rec.row), column);
+    const q = info.kind === 'symbol' ? this.cases.qualityOf(oc, revision === 'head' ? oc.history.head : revision, rec.id) : null;
     return {
       text: readoutText(info), column, kind: info.kind, sequence: info.kind === 'symbol' ? info.seq + 1 : null,
       symbol: info.kind === 'symbol' ? info.symbol : null, recordId, header: rec.header,
       ambiguous: info.kind === 'symbol' && isAmbiguousSymbol(state.alphabet, info.symbol),
+      ...(q && info.kind === 'symbol' ? { quality: { value: q.track[info.seq] ?? null, measured: q.summary.measured, unknown: q.summary.unknown } } : {}),
     };
+  }
+
+  /** The measured quality of a range of a record's own sequence in one revision; unknown where an edit made or changed the base. */
+  quality(caseId: string, revision: string, recordId: string, start: number, end: number): QualityView {
+    const oc = this.cases.load(caseId);
+    const rev = revision === 'head' ? oc.history.head : revision;
+    const state = this.cases.stateOf(oc, rev);
+    if (!state.records.some((r) => r.id === recordId)) throw new AppFailure('UNKNOWN_RECORD', 'That record does not exist.');
+    const q = this.cases.qualityOf(oc, rev, recordId);
+    if (!q) throw new AppFailure('NOT_FOUND', 'This case holds no sequencing quality for that record.', 'Only a case opened from a FASTQ file holds quality values.');
+    const length = q.track.length;
+    if (end < start || start > length || end - start > 100_000) throw new AppFailure('OUT_OF_RANGE', 'That range is outside the record.');
+    const to = Math.min(end, length);
+    const s = q.summary;
+    return { caseId, revision: rev, recordId, start, end: to, values: q.track.slice(start, to), length, measured: s.measured, unknown: s.unknown, mean: s.mean, min: s.min, max: s.max };
   }
 
   /** Column that holds a zero-based position of a record's own sequence. */

@@ -111,10 +111,25 @@ describe('case schema 2 → 3 (bookmark anchors)', () => {
     const db = s.open();
     migrate(db, CASE_MIGRATIONS.filter((m) => m.version <= 3), s.backups);
     db.run("INSERT INTO meta(key,value) VALUES('alias','kept')");
-    expect(migrate(db, CASE_MIGRATIONS, s.backups)).toEqual({ from: 3, to: 4 });
+    expect(migrate(db, CASE_MIGRATIONS, s.backups)).toEqual({ from: 3, to: CASE_MIGRATIONS.length });
     expect(db.get<{ value: string }>("SELECT value FROM meta WHERE key='alias'")?.value).toBe('kept');
     db.run("INSERT INTO annotation(id,digest,size,file_name,format,parser_version,mapping_json,issues_json,attached_at,removed_at) VALUES('a1','d',1,'f.gff3','gff3','gff3-1','[]','[]','t',NULL)");
     expect(db.all('SELECT id FROM annotation')).toEqual([{ id: 'a1' }]);
+    expect(readdirSync(s.backups).length).toBe(1);
+  });
+});
+
+describe('case schema 4 → 5 (measured quality)', () => {
+  it('adds an empty quality table to a version-4 case, keeps its data and writes a copy of the old file first', () => {
+    const s = scratch();
+    const db = s.open();
+    migrate(db, CASE_MIGRATIONS.filter((m) => m.version <= 4), s.backups);
+    db.run("INSERT INTO meta(key,value) VALUES('alias','kept')");
+    expect(db.get("SELECT name FROM sqlite_master WHERE name='quality'")).toBeUndefined();
+    expect(migrate(db, CASE_MIGRATIONS, s.backups)).toEqual({ from: 4, to: 5 });
+    expect(db.get<{ value: string }>("SELECT value FROM meta WHERE key='alias'")?.value).toBe('kept');
+    expect(db.all('SELECT * FROM quality')).toEqual([]);
+    expect(db.get("SELECT value FROM meta WHERE key='quality_origin'")).toBeUndefined();
     expect(readdirSync(s.backups).length).toBe(1);
   });
 });

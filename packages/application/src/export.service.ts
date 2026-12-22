@@ -9,6 +9,7 @@ import type { BackupResult, ExportCheck, ExportResult } from '@seqstudio/contrac
 import { CaseManager, contentDigest } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
 import { FlatExportService } from './flat-export.service.js';
+import { FastqExportService, type FastqBuild } from './fastq-export.service.js';
 import { Gff3ExportService } from './gff3-export.service.js';
 import { GrantService } from './grants.service.js';
 import { JobService, type JobContext } from './jobs.service.js';
@@ -19,8 +20,10 @@ export const WRITE_OPS = Symbol('WRITE_OPS');
 
 export interface ExportArgs {
   caseId: string; requestId: string; revision?: string | undefined; grantId: string;
-  kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip' | 'stockholm' | 'msf' | 'nexus' | 'genbank' | 'embl' | 'gff3'; nameMode?: 'whole' | 'first-word' | undefined; includeSymbols?: boolean | undefined;
+  kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip' | 'stockholm' | 'msf' | 'nexus' | 'genbank' | 'embl' | 'gff3' | 'fastq'; nameMode?: 'whole' | 'first-word' | undefined; includeSymbols?: boolean | undefined;
   includeHeaders?: boolean | undefined; overwrite?: boolean | undefined; withSequences?: boolean | undefined;
+  /** FASTQ only: the quality written for bases that have none measured. */
+  declaredQuality?: number | undefined;
 }
 
 function tsv(value: string): string {
@@ -34,6 +37,7 @@ export class ExportService {
     @Inject(GrantService) private readonly grants: GrantService,
     @Inject(FlatExportService) private readonly flat: FlatExportService,
     @Inject(Gff3ExportService) private readonly gff3: Gff3ExportService,
+    @Inject(FastqExportService) private readonly fastq: FastqExportService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(IDS) private readonly ids: IdSource,
     @Inject(WRITE_OPS) private readonly ops: WriteOps | null,
@@ -51,7 +55,7 @@ export class ExportService {
 
   private async runJob(args: ExportArgs, job: JobContext): Promise<ExportResult> {
     const oc = this.cases.load(args.caseId);
-    const hash = sha256(JSON.stringify(['export', args.caseId, args.revision ?? null, args.grantId, args.kind, args.nameMode ?? 'whole', args.includeSymbols ?? false, args.includeHeaders ?? false, args.overwrite ?? false, ...(args.kind === 'gff3' ? [args.withSequences ?? true] : [])]));
+    const hash = sha256(JSON.stringify(['export', args.caseId, args.revision ?? null, args.grantId, args.kind, args.nameMode ?? 'whole', args.includeSymbols ?? false, args.includeHeaders ?? false, args.overwrite ?? false, ...(args.kind === 'gff3' ? [args.withSequences ?? true] : []), ...(args.kind === 'fastq' ? [args.declaredQuality ?? null] : [])]));
     const prior = oc.store.request(args.requestId);
     if (prior) {
       if (prior.payloadHash !== hash) throw new AppFailure('REQUEST_REUSED', 'That request ID was already used for a different export.');
@@ -62,6 +66,7 @@ export class ExportService {
     const src = oc.store.source();
     const protectedPaths: string[] = [oc.sources.pathFor(src.digest)];
     if (src.originPath) protectedPaths.push(src.originPath);
+    if (args.kind === 'fastq' && oc.quality?.path) protectedPaths.push(oc.quality.path);
     const writeOpts = { overwrite: args.overwrite ?? false, protectedPaths, protectedDirs: [this.cases.paths.root], ...(this.ops ? { ops: this.ops } : {}) };
     const checks: ExportCheck[] = [];
     let data: Buffer;
@@ -69,9 +74,13 @@ export class ExportService {
     let names: string[] | null = null;
     let flatBuild: ReturnType<FlatExportService['build']> | null = null;
     let gffBuild: ReturnType<Gff3ExportService['build']> | null = null;
+    let fastqBuild: FastqBuild | null = null;
     if (args.kind === 'genbank' || args.kind === 'embl') {
       flatBuild = this.flat.build(oc, revision, args.kind);
       data = flatBuild.data;
+    } else if (args.kind === 'fastq') {
+      fastqBuild = this.fastq.build(oc, revision, args.declaredQuality);
+      data = fastqBuild.data;
     } else if (args.kind === 'gff3') {
       gffBuild = this.gff3.build(oc, revision, args.withSequences ?? true);
       data = gffBuild.data;
@@ -121,6 +130,15 @@ export class ExportService {
       checks.push(...this.flat.verify(written, flatBuild, args.kind));
     }
     if (gffBuild) checks.push(...this.gff3.verify(written, gffBuild));
+    if (fastqBuild) {
+      checks.push(...this.fastq.verify(written, fastqBuild));
+      const from = oc.quality;
+      if (from?.path && existsSync(from.path)) {
+        let same = false;
+        try { same = sha256(readFileSync(from.path)) === from.digest; } catch { /* leave false */ }
+        checks.push({ name: 'The FASTQ file the reads came from is untouched', passed: same, detail: same ? 'It is byte-identical to the file the case was made from.' : 'The file at that place differs from the one the case was made from (it was changed outside this program, or is a different file).' });
+      }
+    }
     if (state) {
       // A fresh reader parses what was written and compares it with the revision's content.
       const back = parseFasta(written);
@@ -154,7 +172,7 @@ export class ExportService {
     job.progress(3, 4);
     const result: ExportResult = {
       fileName: basename(dest), bytes: w.bytes, digest: w.digest, revision, verified: checks.every((c) => c.passed), sourceUnchanged, checks,
-      ...(flatBuild ? { notes: flatBuild.notes } : gffBuild ? { notes: gffBuild.notes } : {}),
+      ...(flatBuild ? { notes: flatBuild.notes } : gffBuild ? { notes: gffBuild.notes } : fastqBuild ? { notes: fastqBuild.notes } : {}),
     };
     const exportId = `x-${this.ids.next()}`;
     oc.store.db.tx(() => {

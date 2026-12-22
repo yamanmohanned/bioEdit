@@ -3,7 +3,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
 import {
   AbifError, FastqError, ScfError, TrimSettingsError, applyTrim, fastqQc, looksLikeScf, parseAbif, parseFastq, parseScf, serializeFastq, sha256, trimReads, writeAtomic,
-  type FastqRead, type TrimParams,
+  type FastqRead, type QualityOrigin, type TrimParams,
 } from '@seqstudio/adapters';
 import { FastqEditError, applyOps, correspondenceProblems, countEdits, describeOps, toRead, type FastqEditOp, type ReadCell } from '@seqstudio/domain';
 import type { ExportCheck, FastqEditSaveResult, FastqEditView, FastqSaveResult, FastqTrimReport, ImportPreview, TraceOpenResult } from '@seqstudio/contracts';
@@ -150,21 +150,41 @@ export class TraceService {
     return { fileName: basename(dest), bytes: w.bytes, digest: w.digest, reads: kept.length, verified: checks.every((c) => c.passed), sourceUnchanged, checks };
   }
 
-  /** The trimmed reads as an import preview (FASTA text built from the reads that survive); a read that was cut says so in its name. */
+  /** The trimming that was applied, in words; null when no read can have been cut or dropped by it. */
+  private describeTrim(p: TrimParams): string | null {
+    const parts: string[] = [];
+    if (p.cut5 > 0) parts.push(`start trimmed below Q${p.cut5}`);
+    if (p.cut3 > 0) parts.push(`end trimmed below Q${p.cut3}`);
+    if (p.window) parts.push(`window of ${p.window.size} bases with a mean below Q${p.window.minMean} cut`);
+    if (p.minLength > 1) parts.push(`reads shorter than ${p.minLength} bases dropped`);
+    if (p.maxN !== null) parts.push(`reads with more than ${p.maxN} N dropped`);
+    return parts.length === 0 ? null : parts.join('; ');
+  }
+
+  /**
+   * The reads that survive trimming as an import preview (FASTA text built from them); a read that was cut says so in its name. The
+   * measured quality of every base that is kept goes with the preview and is stored with the case when the preview is confirmed.
+   */
   fastqCase(grantId: string, encoding: 'phred33' | 'phred64' | undefined, params: TrimParams): ImportPreview {
     const f = this.loadFastq(grantId, encoding);
     const res = this.trim(f.reads, params);
     const lines: string[] = [];
+    const phred: Uint8Array[] = [];
     for (const t of res.reads) {
       if (!t.kept) continue;
       const r = f.reads[t.index] as FastqRead;
       const cut = t.start !== 0 || t.end !== r.sequence.length;
       const head = `${r.id}${r.description ? ` ${r.description}` : ''}${cut ? ` [trimmed to bases ${t.start + 1}-${t.end} of ${r.sequence.length}]` : ''}`;
       lines.push(`>${head}`, r.sequence.slice(t.start, t.end));
+      phred.push(Uint8Array.from(r.quality.slice(t.start, t.end)));
     }
     if (lines.length === 0) throw new AppFailure('OUT_OF_RANGE', 'No read is left after trimming with these settings.', 'Nothing was created. Relax the settings.');
     const stem = basename(f.path).replace(/\.(fastq|fq)$/i, '');
-    return this.imports.stage(Buffer.from(`${lines.join('\n')}\n`, 'latin1'), `${stem} (trimmed).fasta`);
+    const origin: QualityOrigin = {
+      encoding: encoding ?? 'phred33', fileName: basename(f.path), digest: f.digest, path: f.path, readsInFile: f.reads.length, readsInCase: phred.length, trimming: this.describeTrim(params),
+    };
+    const changed = res.reads.some((t) => !t.kept || t.start !== 0 || t.end !== (f.reads[t.index] as FastqRead).sequence.length);
+    return this.imports.stage(Buffer.from(`${lines.join('\n')}\n`, 'latin1'), `${stem}${changed ? ' (trimmed)' : ''}.fasta`, { origin, phred });
   }
 
   private cache: { key: string; reads: FastqRead[] } | null = null;

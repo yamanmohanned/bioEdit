@@ -199,6 +199,8 @@ export const channels = {
     colEnd: int,
   }),
   'case.readout': z.object({ ...caseRef, revision: uuidish, recordId: id, column: int }),
+  /** The measured quality of a record's bases in one revision (unknown where an edit made or changed the base), for a range of its own sequence. */
+  'case.quality': z.object({ ...caseRef, revision: uuidish, recordId: id, start: int, end: int }),
   'case.locate': z.object({ ...caseRef, revision: uuidish, recordId: id, sequence: int }),
   'case.overview': z.object({ ...caseRef, revision: uuidish, bins: z.number().int().min(1).max(4000) }),
   'edit.preview': z.object({ ...edit, operation: operationSchema }),
@@ -356,7 +358,9 @@ export const channels = {
     requestId: uuidish,
     revision: uuidish.optional(),
     grantId: uuidish,
-    kind: z.enum(['aligned-fasta', 'original-copy', 'change-report', 'clustal', 'phylip', 'stockholm', 'msf', 'nexus', 'genbank', 'embl', 'gff3']),
+    kind: z.enum(['aligned-fasta', 'original-copy', 'change-report', 'clustal', 'phylip', 'stockholm', 'msf', 'nexus', 'genbank', 'embl', 'gff3', 'fastq']),
+    /** FASTQ only: the quality (0 to 93) to write for bases whose quality is unknown after edits. It is a declaration, written into the notes, never a measurement. */
+    declaredQuality: z.number().int().min(0).max(93).optional(),
     nameMode: z.enum(['whole', 'first-word']).optional(),
     includeSymbols: z.boolean().optional(),
     /** GFF3 only: write the sequences (a ##FASTA section) after the annotation. Default: yes. */

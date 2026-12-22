@@ -1,11 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { existsSync, rmSync, readdirSync } from 'node:fs';
 import {
-  CaseStore, IndexStore, ProfilePaths, SourceStore, SourceMissingError, sha256,
+  CaseStore, IndexStore, ProfilePaths, SourceStore, SourceMissingError, sha256, type QualityOrigin,
 } from '@seqstudio/adapters';
 import {
-  History, buildRowIndex, canonicalize, compareByLedger, mapSequenceAlong, pathBetween, sequenceToColumn, ungap,
-  type CaseState, type DeletionMark, type RevisionNode, type InheritedEvent, type RowIndex, type ProvenanceComparison,
+  History, buildRowIndex, canonicalize, compareByLedger, mapSequenceAlong, pathBetween, qualityTrack, sequenceToColumn, summariseQuality, trackSources, ungap,
+  type QualitySummary, type CaseState, type DeletionMark, type RevisionNode, type InheritedEvent, type RowIndex, type ProvenanceComparison,
 } from '@seqstudio/domain';
 import type { CaseSummary, EffectView, RecordMeta } from '@seqstudio/contracts';
 import { AppFailure } from './errors.js';
@@ -40,7 +40,18 @@ export interface OpenCase {
   inherited: InheritedEvent[];
   /** Deletion marks per revision, newest few only. They are derived, never stored. */
   markCache: Map<string, DeletionMark[]>;
+  /** Where the measured quality of this case came from; null for a case that holds none. Written once with the case. */
+  quality: QualityOrigin | null;
+  /** Quality per revision and record, newest few only. It is derived from the operation log, never stored. */
+  qualityCache: Map<string, RecordQuality>;
 }
+
+/** The quality of one record's bases at one revision (`null` = unknown), with what it adds up to. */
+export interface RecordQuality {
+  track: (number | null)[];
+  summary: QualitySummary;
+}
+const QUALITY_CACHE = 6;
 
 export function contentDigest(state: CaseState): string {
   return sha256(canonicalize(state));
@@ -126,6 +137,8 @@ export class CaseManager {
         parentRevisionId: e.parentRevision, parentColumns: { start: e.parentStart, end: e.parentEnd },
       })),
       markCache: new Map(),
+      quality: store.qualityOrigin(),
+      qualityCache: new Map(),
     };
   }
 
@@ -135,7 +148,7 @@ export class CaseManager {
     const count = oc.store.nodes().length;
     if (head === oc.seenHead && count === oc.seenCount && head === oc.history.head) return oc;
     const fresh = this.build(oc.caseId, oc.dir, oc.store);
-    Object.assign(oc, { history: fresh.history, indexCache: new Map(), stateCache: new Map(), compareCache: null, markCache: new Map(), seenHead: head, seenCount: count });
+    Object.assign(oc, { history: fresh.history, indexCache: new Map(), stateCache: new Map(), compareCache: null, markCache: new Map(), qualityCache: new Map(), seenHead: head, seenCount: count });
     return oc;
   }
 
@@ -145,6 +158,7 @@ export class CaseManager {
     oc.compareCache = null;
     oc.stateCache.clear();
     oc.markCache.clear();
+    oc.qualityCache.clear();
   }
 
   evict(caseId: string): void {
@@ -190,6 +204,32 @@ export class CaseManager {
     if (oc.compareCache?.revision === head) return oc.compareCache.value;
     const value = compareByLedger(oc.history.chain(head), oc.rootState, oc.history.state);
     oc.compareCache = { revision: head, value };
+    return value;
+  }
+
+  /**
+   * The measured quality of a record's bases at a revision, or null when this case holds none. The values the instrument measured are
+   * stored once, for the first revision; the quality of any later revision is worked out by following the recorded edits of that
+   * record from the first revision to this one, so Undo, Redo, restoring and branches all give the quality that belongs to the text.
+   */
+  qualityOf(oc: OpenCase, revision: string, recordId: string): RecordQuality | null {
+    if (!oc.quality) return null;
+    const key = `${revision}|${recordId}`;
+    const hit = oc.qualityCache.get(key);
+    if (hit) return hit;
+    const root = oc.store.rootQuality(recordId);
+    if (!root) return null;
+    const state = this.stateOf(oc, revision);
+    const rec = state.records.find((r) => r.id === recordId);
+    const first = oc.rootState.records.find((r) => r.id === recordId);
+    if (!rec || !first) throw new AppFailure('UNKNOWN_RECORD', 'That record does not exist.');
+    const rootSequence = ungap(first.row);
+    if (rootSequence.length !== root.length) throw new AppFailure('STORAGE_FAILED', 'The saved quality of this case does not match its first revision.', 'Restore the case from a backup.');
+    const edits = oc.history.chain(revision).flatMap((n) => n.seqEdits.filter((e) => e.recordId === recordId));
+    const track = qualityTrack(ungap(rec.row), { sequence: rootSequence, quality: root }, trackSources(rootSequence.length, edits));
+    const value: RecordQuality = { track, summary: summariseQuality(track) };
+    if (oc.qualityCache.size >= QUALITY_CACHE) oc.qualityCache.delete(oc.qualityCache.keys().next().value as string);
+    oc.qualityCache.set(key, value);
     return value;
   }
 
@@ -248,6 +288,7 @@ export class CaseManager {
       view: oc.store.viewState(),
       pendingReviewCount: counts.pending + counts.deferred,
       changeCount: this.changeCount(oc),
+      quality: oc.quality,
       derivedFrom: this.derivedFrom(oc),
     };
   }

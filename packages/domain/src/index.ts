@@ -26,6 +26,7 @@ export * from './analysis/matrices.js';
 export * from './analysis/msa.js';
 export * from './analysis/tree.js';
 export * from './fastq-edit.js';
+export * from './quality.js';
 export * from './analysis/phylo.js';
 export * from './analysis/newick.js';
 export * from './residue-groups.js';
