@@ -35,6 +35,12 @@ Branch `claude/kind-ritchie-hcpm0s`. Milestone 1 started at `fa1346a79a05b795d68
 | M2-4 | BLAST workflow | DONE (Linux with BLAST+ 2.12.0; hosted Windows runner with BLAST+ 2.16.0, EV-U74) | Analyse → BLAST+; local BLAST+ 2.12.0 compared with Biopython (EV-U69); `blast-design.md` |
 | M2-5 | Codon usage and protein matrices | DONE | EV-U56, EV-U57 |
 
+## Milestone 3 (`milestone-3-backlog.md`)
+
+| # | Item | State | Evidence / what is left |
+| --- | --- | --- | --- |
+| M3-B1 | FASTQ as an editable case: per-base quality stored next to the sequence (schema 5, migration with a backup), edits, Undo/Redo, restart, export equal to the viewer's save | DONE (Linux; hosted Windows runner result in `windows-validation.md`) | EV-U75: 400 random edit lists equal Biopython per base, 9 real Biopython files (37 reads, 4,939 bases) compared with Biopython and byte for byte with the viewer's save, 5 mutations caught. Not done (B2/B3): removing a whole read, `.gz`, paired files, a quality strip in the grid, quality-aware operations on a case. Limits: a restore point re-inserts removed bases with unknown quality; derived cases hold no quality |
+
 ## Not declared
 
 Release candidate: not declared (open: W3 real-hardware cases, D3, D4; Milestone 3 backlog in `milestone-3-backlog.md`). No pull request has been merged; the draft pull request is prepared from this branch and not merged.

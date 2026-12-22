@@ -103,7 +103,7 @@ Scope decisions for what the study encountered, including what this release does
 | Annotation export (GenBank, EMBL, GFF3) | new need from the plan | *Export* menu or palette: the features of the opening file and of attached GFF3 files, carried to the revision on screen, written with the sequences (GFF3 also without); what was left out is named in the result; the file is read back and compared (EV-U39, EV-U42) |
 | Annotation editing | new need from the plan | *Annotated features* panel, Ctrl+Alt+N / Ctrl+Alt+I, a double-click on a feature in the track: add, change, delete and put back features (key, location, qualifiers) of the opening file, of an attached GFF3 file or made here; each change is previewed, is one revision, and is written by the exports; the files are not changed (EV-U44) |
 | NBRF | defer | Named and refused; see the format matrix in the handoff (EMBL now opens as sequences, like GenBank; MSF now opens, EV-U55) |
-| FASTQ | defer (plan: after core formats) | Named and refused: quality scores cannot yet stay tied to positions |
+| FASTQ | trimming tool, viewer, base editing, case with quality (EV-U66, EV-U71, EV-U75) | Opened in the viewer; *Open trimmed reads as a case* keeps each base's measured quality in the case through edits, Undo, Redo and restart; *Export → FASTQ reads, with quality* writes it back |
 | ABIF, SCF traces (T-ABI, T-SCF, B-03, B-04, B-13) | read-only viewer | Opened for viewing only; SCF checked against the format description, not against real files; no trace is invented |
 | `.bio` project, XML, `.pmd` | investigate | Not analysed in the study; no sample |
 | Audible readout, printing, figure export, scripts, taxonomy, matrix plotter, PCR/Tm (untested) | defer | Not in release |

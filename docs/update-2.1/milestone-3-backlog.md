@@ -17,10 +17,9 @@ the evidence, a Windows run before an item is called Windows-verified.
 
 ## B. FASTQ as an editable case (EV-U71 follow-up)
 
-Today a FASTQ is edited in the viewer and saved as a *new FASTQ file*; quality is not stored inside a case, so edits do not persist across
-sessions and reads do not open in the grid.
+Before B1 a FASTQ was edited in the viewer and saved as a *new FASTQ file*, and quality was not stored inside a case. **B1 is done on Linux (session 6, EV-U75)**; B2 to B4 are open.
 
-1. Store per-base quality next to the sequence in the case (schema version bump, migration with a backup, round trip tested). Acceptance: open FASTQ → edit → close → reopen keeps edits, measured quality and unknown quality distinct; undo/redo and case isolation tests extended; export writes the same file as the viewer save did (byte-compare).
+1. **DONE (Linux; Windows run of the new code pending, see `windows-validation.md`).** Store per-base quality next to the sequence in the case (schema version bump, migration with a backup, round trip tested). Acceptance: open FASTQ → edit → close → reopen keeps edits, measured quality and unknown quality distinct; undo/redo and case isolation tests extended; export writes the same file as the viewer save did (byte-compare).
 2. Remove a whole read; compressed FASTQ (`.gz`, using Node `zlib`, no new dependency); paired-end files kept in step (names, order, counts checked, a mismatch refused).
 3. Quality-aware operations on the case (trim by quality, filter by mean quality) reusing EV-U66 code; every operation records provenance.
 4. Evidence: Biopython `SeqIO` read-back of every written file; real files (Biopython `Quality/`, plus a public Illumina file with a stated licence).

@@ -114,7 +114,7 @@ describe('quality stored with a case made from FASTQ reads', () => {
     expect((await qualityOf(h, caseId, toRoot.revision, a)).values).toEqual([40, 40, 40, null, null, 20, 20, 20, 2, 2]);
   });
 
-  it('keeps cases apart: another case from the same file, a copy, and a case that holds no quality', async () => {
+  it('keeps cases apart: another case from the same file, an alignment made from it, and a case that holds no quality', async () => {
     h = await startHarness();
     const src = writeFixture(h.work, 'in.fastq', FQ);
     const one = await openReads(h, src);
@@ -124,13 +124,17 @@ describe('quality stored with a case made from FASTQ reads', () => {
     const edited = await change(h, one.caseId, one.summary.revision, { kind: 'overwrite', recordId: a, start: 0, text: 'T' });
     expect((await qualityOf(h, one.caseId, edited.revision, a)).unknown).toBe(1);
     expect((await qualityOf(h, two.caseId, two.summary.revision, a)).values).toEqual(q('IIII5555##'));
-    // a copy made from the case does not carry quality, and says so
-    const copy = await h.ok<{ caseId: string }>('copy.removeGaps', { caseId: one.caseId, revision: edited.revision, requestId: 'fq-copy', scope: { kind: 'file' } }).catch((e: Error) => e);
-    if (!(copy instanceof Error)) {
-      const sum = await h.ok<CaseSummary>('cases.open', { caseId: copy.caseId });
-      expect(sum.quality).toBeNull();
-      expect(await h.call('case.quality', { caseId: copy.caseId, revision: sum.revision, recordId: sum.records[0]!.id, start: 0, end: 4 })).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
-    }
+    // an alignment made from its reads is another case (a derived copy): it holds no quality, and says so
+    const aligned = await h.ok<{ caseId: string; parentCaseId: string }>('analysis.align', { caseId: one.caseId, revision: edited.revision, requestId: 'fq-align', engine: 'centre-star' });
+    expect(aligned.caseId).not.toBe(one.caseId);
+    expect(aligned.parentCaseId).toBe(one.caseId);
+    const sum = await h.ok<CaseSummary>('cases.open', { caseId: aligned.caseId });
+    expect(sum.derivedFrom).toMatchObject({ parentCaseId: one.caseId });
+    expect(sum.quality).toBeNull();
+    expect(await h.call('case.quality', { caseId: aligned.caseId, revision: sum.revision, recordId: sum.records[0]!.id, start: 0, end: 4 })).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });
+    expect(await h.call('export.run', { caseId: aligned.caseId, requestId: 'fq-x-aligned', grantId: h.saveGrant(join(h.work, 'aligned.fastq')), kind: 'fastq' })).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED' } });
+    // the case it came from is as it was
+    expect((await qualityOf(h, one.caseId, edited.revision, a)).unknown).toBe(1);
     // a FASTA case
     const fa = writeFixture(h.work, 'a.fasta', '>a\nACGT\n>b\nACGA\n');
     const p = await h.ok<ImportPreview>('import.preview', { grantId: h.openGrant(fa) });
@@ -142,6 +146,35 @@ describe('quality stored with a case made from FASTQ reads', () => {
     const out = join(h.work, 'plain.fastq');
     expect(await h.call('export.run', { caseId, requestId: 'fq-x0', grantId: h.saveGrant(out), kind: 'fastq' })).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED' } });
     expect(existsSync(out)).toBe(false);
+  });
+
+  it('reads of equal length opened as an alignment keep their quality through gaps: a gap has none, the bases around it keep theirs', async () => {
+    h = await startHarness();
+    const src = writeFixture(h.work, 'eq.fastq', '@e1\nACGTAC\n+\nIII555\n@e2\nTTGCAA\n+\n#5I5#I\n');
+    const p = await h.ok<ImportPreview>('trace.fastqCase', { grantId: h.openGrant(src), params: WHOLE });
+    const { caseId } = await h.ok<{ caseId: string }>('import.commit', { previewId: p.previewId, aligned: true, alphabet: 'dna' });
+    const summary = await h.ok<CaseSummary>('cases.open', { caseId });
+    expect(summary.aligned).toBe(true);
+    const [a, b] = summary.records.map((r) => r.id) as [string, string];
+    // a gap goes between the 3rd and 4th base of the first read (the second read gets a column of its own)
+    const gap = await change(h, caseId, summary.revision, { kind: 'insertGaps', recordId: a, at: 3, count: 2, strategy: 'add-columns' });
+    const rows = await h.ok<{ rows: string[] }>('case.window', { caseId, revision: gap.revision, rowStart: 0, rowEnd: 2, colStart: 0, colEnd: 8 });
+    expect(rows.rows).toEqual(['ACG--TAC', 'TTG--CAA']);
+    expect((await qualityOf(h, caseId, gap.revision, a)).values).toEqual(q('III555'));
+    expect((await qualityOf(h, caseId, gap.revision, b)).values).toEqual(q('#5I5#I'));
+    // the readout of a base after the gap is the quality of that base, and a gap column has none
+    const after = await h.ok<Readout>('case.readout', { caseId, revision: gap.revision, recordId: a, column: 5 });
+    expect(after).toMatchObject({ sequence: 4, symbol: 'T', quality: { value: 20, measured: 6, unknown: 0 } });
+    expect((await h.ok<Readout>('case.readout', { caseId, revision: gap.revision, recordId: a, column: 3 })).quality).toBeUndefined();
+    // changing a base next to the gap, in the alignment's own columns, makes only that base unknown
+    const sub = await change(h, caseId, gap.revision, { kind: 'overwrite', recordId: a, start: 5, text: 'A' });
+    expect((await qualityOf(h, caseId, sub.revision, a)).values).toEqual([40, 40, 40, null, 20, 20]);
+    // the file written has the bases and qualities of the reads, without the gaps, and says so
+    const out = join(h.work, 'eq-out.fastq');
+    const x = await h.ok<ExportResult>('export.run', { caseId, requestId: 'fq-gap', grantId: h.saveGrant(out), kind: 'fastq', declaredQuality: 12 });
+    expect(x.verified).toBe(true);
+    expect(x.notes?.some((t) => /^4 gaps in the rows were left out/.test(t))).toBe(true);
+    expect(readFileSync(out, 'latin1')).toBe('@e1\nACGAAC\n+\nIII-55\n@e2\nTTGCAA\n+\n#5I5#I\n');
   });
 
   it('cuts the quality with the bases when the reads are trimmed before the case is made', async () => {
