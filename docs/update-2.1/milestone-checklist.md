@@ -39,7 +39,7 @@ Branch `claude/kind-ritchie-hcpm0s`. Milestone 1 started at `fa1346a79a05b795d68
 
 | # | Item | State | Evidence / what is left |
 | --- | --- | --- | --- |
-| M3-B1 | FASTQ as an editable case: per-base quality stored next to the sequence (schema 5, migration with a backup), edits, Undo/Redo, restart, export equal to the viewer's save | DONE (Linux; hosted Windows runner result in `windows-validation.md`) | EV-U75: 400 random edit lists equal Biopython per base, 9 real Biopython files (37 reads, 4,939 bases) compared with Biopython and byte for byte with the viewer's save, 6 mutations caught. Not done (B2/B3): removing a whole read, `.gz`, paired files, a quality strip in the grid, quality-aware operations on a case. Limits: a restore point re-inserts removed bases with unknown quality; derived cases hold no quality |
+| M3-B1 | FASTQ as an editable case: per-base quality stored next to the sequence (schema 5, migration with a backup), edits, Undo/Redo, restart, export equal to the viewer's save | DONE (Linux, and the Windows runner at `4db211b`, `windows-validation.md` row 21; real hardware W14 is the owner's) | EV-U75: 400 random edit lists equal Biopython per base, 9 real Biopython files (37 reads, 4,939 bases) compared with Biopython and byte for byte with the viewer's save, 6 mutations caught. Not done (B2/B3): removing a whole read, `.gz`, paired files, a quality strip in the grid, quality-aware operations on a case. Limits: a restore point re-inserts removed bases with unknown quality; derived cases hold no quality |
 
 ## Not declared
 
