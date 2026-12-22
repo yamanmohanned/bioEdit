@@ -96,7 +96,24 @@ export const operationSchema = z.discriminatedUnion('kind', [
     label: z.string().max(200).optional(),
   }),
   z.object({ kind: z.literal('sortRecords'), by: z.enum(['name', 'file', 'length', 'gaps', 'ambiguous', 'identity']), direction: z.enum(['asc', 'desc']), referenceId: id.optional() }),
-  z.object({ kind: z.literal('removeRecords'), recordIds: z.array(id).min(1).max(100_000) }),
+  z.object({ kind: z.literal('removeRecords'), recordIds: z.array(id).min(1).max(200_000) }),
+  /**
+   * Cut low-quality ends (and optionally a low-quality stretch) off the reads of a case that holds measured quality, with the rules
+   * and settings of the FASTQ trimming tool. The program works out which bases go when it previews; the person never sends positions.
+   */
+  z.object({
+    kind: z.literal('qualityTrim'),
+    cut5: z.number().int().min(0).max(93),
+    cut3: z.number().int().min(0).max(93),
+    window: z.object({ size: z.number().int().min(1).max(1000), minMean: z.number().min(0).max(93) }).nullable(),
+  }),
+  /** Remove the reads that fail a rule on their measured quality, their length or their count of N. A rule that is null is not used. */
+  z.object({
+    kind: z.literal('qualityRemove'),
+    belowMean: z.number().min(0).max(93).nullable(),
+    shorterThan: z.number().int().min(1).max(100_000_000).nullable(),
+    moreN: z.number().int().min(0).max(100_000_000).nullable(),
+  }),
 ]);
 export type OperationInput = z.infer<typeof operationSchema>;
 

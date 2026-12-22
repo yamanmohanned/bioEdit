@@ -5,8 +5,9 @@ import {
   DomainError, compareByLedger, compareStates, featureDataEqual, findLockViolation, mapAnchors, newRef, parseFeatureRef, planOperation, type Operation, type Patch, type Plan, type RevisionNode, type SpanEdit,
 } from '@seqstudio/domain';
 import type {
-  CommitResult, ComparisonView, DirtyRegion, HistoryEntry, OperationInput, PreviewResult,
+  CommitResult, ComparisonView, DirtyRegion, HistoryEntry, OperationInput, PreviewResult, QualityOpReport,
 } from '@seqstudio/contracts';
+import { resolveQualityRemove, resolveQualityTrim } from './quality-ops.js';
 import { CaseManager, contentDigest, type OpenCase } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
 import { guardRanges, protectionsAt } from './protection.js';
@@ -122,7 +123,14 @@ export class EditService {
     const oc = this.cases.load(caseId);
     this.requireHead(oc, baseRevision);
     const state = oc.history.state;
-    const op = this.prepare(oc, input);
+    let op = this.prepare(oc, input);
+    // A change decided by measured quality is worked out here, on this revision, into an ordinary operation; the commit runs that one.
+    let qualityReport: QualityOpReport | undefined;
+    if (op.kind === 'qualityTrim' || op.kind === 'qualityRemove') {
+      const done = op.kind === 'qualityTrim' ? resolveQualityTrim(this.cases, oc, op) : resolveQualityRemove(this.cases, oc, op);
+      op = done.op as unknown as OperationInput;
+      qualityReport = done.report;
+    }
     const plan = planOperation(state, op as Operation);
     this.assertUnlocked(oc, plan);
     // Bookmarks that sit on a symbol now; those already unresolved cannot be moved further by this change.
@@ -143,6 +151,7 @@ export class EditService {
       },
       exportNote: state.aligned ? `Aligned FASTA export stays valid: every row keeps ${width} columns.` : 'FASTA export is unaffected.',
       operation: input,
+      ...(qualityReport ? { qualityReport } : {}),
     };
   }
 

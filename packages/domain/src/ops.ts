@@ -15,6 +15,13 @@ import {
 import { SORT_LABELS, sortedOrder, type SortKey } from './sort.js';
 import { findRecordIndex, getRecord, ungap, type CaseState, type SeqRecord } from './state.js';
 
+/** The part of one record's own sequence to keep: positions from 0, the end not included. Everything outside it is cut off. */
+export interface RecordCut {
+  readonly recordId: string;
+  readonly keepStart: number;
+  readonly keepEnd: number;
+}
+
 export type Operation =
   | { kind: 'overwrite'; recordId: string; start: number; text: string; policy?: 'symbols-only' | 'allow-gaps' }
   | { kind: 'overwriteBlock'; recordId: string; start: number; rows: readonly string[]; policy?: 'symbols-only' | 'allow-gaps' }
@@ -30,7 +37,8 @@ export type Operation =
   | { kind: 'renameRecords'; recordId: string; headers: readonly string[] }
   | { kind: 'moveRecord'; recordId: string; toIndex: number }
   | { kind: 'sortRecords'; by: SortKey; direction: 'asc' | 'desc'; referenceId?: string }
-  | { kind: 'removeRecords'; recordIds: readonly string[] }
+  | { kind: 'removeRecords'; recordIds: readonly string[]; because?: string }
+  | { kind: 'trimRecords'; cuts: readonly RecordCut[]; because: string }
   | ({ kind: 'setFeature' } & SetFeatureOp);
 
 export type OperationKind = Operation['kind'] | 'restore' | 'bulkDelete' | 'bulkReplace' | 'removeAllGapColumns';
@@ -126,9 +134,13 @@ export function planOperation(state: CaseState, op: Operation): Plan {
       return planSort(state, op);
     case 'removeRecords':
       return planRemoveRecords(state, op);
+    case 'trimRecords':
+      return planTrimRecords(state, op);
     case 'setFeature':
       return planSetFeature(state, op);
   }
+  // An operation that is decided from something only the case holds (measured quality) is turned into one of the above before it gets here.
+  throw new DomainError('UNSUPPORTED', `This kind of change cannot be planned from its settings alone (${String((op as { kind?: unknown }).kind)}).`);
 }
 
 function planOverwrite(state: CaseState, op: Extract<Operation, { kind: 'overwrite' }>): Plan {
@@ -793,7 +805,7 @@ function planSort(state: CaseState, op: Extract<Operation, { kind: 'sortRecords'
 }
 
 /** The most records one change can take out of a case. */
-export const MAX_REMOVED_RECORDS = 100_000;
+export const MAX_REMOVED_RECORDS = 200_000;
 
 /**
  * Take whole records out of the case. Each goes with its name and its whole row, so Undo puts it back exactly, at the same place, and
@@ -803,6 +815,7 @@ function planRemoveRecords(state: CaseState, op: Extract<Operation, { kind: 'rem
   const n = op.recordIds.length;
   if (n === 0) throw new DomainError('NOOP', 'No record was chosen.');
   intIn('Number of records', n, 1, MAX_REMOVED_RECORDS);
+  const because = op.because === undefined ? null : checkBecause(op.because);
   const chosen = new Set(op.recordIds);
   if (chosen.size !== n) throw new DomainError('INVARIANT', 'A record is named twice.');
   const slots: RecordSlot[] = [];
@@ -820,11 +833,75 @@ function planRemoveRecords(state: CaseState, op: Extract<Operation, { kind: 'rem
   const first = (slots[0] as RecordSlot).header.split(/\s+/)[0] ?? '';
   return {
     kind: 'removeRecords',
-    summary: n === 1 ? `Remove record “${first.slice(0, 60)}”` : `Remove ${n} records`,
+    summary: (n === 1 ? `Remove record “${first.slice(0, 60)}”` : `Remove ${n} records`) + (because === null ? '' : `: ${because}`),
     patches: [{ t: 'records', removed: slots, inserted: [] }],
     seqEdits: [],
     effects: [],
     warnings: [`${n === 1 ? 'The record has' : `The ${n} records have`} ${symbols.toLocaleString('en-US')} symbols. Undo brings ${n === 1 ? 'it' : 'them'} back exactly as ${n === 1 ? 'it was' : 'they were'}.`],
+    widthDelta: width - state.width,
+  };
+}
+
+/** Most records one trim may cut. A case made from reads holds at most 200,000. */
+export const MAX_TRIMMED_RECORDS = 200_000;
+
+/** The reason a change was made, kept in the summary of its revision: one line, not empty, not long. */
+function checkBecause(text: string): string {
+  if (typeof text !== 'string' || text.trim().length === 0) throw new DomainError('INVALID_SYMBOL', 'The reason for this change is empty.');
+  if (/[\r\n]/.test(text)) throw new DomainError('INVALID_SYMBOL', 'The reason for this change contains a line break.');
+  if (text.length > 300) throw new DomainError('TOO_LARGE', 'The reason for this change is longer than 300 characters.');
+  return text;
+}
+
+/**
+ * Cut the ends off many records in one revision: each record keeps `keepStart` to `keepEnd` of its own sequence, and the bases
+ * outside go, with their names and measured quality following the bases that stay. Only for a case of separate sequences (reads),
+ * whose rows hold no gap; a record is never left without a base, so a cut that would empty one is refused, not made smaller.
+ */
+function planTrimRecords(state: CaseState, op: Extract<Operation, { kind: 'trimRecords' }>): Plan {
+  const because = checkBecause(op.because);
+  if (state.aligned) throw new DomainError('UNSUPPORTED', 'Trimming the ends of records is for sequences that are not aligned. An alignment keeps its columns.');
+  intIn('Number of records', op.cuts.length, 1, MAX_TRIMMED_RECORDS);
+  const byId = new Map<string, SeqRecord>();
+  for (const r of state.records) byId.set(r.id, r);
+  const seen = new Set<string>();
+  const patches: Patch[] = [];
+  const seqEdits: SeqEdit[] = [];
+  const newLength = new Map<string, number>();
+  let cutBases = 0;
+  for (const c of op.cuts) {
+    const rec = byId.get(c.recordId);
+    if (!rec) throw new DomainError('UNKNOWN_RECORD', `Unknown record ${c.recordId}.`, { recordId: c.recordId });
+    if (seen.has(c.recordId)) throw new DomainError('INVARIANT', 'A record is named twice.', { recordId: c.recordId });
+    seen.add(c.recordId);
+    if (rec.row.includes(GAP)) throw new DomainError('UNSUPPORTED', `${rec.id} has gaps in its row, so a cut by sequence position is not made on it. Nothing was changed.`, { recordId: rec.id });
+    const n = rec.row.length;
+    intIn('Start of the part kept', c.keepStart, 0, n);
+    intIn('End of the part kept', c.keepEnd, c.keepStart, n);
+    if (c.keepEnd === c.keepStart) throw new DomainError('EMPTY_RECORD', `This would cut away every base of ${rec.id}. A record cannot be left without a sequence, so nothing was changed.`, { recordId: rec.id });
+    if (c.keepStart === 0 && c.keepEnd === n) continue; // nothing to cut: not a change
+    const head = rec.row.slice(0, c.keepStart);
+    const tail = rec.row.slice(c.keepEnd);
+    const edits: SpanEdit[] = [];
+    // The last base first: each edit is made on the sequence the edits before it left, the convention of the quality and bookmark follow-up.
+    if (tail.length > 0) seqEdits.push({ recordId: rec.id, start: c.keepEnd, before: tail, after: '' });
+    if (head.length > 0) seqEdits.push({ recordId: rec.id, start: 0, before: head, after: '' });
+    if (head.length > 0) edits.push({ at: 0, removed: head, inserted: '' });
+    if (tail.length > 0) edits.push({ at: c.keepEnd, removed: tail, inserted: '' });
+    patches.push({ t: 'spans', recordId: rec.id, edits });
+    newLength.set(rec.id, c.keepEnd - c.keepStart);
+    cutBases += head.length + tail.length;
+  }
+  if (patches.length === 0) throw new DomainError('NOOP', 'Every record already is the part that was to be kept.');
+  const width = state.records.reduce((w, r) => Math.max(w, newLength.get(r.id) ?? r.row.length), 0);
+  const n = patches.length;
+  return {
+    kind: 'trimRecords',
+    summary: `Trim ${n} record${n === 1 ? '' : 's'}: ${because}`,
+    patches,
+    seqEdits,
+    effects: [],
+    warnings: [`${cutBases.toLocaleString('en-US')} bases are cut off the ends of ${n} record${n === 1 ? '' : 's'}. Undo puts them back, with the quality that was measured for each.`],
     widthDelta: width - state.width,
   };
 }

@@ -251,6 +251,36 @@ export interface PreviewResult {
   anchors: { total: number; unresolved: number; contentChanged: number };
   exportNote: string;
   operation: OperationInput;
+  /** Present for a change made on the measured quality of the reads: what it would do to each kind of read. */
+  qualityReport?: QualityOpReport;
+}
+
+/**
+ * What a change made on measured quality would do. A read is judged by its quality only when every one of its bases has a measured
+ * value; a read with a base that an edit changed or added is listed as not judged and left as it is. Nothing here is a guess.
+ */
+export interface QualityOpReport {
+  kind: 'trim' | 'remove';
+  /** Reads in the case. */
+  reads: number;
+  /** Reads judged by quality (every base measured). */
+  judged: number;
+  /** Reads with a base that has no measured quality: not judged by the quality rules, left as they are. */
+  notJudged: number;
+  /** Reads the change would alter (trim) or remove (remove). */
+  affected: number;
+  /** Trim: bases cut at the start, at the end and by the low-quality stretch. */
+  basesCut5: number;
+  basesCut3: number;
+  basesCutWindow: number;
+  /** Trim: reads that the cut would have left without a base. They are left as they are. */
+  wouldBeEmpty: number;
+  /** Remove: reads that fail each rule (a read can fail several). */
+  failMean: number;
+  failLength: number;
+  failN: number;
+  /** A few reads for the person to look at: name, length now and length after (trim) or the value that failed (remove). */
+  examples: { name: string; length: number; after: number | null; note: string }[];
 }
 
 export interface CommitResult {

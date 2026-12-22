@@ -223,7 +223,7 @@ export class ExportService {
     const label: Record<string, string> = {
       overwrite: 'Overwrite', overwriteBlock: 'Paste block', insertSymbols: 'Insert symbols', insertBlock: 'Insert block', insertBlockGaps: 'Insert gaps in rows', removeBlockGaps: 'Close gaps in rows', deleteSymbols: 'Delete symbols', insertGaps: 'Insert gaps', slide: 'Slide',
       removeGapColumns: 'Remove gap columns', renameRecord: 'Rename record', renameRecords: 'Rename records', moveRecord: 'Move record', sortRecords: 'Sort records', bulkDelete: 'Delete matches',
-      bulkReplace: 'Replace matches', removeAllGapColumns: 'Remove all-gap columns', removeRecords: 'Remove records', restore: 'Restore revision', review: 'Review decision', setFeature: 'Change annotation',
+      bulkReplace: 'Replace matches', removeAllGapColumns: 'Remove all-gap columns', removeRecords: 'Remove records', trimRecords: 'Trim records', restore: 'Restore revision', review: 'Review decision', setFeature: 'Change annotation',
     };
     let before = oc.rootState;
     const chain = oc.history.chain(revision);
@@ -245,8 +245,9 @@ export class ExportService {
       };
       if (events.length > 0) {
         const rows = new Map<string, ReturnType<typeof buildRowIndex>>();
+        const parentById = new Map(parentState.records.map((r) => [r.id, r] as const));
         for (const e of events) {
-          const rec = parentState.records.find((r) => r.id === e.recordId);
+          const rec = parentById.get(e.recordId);
           let idx = rows.get(e.recordId);
           if (!idx && rec) rows.set(e.recordId, (idx = buildRowIndex(rec.row)));
           const seqBefore = idx ? (idx.before[Math.min(e.removed.start, idx.width)] as number) : 0;

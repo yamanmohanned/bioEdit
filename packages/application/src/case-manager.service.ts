@@ -238,6 +238,35 @@ export class CaseManager {
     return value;
   }
 
+  /**
+   * The measured quality of every record of a revision, one record at a time, in the order of the case (so a case of 200,000 reads is
+   * never held as 200,000 tracks at once). The same values as `qualityOf`, worked out the same way from the first revision's values
+   * and the recorded edits; the edits are gathered once for the whole case instead of once per record.
+   */
+  *eachQuality(oc: OpenCase, revision: string): Generator<{ index: number; id: string; header: string; sequence: string; track: (number | null)[] }> {
+    if (!oc.quality) throw new AppFailure('NOT_FOUND', 'This case holds no sequencing quality.', 'Only a case opened from a FASTQ file holds quality values.');
+    const state = this.stateOf(oc, revision);
+    const editsOf = new Map<string, import('@seqstudio/domain').SeqEdit[]>();
+    for (const n of oc.history.chain(revision)) {
+      for (const e of n.seqEdits) {
+        const list = editsOf.get(e.recordId);
+        if (list) list.push(e);
+        else editsOf.set(e.recordId, [e]);
+      }
+    }
+    const first = new Map(oc.rootState.records.map((r) => [r.id, r.row] as const));
+    for (let index = 0; index < state.records.length; index++) {
+      const rec = state.records[index] as CaseState['records'][number];
+      const rootRow = first.get(rec.id);
+      const root = oc.store.rootQuality(rec.id);
+      if (rootRow === undefined || !root) throw new AppFailure('STORAGE_FAILED', `Record ${index + 1} has no stored quality, although this case holds quality.`, 'Restore the case from a backup.');
+      const rootSequence = ungap(rootRow);
+      if (rootSequence.length !== root.length) throw new AppFailure('STORAGE_FAILED', 'The saved quality of this case does not match its first revision.', 'Restore the case from a backup.');
+      const sequence = ungap(rec.row);
+      yield { index, id: rec.id, header: rec.header, sequence, track: qualityTrack(sequence, { sequence: rootSequence, quality: root }, trackSources(rootSequence.length, editsOf.get(rec.id) ?? [])) };
+    }
+  }
+
   headerOf(oc: OpenCase, state: CaseState, recordId: string): string {
     return state.records.find((r) => r.id === recordId)?.header ?? oc.originals.get(recordId) ?? recordId;
   }

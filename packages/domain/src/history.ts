@@ -127,12 +127,13 @@ export class History {
     for (let i = up.length - 1; i >= common; i--) {
       const n = up[i] as RevisionNode;
       s = applyPatches(s, invertPatches(n.patches));
-      edits.push(...invertSeqEdits(n.seqEdits));
+      // a loop, not a spread: one change can carry the edits of 200,000 reads, more than a call can take as arguments
+      for (const e of invertSeqEdits(n.seqEdits)) edits.push(e);
     }
     for (let i = common; i < down.length; i++) {
       const n = down[i] as RevisionNode;
       s = applyPatches(s, n.patches);
-      edits.push(...n.seqEdits);
+      for (const e of n.seqEdits) edits.push(e);
     }
     this.current = s;
     this.headId = target;
