@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { parseFastq, serializeFastq, type FastqRead } from '@seqstudio/adapters';
-import { ungap } from '@seqstudio/domain';
 import type { ExportCheck } from '@seqstudio/contracts';
 import { CaseManager, type OpenCase } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
@@ -41,22 +40,23 @@ export class FastqExportService {
     let unknown = 0;
     let gapsRemoved = 0;
     const firstUnknown: string[] = [];
-    state.records.forEach((r, i) => {
-      const q = this.cases.qualityOf(oc, revision, r.id);
-      if (!q) throw new AppFailure('STORAGE_FAILED', `Record ${i + 1} has no stored quality, although this case holds quality.`, 'Restore the case from a backup. Nothing was written.');
-      const sequence = ungap(r.row);
-      gapsRemoved += r.row.length - sequence.length;
+    // one pass over the case: the edits of the history are gathered once, not once per record (a case of 100,000 reads took most of a minute)
+    for (const r of this.cases.eachQuality(oc, revision)) {
+      const i = r.index;
+      const sequence = r.sequence;
+      gapsRemoved += (state.records[i] as { row: string }).row.length - sequence.length;
       if (sequence.length === 0) throw new AppFailure('EMPTY_RECORD', `Record ${i + 1} has no bases left, and a FASTQ read needs at least one.`, 'Nothing was written. Undo the change that emptied it.');
-      if (q.track.length !== sequence.length) throw new AppFailure('INTERNAL', `The quality of record ${i + 1} does not match its sequence.`, 'Nothing was written.');
+      if (r.track.length !== sequence.length) throw new AppFailure('INTERNAL', `The quality of record ${i + 1} does not match its sequence.`, 'Nothing was written.');
       const sp = r.header.indexOf(' ');
       const id = sp < 0 ? r.header : r.header.slice(0, sp);
       if (id.length === 0) throw new AppFailure('UNSUPPORTED', `Record ${i + 1} has no name, and a FASTQ read needs one.`, 'Rename it first. Nothing was written.');
       if (/[\r\n]/.test(r.header)) throw new AppFailure('UNSUPPORTED', `The name of record ${i + 1} has a line break, which FASTQ cannot hold.`, 'Rename it first. Nothing was written.');
-      const u = q.summary.unknown;
+      let u = 0;
+      for (const v of r.track) if (v === null) u++;
       if (u > 0) { unknown += u; if (firstUnknown.length < 3) firstUnknown.push(`${id} (${u})`); }
-      reads.push({ id, description: sp < 0 ? '' : r.header.slice(sp + 1), sequence, quality: q.track.map((v) => v ?? declared ?? -1) });
-      measured.push(q.track);
-    });
+      reads.push({ id, description: sp < 0 ? '' : r.header.slice(sp + 1), sequence, quality: r.track.map((v) => v ?? declared ?? -1) });
+      measured.push(r.track);
+    }
     if (unknown > 0 && declared === undefined) {
       throw new AppFailure('UNSUPPORTED',
         `${plural(unknown, 'base')} in ${firstUnknown.join(', ')}${state.records.length > 3 ? ', …' : ''} ${unknown === 1 ? 'has' : 'have'} no measured quality (an edit made or changed ${unknown === 1 ? 'it' : 'them'}), and a FASTQ file cannot hold an unknown quality. Nothing was written.`,
