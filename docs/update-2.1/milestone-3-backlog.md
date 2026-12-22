@@ -9,7 +9,7 @@ the evidence, a Windows run before an item is called Windows-verified.
 
 | # | Work | Acceptance | Evidence |
 | --- | --- | --- | --- |
-| A1 | Owner runs W1 to W13 (`windows-validation.md` §2) on real hardware and records results in `release-gates.md` | every case PASS, or each failure recorded with Windows build, scaling, steps, screenshot | owner report; a CI result never replaces it |
+| A1 | Owner runs W1 to W14 (`windows-validation.md` §2) on real hardware and records results in `release-gates.md` | every case PASS, or each failure recorded with Windows build, scaling, steps, screenshot | owner report; a CI result never replaces it |
 | A2 | Owner decision on code signing (certificate) and on the unsigned SmartScreen warning | signed installer smoke test on the runner | signature verified with `signtool verify` |
 | A3 | The owner's original "changes not immediately visible" report: reproduce on the owner's machine with `e2e/repaint.e2e.ts` and a screen recording | defect reproduced and fixed, or closed as not reproducible by the owner | direct evidence from the owner's machine only |
 | A4 | Build from a checkout whose path has non-English letters (`scripts/build.mjs`, `scripts/package.mjs` use `fs.cpSync`) | `pnpm build && pnpm package` succeeds in such a folder on the runner | new CI job with a non-ASCII checkout path |
