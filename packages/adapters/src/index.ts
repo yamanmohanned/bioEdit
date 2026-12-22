@@ -11,6 +11,7 @@ export * from './abif.js';
 export * from './fastq.js';
 export * from './compressed.js';
 export * from './fastq-qc.js';
+export * from './fastq-pair.js';
 export * from './alignment-formats.js';
 export * from './nexus.js';
 export * from './scf.js';

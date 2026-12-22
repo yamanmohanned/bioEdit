@@ -3,7 +3,7 @@ import type {
   AppError, AppInfo, BackupResult, BatchItem, BookmarkView, BulkPreviewView, CaseListItem, CaseSummary, CommitResult, ComparisonView, CopyPreview, CopyResult, ExportResult,
   HistoryEntry, ImportPreview, LaunchFiles, MarkStep, MarkWindow, MatchPage, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, ProtectionView,
   Readout, ReviewItemView, MotifResultView, ProviderInfo, RowStep, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, TraceOpenResult, ViewStateInput,
-  FastqSaveResult, FastqTrimParams, FastqTrimReport,
+  FastqSaveResult, FastqTrimParams, FastqTrimReport, PairSaveResult, PairTrimReport,
   AnnotationPreview, FeatureDraft, FeatureList, GroupComposition, GroupSchemeView, RowMeasures,
 } from '@seqstudio/contracts';
 import { ApiError, api, bridge } from './api';
@@ -227,11 +227,17 @@ export interface TrimUi {
   saved: FastqSaveResult | null;
   /** The case that the trimmed reads were opened as, in words. */
   note: string | null;
+  /** The other file of a pair (the second reads), chosen from the files that are open; null trims this file alone. */
+  mate: string | null;
+  /** What trimming would do to the pair, and what was written; used instead of `report` and `saved` while a mate is chosen. */
+  pair: PairTrimReport | null;
+  pairSaved: PairSaveResult | null;
 }
+const NEW_TRIM = (): TrimUi => ({ params: DEFAULT_TRIM, report: null, reportParams: null, busy: false, error: null, saved: null, note: null, mate: null, pair: null, pairSaved: null });
 
 export const DEFAULT_TRIM: FastqTrimParams = { cut5: 0, cut3: 20, window: null, minLength: 30, maxN: null };
 const sameParams = (a: FastqTrimParams | null, b: FastqTrimParams): boolean => a !== null && JSON.stringify(a) === JSON.stringify(b);
-export const trimIsCurrent = (u: TrimUi): boolean => u.report !== null && sameParams(u.reportParams, u.params);
+export const trimIsCurrent = (u: TrimUi): boolean => (u.mate !== null ? u.pair !== null : u.report !== null) && sameParams(u.reportParams, u.params);
 
 export interface Toast { id: number; kind: 'info' | 'error'; message: string; action?: string }
 
@@ -577,18 +583,24 @@ function currentFastq(): { grantId: string; encoding: 'phred33' | 'phred64'; ui:
   const f = t?.files[t.index];
   const r = f && t ? t.loaded[f.grantId]?.result : null;
   if (!t || !f || !r || r.kind !== 'fastq') return null;
-  return { grantId: f.grantId, encoding: r.encoding, ui: t.trims?.[f.grantId] ?? { params: DEFAULT_TRIM, report: null, reportParams: null, busy: false, error: null, saved: null, note: null } };
+  return { grantId: f.grantId, encoding: r.encoding, ui: t.trims?.[f.grantId] ?? NEW_TRIM() };
 }
 function putTrim(grantId: string, change: Partial<TrimUi>): void {
   const t = store.state.trace;
   if (!t) return;
-  const cur = t.trims?.[grantId] ?? { params: DEFAULT_TRIM, report: null, reportParams: null, busy: false, error: null, saved: null, note: null };
+  const cur = t.trims?.[grantId] ?? NEW_TRIM();
   store.set({ trace: { ...t, trims: { ...(t.trims ?? {}), [grantId]: { ...cur, ...change } } } });
 }
 
 export function setTrimParams(params: FastqTrimParams): void {
   const c = currentFastq();
-  if (c) putTrim(c.grantId, { params, saved: null, note: null });
+  if (c) putTrim(c.grantId, { params, saved: null, pairSaved: null, note: null });
+}
+
+/** Choose the other file of a pair (the second reads), or none. What was shown for the earlier choice is dropped. */
+export function setTrimMate(mate: string | null): void {
+  const c = currentFastq();
+  if (c) putTrim(c.grantId, { mate, report: null, pair: null, reportParams: null, saved: null, pairSaved: null, error: null, note: null });
 }
 
 /** Ask what trimming would do. Nothing is written. */
@@ -596,27 +608,45 @@ export async function previewTrim(): Promise<void> {
   const c = currentFastq();
   if (!c) return;
   const params = c.ui.params;
-  putTrim(c.grantId, { busy: true, error: null, saved: null, note: null });
+  const mate = c.ui.mate;
+  putTrim(c.grantId, { busy: true, error: null, saved: null, pairSaved: null, note: null });
   try {
-    const report = await api<FastqTrimReport>('trace.fastqTrim', { grantId: c.grantId, encoding: c.encoding, params });
-    putTrim(c.grantId, { busy: false, report, reportParams: params });
+    if (mate) {
+      const pair = await api<PairTrimReport>('trace.pairTrim', { grantId: c.grantId, mateGrantId: mate, encoding: c.encoding, params });
+      putTrim(c.grantId, { busy: false, pair, report: null, reportParams: params });
+    } else {
+      const report = await api<FastqTrimReport>('trace.fastqTrim', { grantId: c.grantId, encoding: c.encoding, params });
+      putTrim(c.grantId, { busy: false, report, pair: null, reportParams: params });
+    }
   } catch (e) {
-    putTrim(c.grantId, { busy: false, error: errorOf(e), report: null, reportParams: null });
+    putTrim(c.grantId, { busy: false, error: errorOf(e), report: null, pair: null, reportParams: null });
   }
 }
 
-/** Write the trimmed reads to a new FASTQ file chosen by the person. */
+const fastqStem = (name: string): string => name.replace(/(\.(fastq|fq))?\.gz$/i, '').replace(/\.(fastq|fq)$/i, '');
+
+/** Write the trimmed reads to a new FASTQ file chosen by the person; for a pair, two files, one for each side. */
 export async function saveTrimmed(): Promise<void> {
   const c = currentFastq();
   if (!c || !trimIsCurrent(c.ui)) return;
   const t = store.state.trace;
   const name = t?.files[t.index]?.name ?? 'reads.fastq';
   const gz = /\.gz$/i.test(name);
-  const stem = name.replace(/(\.(fastq|fq))?\.gz$/i, '').replace(/\.(fastq|fq)$/i, '');
-  putTrim(c.grantId, { busy: true, error: null, saved: null, note: null });
+  const stem = fastqStem(name);
+  const mate = c.ui.mate;
+  putTrim(c.grantId, { busy: true, error: null, saved: null, pairSaved: null, note: null });
   try {
     const picked = await api<PickSaveResult>('files.pickSave', { suggestedName: `${stem}.trimmed.fastq${gz ? '.gz' : ''}`, kind: 'fastq' });
     if (picked.cancelled) { putTrim(c.grantId, { busy: false }); return; }
+    if (mate) {
+      const mateName = t?.files.find((f) => f.grantId === mate)?.name ?? 'reads2.fastq';
+      const mgz = /\.gz$/i.test(mateName);
+      const second = await api<PickSaveResult>('files.pickSave', { suggestedName: `${fastqStem(mateName)}.trimmed.fastq${mgz ? '.gz' : ''}`, kind: 'fastq' });
+      if (second.cancelled) { putTrim(c.grantId, { busy: false }); return; }
+      const pairSaved = await api<PairSaveResult>('trace.pairSave', { grantId: c.grantId, mateGrantId: mate, saveGrantId: picked.grant.grantId, mateSaveGrantId: second.grant.grantId, encoding: c.encoding, params: c.ui.params });
+      putTrim(c.grantId, { busy: false, pairSaved });
+      return;
+    }
     const saved = await api<FastqSaveResult>('trace.fastqSave', { grantId: c.grantId, saveGrantId: picked.grant.grantId, encoding: c.encoding, params: c.ui.params });
     putTrim(c.grantId, { busy: false, saved });
   } catch (e) {
@@ -627,7 +657,7 @@ export async function saveTrimmed(): Promise<void> {
 /** Offer the trimmed reads as a new case: the usual import preview opens, and nothing is stored until it is confirmed. */
 export async function trimToCase(): Promise<void> {
   const c = currentFastq();
-  if (!c || !trimIsCurrent(c.ui)) return;
+  if (!c || !trimIsCurrent(c.ui) || c.ui.mate) return;
   putTrim(c.grantId, { busy: true, error: null, saved: null, note: null });
   try {
     const p = await api<ImportPreview>('trace.fastqCase', { grantId: c.grantId, encoding: c.encoding, params: c.ui.params });

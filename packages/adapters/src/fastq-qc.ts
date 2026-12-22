@@ -137,7 +137,7 @@ export function trimReads(reads: readonly FastqRead[], p: TrimParams): TrimResul
 }
 
 /** The reads that survive, cut to their kept range. The input is not changed. */
-export function applyTrim(reads: readonly FastqRead[], result: TrimResult): FastqRead[] {
+export function applyTrim(reads: readonly FastqRead[], result: { reads: readonly Pick<TrimmedRead, 'index' | 'start' | 'end' | 'kept'>[] }): FastqRead[] {
   const out: FastqRead[] = [];
   for (const t of result.reads) {
     if (!t.kept) continue;

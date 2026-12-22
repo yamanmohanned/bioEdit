@@ -1,5 +1,5 @@
-import type { FastqQcView, FastqTrimParams, FastqTrimReport } from '@seqstudio/contracts';
-import { DEFAULT_TRIM, previewTrim, saveTrimmed, setTrimParams, trimIsCurrent, trimToCase, useStore } from '../store';
+import type { FastqQcView, FastqTrimParams, FastqTrimReport, PairTrimReport } from '@seqstudio/contracts';
+import { DEFAULT_TRIM, previewTrim, saveTrimmed, setTrimMate, setTrimParams, trimIsCurrent, trimToCase, useStore } from '../store';
 
 const num = (n: number, d = 1) => n.toLocaleString('en-US', { maximumFractionDigits: d, minimumFractionDigits: d });
 const int = (n: number) => n.toLocaleString('en-US');
@@ -12,11 +12,15 @@ function whole(text: string, old: number, empty: number, min: number, max: numbe
 }
 
 export function FastqTrim({ grantId }: { grantId: string }) {
-  const ui = useStore((x) => x.trace?.trims?.[grantId]) ?? { params: DEFAULT_TRIM, report: null, reportParams: null, busy: false, error: null, saved: null, note: null };
+  const ui = useStore((x) => x.trace?.trims?.[grantId]) ?? { params: DEFAULT_TRIM, report: null, reportParams: null, busy: false, error: null, saved: null, note: null, mate: null, pair: null, pairSaved: null };
+  const files = useStore((x) => x.trace?.files);
+  const others = (files ?? []).filter((f) => f.grantId !== grantId && /\.(fastq|fq)(\.gz)?$/i.test(f.name));
   const p = ui.params;
   const set = (change: Partial<FastqTrimParams>) => setTrimParams({ ...p, ...change });
   const current = trimIsCurrent(ui);
-  const kept = ui.report?.summary.readsKept ?? 0;
+  const paired = ui.mate !== null;
+  const kept = paired ? ui.pair?.pairsKept ?? 0 : ui.report?.summary.readsKept ?? 0;
+  const mateName = others.find((f) => f.grantId === ui.mate)?.name ?? '';
   return (
     <details className="stack" data-testid="trim-panel">
       <summary>Trim and filter reads</summary>
@@ -59,13 +63,23 @@ export function FastqTrim({ grantId }: { grantId: string }) {
           </label>
         )}
       </div>
+      {others.length > 0 && (
+        <label className="field">
+          <span className="lbl">Paired reads: the other file holds the second read of each pair</span>
+          <select value={ui.mate ?? ''} onChange={(e) => setTrimMate(e.target.value === '' ? null : e.target.value)} disabled={ui.busy} data-testid="trim-mate">
+            <option value="">None: trim this file alone</option>
+            {others.map((f) => <option key={f.grantId} value={f.grantId}>{f.name}</option>)}
+          </select>
+          <span className="sub">{paired ? 'The two files are trimmed together and kept in step: a pair is kept only when both of its reads are, and the same pairs are written to both new files, in the same order. Files that are not a pair are refused.' : 'Choose it when this file and the other are the two reads of the same fragments.'}</span>
+        </label>
+      )}
       <div className="row">
-        <button type="button" className="primary" disabled={ui.busy} onClick={() => void previewTrim()} data-testid="trim-preview">Show what trimming does</button>
-        <button type="button" disabled={ui.busy || !current || kept === 0} onClick={() => void saveTrimmed()} data-testid="trim-save">Save trimmed reads as FASTQ…</button>
-        <button type="button" disabled={ui.busy || !current || kept === 0} onClick={() => void trimToCase()} data-testid="trim-case">Open trimmed reads as a case…</button>
+        <button type="button" className="primary" disabled={ui.busy} onClick={() => void previewTrim()} data-testid="trim-preview">{paired ? 'Show what trimming does to the pair' : 'Show what trimming does'}</button>
+        <button type="button" disabled={ui.busy || !current || kept === 0} onClick={() => void saveTrimmed()} data-testid="trim-save">{paired ? 'Save trimmed pair as two FASTQ files…' : 'Save trimmed reads as FASTQ…'}</button>
+        <button type="button" disabled={ui.busy || !current || kept === 0 || paired} title={paired ? 'A pair is saved as two files. Open one of the files as a case on its own.' : undefined} onClick={() => void trimToCase()} data-testid="trim-case">Open trimmed reads as a case…</button>
         {ui.busy && <span role="status">Working…</span>}
       </div>
-      {ui.report && !current && <div className="notice" role="status" data-testid="trim-stale">The settings changed after this result was made. Show what trimming does again before saving.</div>}
+      {(ui.report || ui.pair) && !current && <div className="notice" role="status" data-testid="trim-stale">The settings changed after this result was made. Show what trimming does again before saving.</div>}
       {ui.error && <div className="notice error" role="alert" data-testid="trim-error"><strong>{ui.error.message}</strong>{ui.error.action && <div className="sub">{ui.error.action}</div>}</div>}
       {ui.saved && (
         <div className={ui.saved.verified ? 'notice' : 'notice error'} role="status" data-testid="trim-saved">
@@ -73,22 +87,31 @@ export function FastqTrim({ grantId }: { grantId: string }) {
           <ul className="issues">{ui.saved.checks.map((c, i) => <li key={i} className={c.passed ? '' : 'warn'}>{c.passed ? 'Passed' : 'Failed'}: {c.name}</li>)}</ul>
         </div>
       )}
+      {ui.pairSaved && (
+        <div className={ui.pairSaved.verified ? 'notice' : 'notice error'} role="status" data-testid="pair-saved">
+          <strong>{ui.pairSaved.verified
+            ? `Saved ${ui.pairSaved.files.map((f) => f.fileName).join(' and ')}: ${int(ui.pairSaved.pairs)} pairs.`
+            : `Saved ${ui.pairSaved.files.map((f) => f.fileName).join(' and ')}, but a check failed. Do not use these files.`}</strong>
+          <ul className="issues">{ui.pairSaved.checks.map((c, i) => <li key={i} className={c.passed ? '' : 'warn'}>{c.passed ? 'Passed' : 'Failed'}: {c.name}</li>)}</ul>
+        </div>
+      )}
       {ui.report && <Report r={ui.report} />}
+      {ui.pair && <PairReport r={ui.pair} mateName={mateName} />}
     </details>
   );
 }
 
-function Report({ r }: { r: FastqTrimReport }) {
+function Report({ r, tid = 'trim' }: { r: FastqTrimReport; tid?: string }) {
   const s = r.summary;
   const dropped = s.dropped.short + s.dropped['too-many-n'];
   return (
-    <div className="stack" data-testid="trim-report">
-      <p data-testid="trim-summary">
+    <div className="stack" data-testid={`${tid}-report`}>
+      <p data-testid={`${tid}-summary`}>
         Keeps <strong>{int(s.readsKept)}</strong> of {int(s.readsIn)} reads ({s.readsIn ? num((100 * s.readsKept) / s.readsIn, 1) : '0.0'}%). {int(s.readsTrimmed)} kept reads are shorter than before;{' '}
-        {int(dropped)} reads are dropped ({int(s.dropped.short)} too short, {int(s.dropped['too-many-n'])} with too many N). {int(s.basesIn - s.basesKept)} of {int(s.basesIn)} bases are removed
+        {int(dropped)} reads are dropped ({int(s.dropped.short)} too short, {int(s.dropped['too-many-n'])} with too many N){s.droppedByMate !== undefined ? `, and ${int(s.droppedByMate)} more because their mate was dropped` : ''}. {int(s.basesIn - s.basesKept)} of {int(s.basesIn)} bases are removed
         (start {int(s.basesCut5)}, end {int(s.basesCut3)}, low-quality stretch {int(s.basesCutWindow)}, and the bases of dropped reads that were still there).
       </p>
-      <table className="t" data-testid="trim-compare">
+      <table className="t" data-testid={`${tid}-compare`}>
         <thead><tr><th scope="col">Measure</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
         <tbody>
           <Row k="Reads" a={int(r.before.reads)} b={int(r.after.reads)} />
@@ -104,19 +127,36 @@ function Report({ r }: { r: FastqTrimReport }) {
       <PositionChart before={r.before} after={r.after} />
       <details>
         <summary>Reads that are cut or dropped ({int(r.changesTotal)}{r.changesTotal > r.changes.length ? `, first ${int(r.changes.length)} shown` : ''})</summary>
-        <table className="t" data-testid="trim-changes">
+        <table className="t" data-testid={`${tid}-changes`}>
           <thead><tr><th scope="col">Read</th><th scope="col">Length</th><th scope="col">Kept bases</th><th scope="col">Result</th></tr></thead>
           <tbody>
             {r.changes.map((c) => (
               <tr key={c.index}>
                 <td>{c.id}</td><td>{int(c.lengthIn)}</td>
                 <td>{c.kept ? `${int(c.start + 1)}–${int(c.end)}` : '—'}</td>
-                <td>{c.kept ? 'Kept, shorter' : c.reason === 'short' ? 'Dropped: too short' : 'Dropped: too many N'}</td>
+                <td>{c.kept ? 'Kept, shorter' : c.reason === 'short' ? 'Dropped: too short' : c.reason === 'mate' ? 'Dropped: its mate was dropped' : 'Dropped: too many N'}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </details>
+    </div>
+  );
+}
+
+/** What trimming does to a pair: how many pairs stay and why the others go, then the same account for each of the two files. */
+function PairReport({ r, mateName }: { r: PairTrimReport; mateName: string }) {
+  const naming = r.naming === 'slash' ? 'by "/1" and "/2" at the end of the names' : r.naming === 'casava' ? 'by "1:" and "2:" at the start of the descriptions' : 'by equal names, in the same order';
+  return (
+    <div className="stack" data-testid="pair-report">
+      <p data-testid="pair-summary">
+        Keeps <strong>{int(r.pairsKept)}</strong> of {int(r.pairs)} pairs ({r.pairs ? num((100 * r.pairsKept) / r.pairs, 1) : '0.0'}%). {int(r.lost.first + r.lost.second + r.lost.both)} pairs are lost:{' '}
+        {int(r.lost.first)} because only the first read is dropped, {int(r.lost.second)} because only the second read is dropped, {int(r.lost.both)} because both are. The two files were matched {naming}.
+      </p>
+      <h4 style={{ margin: 0 }}>First reads: {r.first.fileName}</h4>
+      <Report r={r.first} tid="pair-first" />
+      <h4 style={{ margin: 0 }}>Second reads: {mateName || r.second.fileName}</h4>
+      <Report r={r.second} tid="pair-second" />
     </div>
   );
 }

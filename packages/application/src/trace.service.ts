@@ -1,12 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { readFileSync, statSync } from 'node:fs';
-import { basename } from 'node:path';
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { basename, resolve } from 'node:path';
 import {
-  AbifError, FastqError, GzipError, ScfError, TrimSettingsError, applyTrim, decodeForName, encodeForName, fastqQc, gunzipChecked, isGzip, looksLikeScf, parseAbif, parseFastq, parseScf, serializeFastq, sha256, trimReads, writeAtomic,
+  AbifError, FastqError, GzipError, PairError, ScfError, TrimSettingsError, applyTrim, checkPair, trimPair, decodeForName, encodeForName, fastqQc, gunzipChecked, isGzip, looksLikeScf, parseAbif, parseFastq, parseScf, serializeFastq, sha256, trimReads, writeAtomic,
   type FastqRead, type QualityOrigin, type TrimParams,
 } from '@seqstudio/adapters';
 import { FastqEditError, applyOps, correspondenceProblems, countEdits, describeOps, toRead, type FastqEditOp, type ReadCell } from '@seqstudio/domain';
-import type { ExportCheck, FastqEditSaveResult, FastqEditView, FastqSaveResult, FastqTrimReport, ImportPreview, TraceOpenResult } from '@seqstudio/contracts';
+import type { ExportCheck, FastqEditSaveResult, FastqEditView, FastqSaveResult, FastqTrimReport, ImportPreview, PairSaveResult, PairTrimReport, TraceOpenResult } from '@seqstudio/contracts';
 import { AppFailure } from './errors.js';
 import { GrantService } from './grants.service.js';
 import { ImportService } from './import.service.js';
@@ -128,7 +128,7 @@ export class TraceService {
    * The text of the file that was just written, read back for the checks: a name ending in `.gz` was written compressed, so it is
    * expanded here and must equal the text that was meant. A file that cannot be expanded is reported, not read as far as it goes.
    */
-  private readBack(written: Buffer, dest: string, meant: Buffer, checks: ExportCheck[]): Buffer {
+  private readBack(written: Buffer, dest: string, meant: Buffer, checks: ExportCheck[], label = ''): Buffer {
     if (!/\.gz$/i.test(dest)) return written;
     let text: Buffer;
     try {
@@ -136,14 +136,15 @@ export class TraceService {
     } catch (e) {
       throw new AppFailure('IO_ERROR', `The compressed file that was written cannot be read back: ${e instanceof Error ? e.message : 'it is damaged'}`, 'It may be damaged. Write it again, or write a plain .fastq file.');
     }
-    checks.push({ name: 'The compressed file expands to the FASTQ text that was meant', passed: text.equals(meant), detail: `${written.length.toLocaleString('en-US')} bytes on disk, ${text.length.toLocaleString('en-US')} bytes of FASTQ text.` });
+    checks.push({ name: `${label}The compressed file expands to the FASTQ text that was meant`, passed: text.equals(meant), detail: `${written.length.toLocaleString('en-US')} bytes on disk, ${text.length.toLocaleString('en-US')} bytes of FASTQ text.` });
     return text;
   }
 
-  /** What trimming would do. Nothing is written. */
-  fastqTrim(grantId: string, encoding: 'phred33' | 'phred64' | undefined, params: TrimParams): FastqTrimReport {
-    const f = this.loadFastq(grantId, encoding);
-    const res = this.trim(f.reads, params);
+  /** The report of what trimming does to one file: the reads, what happens to each, and the quality of the file before and after. */
+  private trimReport(
+    f: { path: string; digest: string; reads: FastqRead[]; warnings: string[] }, encoding: 'phred33' | 'phred64', params: TrimParams,
+    res: { reads: readonly { index: number; start: number; end: number; kept: boolean; reason: 'short' | 'too-many-n' | 'mate' | null }[]; summary: FastqTrimReport['summary'] },
+  ): FastqTrimReport {
     const kept = applyTrim(f.reads, res);
     const changes = res.reads.flatMap((t) => {
       const r = f.reads[t.index] as FastqRead;
@@ -151,9 +152,113 @@ export class TraceService {
       return changed ? [{ index: t.index, id: r.id, lengthIn: r.sequence.length, start: t.start, end: t.end, kept: t.kept, reason: t.reason }] : [];
     });
     return {
-      fileName: basename(f.path), sha256: f.digest, encoding: encoding ?? 'phred33', params,
+      fileName: basename(f.path), sha256: f.digest, encoding, params,
       before: fastqQc(f.reads), after: fastqQc(kept), summary: res.summary,
       changes: changes.slice(0, 100), changesTotal: changes.length, warnings: f.warnings,
+    };
+  }
+
+  /** What trimming would do. Nothing is written. */
+  fastqTrim(grantId: string, encoding: 'phred33' | 'phred64' | undefined, params: TrimParams): FastqTrimReport {
+    const f = this.loadFastq(grantId, encoding);
+    return this.trimReport(f, encoding ?? 'phred33', params, this.trim(f.reads, params));
+  }
+
+  /**
+   * Both files of a pair, read and matched: the n-th read of one is the mate of the n-th read of the other, or nothing is done. The
+   * files must be two different files with different content, and the reads of both are read with the same quality encoding.
+   */
+  private loadPair(grantId: string, mateGrantId: string, encoding: 'phred33' | 'phred64' | undefined) {
+    const a = this.loadFastq(grantId, encoding);
+    const b = this.loadFastq(mateGrantId, encoding);
+    if (resolve(a.path).toLowerCase() === resolve(b.path).toLowerCase()) {
+      throw new AppFailure('BAD_REQUEST', 'The same file was chosen twice. A pair is two files: the first reads and the second reads.', 'Nothing was done. Choose the file of the second reads.');
+    }
+    if (sha256(a.bytes) === sha256(b.bytes)) {
+      throw new AppFailure('BAD_REQUEST', 'The two files hold exactly the same reads. A pair is two files: the first reads and the second reads.', 'Nothing was done. Choose the file of the second reads.');
+    }
+    try {
+      return { a, b, check: checkPair(a.reads, b.reads) };
+    } catch (e) {
+      if (e instanceof PairError) throw new AppFailure('BAD_REQUEST', `These two files are not a pair: ${e.message}`, 'Nothing was done. The two files must hold the two reads of the same fragments, in the same order. Trim files that do not fit one at a time.');
+      throw e;
+    }
+  }
+
+  private pairResult(a: ReturnType<TraceService['loadFastq']>, b: ReturnType<TraceService['loadFastq']>, params: TrimParams) {
+    try {
+      return trimPair(a.reads, b.reads, params);
+    } catch (e) {
+      if (e instanceof TrimSettingsError) throw new AppFailure('BAD_REQUEST', e.message, 'Change the setting and try again.');
+      throw e;
+    }
+  }
+
+  /** What trimming would do to a pair, with the two files kept in step. Nothing is written. */
+  pairTrim(grantId: string, mateGrantId: string, encoding: 'phred33' | 'phred64' | undefined, params: TrimParams): PairTrimReport {
+    const { a, b, check } = this.loadPair(grantId, mateGrantId, encoding);
+    const res = this.pairResult(a, b, params);
+    const enc = encoding ?? 'phred33';
+    return {
+      encoding: enc, params, naming: check.naming, pairs: res.pairs, pairsKept: res.pairsKept, lost: res.lost,
+      first: this.trimReport(a, enc, params, res.first), second: this.trimReport(b, enc, params, res.second),
+    };
+  }
+
+  /**
+   * Writes the trimmed pairs to two new files, with the same pairs in the same order in both, and reads both back: every read must
+   * equal the kept part of its read, the two written files must again be a pair, and neither file that was read may have changed.
+   * Neither destination may exist (a pair is never written over something), and if the second file cannot be written the first is
+   * removed again, so a pair is written whole or not at all.
+   */
+  pairSave(grantId: string, mateGrantId: string, saveGrantId: string, mateSaveGrantId: string, encoding: 'phred33' | 'phred64' | undefined, params: TrimParams): PairSaveResult {
+    const { a, b } = this.loadPair(grantId, mateGrantId, encoding);
+    const res = this.pairResult(a, b, params);
+    if (res.pairsKept === 0) throw new AppFailure('OUT_OF_RANGE', 'No pair is left after trimming with these settings.', 'Nothing was written. Relax the settings.');
+    const enc = encoding ?? 'phred33';
+    const d1 = this.grants.resolve(saveGrantId, 'save');
+    const d2 = this.grants.resolve(mateSaveGrantId, 'save');
+    if (resolve(d1).toLowerCase() === resolve(d2).toLowerCase()) throw new AppFailure('BAD_REQUEST', 'The two new files must have different names.', 'Nothing was written.');
+    for (const d of [d1, d2]) {
+      if (existsSync(d)) throw new AppFailure('IO_ERROR', `${basename(d)} already exists. A pair is never written over a file.`, 'Nothing was written. Choose names that are not used.');
+    }
+    const keptA = applyTrim(a.reads, res.first);
+    const keptB = applyTrim(b.reads, res.second);
+    const dataA = serializeFastq(keptA, enc);
+    const dataB = serializeFastq(keptB, enc);
+    const protectedPaths = [a.path, b.path];
+    const wA = writeAtomic(d1, encodeForName(dataA, d1), { overwrite: false, protectedPaths, protectedDirs: [this.cases.paths.root] });
+    let wB: ReturnType<typeof writeAtomic>;
+    try {
+      wB = writeAtomic(d2, encodeForName(dataB, d2), { overwrite: false, protectedPaths: [...protectedPaths, d1], protectedDirs: [this.cases.paths.root] });
+    } catch (e) {
+      try { rmSync(d1, { force: true }); } catch { /* the first file is left; the error below still says nothing is a pair */ }
+      throw e;
+    }
+    const checks: ExportCheck[] = [];
+    const sameReads = (x: FastqRead[], y: FastqRead[]): boolean => x.length === y.length && x.every((r, i) => {
+      const k = y[i] as FastqRead;
+      return r.id === k.id && r.description === k.description && r.sequence === k.sequence && r.quality.length === k.quality.length && r.quality.every((v, j) => v === k.quality[j]);
+    });
+    const back: FastqRead[][] = [];
+    for (const [label, dest, w, data, kept] of [['First file', d1, wA, dataA, keptA], ['Second file', d2, wB, dataB, keptB]] as const) {
+      const written = readFileSync(dest);
+      checks.push({ name: `${label}: destination digest`, passed: sha256(written) === w.digest, detail: 'The saved file matches the bytes written.' });
+      const text = this.readBack(written, dest, data, checks, `${label}: `);
+      const reads = parseFastq(text, { encoding: enc }).reads;
+      back.push(reads);
+      checks.push({ name: `${label}: reads, order and qualities match the trimmed reads`, passed: sameReads(reads, kept), detail: `${kept.length} reads compared.` });
+    }
+    let inStep = false;
+    let stepDetail = '';
+    try { inStep = checkPair(back[0] as FastqRead[], back[1] as FastqRead[]).pairs === res.pairsKept; stepDetail = `${res.pairsKept} pairs, names matched in order.`; } catch (e) { stepDetail = e instanceof Error ? e.message : 'The files do not match.'; }
+    checks.push({ name: 'The two written files are a pair: the same reads in the same order', passed: inStep, detail: stepDetail });
+    const sourceUnchanged = sha256(readFileSync(a.path)) === a.digest && sha256(readFileSync(b.path)) === b.digest;
+    checks.push({ name: 'The two FASTQ files that were read are unchanged', passed: sourceUnchanged, detail: 'Their SHA-256 values are the same as before.' });
+    return {
+      pairs: res.pairsKept,
+      files: [{ fileName: basename(d1), bytes: wA.bytes, digest: wA.digest, reads: keptA.length }, { fileName: basename(d2), bytes: wB.bytes, digest: wB.digest, reads: keptB.length }],
+      verified: checks.every((c) => c.passed), sourceUnchanged, checks,
     };
   }
 

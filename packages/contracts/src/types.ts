@@ -914,7 +914,7 @@ export interface FastqQcView {
   q20: number;
   q30: number;
 }
-export interface FastqTrimChange { index: number; id: string; lengthIn: number; start: number; end: number; kept: boolean; reason: 'short' | 'too-many-n' | null }
+export interface FastqTrimChange { index: number; id: string; lengthIn: number; start: number; end: number; kept: boolean; reason: 'short' | 'too-many-n' | 'mate' | null }
 /** What trimming would do to a FASTQ file; nothing is written by asking. */
 export interface FastqTrimReport {
   fileName: string;
@@ -923,11 +923,35 @@ export interface FastqTrimReport {
   params: FastqTrimParams;
   before: FastqQcView;
   after: FastqQcView;
-  summary: { readsIn: number; readsKept: number; dropped: { short: number; 'too-many-n': number }; readsTrimmed: number; basesIn: number; basesKept: number; basesCut5: number; basesCut3: number; basesCutWindow: number };
+  /**
+   * `dropped` counts what this file's own settings drop. For one file of a pair, `readsKept` and `basesKept` are after the mate rule and
+   * `droppedByMate` is how many reads this file's settings keep that were dropped only because their mate was dropped.
+   */
+  summary: { readsIn: number; readsKept: number; dropped: { short: number; 'too-many-n': number }; readsTrimmed: number; basesIn: number; basesKept: number; basesCut5: number; basesCut3: number; basesCutWindow: number; droppedByMate?: number };
   /** The first reads that were cut or dropped, in file order. `changesTotal` is how many there are in all. */
   changes: FastqTrimChange[];
   changesTotal: number;
   warnings: string[];
+}
+/** What trimming would do to two paired files, kept in step: a pair is kept only when both of its reads are. */
+export interface PairTrimReport {
+  encoding: 'phred33' | 'phred64';
+  params: FastqTrimParams;
+  /** How the files were matched: by "/1" and "/2" after the name, by "1:" and "2:" at the start of the description, or by equal names. */
+  naming: 'slash' | 'casava' | 'same';
+  pairs: number;
+  pairsKept: number;
+  /** Pairs lost because only read 1 was dropped, only read 2 was dropped, or both were. */
+  lost: { first: number; second: number; both: number };
+  first: FastqTrimReport;
+  second: FastqTrimReport;
+}
+export interface PairSaveResult {
+  pairs: number;
+  files: { fileName: string; bytes: number; digest: string; reads: number }[];
+  verified: boolean;
+  sourceUnchanged: boolean;
+  checks: ExportCheck[];
 }
 export type FastqEditOp =
   | { kind: 'substitute'; at: number; base: string }

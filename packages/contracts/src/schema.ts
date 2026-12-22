@@ -305,6 +305,10 @@ export const channels = {
   'trace.fastqTrim': z.object({ grantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), params: fastqTrimParams }),
   /** Write the trimmed reads to a new FASTQ file. The file that was read is never written. */
   'trace.fastqSave': z.object({ grantId: uuidish, saveGrantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), params: fastqTrimParams, overwrite: z.boolean().optional() }),
+  /** What trimming would do to two paired FASTQ files, kept in step (read-only). The two files are refused unless they hold the same pairs in the same order. */
+  'trace.pairTrim': z.object({ grantId: uuidish, mateGrantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), params: fastqTrimParams }),
+  /** Write the trimmed pairs to two new FASTQ files (never over a file that exists, never over the files that were read). */
+  'trace.pairSave': z.object({ grantId: uuidish, mateGrantId: uuidish, saveGrantId: uuidish, mateSaveGrantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), params: fastqTrimParams }),
   /** Offer the trimmed reads as a new case: returns the import preview of the reads (nothing is stored until it is confirmed). */
   'trace.fastqCase': z.object({ grantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), params: fastqTrimParams }),
   /** One read of a FASTQ file with a list of edits applied: each base with its measured quality or none, and what the edits did. Read-only. */
