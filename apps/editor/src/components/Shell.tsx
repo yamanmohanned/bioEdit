@@ -352,6 +352,7 @@ function ViewMenuBody({ s, onCommand }: { s: Session; onCommand: (id: string) =>
         <button type="button" onClick={() => onCommand('hide-rows')} disabled={!s.sel || s.summary.records.length < 2} data-testid="hide-selected">Hide the selected rows</button>
         <button type="button" onClick={() => onCommand('show-only-rows')} disabled={!s.sel || s.summary.records.length < 2} data-testid="show-only-selected">Show only the selected rows</button>
         <button type="button" onClick={() => onCommand('show-all-rows')} disabled={s.hidden.length === 0} data-testid="show-all-menu">Show all rows</button>
+        <button type="button" onClick={() => onCommand('remove-records')} disabled={!s.sel || s.summary.records.length < 2} data-testid="remove-records">Remove the selected records…</button>
         <button type="button" onClick={() => onCommand('residue-groups')} disabled={s.summary.alphabet === 'unknown'} aria-pressed={panel === 'groups'} title={s.summary.alphabet === 'unknown' ? 'Needs a DNA, RNA or protein case' : 'Tint residues by what they have in common (Ctrl+Alt+Q)'} data-testid="open-groups">Residue groups</button>
         <button type="button" onClick={() => onCommand('run-checks')} data-testid="open-checks">Review places…</button>
         <button type="button" onClick={() => onCommand('bookmarks')}>Bookmarks</button>

@@ -8,6 +8,7 @@ import {
   verifyTransition,
   type Effect,
   type Patch,
+  type RecordSlot,
   type SeqEdit,
   type SpanEdit,
 } from './patch.js';
@@ -29,6 +30,7 @@ export type Operation =
   | { kind: 'renameRecords'; recordId: string; headers: readonly string[] }
   | { kind: 'moveRecord'; recordId: string; toIndex: number }
   | { kind: 'sortRecords'; by: SortKey; direction: 'asc' | 'desc'; referenceId?: string }
+  | { kind: 'removeRecords'; recordIds: readonly string[] }
   | ({ kind: 'setFeature' } & SetFeatureOp);
 
 export type OperationKind = Operation['kind'] | 'restore' | 'bulkDelete' | 'bulkReplace' | 'removeAllGapColumns';
@@ -122,6 +124,8 @@ export function planOperation(state: CaseState, op: Operation): Plan {
       return planMove(state, op);
     case 'sortRecords':
       return planSort(state, op);
+    case 'removeRecords':
+      return planRemoveRecords(state, op);
     case 'setFeature':
       return planSetFeature(state, op);
   }
@@ -785,6 +789,43 @@ function planSort(state: CaseState, op: Extract<Operation, { kind: 'sortRecords'
     effects: [],
     warnings,
     widthDelta: 0,
+  };
+}
+
+/** The most records one change can take out of a case. */
+export const MAX_REMOVED_RECORDS = 100_000;
+
+/**
+ * Take whole records out of the case. Each goes with its name and its whole row, so Undo puts it back exactly, at the same place, and
+ * the other records keep their order. A case keeps at least one record, and a record is named once.
+ */
+function planRemoveRecords(state: CaseState, op: Extract<Operation, { kind: 'removeRecords' }>): Plan {
+  const n = op.recordIds.length;
+  if (n === 0) throw new DomainError('NOOP', 'No record was chosen.');
+  intIn('Number of records', n, 1, MAX_REMOVED_RECORDS);
+  const chosen = new Set(op.recordIds);
+  if (chosen.size !== n) throw new DomainError('INVARIANT', 'A record is named twice.');
+  const slots: RecordSlot[] = [];
+  state.records.forEach((r, index) => {
+    if (chosen.has(r.id)) slots.push({ index, id: r.id, header: r.header, row: r.row });
+  });
+  if (slots.length !== n) {
+    const known = new Set(state.records.map((r) => r.id));
+    const missing = op.recordIds.find((id) => !known.has(id)) as string;
+    throw new DomainError('UNKNOWN_RECORD', `Unknown record ${missing}.`, { recordId: missing });
+  }
+  if (n >= state.records.length) throw new DomainError('UNSUPPORTED', 'A case keeps at least one record. Close the case instead of removing all of them.');
+  const width = state.aligned ? state.width : state.records.reduce((w, r) => (chosen.has(r.id) || r.row.length <= w ? w : r.row.length), 0);
+  const symbols = slots.reduce((sum, r) => sum + ungap(r.row).length, 0);
+  const first = (slots[0] as RecordSlot).header.split(/\s+/)[0] ?? '';
+  return {
+    kind: 'removeRecords',
+    summary: n === 1 ? `Remove record “${first.slice(0, 60)}”` : `Remove ${n} records`,
+    patches: [{ t: 'records', removed: slots, inserted: [] }],
+    seqEdits: [],
+    effects: [],
+    warnings: [`${n === 1 ? 'The record has' : `The ${n} records have`} ${symbols.toLocaleString('en-US')} symbols. Undo brings ${n === 1 ? 'it' : 'them'} back exactly as ${n === 1 ? 'it was' : 'they were'}.`],
+    widthDelta: width - state.width,
   };
 }
 

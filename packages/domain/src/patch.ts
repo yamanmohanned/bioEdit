@@ -38,12 +38,30 @@ export interface OrderPatch {
   readonly before: readonly string[];
   readonly after: readonly string[];
 }
+/** One record of a `RecordsPatch`, with the place it has in the list of records. */
+export interface RecordSlot {
+  readonly index: number;
+  readonly id: string;
+  readonly header: string;
+  readonly row: string;
+}
+/**
+ * Records that leave the case or join it. `removed` holds the records that go, with the place each had in the list *before* the patch
+ * (ascending), and their whole content, so that the change can be undone exactly; `inserted` holds the records that come, with the place
+ * each has *after* it (ascending). Undo swaps the two lists. A records patch stands alone in its plan: it changes no row, header or
+ * order of the records that stay, and the records that stay keep their order.
+ */
+export interface RecordsPatch {
+  readonly t: 'records';
+  readonly removed: readonly RecordSlot[];
+  readonly inserted: readonly RecordSlot[];
+}
 /**
  * A change to the annotation of one record: what one feature is from this revision on (see `annotation.ts`). It changes no row,
  * header or order, so applying it leaves the content of the case as it is; the annotation of a revision is read from the patches on
  * the way to it.
  */
-export type Patch = RowPatch | SpanPatch | HeaderPatch | OrderPatch | AnnotationPatch;
+export type Patch = RowPatch | SpanPatch | HeaderPatch | OrderPatch | RecordsPatch | AnnotationPatch;
 
 /**
  * A change to the ungapped sequence of one record, in sequence coordinates.
@@ -74,9 +92,41 @@ export function invertPatch(p: Patch): Patch {
       return { t: 'header', recordId: p.recordId, before: p.after, after: p.before };
     case 'order':
       return { t: 'order', before: p.after, after: p.before };
+    case 'records':
+      return { t: 'records', removed: p.inserted, inserted: p.removed };
     case 'annotation':
       return { t: 'annotation', recordId: p.recordId, ref: p.ref, before: p.after, after: p.before };
   }
+}
+
+/** The records after a records patch: the ones that stay in their order, the ones that join at the places the patch gives them. */
+function applyRecordsPatch(state: CaseState, p: RecordsPatch): SeqRecord[] {
+  const gone = new Set<number>();
+  let last = -1;
+  for (const s of p.removed) {
+    const r = state.records[s.index];
+    if (!Number.isInteger(s.index) || s.index <= last) throw new DomainError('INVARIANT', 'The records to remove are not in ascending order.', { index: s.index });
+    last = s.index;
+    if (!r || r.id !== s.id || r.header !== s.header || r.row !== s.row) {
+      throw new DomainError('STALE_CONTENT', `Record ${s.id} is no longer what this change was made against.`, { recordId: s.id });
+    }
+    gone.add(s.index);
+  }
+  const stay = state.records.filter((_, i) => !gone.has(i));
+  const total = stay.length + p.inserted.length;
+  const out: (SeqRecord | undefined)[] = new Array<SeqRecord | undefined>(total).fill(undefined);
+  const known = new Set(stay.map((r) => r.id));
+  last = -1;
+  for (const s of p.inserted) {
+    if (!Number.isInteger(s.index) || s.index <= last || s.index >= total) throw new DomainError('INVARIANT', 'The records to add are not at valid places.', { index: s.index });
+    last = s.index;
+    if (known.has(s.id)) throw new DomainError('INVARIANT', `Record ${s.id} is already in the case.`, { recordId: s.id });
+    known.add(s.id);
+    out[s.index] = { id: s.id, header: s.header, row: s.row };
+  }
+  let k = 0;
+  for (let i = 0; i < total; i++) if (out[i] === undefined) out[i] = stay[k++] as SeqRecord;
+  return out as SeqRecord[];
 }
 
 /** Apply ordered, disjoint span edits to one row after checking that each removed text is what the row holds. */
@@ -115,6 +165,12 @@ export function applyPatches(state: CaseState, patches: readonly Patch[]): CaseS
   const rows = new Map<string, RowPatch | SpanPatch>();
   const headers = new Map<string, HeaderPatch>();
   let order: OrderPatch | null = null;
+  const recordsPatch = patches.find((x): x is RecordsPatch => x.t === 'records');
+  if (recordsPatch) {
+    if (patches.some((x) => x.t !== 'records')) throw new DomainError('INVARIANT', 'A change of the set of records stands alone: it changes no row, name or order.');
+    if (patches.length > 1) throw new DomainError('INVARIANT', 'Two changes of the set of records.');
+    return makeState(state.alphabet, state.aligned, applyRecordsPatch(state, recordsPatch));
+  }
   for (const p of patches) {
     if (p.t === 'row' || p.t === 'spans') {
       if (rows.has(p.recordId)) throw new DomainError('INVARIANT', `Two row patches for ${p.recordId}.`);
@@ -125,7 +181,7 @@ export function applyPatches(state: CaseState, patches: readonly Patch[]): CaseS
     } else if (p.t === 'annotation') {
       // The annotation is not part of the state; the record must still exist.
       if (!state.records.some((r) => r.id === p.recordId)) throw new DomainError('UNKNOWN_RECORD', `Unknown record ${p.recordId}.`, { recordId: p.recordId });
-    } else {
+    } else if (p.t === 'order') {
       if (order) throw new DomainError('INVARIANT', 'Two order patches.');
       order = p;
     }

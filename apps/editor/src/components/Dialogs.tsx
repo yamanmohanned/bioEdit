@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { FeatureDraft, ImportPreview, PreviewResult } from '@seqstudio/contracts';
 import {
-  cancelClosing, chooseAnnotationRecord, closeTab, commitAnnotation, commitFeature, commitImport, commitSort, exportCopy, loadFeatureDraft, loadFilterData, needsMeasures, previewFeature, previewRowFilter, previewSort, openBatch, openExisting, removeFeature, renameCase, revalidateImport,
+  cancelClosing, chooseAnnotationRecord, closeTab, commitAnnotation, commitFeature, commitImport, commitRemoveRecords, commitSort, exportCopy, loadFeatureDraft, loadFilterData, needsMeasures, previewFeature, previewRemoveRecords, previewRowFilter, previewSort, selectedRowIds, openBatch, openExisting, removeFeature, renameCase, revalidateImport,
   rowViewOf, setBatchAlphabet, setHiddenRows, showAllRows, stopBatch, store, useStore,
 } from '../store';
 import type { FeatureCheck, FeatureSeed, FilterData } from '../store';
@@ -14,7 +14,7 @@ import { Name } from './Name';
 import { displayName } from '../alias';
 import { parseGoto, recordsNamed } from '../goto-logic';
 import type { GotoCoord } from '../goto-logic';
-import { directionLabels, sortChoices } from '../rows-logic';
+import { directionLabels, removalNames, sortChoices } from '../rows-logic';
 import type { SortKey } from '../rows-logic';
 import { BrandMark } from './Brand';
 
@@ -343,6 +343,62 @@ export function SortDialog({ caseId, onClose }: { caseId: string; onClose: () =>
           {check.state === 'refused' && <span data-testid="sort-refused">{check.message}{check.action ? ` ${check.action}` : ''}</span>}
         </div>
         <div className="sub">Only the order of the rows changes. Names, symbols and gaps stay as they are. Records that compare equal keep their order. Undo puts the rows back in one step.</div>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Take the selected records out of the case. The records are fixed when the dialog opens (what is selected later does not change
+ * them), they are named here, and the application layer says whether the removal is allowed (a locked range, the last record) before
+ * anything is written. The removal is one revision; Undo brings the records back exactly, with their measured quality.
+ */
+export function RemoveRecordsDialog({ caseId, onClose }: { caseId: string; onClose: () => void }) {
+  const s = useStore((x) => x.sessions[caseId]);
+  const [chosen] = useState<string[]>(() => (s ? selectedRowIds(s) : []));
+  const [check, setCheck] = useState<{ state: 'busy' } | { state: 'ok'; preview: PreviewResult } | { state: 'refused'; message: string; action?: string | undefined }>({ state: 'busy' });
+  const [working, setWorking] = useState(false);
+  const revision = s?.summary.revision ?? '';
+  useEffect(() => {
+    let current = true;
+    setCheck({ state: 'busy' });
+    void previewRemoveRecords(caseId, chosen).then((r) => {
+      if (!current) return;
+      setCheck(r.ok ? { state: 'ok', preview: r.preview } : { state: 'refused', message: r.message, action: r.action });
+    });
+    return () => { current = false; };
+  }, [caseId, chosen, revision]);
+  if (!s) return null;
+  const byId = new Map(s.summary.records.map((r) => [r.id, r] as const));
+  const records = chosen.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => r !== undefined);
+  const names = removalNames(records.map((r) => displayName(r.header)));
+  const symbols = records.reduce((n, r) => n + r.symbols, 0);
+  const apply = async () => {
+    if (check.state !== 'ok' || working) return;
+    setWorking(true);
+    const done = await commitRemoveRecords(caseId, check.preview);
+    setWorking(false);
+    if (done) onClose();
+  };
+  return (
+    <Modal
+      title={records.length === 1 ? 'Remove this record?' : `Remove these ${records.length} records?`}
+      onClose={onClose}
+      testid="remove-records-dialog"
+      footer={<><button type="button" onClick={onClose} data-autofocus data-testid="remove-records-cancel">Cancel</button><button type="button" className="primary" disabled={check.state !== 'ok' || working} onClick={() => void apply()} data-testid="remove-records-apply">{records.length === 1 ? 'Remove record' : `Remove ${records.length} records`}</button></>}
+    >
+      <div className="stack">
+        <ul data-testid="remove-records-list" style={{ margin: 0, paddingLeft: '1.2rem' }}>
+          {names.listed.map((n, i) => <li key={i}>{n}</li>)}
+          {names.more > 0 && <li data-testid="remove-records-more">and {names.more} more</li>}
+        </ul>
+        <div className="sub" data-testid="remove-records-size">{symbols.toLocaleString('en-US')} symbols in {records.length === 1 ? 'this record' : `these ${records.length} records`}. The case keeps {s.summary.records.length - records.length} of its {s.summary.records.length} records.</div>
+        <div className="card" aria-live="polite" data-testid="remove-records-preview">
+          {check.state === 'busy' && <span className="sub">Checking…</span>}
+          {check.state === 'ok' && <strong>{check.preview.summary}</strong>}
+          {check.state === 'refused' && <span data-testid="remove-records-refused">{check.message}{check.action ? ` ${check.action}` : ''}</span>}
+        </div>
+        <div className="sub">The files the case was opened from are not touched. Undo brings the records back in one step, with their names, symbols{s.summary.quality ? ', quality values' : ''} and place in the list.</div>
       </div>
     </Modal>
   );

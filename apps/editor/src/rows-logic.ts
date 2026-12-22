@@ -67,3 +67,62 @@ export function directionLabels(key: SortKey): { asc: string; desc: string } {
 export function defaultSortKey(c: SortCase): SortKey {
   return (sortChoices(c).find((x) => !x.unavailable)?.key ?? 'name');
 }
+
+// ---------------------------------------------------------------- when records leave the case or come back
+
+/** What the screen remembers about records by their ID. */
+export interface RecordRefs {
+  hidden: readonly string[];
+  pinned: readonly string[];
+  referenceId: string | null;
+  /** The record the selection is on. */
+  selectedId: string | null;
+  scopeRecords: readonly string[];
+}
+
+export interface RecordRefsAfter {
+  hidden: string[];
+  pinned: string[];
+  referenceId: string | null;
+  /** The record the selection should be on now, or null for none. */
+  selectedId: string | null;
+  scopeRecords: string[];
+  /** True when the selection had to move to another record. */
+  selectionMoved: boolean;
+}
+
+/** Same records, whatever their order. */
+export function sameRecordSet(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const set = new Set(a);
+  return b.every((id) => set.has(id));
+}
+
+/**
+ * After a change that took records out of the case or brought them back (a removal, its Undo or Redo, restoring a revision): the
+ * rows hidden, pinned, used as reference or chosen for a search must all be records that exist. A selection on a record that is gone
+ * moves to the record now at its place (or the last one), so a following key press never acts on a record that is not there.
+ */
+export function afterRecordsChanged(before: readonly string[], after: readonly string[], refs: RecordRefs): RecordRefsAfter {
+  const present = new Set(after);
+  let selectedId = refs.selectedId;
+  let selectionMoved = false;
+  if (selectedId !== null && !present.has(selectedId)) {
+    const was = before.indexOf(selectedId);
+    selectedId = after.length === 0 ? null : (after[Math.min(Math.max(was, 0), after.length - 1)] as string);
+    selectionMoved = true;
+  }
+  return {
+    hidden: refs.hidden.filter((id) => present.has(id)),
+    pinned: livePins(refs.pinned, present),
+    referenceId: refs.referenceId !== null && present.has(refs.referenceId) ? refs.referenceId : null,
+    selectedId,
+    scopeRecords: refs.scopeRecords.filter((id) => present.has(id)),
+    selectionMoved,
+  };
+}
+
+/** The words that name the records a removal would take out: the first few by name, then how many more. */
+export function removalNames(names: readonly string[], show = 6): { listed: string[]; more: number } {
+  return { listed: names.slice(0, show), more: Math.max(0, names.length - show) };
+}

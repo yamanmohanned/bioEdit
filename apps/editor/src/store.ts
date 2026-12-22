@@ -17,7 +17,7 @@ import { buildTrack, coveringAt } from './feature-track';
 import { copyText } from './clipboard';
 import { symbolFor, type EditorMode } from './quick-logic';
 import { blockRefusal, checkGapCount, defaultGapCount, uniformBlock, type BlockKind } from './block-logic';
-import { MAX_PINNED_ROWS, livePins, togglePin, type SortOperation } from './rows-logic';
+import { MAX_PINNED_ROWS, afterRecordsChanged, livePins, sameRecordSet, togglePin, type SortOperation } from './rows-logic';
 import { MAX_STORED_HIDDEN, buildRowView, identityRowView, liveHidden, type RowView } from './row-view';
 import { applyFilter, neededMeasures, type FilterCriteria, type FilterOutcome, type FilterValues } from './row-filter';
 import { buildGroupPaint, resolveGroups, toggledGroups, type GroupPaint } from './residue-groups';
@@ -200,7 +200,7 @@ export function freshSearch(): SearchState {
   };
 }
 
-export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter' | 'groups' | 'export-fastq';
+export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter' | 'groups' | 'export-fastq' | 'remove-records';
 
 export type OverviewKey = 'changes' | 'pending' | 'deferred' | 'accepted' | 'modified' | 'reversed' | 'bookmarks';
 export const OVERVIEW_KEYS: { key: OverviewKey; label: string }[] = [
@@ -1625,6 +1625,24 @@ export async function applyResult(caseId: string, r: CommitResult, selectChange:
   store.patchSession(caseId, patch);
   const now = store.state.sessions[caseId] as Session;
   invalidateTiles(now, summary, r, everything);
+  // Records left the case or came back (a removal, its Undo or Redo, a restore): what the screen remembers by record must still exist.
+  const before = s.summary.records.map((x) => x.id);
+  const after = summary.records.map((x) => x.id);
+  if (!sameRecordSet(before, after)) {
+    const kept = afterRecordsChanged(before, after, {
+      hidden: now.hidden, pinned: now.pinned, referenceId: now.referenceId, selectedId: now.sel?.recordId ?? null, scopeRecords: now.search.scopeRecords,
+    });
+    const cur = store.state.sessions[caseId] as Session;
+    const fix: Partial<Session> = {
+      hidden: kept.hidden, pinned: kept.pinned, referenceId: kept.referenceId, preview: null,
+      search: { ...cur.search, scopeRecords: kept.scopeRecords, scopeSelection: cur.search.scopeSelection && after.includes(cur.search.scopeSelection.recordId) ? cur.search.scopeSelection : null },
+    };
+    if (kept.selectedId === null) fix.sel = null;
+    else if (kept.selectionMoved && cur.sel) fix.sel = rangeSelection(kept.selectedId, Math.min(cur.sel.anchor, Math.max(0, summary.width - 1)), Math.min(cur.sel.anchor, Math.max(0, summary.width - 1)));
+    else if (cur.sel && cur.sel.rowAnchor !== undefined) fix.sel = rangeSelection(cur.sel.recordId, cur.sel.anchor, cur.sel.focus);
+    store.patchSession(caseId, fix);
+    schedulePersist(caseId);
+  }
   // keep the selection on the changed symbol after a commit; clamp otherwise
   if (selectChange && r.effects[0]) {
     const e = r.effects[0];
@@ -2610,6 +2628,40 @@ export async function commitSort(caseId: string, preview: PreviewResult): Promis
       store.patchSession(caseId, { changed: true });
     });
     store.toast('info', `${preview.summary}. Undo puts the rows back.`);
+    return true;
+  } catch (e) {
+    const err = errorOf(e);
+    store.toast('error', err.message, err.action);
+    return false;
+  }
+}
+
+export type RemovePreview = { ok: true; preview: PreviewResult } | { ok: false; message: string; action?: string | undefined };
+
+/** What taking these records out of the case would do, from the application layer. Nothing is written. */
+export async function previewRemoveRecords(caseId: string, recordIds: readonly string[]): Promise<RemovePreview> {
+  const s = store.state.sessions[caseId];
+  if (!s) return { ok: false, message: 'This case is not open.' };
+  try {
+    const preview = await api<PreviewResult>('edit.preview', { caseId, baseRevision: s.summary.revision, operation: { kind: 'removeRecords', recordIds: [...recordIds] } });
+    return { ok: true, preview };
+  } catch (e) {
+    const err = errorOf(e);
+    return { ok: false, message: err.message, action: err.action };
+  }
+}
+
+/** Write a previewed removal as one revision. Undo brings the records back, with every symbol and every measured quality value. */
+export async function commitRemoveRecords(caseId: string, preview: PreviewResult): Promise<boolean> {
+  const s = store.state.sessions[caseId];
+  if (!s) return false;
+  try {
+    await ownWrite(caseId, async () => {
+      const r = await api<CommitResult>('edit.commit', { caseId, requestId: requestId(), previewId: preview.previewId, baseRevision: preview.baseRevision });
+      await applyResult(caseId, r, false);
+      store.patchSession(caseId, { changed: true });
+    });
+    store.toast('info', `${preview.summary}. Undo brings ${preview.summary.startsWith('Remove record ') ? 'it' : 'them'} back.`);
     return true;
   } catch (e) {
     const err = errorOf(e);

@@ -453,6 +453,15 @@ export function findLockViolation(plan: Pick<Plan, 'patches'>, locks: readonly P
         const v = check(patch.recordId, e.at, e.removed, e.inserted);
         if (v) return v;
       }
+    } else if (patch.t === 'records') {
+      // taking a record out removes everything in it, so a lock anywhere in it is violated
+      for (const r of patch.removed) {
+        const list = byRecord.get(r.id);
+        if (list && list.length > 0) {
+          const p0 = list[0] as ProtectedRange;
+          return { recordId: r.id, start: p0.start, end: p0.end, protectionId: p0.id };
+        }
+      }
     }
   }
   return null;

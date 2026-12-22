@@ -7,6 +7,7 @@ import {
   verifyTransition,
   type Effect,
   type Patch,
+  type RecordSlot,
   type SeqEdit,
 } from './patch.js';
 import { statesEqual, type CaseState } from './state.js';
@@ -247,12 +248,14 @@ export class History {
   }
 }
 
-/** Row-, header- and order-level patches that turn `from` into `to`. Both must hold the same record IDs. */
+/**
+ * Patches that turn `from` into `to`. When both hold the same record IDs these are row, header and order patches. When records were
+ * removed or brought back in between, one records patch does it: the records that are the same in both (same ID, name and row, in the
+ * same relative order) stay, and every other record of `from` is replaced by the records of `to` that are not among them.
+ */
 export function diffStates(from: CaseState, to: CaseState): Patch[] {
   const ids = new Set(from.records.map((r) => r.id));
-  if (from.records.length !== to.records.length || to.records.some((r) => !ids.has(r.id))) {
-    throw new DomainError('UNSUPPORTED', 'Records were added or removed; this cannot be expressed as a restore.');
-  }
+  if (from.records.length !== to.records.length || to.records.some((r) => !ids.has(r.id))) return replacePatches(from, to);
   const toById = new Map(to.records.map((r) => [r.id, r] as const));
   const patches: Patch[] = [];
   for (const r of from.records) {
@@ -264,4 +267,22 @@ export function diffStates(from: CaseState, to: CaseState): Patch[] {
   const b = to.records.map((r) => r.id);
   if (a.some((id, i) => id !== b[i])) patches.push({ t: 'order', before: a, after: b });
   return patches;
+}
+
+function replacePatches(from: CaseState, to: CaseState): Patch[] {
+  const wanted = new Map(to.records.map((r) => [r.id, r] as const));
+  let keep = from.records.filter((r) => {
+    const t = wanted.get(r.id);
+    return t !== undefined && t.header === r.header && t.row === r.row;
+  });
+  const keepIds = new Set(keep.map((r) => r.id));
+  const inTo = to.records.filter((r) => keepIds.has(r.id)).map((r) => r.id);
+  // The records that stay must come in the same order in both; when they do not, every record is replaced.
+  if (keep.some((r, i) => r.id !== inTo[i])) keep = [];
+  const stay = new Set(keep.map((r) => r.id));
+  const removed: RecordSlot[] = [];
+  from.records.forEach((r, index) => { if (!stay.has(r.id)) removed.push({ index, id: r.id, header: r.header, row: r.row }); });
+  const inserted: RecordSlot[] = [];
+  to.records.forEach((r, index) => { if (!stay.has(r.id)) inserted.push({ index, id: r.id, header: r.header, row: r.row }); });
+  return [{ t: 'records', removed, inserted }];
 }

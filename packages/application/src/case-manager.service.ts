@@ -340,9 +340,12 @@ export class CaseManager {
       if (!c) chains.set(id, (c = oc.history.chain(id)));
       return c;
     };
+    const present = new Set(this.stateOf(oc, revision).records.map((x) => x.id));
     return rows.map((r) => {
       const base = { id: r.id, recordId: r.record_id, note: r.note, resolved: r.resolved === 1, lastColumn: r.last_column, createdRevision: r.created_revision };
       if (r.anchor_revision === null) return { ...base, pos: null, status: 'unresolved' as const };
+      // the record was taken out of the case in this revision; the bookmark returns with it (Undo)
+      if (!present.has(r.record_id)) return { ...base, pos: null, status: 'unresolved' as const };
       try {
         const m = mapSequenceAlong(pathBetween(chainOf, r.anchor_revision, revision), r.record_id, r.seq_pos);
         if (!m) return { ...base, pos: null, status: 'unresolved' as const };

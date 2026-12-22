@@ -33,7 +33,7 @@ const MAX_COMPARE_EDITS = 5000;
 export function dirtyOf(patches: readonly Patch[]): DirtyRegion {
   const out: DirtyRegion = { all: false, records: [] };
   for (const p of patches) {
-    if (p.t === 'order') {
+    if (p.t === 'order' || p.t === 'records') {
       out.all = true;
     } else if (p.t === 'row') {
       const same = p.removed.length === p.inserted.length;

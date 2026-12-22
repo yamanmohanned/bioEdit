@@ -223,7 +223,7 @@ export class ExportService {
     const label: Record<string, string> = {
       overwrite: 'Overwrite', overwriteBlock: 'Paste block', insertSymbols: 'Insert symbols', insertBlock: 'Insert block', insertBlockGaps: 'Insert gaps in rows', removeBlockGaps: 'Close gaps in rows', deleteSymbols: 'Delete symbols', insertGaps: 'Insert gaps', slide: 'Slide',
       removeGapColumns: 'Remove gap columns', renameRecord: 'Rename record', renameRecords: 'Rename records', moveRecord: 'Move record', sortRecords: 'Sort records', bulkDelete: 'Delete matches',
-      bulkReplace: 'Replace matches', removeAllGapColumns: 'Remove all-gap columns', restore: 'Restore revision', review: 'Review decision', setFeature: 'Change annotation',
+      bulkReplace: 'Replace matches', removeAllGapColumns: 'Remove all-gap columns', removeRecords: 'Remove records', restore: 'Restore revision', review: 'Review decision', setFeature: 'Change annotation',
     };
     let before = oc.rootState;
     const chain = oc.history.chain(revision);
@@ -258,6 +258,18 @@ export class ExportService {
             e.removedSymbols > 0 ? seqBefore + 1 : '', e.removedSymbols > 0 ? seqEnd : '',
             show(e.removedText), show(e.insertedText), ...common(e),
             emptyInterval ? e.removed.start + 1 : '', seqBefore, e.removedSymbols, e.insertedSymbols, e.removedGaps, e.insertedGaps,
+          ].join('\t'));
+        }
+        continue;
+      }
+      const recordsPatch = n.patches.find((p) => p.t === 'records');
+      if (recordsPatch && recordsPatch.t === 'records') {
+        const slots = [...recordsPatch.removed.map((r) => ({ r, gone: true })), ...recordsPatch.inserted.map((r) => ({ r, gone: false }))];
+        for (const { r, gone } of slots) {
+          const name = includeHeaders ? tsv(r.header) : `Record ${r.index + 1}`;
+          lines.push([
+            num, n.createdAt, n.kind, n.author, name, '', '', '', '', gone ? show(r.row) : '', gone ? '' : show(r.row),
+            ...common(null), '', '', gone ? ungap(r.row).length : 0, gone ? 0 : ungap(r.row).length, 0, 0,
           ].join('\t'));
         }
         continue;

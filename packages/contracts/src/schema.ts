@@ -96,6 +96,7 @@ export const operationSchema = z.discriminatedUnion('kind', [
     label: z.string().max(200).optional(),
   }),
   z.object({ kind: z.literal('sortRecords'), by: z.enum(['name', 'file', 'length', 'gaps', 'ambiguous', 'identity']), direction: z.enum(['asc', 'desc']), referenceId: id.optional() }),
+  z.object({ kind: z.literal('removeRecords'), recordIds: z.array(id).min(1).max(100_000) }),
 ]);
 export type OperationInput = z.infer<typeof operationSchema>;
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_PINNED_ROWS, defaultSortKey, directionLabels, livePins, sortChoices, togglePin } from '../src/rows-logic';
+import { MAX_PINNED_ROWS, afterRecordsChanged, defaultSortKey, directionLabels, livePins, removalNames, sameRecordSet, sortChoices, togglePin } from '../src/rows-logic';
 
 const present = (...ids: string[]) => new Set(ids);
 
@@ -45,5 +45,30 @@ describe('what the Sort dialog offers', () => {
   });
   it('starts on a key that can be used', () => {
     expect(defaultSortKey({ aligned: false, alphabet: 'dna', records: 3 })).toBe('name');
+  });
+});
+
+describe('what the screen remembers when records leave the case or come back', () => {
+  const refs = { hidden: ['r2', 'r4'], pinned: ['r3', 'r1'], referenceId: 'r3', selectedId: 'r2', scopeRecords: ['r1', 'r2'] };
+  it('tells a change of the set of records from a reordering', () => {
+    expect(sameRecordSet(['a', 'b', 'c'], ['c', 'a', 'b'])).toBe(true);
+    expect(sameRecordSet(['a', 'b', 'c'], ['a', 'b'])).toBe(false);
+    expect(sameRecordSet(['a', 'b'], ['a', 'x'])).toBe(false);
+  });
+  it('drops hidden, pinned, reference and search records that are gone, and keeps the others in order', () => {
+    const out = afterRecordsChanged(['r1', 'r2', 'r3', 'r4'], ['r1', 'r3'], refs);
+    expect(out).toMatchObject({ hidden: [], pinned: ['r3', 'r1'], referenceId: 'r3', scopeRecords: ['r1'] });
+    const none = afterRecordsChanged(['r1', 'r2', 'r3', 'r4'], ['r1', 'r2', 'r4'], refs);
+    expect(none).toMatchObject({ hidden: ['r2', 'r4'], pinned: ['r1'], referenceId: null, scopeRecords: ['r1', 'r2'], selectedId: 'r2', selectionMoved: false });
+  });
+  it('moves a selection on a removed record to the record now at its place, or the last one', () => {
+    expect(afterRecordsChanged(['r1', 'r2', 'r3', 'r4'], ['r1', 'r3', 'r4'], refs)).toMatchObject({ selectedId: 'r3', selectionMoved: true });
+    expect(afterRecordsChanged(['r1', 'r2', 'r3', 'r4'], ['r1'], refs)).toMatchObject({ selectedId: 'r1', selectionMoved: true });
+    expect(afterRecordsChanged(['r1', 'r2'], ['r1'], { ...refs, selectedId: 'r2' })).toMatchObject({ selectedId: 'r1' });
+    expect(afterRecordsChanged(['r1', 'r2'], ['r1'], { ...refs, selectedId: null })).toMatchObject({ selectedId: null, selectionMoved: false });
+  });
+  it('lists the first records by name and counts the rest', () => {
+    expect(removalNames(['a', 'b'])).toEqual({ listed: ['a', 'b'], more: 0 });
+    expect(removalNames(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'])).toEqual({ listed: ['a', 'b', 'c', 'd', 'e', 'f'], more: 2 });
   });
 });
