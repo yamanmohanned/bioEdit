@@ -9,7 +9,7 @@ the evidence, a Windows run before an item is called Windows-verified.
 
 | # | Work | Acceptance | Evidence |
 | --- | --- | --- | --- |
-| A1 | Owner runs W1 to W15 (`windows-validation.md` §2) on real hardware and records results in `release-gates.md` | every case PASS, or each failure recorded with Windows build, scaling, steps, screenshot | owner report; a CI result never replaces it |
+| A1 | Owner runs W1 to W16 (`windows-validation.md` §2) on real hardware and records results in `release-gates.md` | every case PASS, or each failure recorded with Windows build, scaling, steps, screenshot | owner report; a CI result never replaces it |
 | A2 | Owner decision on code signing (certificate) and on the unsigned SmartScreen warning | signed installer smoke test on the runner | signature verified with `signtool verify` |
 | A3 | The owner's original "changes not immediately visible" report: reproduce on the owner's machine with `e2e/repaint.e2e.ts` and a screen recording | defect reproduced and fixed, or closed as not reproducible by the owner | direct evidence from the owner's machine only |
 | A4 | Build from a checkout whose path has non-English letters (`scripts/build.mjs`, `scripts/package.mjs` use `fs.cpSync`) | `pnpm build && pnpm package` succeeds in such a folder on the runner | new CI job with a non-ASCII checkout path |
@@ -17,11 +17,11 @@ the evidence, a Windows run before an item is called Windows-verified.
 
 ## B. FASTQ as an editable case (EV-U71 follow-up)
 
-Before B1 a FASTQ was edited in the viewer and saved as a *new FASTQ file*, and quality was not stored inside a case. **B1 is done on Linux and on the Windows runner (session 6, EV-U75); B2 is done on Linux and on the Windows runner (session 7, EV-U76 to EV-U78; `windows-validation.md` rows 22 to 25)**; B3 and B4 are open.
+Before B1 a FASTQ was edited in the viewer and saved as a *new FASTQ file*, and quality was not stored inside a case. **B1 is done on Linux and on the Windows runner (session 6, EV-U75); B2 is done on Linux and on the Windows runner (session 7, EV-U76 to EV-U78; `windows-validation.md` rows 22 to 25)**; B3 is done on Linux (session 8, EV-U79); B4 is open.
 
 1. **DONE (Linux, and the Windows runner at `4db211b`, `windows-validation.md` row 21; real hardware W14 is the owner's).** Store per-base quality next to the sequence in the case (schema version bump, migration with a backup, round trip tested). Acceptance: open FASTQ → edit → close → reopen keeps edits, measured quality and unknown quality distinct; undo/redo and case isolation tests extended; export writes the same file as the viewer save did (byte-compare).
 2. **DONE (Linux, and the Windows runner at `1c57aea`, `windows-validation.md` rows 22 to 25; real hardware W15 is the owner's).** Remove a whole read; compressed FASTQ (`.gz`, using Node `zlib`, no new dependency); paired-end files kept in step (names, order, counts checked, a mismatch refused). Done as three parts: compressed files read and written (EV-U76); two files trimmed and saved together, equal to cutadapt 5.2 paired mode (EV-U77); a generic *remove the selected records* operation for any case, with Undo, restore and backup (EV-U78). Left out on purpose: a pair opened as one case, interleaved files, other compressors, adding records to a case.
-3. Quality-aware operations on the case (trim by quality, filter by mean quality) reusing EV-U66 code; every operation records provenance.
+3. **DONE on Linux (session 8, EV-U79; `windows-validation.md` for the runner; real hardware W16 is the owner's).** Quality-aware operations on the case (trim by quality, remove reads by mean quality, length or N) reusing EV-U66 code; each is one revision whose summary says why (`trimRecords`, `removeRecords` with a reason). Decision taken without the owner: a read with a base of unknown quality is not judged by quality (counted, named, left as it is); the length and N rules apply to every read. Left out on purpose: judging such reads on their measured bases, a quality strip in the grid, adapter trimming.
 4. Evidence: Biopython `SeqIO` read-back of every written file; real files (Biopython `Quality/`, plus a public Illumina file with a stated licence).
 
 ## C. BLAST+ follow-ups (EV-U69)
