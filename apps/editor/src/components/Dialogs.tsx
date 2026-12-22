@@ -64,7 +64,7 @@ export function Modal({ title, onClose, children, footer, testid, wide }: { titl
   );
 }
 
-const FORMAT_NAMES: Record<string, string> = { clustal: 'Clustal alignment', phylip: 'PHYLIP alignment', stockholm: 'Stockholm alignment', nexus: 'NEXUS matrix', genbank: 'GenBank record', embl: 'EMBL record', gff3: 'GFF3 file' };
+const FORMAT_NAMES: Record<string, string> = { clustal: 'Clustal alignment', phylip: 'PHYLIP alignment', stockholm: 'Stockholm alignment', nexus: 'NEXUS matrix', msf: 'GCG MSF alignment', genbank: 'GenBank record', embl: 'EMBL record', gff3: 'GFF3 file' };
 
 function fmtBytes(n: number): string {
   if (n < 1024) return `${n} bytes`;

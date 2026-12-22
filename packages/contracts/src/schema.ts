@@ -156,7 +156,7 @@ export const channels = {
   'app.info': z.object({}),
   'files.pickOpen': z.object({ multiple: z.boolean().optional() }),
   'files.takeLaunch': z.object({}),
-  'files.pickSave': z.object({ suggestedName: z.string().max(200), kind: z.enum(['fasta', 'report', 'backup', 'case', 'clustal', 'phylip', 'nexus', 'genbank', 'embl', 'gff3']) }),
+  'files.pickSave': z.object({ suggestedName: z.string().max(200), kind: z.enum(['fasta', 'report', 'backup', 'case', 'clustal', 'phylip', 'nexus', 'msf', 'stockholm', 'genbank', 'embl', 'gff3']) }),
   'cases.list': z.object({}),
   'cases.open': z.object({ ...caseRef }),
   'cases.rename': z.object({ ...caseRef, alias: z.string().min(1).max(120) }),
@@ -281,7 +281,7 @@ export const channels = {
     requestId: uuidish,
     revision: uuidish.optional(),
     grantId: uuidish,
-    kind: z.enum(['aligned-fasta', 'original-copy', 'change-report', 'clustal', 'phylip', 'nexus', 'genbank', 'embl', 'gff3']),
+    kind: z.enum(['aligned-fasta', 'original-copy', 'change-report', 'clustal', 'phylip', 'nexus', 'msf', 'stockholm', 'genbank', 'embl', 'gff3']),
     nameMode: z.enum(['whole', 'first-word']).optional(),
     includeSymbols: z.boolean().optional(),
     /** GFF3 only: write the sequences (a ##FASTA section) after the annotation. Default: yes. */

@@ -68,7 +68,6 @@ function sniffOtherFormat(buf: Buffer, pos: number): { name: string; note: strin
   while (i < buf.length && (buf[i] === 0x0a || buf[i] === 0x0d || buf[i] === 0x20 || buf[i] === 0x09)) i++;
   const head = buf.subarray(i, i + 12).toString('latin1');
   if (head.startsWith('@')) return { name: 'FASTQ (the first line starts with “@”)', note: 'FASTQ is not supported in this release, because quality scores cannot yet be kept tied to their positions.' };
-  if (head.startsWith('PileUp') || head.startsWith('!!NA_MULTI') || head.startsWith('!!AA_MULTI')) return { name: 'an MSF alignment', note: 'MSF is not supported in this release.' };
   if (head.startsWith('##gff')) return { name: 'a GFF file', note: 'GFF holds features, not sequence records, and is not supported in this release.' };
   if (/^>(P1|F1|DL|DC|RL|RC|N3|N1|XX);/.test(head)) return { name: 'an NBRF/PIR file', note: 'NBRF/PIR is not supported in this release; its description lines would be lost.' };
   return null;

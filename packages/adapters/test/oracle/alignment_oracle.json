@@ -1397,6 +1397,40 @@
     }
    },
    "sha256": "af65fd278c60982b1a465c50adb76665f7457f6a6e762b0588f0ad2cf7fa57e1"
+  },
+  "msf/DOA_prot.msf": {
+   "results": {
+    "msf": {
+     "ok": false,
+     "why": "ValueError"
+    }
+   },
+   "sha256": "1d66a83acbbaf41fbedd8dfaacf09f047d5f133baefe8220399446373bfae5bc"
+  },
+  "msf/W_prot.msf": {
+   "results": {
+    "msf": {
+     "columns": 99,
+     "ids": "11b391f541a11da117c84afe3d2270eb3159b975c12908b9b8a897e974222c0c",
+     "idsList": [
+      "W*01:01:01:01",
+      "W*01:01:01:02",
+      "W*01:01:01:03",
+      "W*01:01:01:04",
+      "W*01:01:01:05",
+      "W*01:01:01:06",
+      "W*02:01",
+      "W*03:01:01:01",
+      "W*03:01:01:02",
+      "W*04:01",
+      "W*05:01"
+     ],
+     "ok": true,
+     "records": 11,
+     "seqs": "484d3b92f03fa0bb9804b970e0a708551e80909541addbefd43c546b4a87e8d8"
+    }
+   },
+   "sha256": "d575c996d34983744e686bee704613a985eb5d7544d32448f0b43b4928077d37"
   }
  },
  "tool": "Biopython 1.89 AlignIO"

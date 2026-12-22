@@ -71,6 +71,8 @@ export function App() {
       case 'export': if (cur) void exportCopy('aligned-fasta'); break;
       case 'export-clustal': case 'export-phylip': if (cur) void exportCopy(id === 'export-clustal' ? 'clustal' : 'phylip'); break;
       case 'export-nexus': if (cur) void exportCopy('nexus'); break;
+      case 'export-msf': case 'export-stockholm': if (cur) void exportCopy(id === 'export-msf' ? 'msf' : 'stockholm'); break;
+      case 'export-msf-first': case 'export-stockholm-first': if (cur) void exportCopy(id === 'export-msf-first' ? 'msf' : 'stockholm', { nameMode: 'first-word' }); break;
       case 'export-gff3': if (cur) void exportCopy('gff3'); break;
       case 'export-gff3-features': if (cur) void exportCopy('gff3', { withSequences: false }); break;
       case 'export-genbank': case 'export-embl': if (cur) void exportCopy(id === 'export-genbank' ? 'genbank' : 'embl'); break;
@@ -215,6 +217,10 @@ export function App() {
     { id: 'export-clustal', label: 'Export Clustal alignment…', run: () => runCommand('export-clustal'), enabled: !!s?.summary.aligned },
     { id: 'export-clustal-first', label: 'Export Clustal alignment using the first word of each name…', run: () => runCommand('export-clustal-first'), enabled: !!s?.summary.aligned },
     { id: 'export-nexus', label: 'Export NEXUS matrix…', run: () => runCommand('export-nexus'), enabled: !!s?.summary.aligned },
+    { id: 'export-msf', label: 'Export MSF alignment…', run: () => runCommand('export-msf'), enabled: !!s?.summary.aligned && s.summary.alphabet !== 'unknown' },
+    { id: 'export-msf-first', label: 'Export MSF alignment using the first word of each name…', run: () => runCommand('export-msf-first'), enabled: !!s?.summary.aligned && s.summary.alphabet !== 'unknown' },
+    { id: 'export-stockholm', label: 'Export Stockholm alignment…', run: () => runCommand('export-stockholm'), enabled: !!s?.summary.aligned },
+    { id: 'export-stockholm-first', label: 'Export Stockholm alignment using the first word of each name…', run: () => runCommand('export-stockholm-first'), enabled: !!s?.summary.aligned },
     { id: 'export-genbank', label: 'Export GenBank flat file with features…', run: () => runCommand('export-genbank'), enabled: !!s && (s.summary.alphabet === 'dna' || s.summary.alphabet === 'protein') },
     { id: 'export-embl', label: 'Export EMBL flat file with features…', run: () => runCommand('export-embl'), enabled: !!s && s.summary.alphabet === 'dna' },
     { id: 'export-gff3', label: 'Export GFF3 file with features and sequences…', run: () => runCommand('export-gff3'), enabled: !!s && s.summary.alphabet !== 'protein' },

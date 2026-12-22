@@ -57,7 +57,7 @@ export interface ImportPreview {
   fileName: string;
   size: number;
   digest: string;
-  format: 'fasta' | 'clustal' | 'phylip' | 'stockholm' | 'nexus' | 'genbank' | 'embl' | 'gff3';
+  format: 'fasta' | 'clustal' | 'phylip' | 'stockholm' | 'nexus' | 'msf' | 'genbank' | 'embl' | 'gff3';
   lineEnding: 'LF' | 'CRLF' | 'mixed' | 'none';
   recordCount: number;
   width: number | null;

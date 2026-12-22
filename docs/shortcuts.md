@@ -45,7 +45,7 @@ the table below has no duplicate binding and that the refusal rules hold. The ke
 
 ## Commands reached through Ctrl+K only (no default key)
 
-Review places in this case… · Delete the feature at the selection · Export GenBank flat file with features… · Export EMBL flat file with features… · Export GFF3 file with features and sequences… · Export GFF3 annotation only (features, no sequences)… · Export a copy of the original… · Export a change report (no symbols, no record names)… ·
+Review places in this case… · Delete the feature at the selection · Export MSF alignment… · Export MSF alignment using the first word of each name… · Export Stockholm alignment… · Export Stockholm alignment using the first word of each name… · Export GenBank flat file with features… · Export EMBL flat file with features… · Export GFF3 file with features and sequences… · Export GFF3 annotation only (features, no sequences)… · Export a copy of the original… · Export a change report (no symbols, no record names)… ·
 Export a change report including symbols and record names… · List changes against the original · Plain text view ·
 Switch case · Pin / unpin this case · Pin / unpin this tab · Rename this case… · Move the selected record to another row… ·
 Find all gaps · Remove all-gap columns… · Make an unaligned copy without gaps… · Insert gaps at the selection (every selected row)… · Close the gaps under the selection… ·

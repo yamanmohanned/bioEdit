@@ -10,6 +10,7 @@ cands = {
   'Phylip': ['phylip', 'phylip-relaxed', 'phylip-sequential'],
   'Stockholm': ['stockholm'],
   'Nexus': ['nexus'],
+  'msf': ['msf'],
 }
 sha = lambda s: hashlib.sha256(s.encode('utf-8')).hexdigest()
 res = {}

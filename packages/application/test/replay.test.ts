@@ -102,7 +102,6 @@ describe.skipIf(!present)('P0 replay of the earlier study', () => {
 
   const unsupported: [string, string, string, RegExp, string][] = [
     ['formats_nbrf.pir', 'T-FM-03, T-FM-04, B-08', 'NBRF loads; description lines replaced on save', /NBRF/, 'defer'],
-    ['formats_msf.msf', 'T-FM-MSF (documented, not tested)', 'MSF expected to fail through ReadSeq', /MSF/, 'defer'],
     ['trace_synth.ab1', 'T-ABI-01..05, B-03, B-04', 'base calls shown; trace-value export crashes; editing and saving overwrites the instrument file', /ABI/, 'defer (evidence-led, read-only first)'],
     ['trace_synth_v2.scf', 'T-SCF-01, T-SCF-02, B-13', 'SCF 3.00 fails; 2.00 loads with empty error dialogs', /SCF/, 'defer'],
   ];
@@ -162,6 +161,19 @@ describe.skipIf(!present)('P0 replay of the earlier study', () => {
     expect(await rowsOf(h, caseId, summary)).toEqual(['ACGTACGTACGTACGTACGT', 'ACGTACGTACGTACGAACGT']);
     expect(summary.source.fileName).toBe('formats_phylip4.phy');
     note('T-FM-02, T-FM-06', 'Clustal import correct; PHYLIP 4 loads and PHYLIP names are cut to 10 characters', 'both open as alignments with whole names; the source file stays byte-identical (export of these formats is not offered)', 'implemented (read only)');
+  });
+
+  it('T-FM-MSF: an MSF file now opens as an alignment; "." gaps are read as "-", checksums are not claimed, and the source is untouched', async () => {
+    h = await startHarness();
+    const { bytes, preview } = await previewOf(h, 'formats_msf.msf');
+    expect(preview).toMatchObject({ format: 'msf', recordCount: 2, canOpen: true, rectangular: true, width: 20, hasGaps: true });
+    expect(preview.issues.map((i) => i.code)).toEqual(expect.arrayContaining(['MSF_CHECKSUM_NONE', 'MSF_GAPS', 'ALIGNMENT_FILE']));
+    const { caseId } = await h.ok<{ caseId: string }>('import.commit', { previewId: preview.previewId, aligned: true, alphabet: 'dna' });
+    const summary = await h.ok<CaseSummary>('cases.open', { caseId });
+    expect(await rowsOf(h, caseId, summary)).toEqual(['ACGTACGTACGTACGTACGT', 'ACGTAC--ACGTACGTACGT']);
+    expect(summary.source.fileName).toBe('formats_msf.msf');
+    expect(summary.source.digest).toBe(sha(bytes));
+    note('T-FM-MSF', 'MSF expected to fail through ReadSeq', 'opens as an alignment; "." read as "-"; the file carries no checksums and says so; the source stays byte-identical', 'implemented (read and write, EV-U45)');
   });
 
   it('T-FM-05 / B-07: long and duplicate names are kept whole; duplicates are flagged, never renamed', async () => {

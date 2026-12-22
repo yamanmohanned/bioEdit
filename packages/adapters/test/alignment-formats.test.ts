@@ -1,6 +1,6 @@
 /**
  * Clustal, PHYLIP and Stockholm readers. Hand-checked small files first; then Biopython's test files (not stored here) against
- * what Biopython 1.89 AlignIO read from them. Set SEQSTUDIO_ALIGNMENT_DIR to the folder that holds Clustalw/, Phylip/, Stockholm/.
+ * what Biopython 1.89 AlignIO read from them. Set SEQSTUDIO_ALIGNMENT_DIR to the folder that holds Clustalw/, Phylip/, Stockholm/, Nexus/ and msf/.
  */
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
@@ -82,10 +82,13 @@ describe.skipIf(!dir || !existsSync(oracleFile))('alignment readers on Biopython
       if (accepted.length === 0) { expect(errors(p).length).toBeGreaterThan(0); return; }
       expect(errors(p), JSON.stringify(errors(p))).toEqual([]);
       // Biopython writes Stockholm gap dots as '-'; this reader keeps '.' as written (the import check then refuses it by name and place).
-      const norm = (x: string) => (p.format === 'stockholm' ? x.replace(/\./g, '-') : x);
+      // Biopython pads an MSF row that is shorter than the alignment with gaps (and warns); this reader returns the row as written
+      // and the import check says that the rows differ in length. The comparison pads the same way, so only that step is excused.
+      const cols = Math.max(...p.records.map((r) => r.seq.length));
+      const norm = (x: string) => (p.format === 'stockholm' ? x.replace(/\./g, '-') : p.format === 'msf' ? x.padEnd(cols, '-') : x);
       const ids = sha(p.records.map((r) => r.header).join('\n')), seqs = sha(p.records.map((r) => norm(r.seq)).join('\n'));
       // Equal to what Biopython read in at least one of the formats it accepted for this file.
-      expect(accepted.some((r) => r.ids === ids && r.seqs === seqs && r.records === p.records.length && r.columns === p.records[0]!.seq.length), `${p.format}: ${p.records.length} x ${p.records[0]?.seq.length}`).toBe(true);
+      expect(accepted.some((r) => r.ids === ids && r.seqs === seqs && r.records === p.records.length && r.columns === cols), `${p.format}: ${p.records.length} x ${cols}`).toBe(true);
     });
   }
 });

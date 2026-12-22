@@ -26,12 +26,6 @@
       "decision": "defer"
     },
     {
-      "test": "T-FM-MSF (documented, not tested)",
-      "studyResult": "MSF expected to fail through ReadSeq",
-      "thisProduct": "named as \"This looks like an MSF alignment. MSF is not supported in th…\"; refused before any record is created; source bytes unchanged",
-      "decision": "defer"
-    },
-    {
       "test": "T-ABI-01..05, B-03, B-04",
       "studyResult": "base calls shown; trace-value export crashes; editing and saving overwrites the instrument file",
       "thisProduct": "named as \"This looks like an ABI trace file (ABIF). Trace files are vi…\"; refused before any record is created; source bytes unchanged",
@@ -60,6 +54,12 @@
       "studyResult": "Clustal import correct; PHYLIP 4 loads and PHYLIP names are cut to 10 characters",
       "thisProduct": "both open as alignments with whole names; the source file stays byte-identical (export of these formats is not offered)",
       "decision": "implemented (read only)"
+    },
+    {
+      "test": "T-FM-MSF",
+      "studyResult": "MSF expected to fail through ReadSeq",
+      "thisProduct": "opens as an alignment; \".\" read as \"-\"; the file carries no checksums and says so; the source stays byte-identical",
+      "decision": "implemented (read and write, EV-U45)"
     },
     {
       "test": "T-FM-05, B-07",

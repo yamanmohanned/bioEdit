@@ -6,10 +6,11 @@
  * reported as ignored, never silently dropped. Gap spelling is not changed here; the usual profile check judges it afterwards.
  */
 import type { ImportIssue } from '@seqstudio/contracts';
+import { parseMsf } from './msf.js';
 import { parseNexus } from './nexus.js';
 
-export const ALIGNMENT_PARSER_VERSION = 'alignment-formats-2';
-export type AlignmentFormat = 'clustal' | 'phylip' | 'stockholm' | 'nexus';
+export const ALIGNMENT_PARSER_VERSION = 'alignment-formats-3';
+export type AlignmentFormat = 'clustal' | 'phylip' | 'stockholm' | 'nexus' | 'msf';
 export interface AlignmentRecord { header: string; seq: string; line: number }
 export interface AlignmentParse { format: AlignmentFormat; records: AlignmentRecord[]; issues: ImportIssue[]; label: string }
 
@@ -17,7 +18,7 @@ const err = (message: string, line: number | undefined, action = 'Check the file
   ({ severity: 'error', code, message, ...(line !== undefined ? { line } : {}), action });
 const warn = (message: string, code = 'ALIGNMENT_NOTE'): ImportIssue => ({ severity: 'warning', code, message });
 
-export const FORMAT_LABEL: Record<AlignmentFormat, string> = { clustal: 'Clustal alignment', phylip: 'PHYLIP alignment', stockholm: 'Stockholm alignment', nexus: 'NEXUS matrix' };
+export const FORMAT_LABEL: Record<AlignmentFormat, string> = { clustal: 'Clustal alignment', phylip: 'PHYLIP alignment', stockholm: 'Stockholm alignment', nexus: 'NEXUS matrix', msf: 'GCG MSF alignment' };
 
 export function sniffAlignmentFormat(lines: readonly string[]): AlignmentFormat | null {
   const first = lines.find((l) => l.trim() !== '');
@@ -25,13 +26,14 @@ export function sniffAlignmentFormat(lines: readonly string[]): AlignmentFormat 
   const f = first.trim();
   if (/^# STOCKHOLM\b/.test(f)) return 'stockholm';
   if (/^#NEXUS\b/i.test(f)) return 'nexus';
+  if (/^(!!NA_MULTIPLE_ALIGNMENT|!!AA_MULTIPLE_ALIGNMENT|PileUp)\b/.test(f)) return 'msf';
   if (/^(CLUSTAL|MUSCLE|MSAPROBS|PROBCONS|KALIGN)\b/i.test(f) || /multiple sequence alignment|alignment in ClustalW format/i.test(f)) return 'clustal';
   if (/^\d+[ \t]+\d+([ \t]+[A-Za-z]+)*[ \t]*$/.test(f)) return 'phylip';
   return null;
 }
 
 export function parseAlignmentLines(format: AlignmentFormat, lines: readonly string[]): AlignmentParse {
-  const r = format === 'clustal' ? clustal(lines) : format === 'phylip' ? phylip(lines) : format === 'nexus' ? nexus(lines) : stockholm(lines);
+  const r = format === 'clustal' ? clustal(lines) : format === 'phylip' ? phylip(lines) : format === 'nexus' ? nexus(lines) : format === 'msf' ? parseMsf(lines) : stockholm(lines);
   return { format, ...r, label: FORMAT_LABEL[format] };
 }
 
@@ -214,6 +216,7 @@ export function exportNames(headers: readonly string[], mode: 'whole' | 'first-w
       if (n === '') throw new AlignmentExportError(`Record ${i + 1} has no name to use.`, 'Rename the record first.');
       shortened++;
     }
+    if (format === 'stockholm' && (n.startsWith('#') || n === '//')) throw new AlignmentExportError(`The name of record ${i + 1} (“${n.slice(0, 40)}”) would be read as a comment or as the end of the alignment in a Stockholm file.`, 'Rename the record first.');
     if (bad?.test(n)) throw new AlignmentExportError(`The name of record ${i + 1} (“${n.slice(0, 40)}”) contains a character that PHYLIP programs cannot read: ( ) [ ] : ; ,`, 'Rename the record first.');
     names.push(n);
   });
@@ -242,6 +245,19 @@ export function serializeClustal(names: readonly string[], rows: readonly string
     out.push(' '.repeat(pad + Math.min(60, w - at)), '');
   }
   return Buffer.from(out.join('\n') + '\n', 'utf8');
+}
+
+/**
+ * Stockholm 1.0: a header line, one line per sequence (name, then the whole row), and `//`. Nothing else is written, so the
+ * file reads back without a note about ignored lines. Gaps stay `-`, which every Stockholm reader takes as a gap.
+ */
+export function serializeStockholm(names: readonly string[], rows: readonly string[]): Buffer {
+  checkRows(rows);
+  const pad = names.reduce((m, n) => Math.max(m, n.length), 0) + 2;
+  const out: string[] = ['# STOCKHOLM 1.0', ''];
+  rows.forEach((r, i) => out.push((names[i] as string).padEnd(pad) + r));
+  out.push('//', '');
+  return Buffer.from(out.join('\n'), 'utf8');
 }
 
 /** Relaxed PHYLIP, interleaved: a count line, then blocks of 50 columns in groups of ten. Names are written whole. */

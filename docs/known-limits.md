@@ -66,6 +66,15 @@ Each item is a limit of this release or something that was **not tested**. Nothi
   earlier revision keeps the annotation edits made since: restore changes the sequence back, not the annotation. Undo goes
   back one change at a time. A deleted feature of a file is listed under *deleted here* so it can be put back; one made here is
   gone for good except through Undo.
+- **MSF and Stockholm files** (EV-U45). MSF export needs an aligned case of DNA, RNA or protein (the file states `Type: N` or `Type: P`) and
+  writes every gap as `.`, the MSF spelling; it is read back as `-`. Each sequence carries its GCG checksum, recomputed from the file when the
+  export is checked. The whole-file `Check:` in the header is written as 0: its definition could not be confirmed, so no value is claimed (programs
+  that read the file, Biopython among them, do not use it). MSF import refuses a header whose column count disagrees with the sequences, as
+  Biopython does, and does not pad rows that are shorter than the header (Biopython does): such a file opens as unaligned records. `.` and `~`
+  are accepted as gaps only in MSF (`~` at the ends of a row means missing data and is read as a gap); sequence weights are not kept; a file
+  holding several alignments is not read. Stockholm export writes sequences only (no `#=GF`, `#=GS` or `#=GC` annotation, none is read into the case), one
+  line per sequence however wide the alignment, and refuses names that start with `#` or are `//`. A Stockholm file that uses `.` for gaps is still
+  refused by the usual gap check, as before. Nothing here was checked against a file written by GCG's own programs.
 - **Pinned rows** (Ctrl+Alt+P, the View menu, or the "×" on the row) keep up to six records above the grid while it scrolls.
   The strip is at most 30% of the window height and scrolls beyond that; on a small window a few pinned rows leave little
   room for the grid, so unpin what is not needed. Pinning is part of the view, stored with the case, never exported.

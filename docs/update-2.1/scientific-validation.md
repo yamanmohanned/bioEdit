@@ -20,7 +20,8 @@ that does not share its code. Where no independent check exists, that is said.
 | SCF reading | format description; hand-computed v3 decoding | none (no independent reader or real file available) | real SCF files; v3 delta decoding unconfirmed on instrument output |
 | ABIF reading | bytes to bases, quality, peaks, channels | Biopython 1.89 digests on 4 instrument files and 3 edge files | files from instruments not in that set |
 | FASTQ reading | strict four-line and wrapped records | Biopython 1.89 on 37 valid and 22 invalid files | Solexa-scale quality; paired files; compressed files |
-| Clustal, PHYLIP, Stockholm, NEXUS reading | records as written | Biopython 1.89 AlignIO on 55 files | MSF; very large alignments |
+| Clustal, PHYLIP, Stockholm, NEXUS, MSF reading | records as written (MSF: `.` and `~` read as `-`, checksums recomputed) | Biopython 1.89 AlignIO on 57 files (2 MSF) | very large alignments; MSF files with rows shorter than the header (opened as unaligned, not padded) |
+| MSF and Stockholm writing, GCG checksum | names, rows and order read back; the checksum is the character code times a cycle of 57, modulo 10,000, over the text with its gap dots | Biopython `MsfIO` and `StockholmIO` on 12 random alignments; Biopython `gcg()` equals every checksum written; the checksums of 22 sequences from two real MSF files | the whole-file `Check:` of the header (written as 0, not verified); files from GCG itself |
 
 The Biopython oracle scripts and their JSON output are in `packages/adapters/test/oracle/` and `packages/domain/test/oracle/` (codon translation, motif search, residue groups). The Biopython test files are not stored in this repository (Biopython License);
 see `real-data-validation.md` for how to fetch them.

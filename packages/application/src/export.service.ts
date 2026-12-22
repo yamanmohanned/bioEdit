@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import {
-  AlignmentExportError, CaseStore, Db, ExportError, SourceStore, exportNames, parseFasta, serializeClustal, serializeFasta, serializeNexus, serializePhylip, sha256, writeAtomic, type WriteOps,
+  AlignmentExportError, CaseStore, Db, ExportError, SourceStore, exportNames, parseFasta, serializeClustal, serializeFasta, serializeMsf, serializeNexus, serializePhylip, serializeStockholm, sha256, writeAtomic, type WriteOps,
 } from '@seqstudio/adapters';
 import { History, applyPatches, buildRowIndex, eventsOfNode, ungap, type CaseState, type ChangeEvent } from '@seqstudio/domain';
 import type { BackupResult, ExportCheck, ExportResult } from '@seqstudio/contracts';
@@ -34,7 +34,7 @@ export class ExportService {
 
   run(args: {
     caseId: string; requestId: string; revision?: string | undefined; grantId: string;
-    kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip' | 'nexus' | 'genbank' | 'embl' | 'gff3'; nameMode?: 'whole' | 'first-word' | undefined; includeSymbols?: boolean | undefined;
+    kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip' | 'nexus' | 'msf' | 'stockholm' | 'genbank' | 'embl' | 'gff3'; nameMode?: 'whole' | 'first-word' | undefined; includeSymbols?: boolean | undefined;
     includeHeaders?: boolean | undefined; overwrite?: boolean | undefined; withSequences?: boolean | undefined;
   }): ExportResult {
     const oc = this.cases.load(args.caseId);
@@ -54,6 +54,7 @@ export class ExportService {
     let data: Buffer;
     let state: CaseState | null = null;
     let names: string[] | null = null;
+    let msfNotes: string[] | null = null;
     let flatBuild: ReturnType<FlatExportService['build']> | null = null;
     let gffBuild: ReturnType<Gff3ExportService['build']> | null = null;
     if (args.kind === 'genbank' || args.kind === 'embl') {
@@ -67,18 +68,22 @@ export class ExportService {
     } else if (args.kind === 'aligned-fasta') {
       state = this.cases.stateOf(oc, revision);
       data = serializeFasta(state.records, { wrap: 0 });
-    } else if (args.kind === 'clustal' || args.kind === 'phylip') {
+    } else if (args.kind === 'clustal' || args.kind === 'phylip' || args.kind === 'msf' || args.kind === 'stockholm') {
       state = this.cases.stateOf(oc, revision);
-      if (!state.aligned) throw new AppFailure('UNSUPPORTED', 'Clustal and PHYLIP files hold alignments. This case is not aligned.', 'Export FASTA instead, or align the records first.');
+      if (!state.aligned) throw new AppFailure('UNSUPPORTED', args.kind === 'msf' ? 'An MSF file holds an alignment. This case is not aligned.' : args.kind === 'stockholm' ? 'A Stockholm file holds an alignment. This case is not aligned.' : 'Clustal and PHYLIP files hold alignments. This case is not aligned.', 'Export FASTA instead, or align the records first.');
+      // MSF states whether the sequences are nucleotides (N) or protein (P); it cannot be left open.
+      if (args.kind === 'msf' && state.alphabet !== 'dna' && state.alphabet !== 'rna' && state.alphabet !== 'protein') throw new AppFailure('UNSUPPORTED', 'An MSF file states whether its sequences are nucleotide or protein, and this case has an unspecified alphabet.', 'Open the case as DNA, RNA or protein first.');
       try {
         const nm = exportNames(state.records.map((r) => r.header), args.nameMode ?? 'whole', args.kind);
         names = nm.names;
-        data = (args.kind === 'clustal' ? serializeClustal : serializePhylip)(nm.names, state.records.map((r) => r.row));
+        const rows = state.records.map((r) => r.row);
+        data = args.kind === 'clustal' ? serializeClustal(nm.names, rows) : args.kind === 'phylip' ? serializePhylip(nm.names, rows) : args.kind === 'stockholm' ? serializeStockholm(nm.names, rows) : serializeMsf(nm.names, rows, state.alphabet === 'protein' ? 'P' : 'N');
         checks.push({ name: 'Names usable in this format', passed: true, detail: nm.shortened > 0 ? `${nm.shortened} of ${state.records.length} names were shortened to their first word; all names are distinct.` : `${state.records.length} names written whole; all are distinct.${args.kind === 'phylip' && nm.longest > 10 ? ' Names longer than 10 characters need a reader that accepts relaxed PHYLIP names.' : ''}` });
       } catch (e) {
         if (e instanceof AlignmentExportError) throw new AppFailure('UNSUPPORTED', e.message, e.action);
         throw e;
       }
+      if (args.kind === 'msf') msfNotes = ['Gaps are written as “.”, the MSF spelling, and read back as “-”.', 'The checksum of every sequence is written and was verified by reading the file again. The whole-file Check: in the header is written as 0, as MUSCLE and the IMGT/HLA alignments do.'];
     } else if (args.kind === 'nexus') {
       state = this.cases.stateOf(oc, revision);
       if (!state.aligned) throw new AppFailure('UNSUPPORTED', 'A NEXUS matrix holds an alignment. This case is not aligned.', 'Export FASTA instead, or align the records first.');
@@ -114,6 +119,10 @@ export class ExportService {
         const widths = new Set(back.records.map((r) => r.seq.length));
         checks.push({ name: 'Gap columns preserved', passed: widths.size === 1 && widths.has(state.width), detail: `${state.width} columns in every row.` });
       }
+      if (args.kind === 'msf') {
+        const ok = back.issues.some((i) => i.code === 'MSF_CHECKSUM_OK') && !back.issues.some((i) => i.code === 'MSF_CHECKSUM');
+        checks.push({ name: 'Sequence checksums verified on re-reading', passed: ok, detail: ok ? `The GCG checksums written for ${state.records.length} sequences equal those computed from the file.` : (back.issues.find((i) => i.code === 'MSF_CHECKSUM')?.message ?? 'The checksums could not be verified.') });
+      }
       const unchanged = back.records.every((r, i) => ungap(r.seq) === ungap(state!.records[i]!.row));
       checks.push({ name: 'Sequences unchanged by writing', passed: unchanged, detail: 'Ungapped sequences equal the revision.' });
     }
@@ -133,7 +142,7 @@ export class ExportService {
     }
     const result: ExportResult = {
       fileName: basename(dest), bytes: w.bytes, digest: w.digest, revision, verified: checks.every((c) => c.passed), sourceUnchanged, checks,
-      ...(flatBuild ? { notes: flatBuild.notes } : gffBuild ? { notes: gffBuild.notes } : {}),
+      ...(flatBuild ? { notes: flatBuild.notes } : gffBuild ? { notes: gffBuild.notes } : msfNotes ? { notes: msfNotes } : {}),
     };
     const exportId = `x-${this.ids.next()}`;
     oc.store.db.tx(() => {

@@ -2427,14 +2427,14 @@ export async function addBookmark(caseId: string, note: string): Promise<void> {
   }
 }
 
-export async function exportCopy(kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip' | 'nexus' | 'genbank' | 'embl' | 'gff3', opts: { includeSymbols?: boolean; includeHeaders?: boolean; nameMode?: 'whole' | 'first-word'; withSequences?: boolean } = {}): Promise<void> {
+export async function exportCopy(kind: 'aligned-fasta' | 'original-copy' | 'change-report' | 'clustal' | 'phylip' | 'nexus' | 'msf' | 'stockholm' | 'genbank' | 'embl' | 'gff3', opts: { includeSymbols?: boolean; includeHeaders?: boolean; nameMode?: 'whole' | 'first-word'; withSequences?: boolean } = {}): Promise<void> {
   const s = activeSession(store.state);
   if (!s) return;
   const base = fileStem(s.summary.alias);
-  const suggested = kind === 'clustal' ? `${base}.aln` : kind === 'phylip' ? `${base}.phy` : kind === 'nexus' ? `${base}.nex` : kind === 'genbank' ? `${base}.gb` : kind === 'embl' ? `${base}.embl` : kind === 'gff3' ? `${base}.gff3` : kind === 'aligned-fasta' ? `${base}-reviewed.fasta` : kind === 'original-copy' ? `${base}-original.fasta` : `${base}-changes.tsv`;
+  const suggested = kind === 'clustal' ? `${base}.aln` : kind === 'phylip' ? `${base}.phy` : kind === 'nexus' ? `${base}.nex` : kind === 'msf' ? `${base}.msf` : kind === 'stockholm' ? `${base}.sto` : kind === 'genbank' ? `${base}.gb` : kind === 'embl' ? `${base}.embl` : kind === 'gff3' ? `${base}.gff3` : kind === 'aligned-fasta' ? `${base}-reviewed.fasta` : kind === 'original-copy' ? `${base}-original.fasta` : `${base}-changes.tsv`;
   store.set({ exporting: { result: null, error: null, busy: true, kind } });
   try {
-    const picked = await api<PickSaveResult>('files.pickSave', { suggestedName: suggested, kind: kind === 'change-report' ? 'report' : kind === 'clustal' || kind === 'phylip' || kind === 'nexus' || kind === 'genbank' || kind === 'embl' || kind === 'gff3' ? kind : 'fasta' });
+    const picked = await api<PickSaveResult>('files.pickSave', { suggestedName: suggested, kind: kind === 'change-report' ? 'report' : kind === 'clustal' || kind === 'phylip' || kind === 'nexus' || kind === 'msf' || kind === 'stockholm' || kind === 'genbank' || kind === 'embl' || kind === 'gff3' ? kind : 'fasta' });
     if (picked.cancelled) {
       store.set({ exporting: null });
       return;

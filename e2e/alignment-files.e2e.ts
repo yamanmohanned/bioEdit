@@ -1,4 +1,4 @@
-/** Clustal, PHYLIP and Stockholm files opened in the real window: named in the dialog, opened as alignments, source untouched. */
+/** Clustal, PHYLIP, Stockholm, NEXUS and MSF files opened and written in the real window: named in the dialog, opened as alignments, source untouched. */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
@@ -37,6 +37,24 @@ describe('alignment files from other programs', () => {
     await s.page.getByTestId('import-confirm').click();
     await s.page.getByTestId('sequence-grid').waitFor();
     expect(await activeRows(s)).toEqual(['ACGT-ACG', 'ACGATTAC']);
+    expect(readFileSync(path, 'utf8')).toBe(text);
+  });
+
+  it('opens an MSF file as an alignment (. read as -, checksums verified) and leaves the file unchanged', async () => {
+    // Written by hand to the GCG layout; the checksums are those of Biopython's gcg() over the rows with their dots.
+    const text = ['!!NA_MULTIPLE_ALIGNMENT 1.0', '', '   MSF: 10  Type: N  Check: 0  ..', '',
+      ' Name: one  Len:    10  Check: 3811  Weight:  1.00', ' Name: two  Len:    10  Check: 4001  Weight:  1.00', '', '//', '',
+      '        1        10', 'one  ACGT.ACGTA', 'two  ACGTTACGTA', ''].join('\n');
+    const path = writeText(join(work, 'in', 'm.msf'), text);
+    await queueOpen(s, [path]);
+    await s.page.getByTestId('open-file').click();
+    await expect(s.page.getByTestId('import-dialog')).toContainText('GCG MSF alignment');
+    await expect(s.page.getByTestId('import-dialog')).toContainText('The checksums of all 2 sequences match.');
+    await expect(s.page.getByTestId('import-dialog')).toContainText('read as “-”');
+    await s.page.getByTestId('alpha-dna').check();
+    await s.page.getByTestId('import-confirm').click();
+    await s.page.getByTestId('sequence-grid').waitFor();
+    expect(await activeRows(s)).toEqual(['ACGT-ACGTA', 'ACGTTACGTA']);
     expect(readFileSync(path, 'utf8')).toBe(text);
   });
 
@@ -101,6 +119,37 @@ describe('exporting Clustal and PHYLIP', () => {
     await palette('PHYLIP alignment using the first word');
     await expect(s.page.getByTestId('export-dialog')).toContainText('2 of 2 names were shortened to their first word');
     expect(readFileSync(out, 'utf8').split('\n')[0]).toBe(' 2 4');
+    await s.page.getByTestId('export-close').click();
+  });
+
+  it('writes a checked MSF file: refuses a name with a space, then writes the first words with gaps as dots and real checksums', async () => {
+    await openAligned(s, writeText(join(work, 'in', 'm.fasta'), '>seq one\nACGT-ACGTA\n>two\nACGTTACGTA\n'));
+    const out = join(work, 'out', 'm.msf');
+    await queueSave(s, out);
+    await palette('Export MSF alignment…');
+    await expect(s.page.getByTestId('export-dialog')).toContainText('contains a space');
+    await s.page.getByTestId('export-close').click();
+    await queueSave(s, out);
+    await palette('Export MSF alignment using the first word');
+    await expect(s.page.getByTestId('export-dialog')).toContainText('Export finished and checked');
+    await expect(s.page.getByTestId('export-dialog')).toContainText('Sequence checksums verified on re-reading');
+    await expect(s.page.getByTestId('export-dialog')).toContainText('1 of 2 names were shortened to their first word');
+    await expect(s.page.getByTestId('export-dialog')).toContainText('Gaps are written as “.”');
+    expect(readFileSync(out, 'utf8')).toBe([
+      '!!NA_MULTIPLE_ALIGNMENT 1.0', '', '   MSF: 10  Type: N  Check: 0  ..', '',
+      ' Name: seq  Len:    10  Check: 3811  Weight:  1.00', ' Name: two  Len:    10  Check: 4001  Weight:  1.00', '', '//', '',
+      '     1       10', 'seq  ACGT.ACGTA', 'two  ACGTTACGTA', ''].join('\n'));
+    await s.page.getByTestId('export-close').click();
+  });
+
+  it('writes a checked Stockholm file from the Export menu', async () => {
+    await openAligned(s, writeText(join(work, 'in', 's.fasta'), '>one\nACGT-ACGTA\n>two\nACGTTACGTA\n'));
+    const out = join(work, 'out', 's.sto');
+    await queueSave(s, out);
+    await s.page.getByTestId('export-menu').click();
+    await s.page.getByTestId('export-stockholm').click();
+    await expect(s.page.getByTestId('export-dialog')).toContainText('Export finished and checked');
+    expect(readFileSync(out, 'utf8')).toBe('# STOCKHOLM 1.0\n\none  ACGT-ACGTA\ntwo  ACGTTACGTA\n//\n');
     await s.page.getByTestId('export-close').click();
   });
 
