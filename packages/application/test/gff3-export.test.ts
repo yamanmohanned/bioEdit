@@ -6,12 +6,12 @@
  * the refusals still run.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { writeGff3, type Gff3Line } from '@seqstudio/adapters';
-import type { CommitResult, ExportResult, FeatureList, PreviewResult } from '@seqstudio/contracts';
+import type { CommitResult, ExportResult, FeatureList, ImportPreview, PreviewResult } from '@seqstudio/contracts';
 import { Gff3ExportService, type Gff3Build } from '../src/gff3-export.service.js';
 import { importText, startHarness, writeFixture, type Harness } from './harness.js';
 
@@ -136,6 +136,9 @@ describe('GFF3 export of a case opened from a GenBank file', () => {
     expect(feats[6]).toBe(row('R00001.2', '.', 'misc_feature', 50, 60, '.', '+', '.', 'ID=misc_feature_1'));
     expect(feats[8]).toBe(row('R00001.2', '.', 'misc_feature', 100, 100, '.', '+', '.', 'ID=misc_feature_2')); // a^b: the base on the left; a feature with no qualifier gets an ID
     expect(feats[11]).toBe(row('R00001.2', '.', 'misc_feature', 90, 95, '.', '-', '.', 'ID=misc_feature_4'));
+    // join(110..120,1..5) crosses the origin: written in ascending order, with the order of the original in an attribute (the line at 1..5 is the second part)
+    expect(feats[9]).toBe(row('R00001.2', '.', 'misc_feature', 1, 5, '.', '+', '.', 'ID=misc_feature_3;seqstudio_part_order=2,1'));
+    expect(feats[10]).toBe(row('R00001.2', '.', 'misc_feature', 110, 120, '.', '+', '.', 'ID=misc_feature_3;seqstudio_part_order=2,1'));
     expect(feats).toHaveLength(12); // the feature with a part on another sequence is left out
     const fasta = x.text.slice(x.text.indexOf('##FASTA\n'));
     expect(fasta).toBe(`##FASTA\n>R00001.2 Rich fixture for export\n${S120.toLowerCase().slice(0, 60)}\n${S120.toLowerCase().slice(60)}\n`);
@@ -146,6 +149,7 @@ describe('GFF3 export of a case opened from a GenBank file', () => {
     expect(notes).toMatch(/phase of 2 CDS features was worked out from \/codon_start/);
     expect(notes).toMatch(/1 feature had order\(\) or bond\(\)/);
     expect(notes).toMatch(/1 feature had parts that are not in ascending order on the \+ strand .*such as a join across the origin/);
+    expect(notes).toMatch(/the order of the original location is written in the attribute seqstudio_part_order .*Sequence Studio reads that attribute back/);
     expect(notes).toMatch(/1 between-bases site \(a\^b\) was written as GFF3 writes an insertion site/);
     expect(notes).toMatch(/1 feature had an open end \(< or >\), written as partial=true with start_range \/ end_range/);
     expect(notes).toMatch(/1 qualifier with no value \(such as \/pseudo\) was written as tag=true/);
@@ -476,5 +480,97 @@ describe('the read-back check of a GFF3 export fails when the written bytes diff
     expect(failing(b, tamper(b, '##sequence-region s 1 40', '##sequence-region s 1 39'))).toContain(FEATURES); // the last part now ends beyond its sequence
     expect(failing(b, Buffer.from('not a gff file\n'))).toContain('Re-read without errors');
     expect(failing(b, tamper(b, '##gff-version 3', '##gff-version 2'))).toContain('Re-read without errors');
+  });
+});
+
+
+describe('the order of the parts of a feature that GFF3 lines cannot order', () => {
+  const S60 = 'ACGTTGCAAC'.repeat(6);
+  // on the minus strand a feature reads from its high end down: complement(join(2..9,30..40)) starts at 40. complement(join(41..60,5..20)) starts at 20, so its order is the other one
+  const trans = `LOCUS       TRANS                     60 bp    DNA     linear   SYN 01-JAN-2000
+ACCESSION   T00001
+VERSION     T00001.1
+FEATURES             Location/Qualifiers
+     CDS             complement(join(41..60,5..20))
+                     /gene="split"
+     CDS             join(50..60,1..10)
+                     /gene="wrap"
+     gene            complement(join(2..9,30..40))
+                     /gene="usual"
+ORIGIN
+${wrap(S60)}
+//
+`;
+  const partsOf = async (harness: Harness, caseId: string) => {
+    const rev = (await harness.ok<{ revision: string }>('cases.open', { caseId })).revision;
+    const f = await harness.ok<FeatureList>('features.list', { caseId, revision: rev });
+    return f.records.flatMap((r) => r.features.map((x) => ({ key: x.key, location: x.location, parts: x.parts.map((p) => [p.originalStart, p.originalEnd, p.strand]) })));
+  };
+
+  it('writes the order of the original in an attribute on every line, and nothing on a feature whose order the strand gives', async () => {
+    h = await startHarness();
+    const { caseId } = await importText(h, 'trans.gb', trans, { aligned: false });
+    const x = await exportTo(h, caseId, 'trans.gff3');
+    expect(failed(x.result)).toEqual([]);
+    const lines = body(x.text);
+    // complement(join(41..60,5..20)): from the 5′ end the parts are 5..20 then 41..60 (ascending on the minus strand): reading order 1,2
+    expect(lines[0]).toBe(row('T00001.1', '.', 'CDS', 5, 20, '.', '-', '0', 'ID=CDS_1;gene=split;seqstudio_part_order=1,2'));
+    expect(lines[1]).toBe(row('T00001.1', '.', 'CDS', 41, 60, '.', '-', '2', 'ID=CDS_1;gene=split;seqstudio_part_order=1,2'));
+    expect(lines[2]).toBe(row('T00001.1', '.', 'CDS', 1, 10, '.', '+', '1', 'ID=CDS_2;gene=wrap;seqstudio_part_order=2,1'));
+    expect(lines[3]).toBe(row('T00001.1', '.', 'CDS', 50, 60, '.', '+', '0', 'ID=CDS_2;gene=wrap;seqstudio_part_order=2,1'));
+    expect(lines[4]).toBe(row('T00001.1', '.', 'gene', 2, 9, '.', '-', '.', 'ID=gene_1;gene=usual'));
+    expect(lines[5]).toBe(row('T00001.1', '.', 'gene', 30, 40, '.', '-', '.', 'ID=gene_1;gene=usual'));
+    expect(lines).toHaveLength(6);
+  });
+
+  it('is read back by this program as the same feature: the same location text, the same parts in the same order, and a second export is the same text', async () => {
+    h = await startHarness();
+    const first = await importText(h, 'trans.gb', trans, { aligned: false });
+    const before = await partsOf(h, first.caseId);
+    expect(before.map((f) => f.parts.map((p) => p[0] + '..' + p[1]).join(','))).toEqual(['5..20,41..60', '50..60,1..10', '30..40,2..9']);
+    const x = await exportTo(h, first.caseId, 'trans.gff3');
+    const second = await importText(h, 'trans-back.gff3', x.text, { aligned: false });
+    const after = await partsOf(h, second.caseId);
+    expect(after.map((f) => [f.key, f.parts])).toEqual(before.map((f) => [f.key, f.parts]));
+    expect(after.map((f) => f.location)).toEqual(['complement(join(41..60,5..20))', 'join(50..60,1..10)', 'complement(join(2..9,30..40))']);
+    const y = await exportTo(h, second.caseId, 'trans-again.gff3');
+    expect(body(y.text)).toEqual(body(x.text));
+    expect(failed(y.result)).toEqual([]);
+  });
+
+  it('an order in a file that cannot be used is reported on import and is not written again, and a usable one is written as it is now', async () => {
+    h = await startHarness();
+    const gff = ['##gff-version 3', row('s', '.', 'CDS', 1, 2, '.', '+', '.', 'ID=c;seqstudio_part_order=1,1'), row('s', '.', 'CDS', 8, 10, '.', '+', '.', 'ID=c;seqstudio_part_order=1,1'), '##FASTA', '>s', 'ACGTACGTAC', ''].join('\n');
+    const path = join(h.work, 'junk.gff3');
+    writeFileSync(path, gff);
+    const preview = await h.ok<ImportPreview>('import.preview', { grantId: h.openGrant(path) });
+    expect(preview.issues.filter((i) => i.code === 'GFF3_PART_ORDER').map((i) => [i.severity, i.line])).toEqual([['warning', 2]]);
+    const { caseId } = await h.ok<{ caseId: string }>('import.commit', { previewId: preview.previewId, aligned: false, alphabet: 'dna' });
+    const x = await exportTo(h, caseId, 'junk-out.gff3');
+    expect(body(x.text)).toEqual([row('s', '.', 'CDS', 1, 2, '.', '+', '.', 'ID=c'), row('s', '.', 'CDS', 8, 10, '.', '+', '.', 'ID=c')]);
+  });
+
+  it('a GFF3 file attached to a case gives the same order', async () => {
+    h = await startHarness();
+    const { caseId, summary } = await importText(h, 'plain.fasta', '>s\nACGTACGTACGTACGTACGT\n', { aligned: false });
+    const gff = ['##gff-version 3', row('s', '.', 'CDS', 2, 4, '.', '+', '.', 'ID=c;seqstudio_part_order=2,1'), row('s', '.', 'CDS', 15, 18, '.', '+', '.', 'ID=c;seqstudio_part_order=2,1'), ''].join('\n');
+    const p = await h.ok<{ previewId: string }>('annotation.preview', { caseId, grantId: h.openGrant(writeFixture(h.work, 'order.gff3', gff)) });
+    await h.ok('annotation.attach', { caseId, previewId: p.previewId, choices: {} });
+    const f = await h.ok<FeatureList>('features.list', { caseId, revision: summary.revision });
+    expect(f.records[0]?.features[0]?.location).toBe('join(15..18,2..4)');
+    expect(f.records[0]?.features[0]?.parts.map((q) => [q.originalStart, q.originalEnd])).toEqual([[15, 18], [2, 4]]);
+  });
+
+  it('the order of the parts is still right after an edit that moves them', async () => {
+    h = await startHarness();
+    const { caseId, summary } = await importText(h, 'trans.gb', trans, { aligned: false });
+    const rec = summary.records[0]!.id;
+    const c = await commit(h, caseId, summary.revision, { kind: 'insertSymbols', recordId: rec, at: 0, text: 'GG' });
+    const x = await exportTo(h, caseId, 'trans-edited.gff3', { revision: c.revision });
+    const lines = body(x.text);
+    expect(lines[0]).toBe(row('T00001.1', '.', 'CDS', 7, 22, '.', '-', '0', 'ID=CDS_1;gene=split;seqstudio_part_order=1,2'));
+    expect(lines[2]).toBe(row('T00001.1', '.', 'CDS', 3, 12, '.', '+', '1', 'ID=CDS_2;gene=wrap;seqstudio_part_order=2,1'));
+    const back = await importText(h, 'trans-edited.gff3', x.text, { aligned: false });
+    expect((await partsOf(h, back.caseId)).map((f) => f.parts.map((p) => p[0] + '..' + p[1]).join(','))).toEqual(['7..22,43..62', '52..62,3..12', '32..42,4..11']);
   });
 });

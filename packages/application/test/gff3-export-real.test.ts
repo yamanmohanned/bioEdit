@@ -112,7 +112,7 @@ for (const fmt of ['genbank', 'embl'] as const) {
             const at = `${name} record ${i + 1} feature ${k + 1} (${f.type})`;
             expect(g.type, at).toBe(f.type);
             totals.compared++;
-            // the bases the feature covers; a feature whose parts are not in the order a GFF3 reader takes (ascending on +, descending on −) cannot carry that order
+            // the bases the feature covers; a feature whose parts are not in the order a GFF3 reader takes (ascending on +, descending on −) is not compared here: its order is carried in seqstudio_part_order and checked by reading it back (gff3-order-real.test.ts)
             if (f.extracted !== null && f.extracted !== '') {
               if (inOrder(f)) { expect(g.extracted, `${at}: bases`).toBe(f.extracted); totals.extractions++; } else totals.order++;
             }

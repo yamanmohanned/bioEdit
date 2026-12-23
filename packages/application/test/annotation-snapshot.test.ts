@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FeatureList } from '@seqstudio/contracts';
 import { importText, startHarness, type Harness } from './harness.js';
@@ -72,8 +73,13 @@ describe('the annotation kept with a case', () => {
     const path = join(h.profile, 'cases', caseId, 'sources', `${info.digest}.src`);
     const snap = readFileSync(path);
     await h.restart();
-    // a snapshot that was changed to show another feature must not be believed
-    writeFileSync(path, Buffer.from(snap.toString('utf8').replace('"aaa"', '"bbb"')));
+    // a snapshot that was changed (here: a byte in the middle, and a different one that still unpacks) must not be believed
+    const changed = Buffer.from(snap); const mid = Math.floor(changed.length / 2); changed[mid] = (changed[mid] ?? 0) ^ 0x55;
+    writeFileSync(path, changed);
+    expect(keys(await list(h, caseId, summary.revision))).toEqual(before);
+    const other = gzipSync(Buffer.from(gunzipSync(snap).toString('utf8').replace('"aaa"', '"bbb"')));
+    writeFileSync(path, other);
+    await h.restart();
     const f = await list(h, caseId, summary.revision);
     expect(keys(f)).toEqual(before);
     expect(JSON.stringify(f)).not.toContain('bbb');

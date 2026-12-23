@@ -42,10 +42,10 @@ Before B1 a FASTQ was edited in the viewer and saved as a *new FASTQ file*, and 
 
 ## E. Formats and traces
 
-1. SCF: obtain real files with 1-byte samples, version 3.10 and non-zero clip points (EV-U72 limits); until then these stay "synthetic only".
-2. Trace base-call editing is not started; if done, base calls and traces stay separate from the original ABI/SCF file (immutable), every edit has provenance.
-3. GCG MSF from real GCG software; Stockholm with several alignments and markup lines (now reported as ignored); GenBank/EMBL annotation as a first-class part of the case (today it is read again from the kept original).
-4. Review of the 7 of 553 GFF3 features whose part order cannot be kept: decide between a custom attribute carrying the original order and the current counted loss.
+1. **DONE on Linux for the reader; real instrument files still not found (EV-U88).** SCF: obtain real files with 1-byte samples, version 3.10 and non-zero clip points (EV-U72 limits). Searched; none among the files found. The variants are now checked on files that Staden io_lib wrote from real ABI traces (an independent writer), which is stronger than synthetic and weaker than instrument files; the item stays open for real instrument files.
+2. **DONE on Linux (EV-U89).** Trace base-call editing: base calls and traces stay separate from the original ABI/SCF file (immutable), every edit has provenance.
+3. **DONE on Linux (EV-U90, EV-U91, EV-U92).** GCG MSF from real GCG software (the writer's checksum was wrong and is fixed); Stockholm with several alignments and markup lines (each alignment its own case, markup counted by kind, `.` gaps read); GenBank/EMBL/GFF3 annotation kept with the case as a verified snapshot taken at import (and case backups now carry every file the case keeps).
+4. **DONE on Linux (EV-U93).** Review of the 7 GFF3 features whose part order could not be kept: decided for a custom attribute (`seqstudio_part_order`), which this program reads back and other programs ignore.
 
 ## F. Performance (numbers from `milestone-checklist.md` C2 and `benchmarks.md`)
 

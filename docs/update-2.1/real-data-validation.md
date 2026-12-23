@@ -112,3 +112,20 @@ Retrieved 2026-12-22 (UTC) into an empty folder outside the repository; **not co
 What was done with them (`packages/application/test/fastq-readback.test.ts`, 8 tests, about 2 minutes; `fastq_readback.py` beside it): the viewer's numbers equal Biopython's; each writer's output (trimming save, paired save, case export, after a quality trim) is read back by Biopython and by the byte-level check and compared with the source or with cutadapt 5.2 (single and paired mode); the files that were read are unchanged. The nine files of Biopython's `Tests/Quality` go through the same four writers in the same test file (72 written files). One more file was fetched and not used: a 16 MB human FASTQ of the same repository (266,736 reads, `homo_sapiens/illumina/fastq/test_1.fastq.gz`) whose origin the repository does not state; it is not part of the evidence.
 
 Not covered: Nanopore and PacBio reads; Illumina reads of other kits; Phred+64 Illumina reads of the same kind (the Phred+64 files are Biopython's own).
+
+## Real SCF, GCG MSF and Stockholm files (Milestone 3, E1 to E3, EV-U88, EV-U90, EV-U91; Linux, 2026-12-23)
+
+Retrieved 2026-12-23 (UTC) into empty folders outside the repository; **not committed**. The tests read the folders named by `SEQSTUDIO_SCF_DIR` (the five SCF files) and `SEQSTUDIO_BIOPERL_DIR` (the BioPerl `t/data` folder) and skip when they are not set.
+
+| File | Source | SHA-256 |
+| --- | --- | --- |
+| `13-pilE-F.scf` (v3.00; probabilities up to 253, so it is not a Phred file) | BioPerl `t/data`, https://codeload.github.com/bioperl/bioperl-live/tar.gz/refs/heads/master (branch `master` on 2026-12-23) | `3a79487c5064d787249ffd7c233ff9e87935a4238f2e0367e991bb8137bdce1d` |
+| `chad100.scf` (v2.00) | the same | `87cb12ba34079fa9bdaa6a94dc53e682f8cb56c89cdd9d5ee539407c8f5780fb` |
+| `version2.scf` | the same | `47d6458e9056fe72d5631b152f4863f6f0cf7de304cebf5ecb9683e0d97ad0f3` |
+| `version3.scf` | the same | `f802a19b32b0ff66b5b72962c4724fd504694481d71b0a9d207ce2ec5e66cd36` |
+| `test.scf` (v2.00) | Bio-SCF 1.03, https://www.cpan.org/modules/by-module/Bio/Bio-SCF-1.03.tar.gz (Artistic licence) | `6a1fc98ba099052ad447feb17566588015641c99a1e774c19ae066f9afb17a24` |
+| `cysprot.msf`, `cysprot1a.msf`, `cysprot1b.msf` (GCG PileUp output) | BioPerl `t/data`, as above | `64452777f406c091d5cf512f40b28f1bc0baa9f77f614911cb3468e68742c8cc`, `ae973119cfb067abef6da094803ad0dee0f650c4225cf76ebc64e7967aa35842`, `b8ef877b7f6b233e0b2d98f0a8f1cba158c86b66bb882200280f4f51f99c251b` |
+| `testaln.msf` (an MSF file whose header gives the number of sequences; refused) | the same | `9d443495836febc02562d01f9c8970ea59dd616e84bb145295d8223ee5344b8c` |
+| `testaln.stockholm` (3 alignments, Pfam markup) | the same | `76aeb2427fc5376250aadc0e1479dbdab2fe261b8fb76214758ddcb4787ee35e` |
+
+What the files show is written in the evidence rows. What they do not show: the BioPerl project does not say which program or instrument wrote the SCF files; `master` is a moving branch, so the hashes above, not the branch, identify the data. No real SCF instrument file with 1-byte samples, version 2.02 or 3.10, or clip points was found in these or in earlier searches. The Stockholm check also uses the 22 files of `Tests/Stockholm` of the Biopython 1.89 source distribution (21 opened as alignments; `globins45.ali` is another format) and the GenBank, EMBL and GFF3 files already listed above (annotation snapshots, EV-U92; part order, EV-U93).

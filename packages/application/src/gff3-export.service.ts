@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { groupAttributes, readGff3, writeGff3, type Gff3Line, type Gff3Sequence, type GenbankFeature } from '@seqstudio/adapters';
+import { PART_ORDER_TAG, groupAttributes, readGff3, writeGff3, type Gff3Line, type Gff3Sequence, type GenbankFeature } from '@seqstudio/adapters';
 import { ungap } from '@seqstudio/domain';
 import type { ExportCheck, FeaturePart } from '@seqstudio/contracts';
 import { CaseManager, type OpenCase } from './case-manager.service.js';
@@ -204,7 +204,7 @@ export class Gff3ExportService {
     if (stat.cds > 0) notes.push(`The phase of ${plural(stat.cds, 'CDS feature')} was worked out from /codon_start (1 when absent) and the lengths of the parts before each part, in the direction of the feature.`);
     if (stat.cdsInvalid > 0) notes.push(`${plural(stat.cdsInvalid, 'CDS feature')} had a /codon_start that is not 1, 2 or 3, so ${stat.cdsInvalid === 1 ? 'its' : 'their'} phase is “.”.`);
     if (stat.ordered > 0) notes.push(`${plural(stat.ordered, 'feature')} had order() or bond(); GFF3 has no such distinction, so ${stat.ordered === 1 ? 'it was' : 'they were'} written as ${stat.ordered === 1 ? 'a feature' : 'features'} of several lines like a join.`);
-    if (stat.reordered > 0) notes.push(`${plural(stat.reordered, 'feature')} had parts that are not in ascending order on the + strand (descending on the − strand), such as a join across the origin of a circular record; GFF3 lines carry no order, so the parts were written in ascending order of position and the order of the original location is not kept.`);
+    if (stat.reordered > 0) notes.push(`${plural(stat.reordered, 'feature')} had parts that are not in ascending order on the + strand (descending on the − strand), such as a join across the origin of a circular record. GFF3 lines carry no order, so the parts were written in ascending order of position, and the order of the original location is written in the attribute ${PART_ORDER_TAG} (one number per line: its place among the parts, from the 5′ end). Sequence Studio reads that attribute back; a program that does not reads the parts in the order of the strand, and the codon phase of each CDS line is still the one of the original order.`);
     if (stat.between > 0) notes.push(`${plural(stat.between, 'between-bases site')} (a^b) ${stat.between === 1 ? 'was' : 'were'} written as GFF3 writes an insertion site: start and end both at the base on the left. A reader sees one base.`);
     if (stat.partial > 0) notes.push(`${plural(stat.partial, 'feature')} had an open end (< or >), written as partial=true with start_range / end_range as NCBI does; GFF3 itself has no such mark.`);
     if (stat.innerPartial > 0) notes.push(`${plural(stat.innerPartial, 'feature')} had an open end on a part that is not the first or the last, which cannot be said in GFF3; it was not written.`);
@@ -320,6 +320,7 @@ export class Gff3ExportService {
     let id: string | null = null;
     if (gff) {
       for (const a of gff.attrs) {
+        if (a.name === PART_ORDER_TAG) continue; // written again below, from the parts as they are now
         if (status === 'edited' && a.name === 'translation') { droppedTranslation = true; continue; }
         attrs.push({ name: a.name, value: a.value ?? '' });
         if (a.name === 'ID' && id === null) id = a.value;
@@ -352,6 +353,8 @@ export class Gff3ExportService {
         if (endOpen) attrs.push({ name: 'end_range', value: String(hi.end) }, { name: 'end_range', value: '.' });
       }
     }
+    // the order of the parts of the feature, for the one whose order GFF3 lines cannot carry: one number per line, in the order written
+    if (reordered) for (const a of ascending) attrs.push({ name: PART_ORDER_TAG, value: String(a.i + 1) });
     const whole = outParts.length === 1 && (outParts[0] as ExpectedPart).start === 1 && (outParts[0] as ExpectedPart).end === length;
     const operator = src.parsed.operator;
     return {

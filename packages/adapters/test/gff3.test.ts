@@ -58,6 +58,35 @@ describe('GFF3 rules', () => {
     expect(issues.filter((i) => i.severity !== 'info')).toEqual([]);
   });
 
+  it('reads the order of the parts from seqstudio_part_order: the location lists them from the 5′ end, and the attribute itself is not kept as a qualifier', () => {
+    // + strand across the origin: the line at 1..2 is the second part, the one at 8..10 the first
+    const plus = rec(doc(['##gff-version 3', row('s', '.', 'CDS', 1, 2, '.', '+', '2', 'ID=c;Name=x;seqstudio_part_order=2,1'), row('s', '.', 'CDS', 8, 10, '.', '+', '0', 'ID=c;Name=x;seqstudio_part_order=2,1')], [['s', ACGT]]));
+    expect(plus.r.features[0]?.location).toBe('join(8..10,1..2)');
+    expect(plus.r.features[0]?.parsed).toMatchObject({ ok: true, strand: 1, parts: [{ start: 8, end: 10 }, { start: 1, end: 2 }] });
+    expect(plus.r.features[0]?.qualifiers.map((q) => q.name)).toEqual(['phase', 'ID', 'Name']);
+    expect(plus.r.features[0]?.gff?.attrs.map((q) => q.name)).toEqual(['ID', 'Name']);
+    expect(plus.r.features[0]?.gff?.phases).toEqual(['2', '0']); // still one per line in ascending order of position
+    expect(plus.issues.filter((i) => i.severity !== 'info')).toEqual([]);
+    // − strand: the text of complement(join(...)) lists the parts the other way round from the 5′ end; reading order 1,2 is ascending, which is not what − gives without the attribute
+    const minus = rec(doc(['##gff-version 3', row('s', '.', 'CDS', 1, 3, '.', '-', '0', 'ID=c;seqstudio_part_order=1,2'), row('s', '.', 'CDS', 7, 9, '.', '-', '0', 'ID=c;seqstudio_part_order=1,2')], [['s', ACGT]]));
+    expect(minus.r.features[0]?.location).toBe('complement(join(7..9,1..3))');
+    expect(minus.r.features[0]?.parsed).toMatchObject({ ok: true, strand: -1, parts: [{ start: 1, end: 3 }, { start: 7, end: 9 }] });
+    // and without the attribute the same lines read as before
+    const plain = rec(doc(['##gff-version 3', row('s', '.', 'CDS', 1, 3, '.', '-', '0', 'ID=c'), row('s', '.', 'CDS', 7, 9, '.', '-', '0', 'ID=c')], [['s', ACGT]]));
+    expect(plain.r.features[0]?.location).toBe('complement(join(1..3,7..9))');
+    expect(plain.r.features[0]?.parsed).toMatchObject({ ok: true, parts: [{ start: 7, end: 9 }, { start: 1, end: 3 }] });
+  });
+
+  it('does not use an order that is not each of 1 to n once, says so, and keeps the attribute as the file wrote it', () => {
+    for (const bad of ['1,1', '1,3', '0,1', '1', '1,2,3', 'a,b', '']) {
+      const lines = ['##gff-version 3', row('s', '.', 'CDS', 1, 2, '.', '+', '.', `ID=c;seqstudio_part_order=${bad}`), row('s', '.', 'CDS', 8, 10, '.', '+', '.', 'ID=c')];
+      const { r, issues } = rec(doc(lines, [['s', ACGT]]));
+      expect(r.features[0]?.location, bad).toBe('join(1..2,8..10)');
+      expect(r.features[0]?.qualifiers.some((q) => q.name === 'seqstudio_part_order'), bad).toBe(true);
+      expect(issues.filter((i) => i.code === 'GFF3_PART_ORDER').map((i) => [i.severity, i.line]), bad).toEqual([['warning', 2]]);
+    }
+  });
+
   it('keeps a repeated ID of another type or strand as a separate feature and says so', () => {
     const { r, issues } = rec(doc(['##gff-version 3', row('s', '.', 'gene', 1, 3, '.', '+', '.', 'ID=x'), row('s', '.', 'mRNA', 4, 6, '.', '+', '.', 'ID=x'), row('s', '.', 'gene', 7, 9, '.', '-', '.', 'ID=x')], [['s', ACGT]]));
     expect(r.features.map((f) => f.location)).toEqual(['1..3', '4..6', 'complement(7..9)']);

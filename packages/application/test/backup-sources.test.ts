@@ -5,6 +5,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AnnotationPreview, FeatureList } from '@seqstudio/contracts';
 import { importText, startHarness, writeFixture, type Harness } from './harness.js';
@@ -17,6 +18,10 @@ const T = '\t';
 const FASTA = '>chr1 first\nACGTACGTACGTACGTACGTACGTACGTACGTACGTACGT\n';
 const GFF = `##gff-version 3\nchr1${T}src${T}gene${T}5${T}20${T}.${T}+${T}.${T}ID=g1;Name=aaa\n`;
 const GB = 'LOCUS       BK1                       20 bp    DNA     linear   SYN 01-JAN-2000\nACCESSION   B00001\nVERSION     B00001.1\nFEATURES             Location/Qualifiers\n     gene            2..9\n                     /gene="a"\nORIGIN\n        1 acgtacgtac gtacgtacgt\n//\n';
+const db_meta = (harness: Harness, caseId: string): string => {
+  const db = new DatabaseSync(join(harness.profile, 'cases', caseId, 'case.db'), { readOnly: true });
+  try { return (db.prepare("SELECT value FROM meta WHERE key='annotation_snapshot'").get() as { value: string }).value; } finally { db.close(); }
+};
 const keys = (f: FeatureList) => f.records.flatMap((r) => r.features.map((x) => `${x.key}:${x.location}:${x.status}`));
 
 async function roundTrip(harness: Harness, caseId: string): Promise<string> {
@@ -65,10 +70,12 @@ describe('backup and restore keep every file the case keeps', () => {
     const dest = join(h.work, 'bad.sqbackup');
     await h.ok('backup.create', { caseId, grantId: h.saveGrant(dest) });
     const bytes = readFileSync(dest);
-    // flip a byte inside the stored annotation snapshot (it is JSON text that starts with this) to break its digest
-    const at = bytes.indexOf(Buffer.from('{"snapshot":1'));
+    // flip a byte inside the stored annotation snapshot (found by its own bytes) to break its digest
+    const info = JSON.parse(db_meta(h, caseId)) as { digest: string };
+    const snap = readFileSync(join(h.profile, 'cases', caseId, 'sources', `${info.digest}.src`));
+    const at = bytes.indexOf(snap);
     expect(at).toBeGreaterThan(0);
-    const broken = Buffer.from(bytes); broken[at + 2] = 0x58;
+    const broken = Buffer.from(bytes); const mid = at + Math.floor(snap.length / 2); broken[mid] = (broken[mid] ?? 0) ^ 0x55;
     writeFileSync(dest, broken);
     const r = await h.call('backup.restore', { grantId: h.openGrant(dest) });
     expect(r).toMatchObject({ ok: false, error: { code: 'BACKUP_INVALID', message: expect.stringMatching(/does not match its digest/) } });

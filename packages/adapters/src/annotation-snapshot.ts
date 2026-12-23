@@ -4,9 +4,11 @@
  * Without it the annotation is read again from the case's copy of the file every time the case is opened, by whatever version of the
  * reader the program has by then: a reader that learns to read one more feature (or reads one differently) would move the feature
  * numbers that edits to the annotation refer to. The snapshot is stored like the copy of the file, under its own digest and checked
- * each time it is read, and it is what the case shows; the copy of the file stays what it always was, the source of the original
+ * each time it is read, and it is what the case shows (compressed with gzip: the text of a parse is about as large as the file it
+ * came from and compresses well); the copy of the file stays what it always was, the source of the original
  * export. A case made before snapshots existed has none and is read from the file as before.
  */
+import { gunzipSync, gzipSync } from 'node:zlib';
 import type { GenbankParse } from './genbank.js';
 import { parseEmbl } from './embl.js';
 import { parseGenbank } from './genbank.js';
@@ -41,14 +43,14 @@ export function makeAnnotationSnapshot(bytes: Uint8Array, format: AnnotatedForma
   try { text = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { return null; }
   const parse = format === 'embl' ? parseEmbl(text) : format === 'gff3' ? parseGff3(text) : parseGenbank(text);
   if (parse.issues.some((i) => i.severity === 'error') || parse.records.length === 0) return null;
-  const out = Buffer.from(JSON.stringify({ snapshot: ANNOTATION_SNAPSHOT_VERSION, format, reader: readerOf(format), parse }), 'utf8');
+  const out = gzipSync(Buffer.from(JSON.stringify({ snapshot: ANNOTATION_SNAPSHOT_VERSION, format, reader: readerOf(format), parse }), 'utf8'), { level: 1 });
   return { bytes: out, info: { digest: sha256(out), sourceDigest: sha256(bytes), format, reader: readerOf(format), version: ANNOTATION_SNAPSHOT_VERSION } };
 }
 
 /** The parse inside a snapshot, or null when the bytes are not a snapshot this program can read. */
 export function readAnnotationSnapshot(bytes: Uint8Array): GenbankParse | null {
   try {
-    const v = JSON.parse(Buffer.from(bytes).toString('utf8')) as { snapshot?: number; parse?: GenbankParse };
+    const v = JSON.parse(gunzipSync(bytes, { maxOutputLength: 1024 * 1024 * 1024 }).toString('utf8')) as { snapshot?: number; parse?: GenbankParse };
     if (v.snapshot !== ANNOTATION_SNAPSHOT_VERSION || !v.parse || !Array.isArray(v.parse.records) || !Array.isArray(v.parse.issues)) return null;
     return v.parse;
   } catch { return null; }

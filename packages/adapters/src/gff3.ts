@@ -10,7 +10,8 @@
  *  - nine tab-separated columns; the attribute column is `tag=value;tag=value`, values may be comma lists, and `%XX` escapes
  *    (tab, newline, `%`, `;`, `=`, `&`, `,` and control characters) are decoded;
  *  - lines that share an `ID` (and a sequence, type and strand) are one discontinuous feature, written as a join of their parts
- *    in ascending order;
+ *    in ascending order, unless the attribute `seqstudio_part_order` (a tag the specification leaves to programs: it begins with a
+ *    lower-case letter) gives the order of the original feature, one number per line;
  *  - the first line must be `##gff-version 3`.
  *
  * A file without `##FASTA` has no sequence to open as a case and is refused with that reason; the file is never changed.
@@ -166,11 +167,39 @@ export function readGff3(text: string): Gff3Read {
 }
 
 
+/**
+ * The tag of the one attribute that Sequence Studio adds to a GFF3 feature: for a feature whose parts are not in the order a GFF3
+ * reader takes (ascending on +, descending on −), one number per line, in the order the lines are written (ascending by position):
+ * the place of that line among the parts of the original feature, read from its 5' end. Other programs ignore it.
+ */
+export const PART_ORDER_TAG = 'seqstudio_part_order';
+
+/** The order of the parts of one feature as the attribute gives it, when it gives a usable one; otherwise why it is not used. */
+export function readPartOrder(f: Gff3Feature): { order: number[] | null; problem: string | null } {
+  const given = f.attrs.filter((a) => a.name === PART_ORDER_TAG);
+  if (given.length === 0) return { order: null, problem: null };
+  const n = f.parts.length;
+  const nums = given.map((a) => (a.value !== null && /^[1-9]\d{0,6}$/.test(a.value.trim()) ? Number(a.value.trim()) : Number.NaN));
+  if (nums.length !== n || new Set(nums).size !== n || nums.some((x) => !(x >= 1 && x <= n))) {
+    return { order: null, problem: `The attribute ${PART_ORDER_TAG} has ${given.length} value${given.length === 1 ? '' : 's'} for a feature of ${n} line${n === 1 ? '' : 's'}, or they are not each of 1 to ${n} once, so it is not used and the parts are taken in the order of the strand.` };
+  }
+  return { order: nums, problem: null };
+}
+
 /** Places one feature on a sequence of the given length: the location text, qualifiers and the checked location. */
 export function placeGff3Feature(f: Gff3Feature, length: number, topology: 'linear' | 'circular' | null): GenbankFeature {
   const parts = [...f.parts].sort((a, b) => a.start - b.start || a.end - b.end);
+  const { order } = readPartOrder(f);
+  // the parts as the location text lists them: ascending, or (with an order) from the 5' end of the feature, which on − is the text read backwards
+  let text = parts;
+  if (order) {
+    const reading = new Array<(typeof parts)[number]>(parts.length);
+    parts.forEach((p, i) => { reading[(order[i] as number) - 1] = p; });
+    text = f.strand === '-' ? reading.reverse() : reading;
+  }
+  const attrs = order ? f.attrs.filter((a) => a.name !== PART_ORDER_TAG) : f.attrs;
   const span = (p: { start: number; end: number }) => (p.start === p.end ? `${p.start}` : `${p.start}..${p.end}`);
-  const body = parts.length === 1 ? span(parts[0] as { start: number; end: number }) : `join(${parts.map(span).join(',')})`;
+  const body = text.length === 1 ? span(text[0] as { start: number; end: number }) : `join(${text.map(span).join(',')})`;
   const location = f.strand === '-' ? `complement(${body})` : body;
   const qualifiers: { name: string; value: string | null }[] = [];
   if (f.source !== '') qualifiers.push({ name: 'source', value: f.source });
@@ -178,10 +207,10 @@ export function placeGff3Feature(f: Gff3Feature, length: number, topology: 'line
   const phases = f.parts.map((p) => p.phase);
   if (phases.some((p) => p !== '.')) qualifiers.push({ name: 'phase', value: phases.join(',') });
   if (f.strand === '?') qualifiers.push({ name: 'strand', value: 'unknown (?)' });
-  qualifiers.push(...f.attrs);
+  qualifiers.push(...attrs);
   return {
     key: f.type, location, line: f.line, qualifiers, parsed: parseLocation(location, length, topology),
-    gff: { source: f.source, score: f.score, strand: f.strand, phases: parts.map((p) => p.phase), attrs: f.attrs.map((a) => ({ ...a })) },
+    gff: { source: f.source, score: f.score, strand: f.strand, phases: parts.map((p) => p.phase), attrs: attrs.map((a) => ({ ...a })) },
   };
 }
 
@@ -208,6 +237,8 @@ export function parseGff3(text: string): GenbankParse {
     if (!rec) { orphan.set(f.seqid, (orphan.get(f.seqid) ?? 0) + 1); continue; }
     const feature = placeGff3Feature(f, rec.seq.length, rec.topology);
     rec.features.push(feature);
+    const po = readPartOrder(f);
+    if (po.problem) warn(issues, 'GFF3_PART_ORDER', po.problem, f.line);
     if (!feature.parsed.ok) warn(issues, 'GFF3_LOCATION', `The ${f.type} feature at ${feature.location.length > 60 ? feature.location.slice(0, 57) + '…' : feature.location} cannot be used: ${feature.parsed.reason}.`, f.line);
   }
   for (const [id, n] of orphan) warn(issues, 'GFF3_NO_SEQUENCE_FOR', `${n} annotation line${n === 1 ? '' : 's'} name${n === 1 ? 's' : ''} the sequence “${id.slice(0, 40)}”, which is not in the file's ##FASTA section; they are not shown.`);
