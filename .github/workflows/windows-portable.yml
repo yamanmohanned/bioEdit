@@ -105,6 +105,9 @@ jobs:
           curl.exe -fsSL --retry 3 -o $name "https://github.com/iqtree/iqtree2/releases/download/v$v/$name"
           $sha = (Get-FileHash $name -Algorithm SHA256).Hash.ToLower()
           "archive $name sha256 $sha" | Tee-Object ci-logs/iqtree-version.log
+          # recorded from the first successful download of this asset (trust on first use); a different archive is not used
+          $pinned = '5eab6fe91c83d6f3f816e2dacb9afd1ea293d5de05f78606ea93a943445c097d'
+          if ($sha -ne $pinned) { throw "the IQ-TREE archive has sha256 $sha, not the pinned $pinned" }
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/iqtree" | Out-Null
           Expand-Archive -Path $name -DestinationPath "$env:RUNNER_TEMP/iqtree" -Force
           $exe = Get-ChildItem "$env:RUNNER_TEMP/iqtree" -Recurse -Filter 'iqtree2.exe' | Select-Object -First 1
