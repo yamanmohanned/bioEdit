@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { existsSync, rmSync, readdirSync } from 'node:fs';
 import {
-  CaseStore, IndexStore, ProfilePaths, SourceStore, SourceMissingError, sha256, type QualityOrigin,
+  CaseStore, IndexStore, ProfilePaths, SourceStore, SourceMissingError, serializeFasta, sha256, FASTA_PARSER_VERSION, type QualityOrigin,
 } from '@seqstudio/adapters';
 import {
   History, buildRowIndex, canonicalize, compareByLedger, mapSequenceAlong, pathBetween, qualityTrack, sequenceToColumn, summariseQuality, trackSources, ungap,
@@ -177,6 +177,44 @@ export class CaseManager {
   deleteCaseFiles(caseId: string): void {
     this.evict(caseId);
     rmSync(this.paths.caseDir(caseId), { recursive: true, force: true });
+  }
+
+  /**
+   * Write a NEW case that is a derived, aligned copy of rows taken from another case: the rows as one FASTA source, the first
+   * revision, and the derivation with its provenance (which gets the digest of the source and the time). A written case is
+   * complete or removed: on any failure the folder is deleted and nothing is left. The parent is not touched. `what` names the
+   * thing in the refusal ("The alignment", "The hit").
+   */
+  createDerived(a: {
+    childId: string; alias: string; derived: CaseState; parentCaseId: string; parentRevision: string; kind: 'aligned-copy' | 'blast-hit';
+    provenance: (outputDigest: string, now: string) => Record<string, unknown>; what: string;
+  }): void {
+    const dir = this.paths.caseDir(a.childId);
+    const bytes = serializeFasta(a.derived.records, { wrap: 0 });
+    const digest = sha256(bytes);
+    const now = this.clock.now();
+    const rootId = `v-${sha256(`${a.childId}\u0000root`).slice(0, 12)}`;
+    const provenance = JSON.stringify(a.provenance(digest, now));
+    try {
+      new SourceStore(dir).put(bytes, digest);
+      CaseStore.create(dir, this.paths.backupsDir, {
+        caseId: a.childId, alias: a.alias, rootRevisionId: rootId, rootDigest: contentDigest(a.derived), rootState: a.derived,
+        source: { digest, size: bytes.length, fileName: `${a.alias}.fasta`, format: 'fasta', parserVersion: FASTA_PARSER_VERSION, aligned: true, alphabet: a.derived.alphabet, issues: [], originPath: null, originIdentity: null, createdAt: now },
+        originalHeaders: a.derived.records.map((r) => ({ id: r.id, header: r.header })),
+        now,
+        derivation: { parentCaseId: a.parentCaseId, parentRevision: a.parentRevision, kind: a.kind, events: [], provenance },
+      }).close();
+    } catch (e) {
+      rmSync(dir, { recursive: true, force: true });
+      if (e instanceof AppFailure) throw e;
+      throw new AppFailure('STORAGE_FAILED', `${a.what} could not be saved locally. Nothing was created.`, 'Check free disk space and try again.');
+    }
+    try {
+      this.touchIndex(this.load(a.childId));
+    } catch (e) {
+      this.deleteCaseFiles(a.childId);
+      throw e instanceof AppFailure ? e : new AppFailure('STORAGE_FAILED', `${a.what} could not be saved locally. Nothing was created.`);
+    }
   }
 
   stateOf(oc: OpenCase, revision: string): CaseState {

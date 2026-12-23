@@ -827,7 +827,74 @@ export interface BlastResult {
   warnings: string[];
   elapsedMs: number;
   createdAt: string;
+  /** Set when the result was read from a BLAST+ XML file (a search run elsewhere) and not searched here; null for a search made here. */
+  imported: { fileName: string; sha256: string; bytes: number; queries: number; matched: number; skipped: string[] } | null;
 }
+
+/**
+ * Where the query residues of a hit lie in a revision other than the one that was searched. The place is carried through the recorded
+ * edits like a feature position: `unchanged` (same place, nothing inside touched), `moved` (the same residues, a different place),
+ * `edited` (both end residues survive, but residues between them were replaced, inserted or removed, so the alignment BLAST+ found no
+ * longer describes the text), `lost` (an end residue was removed or replaced by text of another length: no place can be named
+ * without a guess), `record-removed` (the record is not in that revision).
+ */
+export type BlastHitPlace = 'unchanged' | 'moved' | 'edited' | 'lost' | 'record-removed';
+export interface BlastHitLocation {
+  place: BlastHitPlace;
+  /** Zero-based, inclusive positions of the first and last residue of the hit in the residues (without gaps) of the record; null when no place can be named. */
+  first: number | null;
+  last: number | null;
+  /** The alignment columns of the revision that hold the hit, zero-based and half-open; null when no place can be named. */
+  columns: { start: number; end: number } | null;
+}
+export interface BlastLocated {
+  resultId: string;
+  /** The revision that was searched. */
+  resultRevision: string;
+  /** The revision the places are for. */
+  revision: string;
+  /** One entry for each hit of the result, in the same order. */
+  places: BlastHitLocation[];
+  counts: Record<BlastHitPlace, number>;
+}
+
+/** A hit opened as a new case: two aligned rows, the query segment and the subject segment, exactly as BLAST+ aligned them. */
+export interface BlastHitCaseResult {
+  caseId: string;
+  alias: string;
+  records: number;
+  columns: number;
+  program: string;
+  hit: number;
+  parentCaseId: string;
+  /** The revision that was searched: the query segment is its text. */
+  parentRevision: string;
+  warnings: string[];
+}
+
+/**
+ * A BLAST database this program built (never one it only found). `ok`: every file is there at the size it had when it was built.
+ * `damaged`: a file is missing, has another size, or an unknown file is among them; it is not used. `incomplete`: its description is
+ * missing or cannot be read (a build that was interrupted); it can be removed.
+ */
+export interface BlastDbView {
+  id: string;
+  name: string;
+  molecule: 'nucleotide' | 'protein';
+  sequences: number;
+  letters: number;
+  bytes: number;
+  createdAt: string;
+  /** The BLAST+ version that built it, and the one installed now (null when none). */
+  builtWith: string;
+  installed: string | null;
+  sourceKind: 'records' | 'fasta' | null;
+  /** A plain-language line: which records or file it was made from. */
+  source: string;
+  state: 'ok' | 'damaged' | 'incomplete';
+  problem: string | null;
+}
+export interface BlastDbBuilt { db: BlastDbView; warnings: string[] }
 
 export interface BlastSaveResult { fileName: string; bytes: number; sha256: string }
 export type TreeSaveResult = BlastSaveResult;

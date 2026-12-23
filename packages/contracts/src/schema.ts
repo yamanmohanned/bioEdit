@@ -187,7 +187,7 @@ const edit = { ...caseRef, baseRevision: uuidish };
 /** Request schema per channel. The shell exposes exactly these names and nothing else. */
 export const channels = {
   'app.info': z.object({}),
-  'files.pickOpen': z.object({ multiple: z.boolean().optional(), kind: z.enum(['sequence', 'blast-database', 'fasta', 'newick']).optional() }),
+  'files.pickOpen': z.object({ multiple: z.boolean().optional(), kind: z.enum(['sequence', 'blast-database', 'fasta', 'newick', 'blast-xml']).optional() }),
   'files.takeLaunch': z.object({}),
   'files.pickSave': z.object({ suggestedName: z.string().max(200), kind: z.enum(['fasta', 'report', 'backup', 'case', 'clustal', 'phylip', 'stockholm', 'msf', 'nexus', 'genbank', 'embl', 'gff3', 'fastq', 'blast', 'newick']) }),
   'cases.list': z.object({}),
@@ -349,6 +349,7 @@ export const channels = {
       z.object({ kind: z.literal('records'), recordIds: z.array(id).min(1).max(5000) }),
       z.object({ kind: z.literal('fasta'), grantId: uuidish }),
       z.object({ kind: z.literal('database'), grantId: uuidish }),
+      z.object({ kind: z.literal('built'), dbId: z.string().regex(/^db-[0-9a-f]{12}$/) }),
     ]),
     params: z.object({
       program: z.enum(['blastn', 'blastp', 'blastx', 'tblastn']),
@@ -366,6 +367,26 @@ export const channels = {
   /** Writes Newick text as a file. The text is read again as a tree, and the file is read back, before it is reported saved. */
   'analysis.treeSave': z.object({ newick: z.string().min(1).max(5_000_000), saveGrantId: uuidish, overwrite: z.boolean().optional() }),
   'analysis.blastSave': z.object({ resultId: uuidish, saveGrantId: uuidish, overwrite: z.boolean().optional() }),
+  /** Read the XML (`-outfmt 5`) of a BLAST+ search run elsewhere and tie its queries to records of the case by name and length. Nothing is written to the case. */
+  'analysis.blastImport': z.object({ ...caseRef, revision: uuidish, jobId: uuidish.optional(), grantId: uuidish }),
+  /** The BLAST databases this program built, each with a size check of its files. Nothing is run except the clean-up of an interrupted build. */
+  'analysis.blastDbList': z.object({}),
+  /** Build a BLAST database from records of a case or from a FASTA file with makeblastdb (a stoppable job). The name must not be in use. */
+  'analysis.blastDbBuild': z.object({
+    jobId: uuidish.optional(),
+    requestId: uuidish,
+    name: z.string().min(1).max(80),
+    source: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('records'), ...caseRef, revision: uuidish, recordIds: z.array(id).min(1).max(200_000) }),
+      z.object({ kind: z.literal('fasta'), grantId: uuidish }),
+    ]),
+  }),
+  /** Remove one database this program built (and nothing else), then list what is left. */
+  'analysis.blastDbRemove': z.object({ dbId: z.string().regex(/^db-[0-9a-f]{12}$/) }),
+  /** Open one hit of a kept result as a NEW case of two aligned rows (query segment, subject segment) with its provenance. The searched case is not changed. */
+  'analysis.blastHitCase': z.object({ resultId: uuidish, hit: z.number().int().min(0).max(1_000_000), requestId: uuidish, alias: z.string().min(1).max(120).optional() }),
+  /** Where the hits of a kept result lie in another revision of the case (the head when none is named). Nothing is written. */
+  'analysis.blastLocate': z.object({ resultId: uuidish, revision: uuidish.optional() }),
   'analysis.align': z.object({
     ...caseRef,
     revision: uuidish,

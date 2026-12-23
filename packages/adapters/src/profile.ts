@@ -13,6 +13,10 @@ export class ProfilePaths {
   get backupsDir(): string {
     return join(this.root, 'backups');
   }
+  /** The BLAST databases this program built (one folder each). Created when the first one is built. */
+  get blastDbDir(): string {
+    return join(this.root, 'blast-databases');
+  }
   caseDir(caseId: string): string {
     if (!/^[A-Za-z0-9._-]+$/.test(caseId)) throw new Error('Invalid case id.');
     return join(this.casesDir, caseId);

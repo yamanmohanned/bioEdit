@@ -1,13 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { existsSync, rmSync } from 'node:fs';
-import { CaseStore, SourceStore, findMafft, runMafft, serializeFasta, sha256, FASTA_PARSER_VERSION } from '@seqstudio/adapters';
+import { existsSync } from 'node:fs';
+import { findMafft, runMafft, sha256 } from '@seqstudio/adapters';
 import {
   applySupport, bootstrap, buildTree, distances, modelsFor, negativeBranches, siteTable, type BootstrapResult, type DistanceModel, outline, toNewick, codonTable, columnStats, composition, consensus, countGroups, findOrfs, findScheme, identityMatrixJob, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
   type AlphabetKind, type CaseState, type SeqRecord, type TreeNode,
 } from '@seqstudio/domain';
 import type { AlignResult, AnalysisResult, TreeView, AnalysisTable, EngineInfo, GroupComposition, GroupSchemeView, Request, RowMeasures } from '@seqstudio/contracts';
 import { JobCancelled, runDomainJob } from '@seqstudio/workers';
-import { CaseManager, contentDigest } from './case-manager.service.js';
+import { CaseManager } from './case-manager.service.js';
 import { JobService, type JobContext } from './jobs.service.js';
 import { AppFailure } from './errors.js';
 import { CLOCK, type Clock } from './tokens.js';
@@ -376,27 +376,11 @@ export class AnalysisService {
         if (this.cases.load(childId).store.derivation()?.parentCaseId === args.caseId) { oc.store.logRequest(args.requestId, hash, result, this.clock.now()); return result; }
       } catch { this.cases.deleteCaseFiles(childId); }
     }
-    const bytes = serializeFasta(derived.records, { wrap: 0 });
-    const digest = sha256(bytes);
-    const now = this.clock.now();
-    const rootId = `v-${sha256(`${childId}\u0000root`).slice(0, 12)}`;
-    const provenance = JSON.stringify({ engine: engineName, engineVersion, parameters: params, inputDigest, outputDigest: digest, records: out.map((r) => r.id), parentCaseId: args.caseId, parentRevision: revision, createdAt: now });
+    this.cases.createDerived({
+      childId, alias, derived, parentCaseId: args.caseId, parentRevision: revision, kind: 'aligned-copy', what: 'The alignment',
+      provenance: (outputDigest, createdAt) => ({ engine: engineName, engineVersion, parameters: params, inputDigest, outputDigest, records: out.map((r) => r.id), parentCaseId: args.caseId, parentRevision: revision, createdAt }),
+    });
     try {
-      new SourceStore(dir).put(bytes, digest);
-      CaseStore.create(dir, this.cases.paths.backupsDir, {
-        caseId: childId, alias, rootRevisionId: rootId, rootDigest: contentDigest(derived), rootState: derived,
-        source: { digest, size: bytes.length, fileName: `${alias}.fasta`, format: 'fasta', parserVersion: FASTA_PARSER_VERSION, aligned: true, alphabet: derived.alphabet, issues: [], originPath: null, originIdentity: null, createdAt: now },
-        originalHeaders: derived.records.map((r) => ({ id: r.id, header: r.header })),
-        now,
-        derivation: { parentCaseId: args.caseId, parentRevision: revision, kind: 'aligned-copy', events: [], provenance },
-      }).close();
-    } catch (e) {
-      rmSync(dir, { recursive: true, force: true });
-      if (e instanceof AppFailure) throw e;
-      throw new AppFailure('STORAGE_FAILED', 'The alignment could not be saved locally. Nothing was created.', 'Check free disk space and try again.');
-    }
-    try {
-      this.cases.touchIndex(this.cases.load(childId));
       oc.store.logRequest(args.requestId, hash, result, this.clock.now());
     } catch (e) {
       this.cases.deleteCaseFiles(childId);

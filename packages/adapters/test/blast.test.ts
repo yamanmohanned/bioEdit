@@ -10,7 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
-  checkParams, databasePrefix, describeDatabase, findBlast, hspCounts, orientedCoords, parseBlastXml, runBlast, versionAtLeast,
+  checkHsp, checkParams, databasePrefix, describeDatabase, findBlast, hspCounts, orientedCoords, parseBlastXml, runBlast, versionAtLeast,
   type BlastParams, type BlastSubject,
 } from '../src/blast';
 
@@ -53,6 +53,31 @@ describe('the BLAST+ XML reader', () => {
     expect(() => parseBlastXml(xml(hsp({ evalue: 'abc' })))).toThrow(/no number for Hsp_evalue/);
     expect(() => parseBlastXml(xml(hsp()).replace('<Hit_num>', '<Hit_num x="1">'))).toThrow(/attributes/);
     expect(() => parseBlastXml(xml(hsp()).replace('</Hit_hsps>', ''))).toThrow(/not well formed|ended early/);
+  });
+  it('checks that an alignment is consistent with itself, and names what is not', () => {
+    const base = { num: 1, bitScore: 18.3, score: 20, evalue: 1e-4, queryFrom: 1, queryTo: 10, hitFrom: 5, hitTo: 14, queryFrame: 1, hitFrame: 1, identity: 9, positive: 9, gaps: 1, alignLen: 10, qseq: 'ACGTACGTAC', hseq: 'ACGTA-GTAC', midline: '||||| ||||' };
+    // a gap in the subject row: the subject range is one shorter than the alignment, the query range fills the query row
+    const ok = { ...base, hitTo: 13 };
+    expect(checkHsp('blastn', ok, 50)).toBeNull();
+    const bad = (o: Partial<typeof base>, program: Parameters<typeof checkHsp>[0] = 'blastn') => checkHsp(program, { ...ok, ...o }, 50);
+    expect(bad({ midline: '|||||' })).toMatch(/alignment length/);
+    expect(bad({ queryTo: 11 })).toMatch(/fill the query range/);
+    expect(bad({ hitTo: 14 })).toMatch(/fill the subject range/);
+    expect(bad({ hitFrom: 45, hitTo: 53 })).toMatch(/beyond the end of the subject/);
+    expect(bad({ identity: 11 })).toMatch(/not possible/);
+    expect(bad({ evalue: -1 })).toMatch(/not possible/);
+    expect(bad({ queryFrom: 0, queryTo: 9 })).toMatch(/before the first residue/);
+    expect(bad({ queryFrame: 2 })).toMatch(/query frame/);
+    expect(bad({ hitFrame: 0 })).toMatch(/subject frame/);
+    expect(bad({ queryFrame: 1, hitFrame: 1 }, 'blastp')).toMatch(/query frame/);
+    expect(checkHsp('blastp', { ...ok, queryFrame: 0, hitFrame: 0 }, 50)).toBeNull();
+    // translated: three nucleotides of the query to a residue (blastx), or of the subject (tblastn)
+    const x = { ...ok, queryFrom: 1, queryTo: 30, queryFrame: 2, hitFrame: 0 };
+    expect(checkHsp('blastx', x, 50)).toBeNull();
+    expect(checkHsp('blastx', { ...x, queryTo: 10 }, 50)).toMatch(/fill the query range/);
+    const t = { ...ok, hitFrom: 1, hitTo: 27, queryFrame: 0, hitFrame: -3 };
+    expect(checkHsp('tblastn', t, 50)).toBeNull();
+    expect(checkHsp('tblastn', { ...t, hitTo: 13 }, 50)).toMatch(/fill the subject range/);
   });
   it('counts mismatches and gap openings from the aligned text', () => {
     expect(hspCounts({ qseq: 'ACGTACGTAC', hseq: 'ACGTA-GTAC', identity: 9, alignLen: 10 })).toEqual({ mismatches: 0, gapOpens: 1, gapPositions: 1 });
@@ -107,6 +132,8 @@ d('BLAST+ through the adapter, against BLAST+ run directly and Biopython', () =>
             expect(s.qseq).toBe(w.qseq); expect(s.hseq).toBe(w.sseq); expect(s.midline).toBe(w.match);
             expect(s.identity).toBe(w.identities); expect(s.positive).toBe(w.positives); expect(s.gaps).toBe(w.gaps); expect(s.alignLen).toBe(w.length);
             expect(close(s.bitScore, w.bits, 1e-9)).toBe(true); expect(s.score).toBe(w.score); expect(close(s.evalue, w.evalue, 1e-9)).toBe(true);
+            // the consistency check used on results that were not produced here must accept every real alignment of every program
+            expect(checkHsp(c.program, s, h.length), `query ${qi + 1} hit ${hi + 1} hsp ${k + 1}: consistency`).toBeNull();
             // against BLAST+ run directly with tabular output
             const t = c.tabular.find((x) => x.q === qi && x.s === wh.subject && x.length === s.alignLen && x.evalue > 0 && close(x.evalue, s.evalue, 0.01) && x.qstart === orientedCoords(s).qStart && x.sstart === orientedCoords(s).sStart);
             expect(t, `query ${qi + 1} hit ${hi + 1} hsp ${k + 1}: tabular row`).toBeDefined();

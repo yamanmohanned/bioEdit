@@ -19,6 +19,7 @@ function dialogs(win: () => BrowserWindow | null): DialogPort {
       const w = win();
       const filters = kind === 'blast-database' ? [{ name: 'BLAST database (any file of it)', extensions: ['nin', 'nhr', 'nsq', 'ndb', 'nal', 'pin', 'phr', 'psq', 'pdb', 'pal'] }, { name: 'All files', extensions: ['*'] }]
         : kind === 'fasta' ? [{ name: 'FASTA', extensions: ['fasta', 'fa', 'fna', 'faa', 'fas', 'txt'] }, { name: 'All files', extensions: ['*'] }]
+        : kind === 'blast-xml' ? [{ name: 'BLAST+ XML result', extensions: ['xml', 'blast', 'txt'] }, { name: 'All files', extensions: ['*'] }]
         : kind === 'newick' ? [{ name: 'Newick tree', extensions: ['nwk', 'newick', 'tree', 'tre', 'txt'] }, { name: 'All files', extensions: ['*'] }]
         : SEQUENCE_FILTERS;
       const r = await (w ? dialog.showOpenDialog(w, { properties: multiple ? ['openFile', 'multiSelections'] : ['openFile'], filters }) : dialog.showOpenDialog({ properties: ['openFile'], filters }));

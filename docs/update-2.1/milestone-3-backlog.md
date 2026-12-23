@@ -9,7 +9,7 @@ the evidence, a Windows run before an item is called Windows-verified.
 
 | # | Work | Acceptance | Evidence |
 | --- | --- | --- | --- |
-| A1 | Owner runs W1 to W16 (`windows-validation.md` §2) on real hardware and records results in `release-gates.md` | every case PASS, or each failure recorded with Windows build, scaling, steps, screenshot | owner report; a CI result never replaces it |
+| A1 | Owner runs W1 to W17 (`windows-validation.md` §2) on real hardware and records results in `release-gates.md` | every case PASS, or each failure recorded with Windows build, scaling, steps, screenshot | owner report; a CI result never replaces it |
 | A2 | Owner decision on code signing (certificate) and on the unsigned SmartScreen warning | signed installer smoke test on the runner | signature verified with `signtool verify` |
 | A3 | The owner's original "changes not immediately visible" report: reproduce on the owner's machine with `e2e/repaint.e2e.ts` and a screen recording | defect reproduced and fixed, or closed as not reproducible by the owner | direct evidence from the owner's machine only |
 | A4 | Build from a checkout whose path has non-English letters (`scripts/build.mjs`, `scripts/package.mjs` use `fs.cpSync`) | `pnpm build && pnpm package` succeeds in such a folder on the runner | new CI job with a non-ASCII checkout path |
@@ -17,7 +17,7 @@ the evidence, a Windows run before an item is called Windows-verified.
 
 ## B. FASTQ as an editable case (EV-U71 follow-up)
 
-Before B1 a FASTQ was edited in the viewer and saved as a *new FASTQ file*, and quality was not stored inside a case. **B1 is done on Linux and on the Windows runner (session 6, EV-U75); B2 is done on Linux and on the Windows runner (session 7, EV-U76 to EV-U78; `windows-validation.md` rows 22 to 25)**; B3 is done on Linux (session 8, EV-U79); B4 is done on Linux (session 9, EV-U80). Section B is complete; what remains of Milestone 3 is in sections A, C and D.
+Before B1 a FASTQ was edited in the viewer and saved as a *new FASTQ file*, and quality was not stored inside a case. **B1 is done on Linux and on the Windows runner (session 6, EV-U75); B2 is done on Linux and on the Windows runner (session 7, EV-U76 to EV-U78; `windows-validation.md` rows 22 to 25)**; B3 is done on Linux (session 8, EV-U79); B4 is done on Linux (session 9, EV-U80). Section B is complete; section C is done on Linux (session 10, EV-U81 to EV-U83); what remains of Milestone 3 is in sections A and D.
 
 1. **DONE (Linux, and the Windows runner at `4db211b`, `windows-validation.md` row 21; real hardware W14 is the owner's).** Store per-base quality next to the sequence in the case (schema version bump, migration with a backup, round trip tested). Acceptance: open FASTQ → edit → close → reopen keeps edits, measured quality and unknown quality distinct; undo/redo and case isolation tests extended; export writes the same file as the viewer save did (byte-compare).
 2. **DONE (Linux, and the Windows runner at `1c57aea`, `windows-validation.md` rows 22 to 25; real hardware W15 is the owner's).** Remove a whole read; compressed FASTQ (`.gz`, using Node `zlib`, no new dependency); paired-end files kept in step (names, order, counts checked, a mismatch refused). Done as three parts: compressed files read and written (EV-U76); two files trimmed and saved together, equal to cutadapt 5.2 paired mode (EV-U77); a generic *remove the selected records* operation for any case, with Undo, restore and backup (EV-U78). Left out on purpose: a pair opened as one case, interleaved files, other compressors, adding records to a case.
@@ -26,10 +26,12 @@ Before B1 a FASTQ was edited in the viewer and saved as a *new FASTQ file*, and 
 
 ## C. BLAST+ follow-ups (EV-U69)
 
-1. Hits as ranges that follow edits (the same mechanism as feature positions), with the alignment-column ↔ ungapped-coordinate mapping already built; open a hit region as a new case (query and subject segments, provenance kept).
-2. Database management inside the program: `makeblastdb` through the same no-shell adapter, with version check and a size-based integrity check; list and remove databases the program built.
-3. Tabular/XML result import for searches run elsewhere (`outfmt 5` only, strict parser already exists).
-4. Evidence: compare with direct `blastn`/`blastp` on the same databases for every new path; Windows run (A5).
+**Section C is done on Linux (session 10, EV-U81 to EV-U83); the Windows runner result is in `windows-validation.md`; real hardware W17 is the owner's.**
+
+1. **DONE on Linux (EV-U81).** Hits as ranges that follow edits (the same mechanism as feature positions), with the alignment-column ↔ ungapped-coordinate mapping already built; open a hit region as a new case (query and subject segments, provenance kept). The hit as a case holds the text that was searched, not the current text.
+2. **DONE on Linux (EV-U82).** Database management inside the program: `makeblastdb` through the same no-shell adapter, with version check and a size-based integrity check; list and remove databases the program built. Only databases the program built are listed or removed.
+3. **DONE on Linux (EV-U83).** Result import for searches run elsewhere (`outfmt 5` only; the strict parser of EV-U69 plus a consistency check of every alignment and the text of the query). Tabular output is not read (it carries no aligned text to check).
+4. **DONE on Linux (EV-U81 to EV-U83).** Evidence: every new path is compared with BLAST+ run directly (`blastn`, `blastp`, `blastx`, `makeblastdb`, `blastdbcmd`) and, for the XML, with Biopython `NCBIXML`; each has mutation checks; the Windows run follows in `windows-validation.md` (A5; the runner installs BLAST+ 2.16.0).
 
 ## D. Trees (EV-U70 follow-up)
 

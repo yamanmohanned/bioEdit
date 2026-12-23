@@ -3,11 +3,11 @@
  * gaps, "Go to this hit", the saved hit table, and Stop. Skipped (and said so) where BLAST+ is not installed.
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { afterAll, beforeAll, describe, it } from 'vitest';
-import { activeCaseId, cleanup, invoke, launch, makeWork, openAligned, queueOpen, queueSave, writeText } from './launch.js';
+import { activeCaseId, activeRows, cleanup, clickCell, invoke, launch, makeWork, openAligned, queueOpen, queueSave, writeText } from './launch.js';
 import type { Session } from './launch.js';
 
 function haveBlast(): boolean {
@@ -90,6 +90,225 @@ describe.skipIf(!haveBlast())('local BLAST+ search', () => {
     await expect(s.page.getByTestId('analysis-dialog')).toHaveCount(0);
     await expect(s.page.getByTestId('status-bar')).toContainText('Columns 6–208');
     expect(await revisionOf()).toBe(before);
+  });
+
+  it('follows the edits of the case: the result survives closing the dialog, a moved hit and an edited hit are marked, and Go to this hit still finds the columns', async () => {
+    const id = await activeCaseId(s.page);
+    const confirm = async () => {
+      await s.page.keyboard.press('Enter');
+      await expect(s.page.getByTestId('preview-card')).toBeVisible();
+      await s.page.keyboard.press('Enter');
+      await expect(s.page.getByTestId('preview-card')).toHaveCount(0);
+    };
+    const edit = async (col: number, key: string) => {
+      await clickCell(s.page, 0, col);
+      await s.page.keyboard.press(key);
+      await confirm();
+    };
+    // a residue inserted into the first gap column of the query row (it takes the place of a gap): the hit keeps its residues, numbered from 2 now, in the same columns
+    await clickCell(s.page, 0, 0);
+    await s.page.getByTestId('mode-insert').click();
+    await s.page.getByTestId('draft-text').fill('G');
+    await confirm();
+    expect((await activeRows(s))[0]?.[0]).toBe('G');
+    await s.page.getByTestId('open-analysis').click();
+    await s.page.getByTestId('an-tab-blast').click();
+    await expect(s.page.getByTestId('blast-result')).toBeVisible();
+    await expect(s.page.getByTestId('blast-stale')).toContainText('carried through the edits');
+    await expect(s.page.getByTestId('blast-places')).toContainText('1 moved');
+    await expect(s.page.getByTestId('blast-place-0')).toHaveText('moved');
+    expect(await s.page.getByTestId('blast-row-0').locator('td').nth(10).textContent()).toBe('6–208');
+    await s.page.getByTestId('analysis-close').click();
+    // one residue inside the hit replaced: the ends are there, the text between them is not what was aligned
+    const cur = (await activeRows(s))[0]?.[30] as string;
+    await edit(30, cur === 'A' ? 'c' : 'a');
+    expect((await activeRows(s))[0]?.[30]).toBe(cur === 'A' ? 'C' : 'A');
+    await s.page.getByTestId('open-analysis').click();
+    await s.page.getByTestId('an-tab-blast').click();
+    await expect(s.page.getByTestId('blast-places')).toContainText('1 edited inside');
+    await expect(s.page.getByTestId('blast-place-0')).toHaveText('edited');
+    await expect(s.page.getByTestId('blast-place-note')).toContainText('describes the text that was searched');
+    await expect(s.page.getByTestId('blast-align')).toContainText(QSEG.slice(0, 20));
+    await s.page.getByTestId('blast-goto').click();
+    await expect(s.page.getByTestId('status-bar')).toContainText('Columns 6–208');
+    // undo both edits: the case is at the searched revision again and nothing is stale
+    await s.page.keyboard.press('Control+z');
+    await s.page.keyboard.press('Control+z');
+    await expect.poll(async () => (await invoke<{ revisionNumber: number }>(s, 'cases.open', { caseId: id })).revisionNumber).toBe(0);
+    await s.page.getByTestId('open-analysis').click();
+    await s.page.getByTestId('an-tab-blast').click();
+    await expect(s.page.getByTestId('blast-result')).toBeVisible();
+    await expect(s.page.getByTestId('blast-stale')).toHaveCount(0);
+  });
+
+  it('opens the hit as a new case of two aligned rows (query segment, subject segment) and leaves the searched case as it was', async () => {
+    const id = await activeCaseId(s.page);
+    const before = await invoke<{ revision: string }>(s, 'cases.open', { caseId: id });
+    await s.page.getByTestId('blast-open-hit').click();
+    await expect(s.page.getByTestId('analysis-dialog')).toHaveCount(0);
+    await expect(s.page.locator('[role=tab]')).toHaveCount(2);
+    const childId = await activeCaseId(s.page);
+    expect(childId).not.toBe(id);
+    const rows = await activeRows(s);
+    expect(rows).toHaveLength(2);
+    // by the test's own arithmetic: the query segment is the 200 residues taken from the reference, and the subject segment is the same 200
+    expect(rows[0]).toBe(QSEG);
+    expect(rows[1]).toBe(REF.slice(300, 500));
+    const child = await invoke<{ alias: string; derivedFrom: { parentCaseId: string; parentRevision: string; kind: string } | null }>(s, 'cases.open', { caseId: childId });
+    expect(child.derivedFrom).toMatchObject({ parentCaseId: id, parentRevision: before.revision, kind: 'blast-hit' });
+    expect(child.alias).toContain('BLAST hit: chrA reference 301-500');
+    expect((await invoke<{ revision: string }>(s, 'cases.open', { caseId: id })).revision).toBe(before.revision);
+  });
+});
+
+describe.skipIf(!haveBlast())('BLAST databases built in the program', () => {
+  const work = makeWork();
+  let s: Session;
+  const R1 = rnd(300, 21), R2 = rnd(300, 22), R3 = rnd(300, 23);
+  beforeAll(async () => {
+    s = await launch({ profile: join(work, 'profile'), work });
+    await openAligned(s, writeText(join(work, 'in', 'dbrecs.fasta'), `>one\n${R1}\n>two\n${R2}\n>three\n${R3}\n`));
+  });
+  afterAll(async () => { await s?.close(); cleanup(work); });
+  const open = async () => {
+    await s.page.getByTestId('open-analysis').click();
+    await s.page.getByTestId('an-tab-blast').click();
+    await expect(s.page.getByTestId('blast-status')).toContainText('is available');
+    if ((await s.page.getByTestId('blast-dbs').getAttribute('open')) === null) await s.page.getByTestId('blast-dbs').locator('summary').click();
+  };
+  const dbRows = () => s.page.locator('[data-testid^="blast-db-db-"]');
+
+  it('builds a database from the records of the case, lists it with its files checked, and says what was built', async () => {
+    await open();
+    await expect(s.page.getByTestId('blast-dbs-empty')).toBeVisible();
+    await expect(s.page.getByTestId('blast-db-build')).toBeDisabled(); // no name yet
+    await s.page.getByTestId('blast-db-name').fill('e2e records');
+    await s.page.getByTestId('blast-db-scope').selectOption('all');
+    await s.page.getByTestId('blast-db-build').click();
+    await expect(s.page.getByTestId('blast-db-made')).toContainText('Built “e2e records”: 3 sequences, 900 letters', { timeout: 60_000 });
+    await expect(dbRows()).toHaveCount(1);
+    const cells = await dbRows().first().locator('td').allTextContents();
+    expect(cells.slice(0, 4)).toEqual(['e2e records', 'nucleotide', '3', '900']);
+    expect(cells[5]).toContain('3 records of');
+    expect(cells[6]).toMatch(/^BLAST\+ \d/);
+    expect(cells[7]).toBe('checked');
+    // a second database of the same name is refused, with the reason
+    await s.page.getByTestId('blast-db-name').fill('E2E Records');
+    await s.page.getByTestId('blast-db-build').click();
+    await expect(s.page.getByTestId('blast-db-error')).toContainText('already exists');
+    await expect(dbRows()).toHaveCount(1);
+  });
+
+  it('searches the database it built: each record finds itself, and the result names the database', async () => {
+    await s.page.getByTestId('blast-kind').selectOption('built');
+    await expect(s.page.getByTestId('blast-built')).toContainText('e2e records (nucleotide, 3 sequences)');
+    await s.page.getByTestId('blast-run').click();
+    await expect(s.page.getByTestId('blast-result')).toBeVisible({ timeout: 60_000 });
+    await expect(s.page.getByTestId('blast-table').locator('tbody tr')).toHaveCount(3);
+    const first = await s.page.getByTestId('blast-row-0').locator('td').allTextContents();
+    expect(first[0]).toBe('one');
+    expect(first[1]).toBe('one');
+    expect(first[2]).toBe('100.00');
+    expect(first[3]).toBe('300');
+    await expect(s.page.getByTestId('blast-provenance')).toContainText('e2e records');
+    await expect(s.page.getByTestId('blast-provenance')).toContainText('3 sequences, 900 letters');
+  });
+
+  it('builds a database from a FASTA file, finds a damaged one by its file sizes, and removes only the ones the person chooses', async () => {
+    await s.page.getByTestId('blast-db-name').fill('from a file');
+    await s.page.getByTestId('blast-db-scope').selectOption('fasta');
+    await queueOpen(s, [writeText(join(work, 'in', 'refs.fasta'), `>x1\n${rnd(200, 31)}\n>x2\n${rnd(250, 32)}\n`)]);
+    await s.page.getByTestId('blast-db-choose').click();
+    await expect(s.page.getByTestId('blast-db-file')).toHaveText('refs.fasta');
+    await s.page.getByTestId('blast-db-build').click();
+    await expect(s.page.getByTestId('blast-db-made')).toContainText('Built “from a file”: 2 sequences, 450 letters', { timeout: 60_000 });
+    await expect(dbRows()).toHaveCount(2);
+    // damage the second one on disk, as a cut-off copy or a full disk would
+    const root = join(work, 'profile', 'blast-databases');
+    const ids = readdirSync(root).filter((n) => /^db-[0-9a-f]{12}$/.test(n));
+    expect(ids).toHaveLength(2);
+    const target = ids.find((id) => JSON.parse(readFileSync(join(root, id, 'manifest.json'), 'utf8')).name === 'from a file') as string;
+    const nsq = join(root, target, 'db.nsq');
+    writeFileSync(nsq, readFileSync(nsq).subarray(0, 20));
+    await s.page.getByTestId('analysis-close').click();
+    await open();
+    await expect(s.page.getByTestId(`blast-db-state-${target}`)).toContainText('damaged: db.nsq has 20 bytes');
+    await s.page.getByTestId('blast-kind').selectOption('built');
+    await expect(s.page.getByTestId('blast-built').locator('option')).toHaveCount(1); // only the intact one can be searched
+    // Remove asks first; Keep it leaves the database; Remove it takes the folder away and nothing else
+    await s.page.getByTestId(`blast-db-remove-${target}`).click();
+    await s.page.getByRole('button', { name: 'Keep it' }).click();
+    await expect(dbRows()).toHaveCount(2);
+    await s.page.getByTestId(`blast-db-remove-${target}`).click();
+    await s.page.getByTestId(`blast-db-remove-yes-${target}`).click();
+    await expect(dbRows()).toHaveCount(1);
+    expect(existsSync(join(root, target))).toBe(false);
+    expect(readdirSync(root).filter((n) => /^db-/.test(n))).toHaveLength(1);
+    const keep = ids.find((id) => id !== target) as string;
+    await s.page.getByTestId(`blast-db-remove-${keep}`).click();
+    await s.page.getByTestId(`blast-db-remove-yes-${keep}`).click();
+    await expect(s.page.getByTestId('blast-dbs-empty')).toBeVisible();
+    expect(readdirSync(root)).toEqual([]);
+  });
+});
+
+describe.skipIf(!haveBlast())('a BLAST+ result read from a file', () => {
+  const work = makeWork();
+  let s: Session;
+  const Q1 = rnd(300, 41), Q2 = rnd(300, 42);
+  let xmlPath = '';
+  beforeAll(async () => {
+    // the search is run by hand, outside the program, the way a result from another computer or another tool would be
+    const dir = join(work, 'by-hand');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'q.fa'), `>imp one\n${Q1}\n>imp two\n${Q2}\n`);
+    writeFileSync(join(dir, 's.fa'), `>t1 first target\n${Q1.slice(40, 240)}\n>t2 second target\n${Q2.slice(10, 260)}\n`);
+    execFileSync('makeblastdb', ['-in', 's.fa', '-dbtype', 'nucl', '-out', 'db', '-parse_seqids'], { cwd: dir, stdio: 'ignore' });
+    execFileSync('blastn', ['-query', 'q.fa', '-db', 'db', '-outfmt', '5', '-evalue', '1e-10', '-task', 'blastn', '-dust', 'no', '-out', 'result.xml'], { cwd: dir, stdio: 'ignore' });
+    xmlPath = join(dir, 'result.xml');
+    s = await launch({ profile: join(work, 'profile'), work });
+    await openAligned(s, writeText(join(work, 'in', 'imp.fasta'), `>imp one\n${Q1}\n>imp two\n${Q2}\n`));
+  });
+  afterAll(async () => { await s?.close(); cleanup(work); });
+
+  it('reads the XML of a search run elsewhere, shows its hits like a search made here, and says the program did not run it', async () => {
+    await s.page.getByTestId('open-analysis').click();
+    await s.page.getByTestId('an-tab-blast').click();
+    await expect(s.page.getByTestId('blast-status')).toContainText('is available');
+    // a file that is not BLAST+ XML is refused with what to choose instead, and nothing is shown
+    await queueOpen(s, [writeText(join(work, 'in', 'not-xml.fasta'), `>x\n${rnd(50, 3)}\n`)]);
+    await s.page.getByTestId('blast-import').click();
+    await expect(s.page.getByTestId('blast-error')).toContainText('not BLAST+ XML');
+    await expect(s.page.getByTestId('blast-error')).toContainText('-outfmt 5');
+    await expect(s.page.getByTestId('blast-result')).toHaveCount(0);
+    // the XML itself
+    await queueOpen(s, [xmlPath]);
+    await s.page.getByTestId('blast-import').click();
+    await expect(s.page.getByTestId('blast-result')).toBeVisible({ timeout: 60_000 });
+    await expect(s.page.getByTestId('blast-error')).toHaveCount(0);
+    await expect(s.page.getByTestId('blast-table').locator('tbody tr')).toHaveCount(2);
+    const a = await s.page.getByTestId('blast-row-0').locator('td').allTextContents();
+    expect([a[0], a[1], a[2], a[3], a[6], a[7]]).toEqual(['imp one', 'first target', '100.00', '200', '41–240', '1–200']);
+    const b = await s.page.getByTestId('blast-row-1').locator('td').allTextContents();
+    expect([b[0], b[1], b[2], b[3], b[6], b[7]]).toEqual(['imp two', 'second target', '100.00', '250', '11–260', '1–250']);
+    await expect(s.page.getByTestId('blast-imported')).toContainText('Read from the file result.xml');
+    await expect(s.page.getByTestId('blast-imported')).toContainText('2 of 2 queries tied to records of this case');
+    await expect(s.page.getByTestId('blast-imported')).toContainText('the command is not known');
+    await expect(s.page.getByTestId('blast-provenance')).not.toContainText('Command:');
+    await expect(s.page.getByTestId('blast-warnings')).toContainText('did not run the search');
+  });
+
+  it('goes to a hit of the imported result and opens it as a case that names the file', async () => {
+    await s.page.getByTestId('blast-row-1').click();
+    await s.page.getByTestId('blast-goto').click();
+    await expect(s.page.getByTestId('status-bar')).toContainText('Columns 11–260');
+    await s.page.getByTestId('open-analysis').click();
+    await s.page.getByTestId('an-tab-blast').click();
+    await s.page.getByTestId('blast-row-0').click();
+    await s.page.getByTestId('blast-open-hit').click();
+    await expect.poll(async () => (await activeRows(s)).length).toBe(2);
+    const rows = await activeRows(s);
+    expect(rows.map((r) => r.replace(/-/g, ''))).toEqual([Q1.slice(40, 240), Q1.slice(40, 240)]);
   });
 });
 

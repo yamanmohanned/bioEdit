@@ -155,7 +155,7 @@ export interface NewCase {
   derivation?: {
     parentCaseId: string;
     parentRevision: string;
-    kind: 'ungapped-copy' | 'aligned-copy';
+    kind: 'ungapped-copy' | 'aligned-copy' | 'blast-hit';
     events: InheritedRow[];
     /** JSON text: engine, version, parameters, input digest. Stored with the case, never edited. */
     provenance?: string | undefined;

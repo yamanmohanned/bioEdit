@@ -101,7 +101,7 @@ function runTool(tool: string, args: string[], o: RunOpts): Promise<{ stdout: st
 }
 
 /** Remove a working folder. A program that has just ended can still hold it for a moment on Windows, so a few retries are made; a folder that cannot be removed is left in the temporary folder of the system rather than hiding the real result of the search. */
-function removeFolder(dir: string): void {
+export function removeFolder(dir: string): void {
   try { rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); } catch { /* left for the system's temporary-folder clean-up */ }
 }
 
@@ -163,6 +163,55 @@ export function databaseFilesExist(prefix: string): boolean {
   } catch { return false; }
 }
 
+// ------------------------------------------------------------------------------------------------ building a database
+
+export interface BuiltDatabase {
+  argv: string[];
+  /** The version of makeblastdb that built it. */
+  version: string;
+  info: BlastDbInfo;
+  /** Every file of the database with its size when it was built; a later size check compares against these. */
+  files: { name: string; bytes: number }[];
+}
+
+/** The files of the database `db` in a folder, with their sizes. */
+export function databaseFiles(folder: string): { name: string; bytes: number }[] {
+  return readdirSync(folder).filter((f) => f.startsWith('db.')).sort().map((name) => ({ name, bytes: statSync(join(folder, name)).size }));
+}
+
+/**
+ * Build a BLAST database `db` in an empty folder with `makeblastdb`, run without a shell and with fixed arguments. Sequences are
+ * named s1, s2 ... and keep their own names as descriptions, as in a search of sequences. The database is read back with
+ * `blastdbcmd -info` and must hold exactly the sequences and letters that were given, or it is refused.
+ */
+export async function buildDatabase(
+  inst: BlastInstall, folder: string, molecule: 'nucleotide' | 'protein', seqs: BlastQuery[], title: string,
+  o: { signal?: AbortSignal | undefined; timeoutMs?: number | undefined } = {},
+): Promise<BuiltDatabase> {
+  const mk = inst.tools.makeblastdb;
+  if (!mk) throw new Error('makeblastdb was not found.');
+  if (inst.problems.length > 0) throw new Error(inst.problems[0] as string);
+  const prob = pathProblem(folder);
+  if (prob) throw new Error(prob);
+  if (seqs.length === 0 || seqs.some((s) => s.seq.length === 0)) throw new Error('A database needs at least one sequence, and no sequence may be empty.');
+  // eslint-disable-next-line no-control-regex
+  const clean = (t: string) => t.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
+  writeFileSync(join(folder, 'subject.fa'), seqs.map((s, i) => `>s${i + 1} ${clean(s.name).slice(0, 200)}\n${s.seq}\n`).join(''));
+  const argv = ['-in', 'subject.fa', '-dbtype', molecule === 'nucleotide' ? 'nucl' : 'prot', '-out', 'db', '-title', clean(title).slice(0, 200) || 'database', '-parse_seqids'];
+  const r = await runTool(mk.path, argv, { cwd: folder, timeoutMs: o.timeoutMs ?? 1_800_000, signal: o.signal });
+  if (r.code !== 0) {
+    const rare = molecule === 'protein' && seqs.some((s) => /[UOJ]/i.test(s.seq));
+    throw new Error(`BLAST+ could not build the database: ${brief(r.stderr || r.stdout)}${rare ? ' The sequences hold the residue codes U, O or J, which some BLAST+ versions do not accept in a protein database.' : ''}`);
+  }
+  rmSync(join(folder, 'subject.fa'), { force: true });
+  const info = await describeDatabase(inst, join(folder, 'db'), { signal: o.signal });
+  const letters = seqs.reduce((n, s) => n + s.seq.length, 0);
+  if (info.molecule !== molecule || info.sequences !== seqs.length || info.letters !== letters) {
+    throw new Error('The database BLAST+ built does not hold the sequences that were given (it reports a different number of sequences or letters). It was not kept.');
+  }
+  return { argv, version: mk.version, info, files: databaseFiles(folder) };
+}
+
 // ------------------------------------------------------------------------------------------------ search
 
 export interface BlastParams {
@@ -197,7 +246,7 @@ export interface BlastHsp {
   qseq: string; hseq: string; midline: string;
 }
 export interface BlastHit { num: number; id: string; def: string; accession: string; length: number; hsps: BlastHsp[] }
-export interface BlastIteration { queryDef: string; queryLength: number; hits: BlastHit[]; message: string | null; dbSequences: number | null; dbLetters: number | null; effSpace: number | null }
+export interface BlastIteration { queryId: string; queryDef: string; queryLength: number; hits: BlastHit[]; message: string | null; dbSequences: number | null; dbLetters: number | null; effSpace: number | null }
 export interface BlastOutput { program: string; version: string; db: string; iterations: BlastIteration[]; parameters: Record<string, string> }
 
 /** The arguments of a search, as they are run (file names are relative to the working folder). */
@@ -352,7 +401,7 @@ export function parseBlastXml(text: string): BlastOutput {
     }
     const st = kid(kid(it, 'Iteration_stat') ?? it, 'Statistics');
     iters.push({
-      queryDef: txt(it, 'Iteration_query-def'), queryLength: num(it, 'Iteration_query-len'), hits, message: txt(it, 'Iteration_message') || null,
+      queryId: txt(it, 'Iteration_query-ID'), queryDef: txt(it, 'Iteration_query-def'), queryLength: num(it, 'Iteration_query-len'), hits, message: txt(it, 'Iteration_message') || null,
       dbSequences: st && kid(st, 'Statistics_db-num') ? num(st, 'Statistics_db-num') : null, dbLetters: st && kid(st, 'Statistics_db-len') ? num(st, 'Statistics_db-len') : null,
       effSpace: st && kid(st, 'Statistics_eff-space') ? num(st, 'Statistics_eff-space') : null,
     });
@@ -361,6 +410,32 @@ export function parseBlastXml(text: string): BlastOutput {
 }
 
 /** Mismatches and gap openings of an HSP, counted from the aligned text the way the tabular output counts them. */
+/**
+ * Whether one alignment of a BLAST+ result is consistent with itself: its two aligned rows have the length it reports, the residues
+ * in them fill exactly the ranges it reports (three nucleotides to a residue on the translated side), its frames fit the program,
+ * its counts are possible and its subject range lies in the subject. Used on a result that was not produced here, where nothing
+ * else vouches for it. Returns the first thing wrong, or null.
+ */
+export function checkHsp(program: BlastProgram, h: BlastHsp, subjectLength: number): string | null {
+  const q = h.qseq.replace(/-/g, '').length, s = h.hseq.replace(/-/g, '').length;
+  const qSpan = Math.abs(h.queryTo - h.queryFrom) + 1, sSpan = Math.abs(h.hitTo - h.hitFrom) + 1;
+  const qLetters = program === 'blastx' ? 3 : 1, sLetters = program === 'tblastn' ? 3 : 1;
+  if (h.midline.length !== h.alignLen) return 'the line between the two aligned rows does not have the alignment length';
+  if (![h.bitScore, h.score, h.evalue, h.identity, h.positive, h.gaps].every((n) => Number.isFinite(n)) || h.evalue < 0 || h.identity < 0 || h.identity > h.alignLen) return 'a score or a count is not possible';
+  if (h.queryFrom < 1 || h.queryTo < 1 || h.hitFrom < 1 || h.hitTo < 1) return 'a position is before the first residue';
+  if (q * qLetters !== qSpan) return 'the aligned query text does not fill the query range';
+  if (s * sLetters !== sSpan) return 'the aligned subject text does not fill the subject range';
+  if (Math.max(h.hitFrom, h.hitTo) > subjectLength) return 'the subject range lies beyond the end of the subject';
+  const frame = (f: number, n: number) => (n === 0 ? f === 0 : n === 1 ? f === 1 || f === -1 : Number.isInteger(f) && Math.abs(f) >= 1 && Math.abs(f) <= 3);
+  const nQuery = program === 'blastn' ? 1 : program === 'blastx' ? 3 : 0;
+  const nHit = program === 'blastn' ? 1 : program === 'tblastn' ? 3 : 0;
+  if (!frame(h.queryFrame, nQuery)) return 'the query frame does not fit the program';
+  if (!frame(h.hitFrame, nHit)) return 'the subject frame does not fit the program';
+  // the range of a hit on a minus strand is given the other way round only in the frame, never in the numbers
+  if (h.queryFrom > h.queryTo && program !== 'blastn') return 'the query range runs backwards';
+  return null;
+}
+
 export function hspCounts(h: Pick<BlastHsp, 'qseq' | 'hseq' | 'identity' | 'alignLen'>): { mismatches: number; gapOpens: number; gapPositions: number } {
   let gapPositions = 0, gapOpens = 0;
   for (const s of [h.qseq, h.hseq]) {

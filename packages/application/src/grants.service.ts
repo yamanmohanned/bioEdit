@@ -69,7 +69,7 @@ export class GrantService {
     return { grants };
   }
 
-  async pickOpen(multiple: boolean, kind?: 'sequence' | 'blast-database' | 'fasta' | 'newick'): Promise<PickOpenResult> {
+  async pickOpen(multiple: boolean, kind?: 'sequence' | 'blast-database' | 'fasta' | 'newick' | 'blast-xml'): Promise<PickOpenResult> {
     const paths = await this.dialogs.pickOpen(multiple, kind);
     if (!paths || paths.length === 0) return { cancelled: true };
     return { cancelled: false, grants: paths.map((p) => this.grantOpen(p)) };

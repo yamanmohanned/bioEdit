@@ -1,6 +1,6 @@
 # BLAST workflow: design and what was built
 
-Status: **implemented, validated on Linux (BLAST+ 2.12.0) and run on a hosted Windows runner (BLAST+ 2.16.0, EV-U69, EV-U74); the non-ASCII database path and a real Windows machine are not covered.** The first version follows the scope below.
+Status: **implemented, validated on Linux (BLAST+ 2.12.0) and run on a hosted Windows runner (BLAST+ 2.16.0, EV-U69, EV-U74); the non-ASCII database path and a real Windows machine are not covered.** The first version follows the scope below. **Milestone 3 section C added (EV-U81 to EV-U83):** hits that follow edits and open as a case (`analysis.blastLocate`, `analysis.blastHitCase`), databases built and managed in the program (`analysis.blastDbList/Build/Remove`, subject kind `built`), and the XML of a search run elsewhere (`analysis.blastImport`); the "not decided" items below that they settle are said in each EV row.
 Where the build differs from the plan, it says so here:
 
 * **Output format.** Only `-outfmt 5` (XML) is requested, not a second tabular run. The XML carries every number the table needs
