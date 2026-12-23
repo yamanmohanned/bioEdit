@@ -55,14 +55,53 @@ describe('PHYLIP reader', () => {
 
 describe('Stockholm reader', () => {
   const sth = '# STOCKHOLM 1.0\n#=GF ID test\nseq1  ACGU-\nseq2  ACGUA\n#=GC SS_cons ....<\n\nseq1  GG\nseq2  GG\n//\n';
-  it('joins interleaved blocks and reports the ignored annotation', () => {
+  it('joins interleaved blocks and counts the markup it does not read, by kind', () => {
     const p = parse(sth);
     expect(p.format).toBe('stockholm');
     expect(p.records.map((r) => [r.header, r.seq])).toEqual([['seq1', 'ACGU-GG'], ['seq2', 'ACGUAGG']]);
-    expect(p.issues.some((i) => /annotation or comment line/.test(i.message))).toBe(true);
+    expect(p.issues.find((i) => i.code === 'STOCKHOLM_MARKUP')?.message).toBe(
+      'Markup is not read into the case: 1 #=GF (about the alignment), 1 #=GC (about the columns). The case keeps the file as it was written, markup included, and “Export original copy” gives it back unchanged.');
+    expect(p.alignments).toBeUndefined();
   });
-  it('refuses a file with two alignments or without the closing //', () => {
-    expect(errors(parse(sth + '# STOCKHOLM 1.0\nx AC\n//\n'))[0]?.code).toBe('MULTIPLE_ALIGNMENTS');
+  it('names each kind of markup line, and a plain comment, in the note', () => {
+    const t = '# STOCKHOLM 1.0\n#=GF ID x\n#=GF AC PF1\n#=GS a DE one\n#=GS b DE two\n#=GR a SS ..\n#=GC RF xx\n# a comment\na AC\nb AC\n//\n';
+    const m = parse(t).issues.find((i) => i.code === 'STOCKHOLM_MARKUP')?.message ?? '';
+    expect(m).toContain('2 #=GF (about the alignment), 2 #=GS (about a sequence), 1 #=GR (about the residues of a sequence), 1 #=GC (about the columns), 1 other # line.');
+  });
+  it('reads “.” and “-” as gaps, both as “-”, and says how many dots it read', () => {
+    const p = parse('# STOCKHOLM 1.0\na  AC.GT-A\nb  AC-GT.A\n//\n');
+    expect(p.records.map((r) => r.seq)).toEqual(['AC-GT-A', 'AC-GT-A']);
+    expect(p.issues.find((i) => i.code === 'STOCKHOLM_GAP')?.message).toMatch(/^2 gap symbol\(s\) written “\.” in this format were read as “-”\./);
+    expect(parse('# STOCKHOLM 1.0\na  AC-GT\nb  ACGGT\n//\n').issues.some((i) => i.code === 'STOCKHOLM_GAP')).toBe(false);
+  });
+  const two = '# STOCKHOLM 1.0\n#=GF ID first\n#=GF AC PF00001\n#=GF DE the first one\na  ACGT\nb  AC-T\n//\n# STOCKHOLM 1.0\n#=GF ID second\nc  GGGGGG\nd  GG.GGG\n//\n';
+  it('a file with several alignments lists them all and opens the one asked for, the first when none is', () => {
+    const first = parse(two);
+    expect(first.records.map((r) => [r.header, r.seq])).toEqual([['a', 'ACGT'], ['b', 'AC-T']]);
+    expect(first.alignment).toBe(1);
+    expect(first.alignments).toEqual([
+      { index: 1, id: 'first', accession: 'PF00001', description: 'the first one', sequences: 2, columns: 4, line: 1, problem: null },
+      { index: 2, id: 'second', accession: null, description: null, sequences: 2, columns: 6, line: 8, problem: null },
+    ]);
+    const note = first.issues.find((i) => i.code === 'STOCKHOLM_SEVERAL');
+    expect(note?.message).toBe('This file holds 2 alignments (“first”, “second”). Alignment 1 is shown; each alignment of a file opens as its own case.');
+    const second = parseFasta(Buffer.from(two), undefined, { alignment: 2 });
+    expect(second.records.map((r) => [r.header, r.seq])).toEqual([['c', 'GGGGGG'], ['d', 'GG-GGG']]);
+    expect(second.alignment).toBe(2);
+    // a number outside the list is the nearest alignment, never an error that hides the file
+    expect(parseFasta(Buffer.from(two), undefined, { alignment: 9 }).alignment).toBe(2);
+  });
+  it('an alignment that cannot be read is listed with its problem and refused when chosen; the others still open', () => {
+    const bad = two.replace('d  GG.GGG', 'd  GG.G');
+    const p = parse(bad);
+    expect(errors(p)).toEqual([]);
+    expect(p.alignments?.[1]).toMatchObject({ index: 2, sequences: 2, columns: 6, problem: '“d” has 4 columns but “c” has 6.' });
+    const chosen = parseFasta(Buffer.from(bad), undefined, { alignment: 2 });
+    expect(errors(chosen).map((i) => i.message)).toEqual(['“d” has 4 columns but “c” has 6.']);
+    expect(chosen.records).toEqual([]);
+  });
+  it('refuses text after the end of an alignment that does not start another, and a file without the closing //', () => {
+    expect(errors(parse(sth + 'stray text\n'))[0]?.code).toBe('STOCKHOLM_TRAILING');
     expect(errors(parse(sth.replace('//\n', '')))[0]?.message).toMatch(/does not end/);
   });
 });
@@ -81,9 +120,8 @@ describe.skipIf(!dir || !existsSync(oracleFile))('alignment readers on Biopython
       const accepted = Object.values(exp.results).filter((r) => r.ok);
       if (accepted.length === 0) { expect(errors(p).length).toBeGreaterThan(0); return; }
       expect(errors(p), JSON.stringify(errors(p))).toEqual([]);
-      // Biopython writes Stockholm gap dots as '-'; this reader keeps '.' as written (the import check then refuses it by name and place).
-      const norm = (x: string) => (p.format === 'stockholm' ? x.replace(/\./g, '-') : x);
-      const ids = sha(p.records.map((r) => r.header).join('\n')), seqs = sha(p.records.map((r) => norm(r.seq)).join('\n'));
+      // Biopython reads a Stockholm gap dot as '-', as this reader does: the rows are compared as they come.
+      const ids = sha(p.records.map((r) => r.header).join('\n')), seqs = sha(p.records.map((r) => r.seq).join('\n'));
       // Equal to what Biopython read in at least one of the formats it accepted for this file.
       expect(accepted.some((r) => r.ids === ids && r.seqs === seqs && r.records === p.records.length && r.columns === p.records[0]!.seq.length), `${p.format}: ${p.records.length} x ${p.records[0]?.seq.length}`).toBe(true);
     });

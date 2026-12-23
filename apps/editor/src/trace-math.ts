@@ -54,3 +54,35 @@ export function binMeans(values: readonly number[], n: number): number[] {
   }
   return out;
 }
+
+/**
+ * Where to draw each base of a trace case, in samples. A base that descends from a call sits on that call's peak. An inserted base has no
+ * peak (`-1`): a run of inserted bases is spread evenly between the peaks on its two sides (or one `fallback` step away from the only
+ * one there is). This is only for drawing; the position is not a measurement and is never shown as one.
+ */
+export function layoutBases(peaks: readonly number[], fallback = 12): number[] {
+  const n = peaks.length;
+  const out = new Array<number>(n);
+  let i = 0;
+  while (i < n) {
+    if ((peaks[i] as number) >= 0) { out[i] = peaks[i] as number; i++; continue; }
+    let j = i;
+    while (j < n && (peaks[j] as number) < 0) j++;
+    const left = i > 0 ? (peaks[i - 1] as number) : null;
+    const right = j < n ? (peaks[j] as number) : null;
+    const m = j - i;
+    for (let k = 0; k < m; k++) {
+      if (left !== null && right !== null) out[i + k] = left + ((right - left) * (k + 1)) / (m + 1);
+      else if (left !== null) out[i + k] = left + fallback * (k + 1);
+      else if (right !== null) out[i + k] = right - fallback * (m - k);
+      else out[i + k] = fallback * (k + 1);
+    }
+    i = j;
+  }
+  return out;
+}
+
+/** The index of the base drawn nearest to a sample position (`positions` ascending), or -1 when none is within `maxDistance`. */
+export function nearestPosition(positions: readonly number[], sample: number, maxDistance: number): number {
+  return nearestBase(positions, sample, maxDistance);
+}

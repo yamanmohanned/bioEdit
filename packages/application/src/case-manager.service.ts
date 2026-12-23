@@ -383,7 +383,7 @@ export class CaseManager {
     const marks = counts.pending + counts.deferred;
     const summary = {
       sourceDigest: oc.store.source().digest,
-      qualityKey: oc.quality ? qualityKey(oc.quality) : null,
+      qualityKey: oc.quality ? qualityKey(oc.quality) : oc.store.sourceSelection(),
       recordLengths: state.records.slice(0, 64).map((r) => this.rowIndex(oc, r.id, r.row).symbols),
       reviewMarks: marks,
       stateText: marks > 0 ? `${marks} place${marks === 1 ? '' : 's'} to review` : 'Saved locally',

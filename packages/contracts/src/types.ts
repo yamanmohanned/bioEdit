@@ -72,6 +72,22 @@ export interface ImportPreview {
   canOpen: boolean;
   /** Set when a case with identical source bytes is already stored. */
   existingCaseId?: string;
+  /** For a file that holds several alignments (Stockholm): all of them, and which one the records above come from (one-based). */
+  alignments?: ImportAlignment[];
+  alignment?: number;
+}
+
+/** One alignment of a file that holds several. */
+export interface ImportAlignment {
+  index: number;
+  id: string | null;
+  accession: string | null;
+  description: string | null;
+  sequences: number;
+  columns: number | null;
+  line: number;
+  /** Why this alignment cannot be opened; null when it can. */
+  problem: string | null;
 }
 
 export interface BatchItem {
@@ -163,6 +179,71 @@ export interface QualityInfo {
   readsInFile: number;
   readsInCase: number;
   trimming: string | null;
+  /** Present when the case was made from the base calls of a trace file: `fileName`, `digest` and `path` are then those of the trace. */
+  trace?: {
+    format: 'abif' | 'scf';
+    version: string;
+    sampleCount: number;
+    sampleName: string | null;
+    basesFrom: string;
+    qualityFrom: string;
+    dashesAsN: number;
+    noProbability: number;
+  };
+}
+
+/** The four traces kept with a case made from a trace file. */
+export interface TraceCaseSamples {
+  caseId: string;
+  fileName: string;
+  digest: string;
+  format: 'abif' | 'scf';
+  sampleCount: number;
+  /** `analysed` or `raw` for AB1; null for SCF. */
+  channelKind: 'analysed' | 'raw' | null;
+  channels: { base: string; samples: number[] }[];
+}
+
+/** One change of the base calls in a trace case, against the calls the base caller made. */
+export interface TraceCaseChange {
+  kind: 'changed' | 'inserted' | 'deleted';
+  /** One-based position in the text of this revision (for a deleted call: the base that now stands where it was). */
+  position: number;
+  /** One-based number of the call in the trace file; null for an inserted base. */
+  call: number | null;
+  was: string | null;
+  now: string | null;
+  /** The revision that made the change: its number on the path from the first revision, its name, when and by whom, and the reason given. */
+  revisionNumber: number;
+  revisionId: string;
+  summary: string;
+  at: string;
+  author: string;
+  reason: string | null;
+}
+
+/** The base calls of one record of a trace case at one revision. Arrays are in the order of the bases of the text. */
+export interface TraceCaseCalls {
+  caseId: string;
+  revision: string;
+  recordId: string;
+  length: number;
+  /** The text of the record at this revision. */
+  bases: string;
+  /** The sample each base sits on (the peak of the call it descends from), or -1 for an inserted base. */
+  peaks: number[];
+  /** `u` unchanged, `c` changed from the call, `i` inserted. */
+  status: string;
+  /** What the base caller called where a base was changed (the same letter as the text where it was not; "-" for an inserted base). */
+  calls: string;
+  /** Measured quality of each base; -1 where it is unknown (changed or inserted). */
+  quality: number[];
+  /** Calls of the trace that are no longer in the text: their number, letter and peak. */
+  gone: { call: number; base: string; peak: number }[];
+  counts: { unchanged: number; changed: number; inserted: number; deleted: number; callsInFile: number };
+  changes: TraceCaseChange[];
+  changesShown: number;
+  origin: { fileName: string; digest: string; format: 'abif' | 'scf'; version: string; sampleCount: number; path: string | null };
 }
 
 /** The quality of one record in one revision, base by base (the record's own sequence, not alignment columns). `null` = unknown. */

@@ -63,8 +63,41 @@ describe('alignment files from other programs', () => {
     await queueOpen(s, [path]);
     await s.page.getByTestId('open-file').click();
     await expect(s.page.getByTestId('import-dialog')).toContainText('Stockholm alignment');
-    await expect(s.page.getByTestId('import-issues')).toContainText('annotation or comment line');
+    await expect(s.page.getByTestId('import-issues')).toContainText('Markup is not read into the case: 1 #=GF');
     await s.page.keyboard.press('Escape');
+  });
+
+  it('opens one alignment of a Stockholm file that holds several, and each alignment of the file is its own case', async () => {
+    const text = '# STOCKHOLM 1.0\n#=GF ID first\n#=GF AC PF00001\nseq1  ACGU.\nseq2  ACGUA\n#=GC SS_cons  .....\n//\n# STOCKHOLM 1.0\n#=GF ID second\nseq3  GGGGGG\nseq4  GGG-GG\n//\n';
+    const path = writeText(join(work, 'in', 'multi.sto'), text);
+    await queueOpen(s, [path]);
+    await s.page.getByTestId('open-file').click();
+    const pick = s.page.getByTestId('alignment-pick');
+    await expect(pick).toBeVisible();
+    await expect(pick).toHaveValue('1');
+    await expect(pick.locator('option')).toHaveText(['1. first (PF00001) · 2 sequences × 5 columns', '2. second · 2 sequences × 6 columns']);
+    await expect(s.page.getByTestId('import-issues')).toContainText('This file holds 2 alignments');
+    await expect(s.page.getByTestId('import-issues')).toContainText('1 #=GC');
+    await pick.selectOption('2');
+    await expect(s.page.getByTestId('import-dialog')).toContainText('seq3');
+    await expect(s.page.getByTestId('import-issues')).not.toContainText('#=GC');
+    await s.page.getByTestId('alpha-dna').check();
+    await s.page.getByTestId('import-confirm').click();
+    await s.page.getByTestId('sequence-grid').waitFor();
+    expect(await activeRows(s)).toEqual(['GGGGGG', 'GGG-GG']);
+    // the same file again: the alignment that is open is offered as an existing case, the other one is not
+    await queueOpen(s, [path]);
+    await s.page.getByTestId('open-file').click();
+    await s.page.getByTestId('alignment-pick').waitFor();
+    await s.page.getByTestId('alignment-pick').selectOption('2');
+    await expect(s.page.getByTestId('duplicate-note')).toBeVisible();
+    await s.page.getByTestId('alignment-pick').selectOption('1');
+    await expect(s.page.getByTestId('duplicate-note')).toHaveCount(0);
+    await s.page.getByTestId('alpha-rna').check();
+    await s.page.getByTestId('import-confirm').click();
+    await s.page.getByTestId('sequence-grid').waitFor();
+    expect(await activeRows(s)).toEqual(['ACGU-', 'ACGUA']);
+    expect(readFileSync(path, 'utf8')).toBe(text);
   });
 });
 

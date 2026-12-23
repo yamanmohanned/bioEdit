@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { TraceAbif, TraceFastq, TraceScf } from '@seqstudio/contracts';
-import { closeTraceView, loadTrace, useStore } from '../store';
+import { closeTraceView, loadTrace, traceToCase, useStore } from '../store';
 import { Modal } from './Dialogs';
 import { FastqTrim } from './FastqTrim';
 import { FastqEdit } from './FastqEdit';
@@ -35,7 +35,7 @@ export function TraceDialog() {
         </>
       }
     >
-      <p className="sub" style={{ marginTop: 0 }} data-testid="trace-readonly">Read-only view. The file is not changed and nothing is added to your cases unless you choose to open trimmed reads as a case.</p>
+      <p className="sub" style={{ marginTop: 0 }} data-testid="trace-readonly">Read-only view. The file is not changed and nothing is added to your cases unless you choose to open the base calls or trimmed reads as a case.</p>
       {t.busy && <div role="status" data-testid="trace-busy">Reading the file…</div>}
       {entry?.error && (
         <div className="notice error" role="alert" data-testid="trace-error">
@@ -214,6 +214,10 @@ function AbifView({ t }: { t: TraceAbif | TraceScf }) {
         <button type="button" onClick={() => zoomTo(zoom * 1.25)} data-testid="trace-zoom-in" aria-label="Zoom in">+</button>
         <label className="sub" htmlFor="trace-scroll">Position</label>
         <input id="trace-scroll" type="range" min={0} max={Math.max(0, t.sampleCount - Math.floor(viewSamples))} value={Math.round(start)} onChange={(e) => setStart(clampStart(Number(e.target.value), t.sampleCount, viewSamples))} data-testid="trace-scroll" style={{ flex: 1, minWidth: '8rem' }} />
+        <button
+          type="button" onClick={() => void traceToCase()} disabled={!t.quality || !t.peakPositions} data-testid="trace-to-case"
+          title={t.quality && t.peakPositions ? 'Opens the import preview; nothing is stored until you confirm.' : 'Needs a quality value and a peak position for every base call'}
+        >Open the base calls as a case…</button>
         <button type="button" onClick={() => { void copyText(t.bases).then((ok) => { setCopied(ok); setTimeout(() => setCopied(false), 1500); }); }} data-testid="trace-copy-bases">{copied ? 'Copied' : 'Copy bases'}</button>
       </div>
       <div

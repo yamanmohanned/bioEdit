@@ -33,6 +33,10 @@ export class SourceStore {
   has(digest: string): boolean {
     return existsSync(this.pathFor(digest));
   }
+  /** The digests of every file in the store (by name only; each is checked when it is read). */
+  digests(): string[] {
+    return readdirSync(this.dir).filter((f) => /^[0-9a-f]{64}\.src$/.test(f)).map((f) => f.slice(0, 64)).sort();
+  }
   put(bytes: Uint8Array, digest = sha256(bytes)): string {
     if (sha256(bytes) !== digest) throw new SourceMismatchError(digest, sha256(bytes));
     const final = this.pathFor(digest);

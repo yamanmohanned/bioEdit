@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { SourceMissingError, SourceMismatchError, parseEmbl, parseGenbank, parseGff3, placeGff3Feature, readGff3, type GenbankFeature, type GenbankParse, type GenbankRecord } from '@seqstudio/adapters';
+import { SourceMissingError, SourceMismatchError, readAnnotationSnapshot, parseEmbl, parseGenbank, parseGff3, placeGff3Feature, readGff3, type GenbankFeature, type GenbankParse, type GenbankRecord } from '@seqstudio/adapters';
 import {
   annotationEdits, attachedRef, buildRowIndex, columnRangeToSequenceRange, mapInterval, normalLocation, ownRef, parseFeatureRef, parseLocation, pathBetween, ungap,
   type CaseState, type FeatureData, type FeatureOverride, type RevisionNode,
@@ -267,19 +267,34 @@ export class FeatureService {
   }
 
   private parseStored(oc: OpenCase, digest: string, format: string): GenbankParse | 'missing' {
-    let g = this.parsed.get(digest);
-    if (!g) {
-      let bytes: Buffer;
-      try { bytes = oc.sources.read(digest); } catch (e) {
-        if (e instanceof SourceMissingError || e instanceof SourceMismatchError) return 'missing';
-        throw e;
-      }
-      const text = new TextDecoder('utf-8').decode(bytes);
-      g = format === 'embl' ? parseEmbl(text) : format === 'gff3' ? parseGff3(text) : parseGenbank(text);
+    // The annotation as it was read when the case was made, if the case kept it. Two cases with the same file may differ in this
+    // (one made before snapshots existed), so the cache tells them apart.
+    const snap = oc.store.annotationSnapshot();
+    const pinned = snap && snap.sourceDigest === digest ? snap : null;
+    const key = `${digest}:${pinned ? pinned.digest : 'file'}`;
+    const cache = (g: GenbankParse): GenbankParse => {
       if (this.parsed.size >= 4) this.parsed.delete(this.parsed.keys().next().value as string);
-      this.parsed.set(digest, g);
+      this.parsed.set(key, g);
+      return g;
+    };
+    const hit = this.parsed.get(key);
+    if (hit) return hit;
+    if (pinned) {
+      try {
+        const kept = readAnnotationSnapshot(oc.sources.read(pinned.digest));
+        if (kept) return cache(kept);
+      } catch (e) {
+        // a snapshot that is missing or no longer matches its digest is not used; the file it was read from is
+        if (!(e instanceof SourceMissingError || e instanceof SourceMismatchError)) throw e;
+      }
     }
-    return g;
+    let bytes: Buffer;
+    try { bytes = oc.sources.read(digest); } catch (e) {
+      if (e instanceof SourceMissingError || e instanceof SourceMismatchError) return 'missing';
+      throw e;
+    }
+    const text = new TextDecoder('utf-8').decode(bytes);
+    return cache(format === 'embl' ? parseEmbl(text) : format === 'gff3' ? parseGff3(text) : parseGenbank(text));
   }
 
   /**

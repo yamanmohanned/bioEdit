@@ -3,6 +3,7 @@ import { channels, isChannel, CONTRACT_VERSION, type AppInfo, type ChannelName, 
 import { AnalysisService } from './analysis.service.js';
 import { JobService } from './jobs.service.js';
 import { TraceService } from './trace.service.js';
+import { TraceCaseService } from './trace-case.service.js';
 import { BlastService } from './blast.service.js';
 import { MlTreeService } from './ml-tree.service.js';
 import { TreeOpsService } from './tree-ops.service.js';
@@ -46,6 +47,7 @@ export class StudioFacade {
     @Inject(MarksService) private readonly marks: MarksService,
     @Inject(AnalysisService) private readonly analysis: AnalysisService,
     @Inject(TraceService) private readonly traces: TraceService,
+    @Inject(TraceCaseService) private readonly traceCases: TraceCaseService,
     @Inject(BlastService) private readonly blast: BlastService,
     @Inject(MlTreeService) private readonly ml: MlTreeService,
     @Inject(TreeOpsService) private readonly treeOps: TreeOpsService,
@@ -68,8 +70,8 @@ export class StudioFacade {
       'cases.locateSource': h<'cases.locateSource'>((r) => this.views.locateSource(r.caseId, r.grantId)),
       'import.preview': h<'import.preview'>((r) => this.imports.preview(r.grantId, r.jobId)),
       'job.cancel': h<'job.cancel'>((r) => ({ cancelled: this.jobs.cancel(r.jobId) })),
-      'import.revalidate': h<'import.revalidate'>((r) => this.imports.revalidate(r.previewId, r.aligned, r.alphabet)),
-      'import.commit': h<'import.commit'>((r) => this.imports.commit(r.previewId, r.aligned, r.alphabet, r.alias)),
+      'import.revalidate': h<'import.revalidate'>((r) => this.imports.revalidate(r.previewId, r.aligned, r.alphabet, r.alignment)),
+      'import.commit': h<'import.commit'>((r) => this.imports.commit(r.previewId, r.aligned, r.alphabet, r.alias, r.alignment)),
       'sample.open': h<'sample.open'>(() => this.imports.sample()),
       'import.batch': h<'import.batch'>((r) => this.imports.batch(r.grantIds, r.commit, r.assumeAlphabet, r.jobId)),
       'case.window': h<'case.window'>((r) => this.views.window(r.caseId, r.revision, r.rowStart, r.rowEnd, r.colStart, r.colEnd)),
@@ -121,6 +123,9 @@ export class StudioFacade {
       'trace.pairTrim': h<'trace.pairTrim'>((r) => this.traces.pairTrim(r.grantId, r.mateGrantId, r.encoding, r.params)),
       'trace.pairSave': h<'trace.pairSave'>((r) => this.traces.pairSave(r.grantId, r.mateGrantId, r.saveGrantId, r.mateSaveGrantId, r.encoding, r.params)),
       'trace.fastqCase': h<'trace.fastqCase'>((r) => this.traces.fastqCase(r.grantId, r.encoding, r.params)),
+      'trace.baseCallCase': h<'trace.baseCallCase'>((r) => this.traces.baseCallCase(r.grantId)),
+      'trace.caseSamples': h<'trace.caseSamples'>((r) => this.traceCases.samples(r.caseId)),
+      'trace.caseCalls': h<'trace.caseCalls'>((r) => this.traceCases.calls(r.caseId, r.revision, r.recordId)),
       'analysis.engines': h<'analysis.engines'>(() => this.analysis.engines()),
       'analysis.blastStatus': h<'analysis.blastStatus'>(() => this.blast.status()),
       'analysis.blast': h<'analysis.blast'>((r) => this.blast.run(r)),

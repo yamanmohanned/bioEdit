@@ -199,12 +199,13 @@ export const channels = {
   /** `jobId`, when given, names the job so that `job.cancel` can stop it and `job.progress` events can be matched to it. */
   'import.preview': z.object({ grantId: uuidish, jobId: uuidish.optional() }),
   'job.cancel': z.object({ jobId: uuidish }),
-  'import.revalidate': z.object({ previewId: uuidish, aligned: z.boolean(), alphabet }),
+  'import.revalidate': z.object({ previewId: uuidish, aligned: z.boolean(), alphabet, alignment: z.number().int().min(1).max(1_000_000).optional() }),
   'import.commit': z.object({
     previewId: uuidish,
     aligned: z.boolean(),
     alphabet,
     alias: z.string().min(1).max(120).optional(),
+    alignment: z.number().int().min(1).max(1_000_000).optional(),
   }),
   'sample.open': z.object({}),
   'import.batch': z.object({ grantIds: z.array(uuidish).min(1).max(200), commit: z.boolean(), assumeAlphabet: alphabet.optional(), jobId: uuidish.optional() }),
@@ -329,6 +330,15 @@ export const channels = {
   'trace.pairSave': z.object({ grantId: uuidish, mateGrantId: uuidish, saveGrantId: uuidish, mateSaveGrantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), params: fastqTrimParams }),
   /** Offer the trimmed reads as a new case: returns the import preview of the reads (nothing is stored until it is confirmed). */
   'trace.fastqCase': z.object({ grantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), params: fastqTrimParams }),
+  /**
+   * Offer the base calls of a trace file (AB1 or SCF) as a new case: returns the import preview (nothing is stored until it is
+   * confirmed). The case keeps the quality the file holds and an exact copy of the trace so that it can be drawn under the text.
+   */
+  'trace.baseCallCase': z.object({ grantId: uuidish }),
+  /** The four traces of the trace file kept with a case, read back from the kept copy and checked against its digest. Read-only. */
+  'trace.caseSamples': z.object({ ...caseRef }),
+  /** The base calls of one record of a trace case at a revision, each with the peak it sits on and what became of it, and the list of changes. Read-only. */
+  'trace.caseCalls': z.object({ ...caseRef, revision: z.string().min(1).max(80).regex(/^[A-Za-z0-9._:-]+$/), recordId: id }),
   /** One read of a FASTQ file with a list of edits applied: each base with its measured quality or none, and what the edits did. Read-only. */
   'trace.fastqEditView': z.object({ grantId: uuidish, encoding: z.enum(['phred33', 'phred64']).optional(), readIndex: z.number().int().min(0), ops: z.array(fastqEditOp).max(20_000) }),
   /** Write the whole file with the edits applied to a new FASTQ file, and optionally a tab-separated report of every edit. The file that was read is never written. */

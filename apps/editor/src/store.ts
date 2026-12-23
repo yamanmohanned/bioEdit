@@ -200,7 +200,7 @@ export function freshSearch(): SearchState {
   };
 }
 
-export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter' | 'groups' | 'export-fastq' | 'remove-records' | 'quality-trim' | 'quality-remove';
+export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter' | 'groups' | 'export-fastq' | 'remove-records' | 'quality-trim' | 'quality-remove' | 'case-trace';
 
 export type OverviewKey = 'changes' | 'pending' | 'deferred' | 'accepted' | 'modified' | 'reversed' | 'bookmarks';
 export const OVERVIEW_KEYS: { key: OverviewKey; label: string }[] = [
@@ -773,13 +773,13 @@ export async function openBatch(): Promise<void> {
   }
 }
 
-export async function revalidateImport(aligned: boolean, alphabet: 'dna' | 'rna' | 'protein' | 'unknown'): Promise<void> {
+export async function revalidateImport(aligned: boolean, alphabet: 'dna' | 'rna' | 'protein' | 'unknown', alignment?: number): Promise<void> {
   const imp = store.state.importing;
   if (!imp) return;
   const cur = imp.previews[imp.index];
   if (!cur) return;
   try {
-    const p = await api<ImportPreview>('import.revalidate', { previewId: cur.previewId, aligned, alphabet });
+    const p = await api<ImportPreview>('import.revalidate', { previewId: cur.previewId, aligned, alphabet, ...(alignment !== undefined ? { alignment } : {}) });
     store.set({ importing: { ...imp, previews: [p], aligned, alphabet, error: null } });
   } catch (e) {
     store.set({ importing: { ...imp, aligned, alphabet, error: errorOf(e) } });
@@ -793,7 +793,7 @@ export async function commitImport(): Promise<void> {
   if (!p) return;
   store.set({ importing: { ...imp, busy: true } });
   try {
-    const { caseId } = await api<{ caseId: string }>('import.commit', { previewId: p.previewId, aligned: imp.aligned, alphabet: imp.alphabet });
+    const { caseId } = await api<{ caseId: string }>('import.commit', { previewId: p.previewId, aligned: imp.aligned, alphabet: imp.alphabet, ...(p.alignment !== undefined ? { alignment: p.alignment } : {}) });
     store.set({ importing: null });
     await refreshCases();
     await openCase(caseId);
@@ -2717,6 +2717,44 @@ export async function commitQualityOp(caseId: string, preview: PreviewResult): P
     const err = errorOf(e);
     store.toast('error', err.message, err.action);
     return false;
+  }
+}
+
+/**
+ * Make one change to the text of a case from the trace view: previewed by the application layer, then written as one revision with the
+ * reason the person gave (kept with the revision and listed with the change). Undo reverses it. Returns the message of a refusal, or null.
+ */
+export async function commitTraceEdit(caseId: string, operation: OperationInput, reason: string): Promise<{ message: string; action?: string | undefined } | null> {
+  const s = store.state.sessions[caseId];
+  if (!s) return { message: 'This case is not open.' };
+  try {
+    const preview = await api<PreviewResult>('edit.preview', { caseId, baseRevision: s.summary.revision, operation });
+    await ownWrite(caseId, async () => {
+      const r = await api<CommitResult>('edit.commit', { caseId, requestId: requestId(), previewId: preview.previewId, baseRevision: preview.baseRevision, ...(reason.trim() ? { reason: reason.trim().slice(0, 500) } : {}) });
+      await applyResult(caseId, r, false);
+      store.patchSession(caseId, { changed: true });
+    });
+    schedulePersist(caseId);
+    return null;
+  } catch (e) {
+    const err = errorOf(e);
+    return { message: err.message, action: err.action };
+  }
+}
+
+/** Offer the base calls of the trace being viewed as a new case: the usual import preview opens, and nothing is stored until it is confirmed. */
+export async function traceToCase(): Promise<void> {
+  const t = store.state.trace;
+  const f = t?.files[t.index];
+  if (!t || !f) return;
+  store.set({ trace: { ...t, busy: true } });
+  try {
+    const p = await api<ImportPreview>('trace.baseCallCase', { grantId: f.grantId });
+    store.set({ trace: null, importing: { previews: [p], index: 0, aligned: false, alphabet: p.detection.unambiguous ? p.suggested.alphabet : 'dna', busy: false, error: null } });
+  } catch (e) {
+    const err = errorOf(e);
+    store.set({ trace: { ...t, busy: false } });
+    store.toast('error', err.message, err.action);
   }
 }
 

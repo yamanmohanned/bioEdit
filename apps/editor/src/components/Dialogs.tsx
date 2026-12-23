@@ -134,6 +134,18 @@ export function ImportDialog() {
           ))}
         </fieldset>
       </div>
+      {p.alignments && p.alignments.length > 1 && (
+        <div className="field" style={{ margin: '.4rem 0' }} data-testid="alignment-pick-field">
+          <label className="lbl" htmlFor="alignment-pick">Alignment in this file ({p.alignments.length.toLocaleString('en-US')})</label>
+          <select id="alignment-pick" value={p.alignment ?? 1} onChange={(e) => void revalidateImport(imp.aligned, imp.alphabet, Number(e.target.value))} data-testid="alignment-pick">
+            {p.alignments.map((a) => (
+              <option key={a.index} value={a.index}>
+                {`${a.index}. ${a.id ?? 'no ID'}${a.accession ? ` (${a.accession})` : ''} · ${a.sequences.toLocaleString('en-US')} sequences${a.columns !== null ? ` × ${a.columns.toLocaleString('en-US')} columns` : ''}${a.problem ? ' · cannot be read' : ''}`}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {ambiguous && <div className="card warn">These letters fit more than one kind of sequence ({p.detection.candidates.join(' or ') || 'unknown'}). Choose the kind so symbols are checked correctly.</div>}
       {imp.error && <div className="card err" role="alert">{imp.error.message}{imp.error.action ? <div className="sub">{imp.error.action}</div> : null}</div>}
       <Issues p={p} />

@@ -11,6 +11,7 @@ import type { Session } from './store';
 import { SequenceView } from './components/SequenceView';
 import { Inspector, focusGrid } from './components/Inspector';
 import { QualityDialog } from './components/QualityDialog';
+import { CaseTraceDialog } from './components/CaseTraceDialog';
 import { AttachAnnotationDialog, BatchDialog, CloseDraftDialog, ExportDialog, ExportFastqDialog, FeatureDialog, FilterDialog, GotoDialog, ImportDialog, AboutDialog, RemoveRecordsDialog, RenameCaseDialog, SortDialog } from './components/Dialogs';
 import { TraceDialog } from './components/TraceViewer';
 import { AnalysisDialog } from './components/AnalysisDialog';
@@ -33,7 +34,7 @@ function inGrid(t: EventTarget | null): boolean {
 }
 
 /** Dialogs that hold the keyboard until they are closed. */
-const DIALOG_PANELS = new Set(['goto', 'sort', 'filter', 'rename-case', 'export-fastq', 'remove-records', 'quality-trim', 'quality-remove']);
+const DIALOG_PANELS = new Set(['goto', 'sort', 'filter', 'rename-case', 'export-fastq', 'remove-records', 'quality-trim', 'quality-remove', 'case-trace']);
 
 /**
  * Open a dialog from its shortcut. Unlike a toolbar toggle it never closes the dialog: a shortcut typed while the dialog is open
@@ -107,6 +108,7 @@ export function App() {
       case 'switch-pane': if (cur) { if (!store.state.split.open) toggleSplit(); setSplit({ focus: store.state.split.focus === 'main' ? 'split' : 'main' }); focusGrid(); } break;
       case 'sort-rows': if (cur) openDialog('sort'); break;
       case 'remove-records': if (cur?.sel) openDialog('remove-records'); break;
+      case 'show-case-trace': if (cur?.summary.quality?.trace) openDialog('case-trace'); break;
       case 'quality-trim': if (cur?.summary.quality) openDialog('quality-trim'); break;
       case 'quality-remove': if (cur?.summary.quality && cur.summary.records.length > 1) openDialog('quality-remove'); break;
       case 'pin-row': if (cur) togglePinRow(cur.caseId); break;
@@ -200,6 +202,7 @@ export function App() {
     { id: 'delete-feature', label: 'Delete the feature at the selection', run: () => runCommand('delete-feature'), enabled: !!s?.sel },
     { id: 'sort-rows', label: 'Sort rows…', run: () => runCommand('sort-rows'), enabled: !!s && s.summary.records.length > 1 },
     { id: 'remove-records', label: 'Remove the selected records from the case…', run: () => runCommand('remove-records'), enabled: !!s?.sel && s.summary.records.length > 1 },
+    { id: 'show-case-trace', label: 'Show the trace under this read…', run: () => runCommand('show-case-trace'), enabled: !!s?.summary.quality?.trace },
     { id: 'quality-trim', label: 'Trim the reads by quality…', run: () => runCommand('quality-trim'), enabled: !!s?.summary.quality },
     { id: 'quality-remove', label: 'Remove reads by quality, length or N…', run: () => runCommand('quality-remove'), enabled: !!s?.summary.quality && s.summary.records.length > 1 },
     { id: 'filter-rows', label: 'Filter rows…', run: () => runCommand('filter-rows'), enabled: !!s && s.summary.records.length > 1 },
@@ -460,6 +463,7 @@ export function App() {
       {panel === 'export-fastq' && s && <ExportFastqDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'remove-records' && s && <RemoveRecordsDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {(panel === 'quality-trim' || panel === 'quality-remove') && s && <QualityDialog caseId={s.caseId} mode={panel === 'quality-trim' ? 'trim' : 'remove'} onClose={() => { setPanel(null); focusGrid(); }} />}
+      {panel === 'case-trace' && s?.summary.quality?.trace && <CaseTraceDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'sort' && s && <SortDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'filter' && s && <FilterDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'checks' && s && <ChecksDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}

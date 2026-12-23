@@ -3,7 +3,7 @@ import type { ImportIssue } from '@seqstudio/contracts';
 import { looksLikeEmbl, parseEmbl } from './embl.js';
 import { looksLikeGff3, parseGff3 } from './gff3.js';
 import { featureSummary, looksLikeGenbank, parseGenbank } from './genbank.js';
-import { parseAlignmentLines, sniffAlignmentFormat, type AlignmentFormat } from './alignment-formats.js';
+import { parseAlignmentLines, sniffAlignmentFormat, type AlignmentChoice, type AlignmentFormat } from './alignment-formats.js';
 
 export const FASTA_PARSER_VERSION = 'fasta-1';
 export const GENBANK_PARSER_VERSION = 'genbank-1';
@@ -42,6 +42,9 @@ export interface ParsedFasta {
   issues: ImportIssue[];
   /** Line width when every wrapped record uses the same one, else null. */
   wrapWidth: number | null;
+  /** For a file that holds several alignments (Stockholm): every one of them, and which one `records` came from (one-based). */
+  alignments?: AlignmentChoice[];
+  alignment?: number;
 }
 
 class IssueList {
@@ -73,7 +76,8 @@ function sniffOtherFormat(buf: Buffer, pos: number): { name: string; note: strin
   return null;
 }
 
-export function parseFasta(bytes: Uint8Array, limits: FastaLimits = DEFAULT_FASTA_LIMITS): ParsedFasta {
+/** `alignment`: which alignment of a file that holds several to read (one-based; the first when not given). */
+export function parseFasta(bytes: Uint8Array, limits: FastaLimits = DEFAULT_FASTA_LIMITS, options: { alignment?: number } = {}): ParsedFasta {
   const issues = new IssueList(limits.maxIssues);
   const out: ParsedFasta = {
     format: 'fasta',
@@ -117,7 +121,7 @@ export function parseFasta(bytes: Uint8Array, limits: FastaLimits = DEFAULT_FAST
   {
     let text: string | null = null;
     try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf.subarray(pos, Math.min(buf.length, pos + 4096))); } catch { text = null; }
-    const head = text === null ? null : sniffAlignmentFormat(text.split(/\r\n|\n|\r/).slice(0, 12));
+    const head = text === null ? null : sniffAlignmentFormat(text.split(/\r\n|\n|\r/).slice(0, 30));
     if (head !== null) {
       let all: string;
       try { all = new TextDecoder('utf-8', { fatal: true }).decode(buf.subarray(pos)); } catch {
@@ -126,8 +130,9 @@ export function parseFasta(bytes: Uint8Array, limits: FastaLimits = DEFAULT_FAST
       }
       const lines = all.split(/\r\n|\n|\r/);
       if (lines[lines.length - 1] === '') lines.pop();
-      const parsed = parseAlignmentLines(head, lines);
+      const parsed = parseAlignmentLines(head, lines, options.alignment);
       out.format = head;
+      if (parsed.alignments && parsed.alignments.length > 1) { out.alignments = parsed.alignments; if (parsed.alignment !== undefined) out.alignment = parsed.alignment; }
       let lf = 0, crlf = 0;
       for (let k = 0; k < buf.length; k++) if (buf[k] === 0x0a) { if (k > 0 && buf[k - 1] === 0x0d) crlf++; else lf++; }
       out.lineEnding = lf > 0 && crlf > 0 ? 'mixed' : crlf > 0 ? 'CRLF' : lf > 0 ? 'LF' : 'none';

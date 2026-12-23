@@ -67,8 +67,8 @@ describe('Stockholm and MSF writers', () => {
     const msf = serializeMsf(['a', 'bb'], ['ACGT-A', 'ACGTTA'], 'N').toString();
     expect(msf.split('\n').slice(0, 9)).toEqual([
       '!!NA_MULTIPLE_ALIGNMENT 1.0', '',
-      `   MSF: 6  Type: N  Check: ${(gcgChecksum('ACGTA') + gcgChecksum('ACGTTA')) % 10000}  ..`, '',
-      ` Name: a  Len:     6  Check: ${String(gcgChecksum('ACGTA')).padStart(5)}  Weight: 1.00`,
+      `   MSF: 6  Type: N  Check: ${(gcgChecksum('ACGT.A') + gcgChecksum('ACGTTA')) % 10000}  ..`, '',
+      ` Name: a  Len:     6  Check: ${String(gcgChecksum('ACGT.A')).padStart(5)}  Weight: 1.00`,
       ` Name: bb Len:     6  Check: ${String(gcgChecksum('ACGTTA')).padStart(5)}  Weight: 1.00`,
       '', '//', '',
     ]);
@@ -97,5 +97,22 @@ describe('Stockholm and MSF writers', () => {
     const gapped = read(serializeMsf(['a', 'b'], ['AC-TAC', 'ACGTTA'], 'N').toString());
     expect(gapped.records.map((r) => r.seq)).toEqual(['AC-TAC', 'ACGTTA']);
     expect(gapped.issues.find((i) => i.severity === 'warning')?.message).toMatch(/read as “-”/);
+    // a written file passes its own checksums; one edited after writing says so, and is still read as written
+    expect(gapped.issues.some((i) => i.code === 'MSF_CHECKSUM')).toBe(false);
+    const edited = read(serializeMsf(['a', 'b'], ['AC-TAC', 'ACGTTA'], 'N').toString().replace('a  AC.TAC', 'a  AC.TAG'));
+    expect(edited.issues.find((i) => i.code === 'MSF_CHECKSUM')?.message).toMatch(/^1 of 2 sequence\(s\) do not match their “Check:” value \(“a”\)/);
+    expect(edited.records.map((r) => r.seq)).toEqual(['AC-TAG', 'ACGTTA']);
+    // a zero checksum means the program that wrote the file did not work one out: nothing is said
+    const zero = serializeMsf(['a', 'b'], ['AC-TAC', 'ACGTTA'], 'N').toString().replace(/Check:\s+\d+\s+Weight/g, 'Check:     0  Weight');
+    expect(read(zero).issues.some((i) => i.code === 'MSF_CHECKSUM')).toBe(false);
+  });
+  it('a header number that is not the alignment length is refused with the reason, and a header with no "!!" or "PileUp" line is still read as MSF', () => {
+    const base = serializeMsf(['a', 'b'], ['ACGTAC', 'ACGTTA'], 'N').toString();
+    const bare = base.replace('!!NA_MULTIPLE_ALIGNMENT 1.0\n', '\n').replace('MSF: 6  Type: N  Check', 'MSF: 6  Type: N  Fri May 25 11:28:34 2001  Check');
+    expect(parseFasta(Buffer.from(bare)).format).toBe('msf');
+    const wrong = parseFasta(Buffer.from(bare.replace('MSF: 6', 'MSF: 2')));
+    const e = wrong.issues.find((i) => i.severity === 'error');
+    expect(e?.message).toBe('“a” has 6 columns but the header says 2.');
+    expect(e?.action).toMatch(/only the number after “MSF:” differs/);
   });
 });

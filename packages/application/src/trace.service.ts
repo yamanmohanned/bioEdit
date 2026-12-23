@@ -6,13 +6,14 @@ import {
   type FastqRead, type QualityOrigin, type TrimParams,
 } from '@seqstudio/adapters';
 import { FastqEditError, applyOps, correspondenceProblems, countEdits, describeOps, toRead, type FastqEditOp, type ReadCell } from '@seqstudio/domain';
-import type { ExportCheck, FastqEditSaveResult, FastqEditView, FastqSaveResult, FastqTrimReport, ImportPreview, PairSaveResult, PairTrimReport, TraceOpenResult } from '@seqstudio/contracts';
+import type { ExportCheck, FastqEditSaveResult, ImportIssue, FastqEditView, FastqSaveResult, FastqTrimReport, ImportPreview, PairSaveResult, PairTrimReport, TraceOpenResult } from '@seqstudio/contracts';
 import { AppFailure } from './errors.js';
 import { GrantService } from './grants.service.js';
 import { ImportService } from './import.service.js';
 import { CaseManager } from './case-manager.service.js';
 
 const MAX_BYTES = 256 * 1024 * 1024;
+const plural = (n: number, one: string): string => `${n.toLocaleString('en-US')} ${one}${n === 1 ? '' : 's'}`;
 const SAMPLE_READS = 200;
 const SAMPLE_BASES = 20_000;
 
@@ -326,6 +327,76 @@ export class TraceService {
     };
     const changed = res.reads.some((t) => !t.kept || t.start !== 0 || t.end !== (f.reads[t.index] as FastqRead).sequence.length);
     return this.imports.stage(Buffer.from(`${lines.join('\n')}\n`, 'latin1'), `${stem}${changed ? ' (trimmed)' : ''}.fasta`, { origin, phred });
+  }
+
+  /**
+   * Offer the base calls of a trace file (AB1 or SCF) as a new case. The case starts with exactly the calls the base caller made and the
+   * quality the file holds for each of them; an exact copy of the trace file is kept with the case so the traces can be drawn under the
+   * text, and the file itself is never written. A file that lacks what the case needs (calls, peak positions, a quality for every call)
+   * is refused with the reason: nothing is filled in.
+   */
+  baseCallCase(grantId: string): ImportPreview {
+    const path = this.grants.resolve(grantId, 'open');
+    const src = this.readSource(path);
+    if (src.compressed) throw new AppFailure('UNSUPPORTED', 'Compressed trace files are not read.', 'Expand the file first. Nothing was created.');
+    const bytes = src.raw;
+    const digest = sha256(bytes);
+    const fileName = basename(path);
+    let format: 'abif' | 'scf';
+    let version: string, sampleName: string | null, bases: string, quality: number[] | null, peaks: number[] | null, sampleCount: number;
+    let basesFrom: string, qualityFrom: string, noProbability = 0;
+    try {
+      if (bytes.length >= 4 && bytes.toString('latin1', 0, 4) === 'ABIF') {
+        const c = parseAbif(bytes);
+        format = 'abif'; version = (c.version / 100).toFixed(2); sampleName = c.sampleName; bases = c.bases; quality = c.quality; peaks = c.peakPositions; sampleCount = c.sampleCount;
+        basesFrom = c.basesSource; qualityFrom = c.qualitySource ?? 'none';
+      } else if (looksLikeScf(bytes)) {
+        const c = parseScf(bytes);
+        format = 'scf'; version = c.version; sampleName = c.comments.find((x) => x.key.toUpperCase() === 'NAME')?.value ?? null; bases = c.bases; quality = c.quality; peaks = c.peakPositions; sampleCount = c.sampleCount;
+        basesFrom = 'SCF'; qualityFrom = 'SCF probability of the called base';
+        noProbability = [...bases].filter((b) => !'ACGT'.includes(b.toUpperCase())).length;
+      } else {
+        throw new AppFailure('UNSUPPORTED', 'This is not a trace file (AB1 or SCF).', 'Only the base calls of a trace file are opened as a case here. Nothing was created.');
+      }
+    } catch (e) {
+      if (e instanceof AbifError) throw new AppFailure('PARSE_ERROR', `This trace file cannot be read: ${e.message}`, 'The file was not changed. Nothing was created.');
+      if (e instanceof ScfError) throw new AppFailure('PARSE_ERROR', `This SCF trace file cannot be read: ${e.message}`, 'The file was not changed. Nothing was created.');
+      throw e;
+    }
+    if (bases.length === 0) throw new AppFailure('UNSUPPORTED', 'This trace file holds no base calls, so there is no text to open as a case.', 'Nothing was created.');
+    if (!peaks || peaks.length !== bases.length) {
+      throw new AppFailure('UNSUPPORTED', 'This trace file does not say where each base call sits on the trace (the peak positions are missing or do not match the calls).', 'Without them the calls cannot be shown on the trace. Nothing was created.');
+    }
+    if (!quality || quality.length !== bases.length) {
+      throw new AppFailure('UNSUPPORTED', 'This trace file holds no quality value for each base call. A case made from a trace follows the measured quality of every base through the edits, so it is not made without it.', 'The trace can still be viewed. Nothing was created.');
+    }
+    const top = Math.max(...quality);
+    if (quality.some((q) => !Number.isInteger(q) || q < 0) || top > 93) {
+      throw new AppFailure(
+        'UNSUPPORTED',
+        `The values this trace file holds for its base calls go up to ${top}, which is above 93, the largest Phred quality that a case keeps. ${format === 'scf' ? 'An SCF file does not say on which scale its probability values are, and these are not on the Phred scale.' : 'They are not Phred quality values.'}`,
+        'The trace can still be viewed, but a quality that is not Phred is not kept as one. Nothing was created.',
+      );
+    }
+    const dashes = [...bases].filter((b) => b === '-').length;
+    const text = bases.replace(/-/g, 'N');
+    if (!/^[A-Za-z]+$/.test(text)) throw new AppFailure('UNSUPPORTED', 'This trace file has base calls that are not letters, so they cannot be opened as sequence text.', 'Nothing was created.');
+    const stem = basename(path).replace(/\.(ab1|abi|fsa|scf)$/i, '');
+    const label = (sampleName ?? stem).replace(/[\r\n>]/g, ' ').trim() || stem;
+    const origin: QualityOrigin = {
+      encoding: 'phred33', fileName, digest, path, readsInFile: 1, readsInCase: 1, trimming: null,
+      trace: { format, version, sampleCount, sampleName, basesFrom, qualityFrom, dashesAsN: dashes, noProbability },
+    };
+    const kind = format === 'abif' ? 'AB1' : 'SCF';
+    const notes: ImportIssue[] = [{
+      severity: 'info', code: 'TRACE_CASE',
+      message: `This case is made from the ${plural(bases.length, 'base call')} of ${fileName}. It keeps the quality the file holds for each base and an exact copy of the ${kind} file, so the trace can be shown under the text. A base you change or add has no measured quality, and every change is listed with the revision that made it.`,
+      action: 'The trace file is not changed.',
+    }];
+    if (format === 'scf') notes.push({ severity: 'info', code: 'TRACE_SCALE', message: 'An SCF file does not say on which scale its probability values are. They are kept as the file gives them and read as Phred values; every one lies between 0 and 93.', action: 'Judge them as you would the quality of any base caller you do not know.' });
+    if (dashes > 0) notes.push({ severity: 'warning', code: 'TRACE_DASH', message: `${plural(dashes, 'call')} written as "-" in the file (the SCF mark for a base the caller did not call) ${dashes === 1 ? 'is' : 'are'} written as N, because a gap is not a base.`, action: 'Each keeps its quality.' });
+    if (noProbability > 0) notes.push({ severity: 'info', code: 'TRACE_NO_PROBABILITY', message: `${plural(noProbability, 'call')} other than A, C, G or T ha${noProbability === 1 ? 's' : 've'} no probability in an SCF file; ${noProbability === 1 ? 'it is' : 'they are'} kept with quality 0.`, action: 'A quality of 0 here means the file gives no probability, not a measurement.' });
+    return this.imports.stage(Buffer.from(`>${label} (${kind} trace ${fileName})\n${text}\n`, 'latin1'), `${stem} (trace).fasta`, { origin, phred: [Uint8Array.from(quality)] }, [{ bytes, digest }], notes);
   }
 
   private cache: { key: string; reads: FastqRead[] } | null = null;

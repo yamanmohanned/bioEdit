@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import {
-  AlignmentExportError, CaseStore, Db, ExportError, SourceStore, decodeForName, encodeForName, exportNames, parseFasta, serializeClustal, serializeMsf, serializeStockholm, serializeFasta, serializeNexus, serializePhylip, sha256, writeAtomic, type WriteOps,
+  AlignmentExportError, CaseStore, Db, ExportError, SourceMismatchError, SourceMissingError, SourceStore, decodeForName, encodeForName, exportNames, parseFasta, serializeClustal, serializeMsf, serializeStockholm, serializeFasta, serializeNexus, serializePhylip, sha256, writeAtomic, type WriteOps,
 } from '@seqstudio/adapters';
 import { History, applyPatches, buildRowIndex, eventsOfNode, ungap, type CaseState, type ChangeEvent } from '@seqstudio/domain';
 import type { BackupResult, ExportCheck, ExportResult } from '@seqstudio/contracts';
@@ -304,7 +304,18 @@ export class ExportService {
       const copy = new Db(tmp);
       try {
         copy.exec('CREATE TABLE source_blob(digest TEXT PRIMARY KEY, bytes BLOB NOT NULL)');
+        // The original first, then every other file the case keeps (a GFF3 file attached later, the trace file under base calls, the
+        // annotation as it was read at import). One that is missing or damaged is left out: it is as missing in the restored case as here.
         copy.run('INSERT INTO source_blob(digest,bytes) VALUES(?,?)', src.digest, oc.sources.read(src.digest));
+        for (const d of oc.sources.digests()) {
+          if (d === src.digest) continue;
+          let kept: Buffer;
+          try { kept = oc.sources.read(d); } catch (e) {
+            if (e instanceof SourceMissingError || e instanceof SourceMismatchError) continue;
+            throw e;
+          }
+          copy.run('INSERT INTO source_blob(digest,bytes) VALUES(?,?)', d, kept);
+        }
         copy.exec('PRAGMA wal_checkpoint(TRUNCATE)');
       } finally {
         copy.close();
@@ -349,11 +360,14 @@ export class ExportService {
           probe = new Db(workDb);
           if (probe.integrity() !== 'ok') refusal = 'The backup file is damaged (integrity check failed).';
           else {
-            const blob = probe.get<{ digest: string; bytes: Uint8Array }>('SELECT digest,bytes FROM source_blob LIMIT 1');
-            if (!blob) refusal = 'The backup does not contain the original source snapshot.';
-            else {
-              blobBytes = Buffer.from(blob.bytes);
-              blobDigest = blob.digest;
+            // Every file in the backup must match its own digest. The first is the one the case was made from (checked against the
+            // case below); a backup from before more files were kept holds only that one.
+            const digests = probe.all<{ digest: string }>('SELECT digest FROM source_blob ORDER BY rowid').map((r) => r.digest);
+            if (digests.length === 0) refusal = 'The backup does not contain the original source snapshot.';
+            for (const d of digests) {
+              const blob = probe.get<{ bytes: Uint8Array }>('SELECT bytes FROM source_blob WHERE digest=?', d) as { bytes: Uint8Array };
+              if (sha256(Buffer.from(blob.bytes)) !== d) { refusal = 'A file kept inside the backup does not match its digest.'; break; }
+              if (d === digests[0]) { blobBytes = Buffer.from(blob.bytes); blobDigest = d; }
             }
           }
         } catch {
@@ -396,10 +410,11 @@ export class ExportService {
       mkdirSync(dir, { recursive: true });
       copyFileSync(join(v.workPath, 'case.db'), join(dir, 'case.db'));
       const db = new Db(join(dir, 'case.db'));
-      let blob: Buffer;
+      const blobs: Buffer[] = [];
       try {
-        const row = db.get<{ digest: string; bytes: Uint8Array }>('SELECT digest,bytes FROM source_blob LIMIT 1');
-        blob = Buffer.from((row as { bytes: Uint8Array }).bytes);
+        for (const r of db.all<{ digest: string }>('SELECT digest FROM source_blob ORDER BY rowid')) {
+          blobs.push(Buffer.from((db.get<{ bytes: Uint8Array }>('SELECT bytes FROM source_blob WHERE digest=?', r.digest) as { bytes: Uint8Array }).bytes));
+        }
         db.exec('DROP TABLE source_blob');
         db.run("UPDATE meta SET value=? WHERE key='case_id'", newId);
         if (existing) db.run("UPDATE meta SET value=? WHERE key='alias'", `${v.alias ?? 'Case'} (restored)`);
@@ -407,7 +422,8 @@ export class ExportService {
       } finally {
         db.close();
       }
-      new SourceStore(dir).put(blob, sha256(blob));
+      const kept = new SourceStore(dir);
+      for (const b of blobs) kept.put(b, sha256(b));
       const oc = this.cases.load(newId);
       this.cases.touchIndex(oc);
       return { caseId: newId, alias: oc.store.meta().alias, revisions: v.revisions ?? 0 };

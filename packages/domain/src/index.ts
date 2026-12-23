@@ -27,6 +27,7 @@ export * from './analysis/msa.js';
 export * from './analysis/tree.js';
 export * from './fastq-edit.js';
 export * from './quality.js';
+export * from './base-calls.js';
 export * from './analysis/phylo.js';
 export * from './analysis/protein-models.js';
 export * from './analysis/newick.js';

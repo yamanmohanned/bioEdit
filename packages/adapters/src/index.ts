@@ -18,6 +18,7 @@ export * from './scf.js';
 export * from './genbank.js';
 export * from './embl.js';
 export * from './gff3.js';
+export * from './annotation-snapshot.js';
 export * from './gff3-write.js';
 export * from './flatfile.js';
 export * from './blast.js';

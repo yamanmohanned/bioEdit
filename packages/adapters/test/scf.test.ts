@@ -101,7 +101,7 @@ describe('SCF reader', () => {
 });
 
 /**
- * Real files. Four SCF files (versions 2.00 and 3.00) from the BioPerl test data are read here and compared with the output of
+ * Real files. Five SCF files (versions 2.00 and 3.00) from the BioPerl test data and from Bio-SCF are read here and compared with the output of
  * the Staden io_lib reader (`scf_dump`, io_lib 1.15), a reader written independently of this one. The files are not stored in
  * this repository: set SEQSTUDIO_SCF_DIR to the folder holding them. Their licence is the BioPerl licence; whether the
  * chromatograms were produced by a sequencing instrument is not stated by that project, so they establish that the reader
@@ -118,6 +118,8 @@ const files: { name: string; version: string; samples: number; bases: number }[]
   { name: 'version3.scf', version: '3.00', samples: 14107, bases: 1106 },
   { name: '13-pilE-F.scf', version: '3.00', samples: 8665, bases: 427 },
   { name: 'chad100.scf', version: '2.00', samples: 8893, bases: 761 },
+  // from the CPAN distribution Bio-SCF 1.03 (Artistic licence; written by phred 0.961028 from an ABI run, 1999): v2.00, 2-byte samples
+  { name: 'test.scf', version: '2.00', samples: 18610, bases: 1525 },
 ];
 
 interface Dump { header: Record<string, string>; bases: { base: string; pos: number; prob: number[] }[]; traces: number[][]; comments: string }
@@ -160,10 +162,137 @@ describe.skipIf(!SCF_DIR || !haveDump)('SCF reader on real files compared with S
       const order = ['A', 'C', 'G', 'T'];
       expect(mine.quality).toEqual(ref.bases.map((b) => { const k = order.indexOf(b.base.toUpperCase()); return k < 0 ? 0 : (b.prob[k] as number); }));
       expect(ref.traces.length).toBe(4);
-      expect(mine.channels.map((c) => c.samples)).toEqual(ref.traces);
+      expect(firstDifference(mine.channels.map((c) => c.samples), ref.traces)).toBe('none');
       const lines = (s: string) => s.split('\n').map((l) => l.replace(/\s+$/, '')).filter((l) => l !== '');
       expect(mine.comments.map((c) => (c.key === '' ? c.value : `${c.key}=${c.value}`).replace(/\s+$/, '')).filter((l) => l !== '')).toEqual(lines(ref.comments));
       expect([mine.clip.left, mine.clip.right]).toEqual([Number(ref.header['bases_left_clip']), Number(ref.header['bases_right_clip'])]);
     });
   }
 });
+
+/**
+ * Files written by an independent writer. No real SCF file with 1-byte samples, version 2.02 or clip points was found (see
+ * docs/update-2.1/evidence.md, EV-U88), so these are made here: real instrument data (the ABI files of the Biopython tests) is
+ * converted by the Staden programs `convert_trace` and `scf_update` (io_lib 1.15), which write the SCF file, and the result is
+ * read by `parseScf` and by `scf_dump` (the same independent reader as above). What this shows: the reader agrees with the
+ * reference reader on files that the reference writer produced from real traces, in the variants the writer can produce
+ * (1-byte and 2-byte samples, 2.02 and 3.00, clip points set from an experiment file). What it does not show: that files
+ * written by some other instrument software look like these. Nothing is stored in the repository; set SEQSTUDIO_ABIF_DIR to
+ * the folder `Tests/Abi` of the Biopython sources.
+ */
+import { mkdtempSync, rmSync, writeFileSync, copyFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { afterAll } from 'vitest';
+import { parseAbif } from '../src/index';
+
+const ABIF_DIR = process.env['SEQSTUDIO_ABIF_DIR'];
+const have = (name: string) => spawnSync(name, [], { encoding: 'utf8' }).error === undefined;
+const haveStaden = have('convert_trace') && have('scf_update') && haveDump;
+const ABI_FILES = ['310.ab1', '3100.ab1', '3730.ab1', 'A6_1-DB3.ab1'];
+const work = mkdtempSync(join(tmpdir(), 'scfw-'));
+afterAll(() => rmSync(work, { recursive: true, force: true }));
+
+function stadenWrite(abi: string, opts: { oneByte: boolean; v2: boolean; clip?: [number, number] }, tag: string): string {
+  const args = ['-in_format', 'abi', '-out_format', 'scf', ...(opts.oneByte ? ['-scale', '250'] : [])];
+  let input: Buffer | undefined = readFileSync(abi);
+  let cwd: string | undefined;
+  if (opts.clip) {
+    // an experiment file names the trace and sets the quality clip points, which convert_trace writes into the SCF header
+    copyFileSync(abi, join(work, `${tag}.ab1`));
+    writeFileSync(join(work, `${tag}.exp`), `ID   ${tag}\nLN   ${tag}.ab1\nLT   ABI\nQL   ${opts.clip[0]}\nQR   ${opts.clip[1]}\n//\n`);
+    args.splice(0, 2, '-in_format', 'exp');
+    input = readFileSync(join(work, `${tag}.exp`));
+    cwd = work;
+  }
+  const r = spawnSync('convert_trace', args, { input, ...(cwd ? { cwd } : {}), maxBuffer: 1 << 28 });
+  if (r.status !== 0 || r.stdout.length === 0) throw new Error(`convert_trace failed for ${tag}: ${String(r.stderr)}`);
+  const first = join(work, `${tag}.v3.scf`);
+  writeFileSync(first, r.stdout);
+  if (!opts.v2) return first;
+  const out = join(work, `${tag}.v2.scf`);
+  const u = spawnSync('scf_update', ['-v', '2', first, out], { encoding: 'utf8' });
+  if (u.status !== 0) throw new Error(`scf_update failed for ${tag}: ${u.stderr}`);
+  return out;
+}
+
+/** Where two sets of traces first differ ("none" when equal): a failing comparison then costs one line, not a diff of 60,000 numbers. */
+function firstDifference(a: number[][], b: number[][]): string {
+  if (a.length !== b.length) return `${a.length} traces against ${b.length}`;
+  for (let c = 0; c < a.length; c++) {
+    const x = a[c] as number[], y = b[c] as number[];
+    if (x.length !== y.length) return `trace ${c}: ${x.length} samples against ${y.length}`;
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return `trace ${c}, sample ${i}: ${x[i]} against ${y[i]}`;
+  }
+  return 'none';
+}
+
+function compareWithDump(path: string): { mine: ReturnType<typeof parseScf>; ref: Dump } {
+  const mine = parseScf(readFileSync(path));
+  const ref = readDump(path);
+  expect(mine.version).toBe(ref.header['version']);
+  expect(mine.sampleCount).toBe(Number(ref.header['samples']));
+  expect(mine.sampleSize).toBe(Number(ref.header['sample_size']));
+  expect(mine.bases).toBe(ref.bases.map((b) => b.base).join(''));
+  expect(mine.peakPositions).toEqual(ref.bases.map((b) => b.pos));
+  const order = ['A', 'C', 'G', 'T'];
+  expect(mine.quality).toEqual(ref.bases.map((b) => { const k = order.indexOf(b.base.toUpperCase()); return k < 0 ? 0 : (b.prob[k] as number); }));
+  expect(firstDifference(mine.channels.map((c) => c.samples), ref.traces)).toBe('none');
+  const lines = (t: string) => t.split('\n').map((l) => l.replace(/\s+$/, '')).filter((l) => l !== '');
+  expect(mine.comments.map((c) => (c.key === '' ? c.value : `${c.key}=${c.value}`).replace(/\s+$/, '')).filter((l) => l !== '')).toEqual(lines(ref.comments));
+  // The writer puts the number of unwanted bases at each end into the header. When convert_trace has no clip point (an ABI file has
+  // none) it writes bases + 1 on the right, more than there are bases: the reader must then ignore both and say so, not invent a clip.
+  const left = Number(ref.header['bases_left_clip']), right = Number(ref.header['bases_right_clip']), n = ref.bases.length;
+  if (left <= n && right <= n) expect([mine.clip.left, mine.clip.right]).toEqual([left, right]);
+  else { expect([mine.clip.left, mine.clip.right]).toEqual([0, 0]); expect(mine.warnings.join(' ')).toMatch(/clip points in the header lie beyond the bases/); }
+  return { mine, ref };
+}
+
+describe.skipIf(!ABIF_DIR || !haveStaden)('SCF reader on files written by Staden io_lib from real ABI traces', () => {
+  const variants: { name: string; oneByte: boolean; v2: boolean; version: string; size: 1 | 2 }[] = [
+    { name: 'version 3.00, 2-byte samples', oneByte: false, v2: false, version: '3.00', size: 2 },
+    { name: 'version 3.00, 1-byte samples', oneByte: true, v2: false, version: '3.00', size: 1 },
+    { name: 'version 2.02, 2-byte samples', oneByte: false, v2: true, version: '2.02', size: 2 },
+    { name: 'version 2.02, 1-byte samples', oneByte: true, v2: true, version: '2.02', size: 1 },
+  ];
+  for (const f of ABI_FILES) {
+    for (const v of variants) {
+      it(`${f}, ${v.name}: header, bases, peaks, probabilities, four traces and comments equal scf_dump`, () => {
+        const path = stadenWrite(join(ABIF_DIR as string, f), { oneByte: v.oneByte, v2: v.v2 }, `${f}-${v.version}-${v.size}`);
+        const { mine } = compareWithDump(path);
+        expect(mine.version).toBe(v.version);
+        expect(mine.sampleSize).toBe(v.size);
+        expect(mine.bases.length).toBeGreaterThan(100);
+        if (v.size === 1) expect(Math.max(...mine.channels.map((c) => Math.max(...c.samples)))).toBeLessThanOrEqual(255);
+      });
+    }
+    it(`${f}: the bases and peak positions of the ABI file and of the SCF file written from it are the same`, () => {
+      const abi = parseAbif(readFileSync(join(ABIF_DIR as string, f)));
+      const { mine } = compareWithDump(stadenWrite(join(ABIF_DIR as string, f), { oneByte: false, v2: false }, `${f}-cross`));
+      // io_lib writes the ABI call N as "-" in the SCF file; the reader reports what the file holds
+      expect(mine.bases).toBe(abi.bases.replace(/N/g, '-'));
+      expect(mine.peakPositions).toEqual(abi.peakPositions);
+      expect(mine.sampleCount).toBe(abi.sampleCount);
+    });
+  }
+  for (const [version, v2] of [['3.00', false], ['2.02', true]] as const) {
+    it(`non-zero clip points are read as the reference reader reads them (${version}, 1-byte samples, clip set from an experiment file)`, () => {
+      const { mine, ref } = compareWithDump(stadenWrite(join(ABIF_DIR as string, '3730.ab1'), { oneByte: true, v2, clip: [25, 1100] }, `clip-${version}`));
+      expect(mine.version).toBe(version);
+      // QL 25 cuts 25 bases on the left; QR 1100 keeps bases 1 to 1099 of 1165, so io_lib writes 1165 - 1100 + 1 = 66 on the right
+      expect([mine.clip.left, mine.clip.right]).toEqual([25, 66]);
+      expect([Number(ref.header['bases_left_clip']), Number(ref.header['bases_right_clip'])]).toEqual([25, 66]);
+      expect(mine.warnings.join(' ')).not.toMatch(/clip/);
+    });
+  }
+  it('a header that says 3.10 is read as the reference reader reads it (a copy of a 3.00 file with its version text changed: synthetic)', () => {
+    const path = stadenWrite(join(ABIF_DIR as string, '3730.ab1'), { oneByte: false, v2: false }, 'v310');
+    const buf = readFileSync(path);
+    buf.write('3.10', 36, 'latin1');
+    const patched = join(work, 'v310-patched.scf');
+    writeFileSync(patched, buf);
+    const { mine, ref } = compareWithDump(patched);
+    expect(mine.version).toBe('3.10');
+    expect(ref.header['version']).toBe('3.10');
+  });
+});
+

@@ -1,3 +1,4 @@
+import type { AnnotationSnapshotInfo } from './annotation-snapshot.js';
 import { mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ImportIssue, ViewStateInput } from '@seqstudio/contracts';
@@ -112,6 +113,28 @@ export interface QualityOrigin {
   readsInCase: number;
   /** The trimming that was applied before the case was made, in words, or null when the reads are whole. */
   trimming: string | null;
+  /**
+   * Present when the case was made from the base calls of a sequencing trace (AB1 or SCF) instead of a FASTQ file: then `fileName`,
+   * `digest` and `path` are those of the trace file, `encoding` is only a placeholder (the values are Phred values as the file holds
+   * them), and an exact copy of the file is kept with the case (`SourceStore`, under `digest`) so the trace can be drawn under the text.
+   */
+  trace?: TraceOrigin;
+}
+
+export interface TraceOrigin {
+  format: 'abif' | 'scf';
+  /** The version the file states: the ABIF version number divided by 100, or the SCF version text. */
+  version: string;
+  sampleCount: number;
+  sampleName: string | null;
+  /** Which record of the file the base calls came from (`PBAS2`, `PBAS1`) or `SCF`. */
+  basesFrom: string;
+  /** Where the quality values came from (`PCON2`, `PCON1`, `SCF probability of the called base`). */
+  qualityFrom: string;
+  /** Calls written as "-" in the file (the SCF mark for a base the caller did not call) that were written as N in the case. */
+  dashesAsN: number;
+  /** Calls with no probability in the file (SCF: any call other than A, C, G or T) that were given quality 0. */
+  noProbability: number;
 }
 
 export interface NewQuality {
@@ -151,6 +174,10 @@ export interface NewCase {
   now: string;
   /** The measured quality of every record of the first revision, for a case made from sequencing reads. */
   quality?: NewQuality | undefined;
+  /** Which part of the source file this case was made from, when the file holds several (for example `alignment:2` of a Stockholm file). */
+  selection?: string | undefined;
+  /** The annotation of the source file as read when the case was made, kept as its own verified file next to the source. */
+  annotationSnapshot?: AnnotationSnapshotInfo | undefined;
   /** Present when the case is an unaligned copy of another case. */
   derivation?: {
     parentCaseId: string;
@@ -245,6 +272,8 @@ export class CaseStore {
     const store = new CaseStore(db, dir);
     db.tx(() => {
       db.run("INSERT INTO meta(key,value) VALUES('case_id',?),('alias',?),('created_at',?)", c.caseId, c.alias, c.now);
+      if (c.selection) db.run("INSERT INTO meta(key,value) VALUES('source_selection',?)", c.selection);
+      if (c.annotationSnapshot) db.run("INSERT INTO meta(key,value) VALUES('annotation_snapshot',?)", JSON.stringify(c.annotationSnapshot));
       const s = c.source;
       db.run(
         `INSERT INTO source(id,digest,size,file_name,format,parser_version,aligned,alphabet,issues_json,origin_path,origin_identity,created_at)
@@ -303,6 +332,17 @@ export class CaseStore {
   }
   provenance(): string | null {
     const r = this.db.all<{ value: string }>("SELECT value FROM meta WHERE key='provenance'")[0];
+    return r ? r.value : null;
+  }
+
+  /** The snapshot of the annotation of the source file kept with this case, or null (the annotation is then read from the source file). */
+  annotationSnapshot(): AnnotationSnapshotInfo | null {
+    const r = this.db.get<{ value: string }>("SELECT value FROM meta WHERE key='annotation_snapshot'");
+    return r ? (JSON.parse(r.value) as AnnotationSnapshotInfo) : null;
+  }
+  /** Which part of a source file that holds several this case was made from, or null. */
+  sourceSelection(): string | null {
+    const r = this.db.get<{ value: string }>("SELECT value FROM meta WHERE key='source_selection'");
     return r ? r.value : null;
   }
 
