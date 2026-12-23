@@ -4,9 +4,11 @@
  * that reads back as the same tree.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AnalysisResult, CaseSummary, ImportPreview, TreeImport, TreeSaveResult, TreeView } from '@seqstudio/contracts';
+import { AMINO_ORDER, rateMatrix } from '@seqstudio/domain';
 import { startHarness, writeFixture, type Harness } from './harness.js';
 
 let h: Harness | undefined;
@@ -69,6 +71,56 @@ describe('tree distance models', () => {
     const none = await h.call('analysis.run', tree(gaps, { method: 'nj', deletion: 'complete' }));
     expect(none).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED' } });
     expect((none as { error: { message: string } }).error.message).toMatch(/complete deletion leaves nothing/);
+  });
+
+  it('JTT and WAG distances: the table equals the SciPy and IQ-TREE values for the same rows, and the result says which model it used', async () => {
+    h = await startHarness();
+    const oracle = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'domain', 'test', 'oracle', 'protein_distance_oracle.json'), 'utf8')) as {
+      cases: { model: 'jtt' | 'wag'; seed: number; rows: string[]; scipy: number[][]; iqtree: number[][] }[];
+    };
+    for (const model of ['jtt', 'wag'] as const) {
+      const c = oracle.cases.find((x) => x.model === model && x.seed % 10 === 3) as (typeof oracle.cases)[number]; // the case with gaps and X
+      expect(c.rows.some((r) => r.includes('-') && r.includes('X'))).toBe(true);
+      const prot = await open(h, fa(c.rows), 'protein');
+      const r = await h.ok<AnalysisResult>('analysis.run', tree(prot, { method: 'nj', model }));
+      for (let i = 0; i < c.rows.length; i++) for (let j = 0; j < c.rows.length; j++) {
+        const got = r.table!.rows[i]![j + 1] as number;
+        expect(got, `${model} ${i},${j}`).toBeCloseTo(c.scipy[i]![j] as number, 4);
+        expect(Math.abs(got - (c.iqtree[i]![j] as number))).toBeLessThan(1.1e-4);
+      }
+      expect(r.parameters).toMatchObject({ model, deletion: 'pairwise', molecule: 'protein' });
+      const cite = model === 'jtt' ? /JTT substitution model \(Jones, Taylor and Thornton 1992\)/ : /WAG substitution model \(Whelan and Goldman 2001\)/;
+      expect(r.definition).toMatch(cite);
+      expect(r.definition).toMatch(/most probable, with the model's own exchangeabilities and amino-acid frequencies and the same rate at every site/);
+      expect(r.definition).toMatch(/Branch lengths are in expected substitutions per site/);
+      // the same sequences with a bootstrap: support values are written, and the same seed gives the same ones
+      const b1 = await h.ok<AnalysisResult>('analysis.run', tree(prot, { method: 'nj', model, bootstrap: { replicates: 20, seed: 5 } }));
+      const b2 = await h.ok<AnalysisResult>('analysis.run', tree(prot, { method: 'nj', model, bootstrap: { replicates: 20, seed: 5 } }));
+      expect(b1.tree).toEqual(b2.tree);
+      expect(innerSupports(b1.tree!).length).toBeGreaterThan(0);
+    }
+    // nucleotides are refused, naming the model and the molecule
+    const dna = await open(h, fa(['ACGTACGT', 'ACGTACGA', 'ACGAACGT']));
+    const bad = await h.call('analysis.run', tree(dna, { method: 'nj', model: 'jtt' }));
+    expect(bad).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED' } });
+    expect((bad as { error: { message: string } }).error.message).toMatch(/JTT maximum-likelihood distance is for protein sequences, and these records read as nucleotides/);
+  });
+
+  it('refuses a JTT distance that does not exist, naming both records, and offers the plain proportion instead', async () => {
+    h = await startHarness();
+    // two rows that look unrelated: the pairs of residues occur as often as chance would give them (counts proportional to pi_a * pi_b),
+    // so the likelihood keeps rising with distance and there is no finite maximum
+    const { pi } = rateMatrix('jtt');
+    const first: string[] = [], second: string[] = [];
+    for (let a = 0; a < 20; a++) for (let b = 0; b < 20; b++) {
+      const n = Math.round(40000 * (pi[a] as number) * (pi[b] as number));
+      first.push(AMINO_ORDER[a]!.repeat(n)); second.push(AMINO_ORDER[b]!.repeat(n));
+    }
+    const far = await open(h, fa([first.join(''), second.join(''), first.join('')]), 'protein');
+    const r = await h.call('analysis.run', tree(far, { method: 'nj', model: 'jtt' }));
+    expect(r).toMatchObject({ ok: false, error: { code: 'UNSUPPORTED' } });
+    expect((r as { error: { message: string; action: string } }).error.message).toMatch(/"r1" and "r2" \(JTT maximum-likelihood\) does not exist: the likelihood is still rising at 10 expected substitutions per site/);
+    expect((r as { error: { action: string } }).error.action).toMatch(/plain proportion/);
   });
 
   it('ignores gaps and ambiguity codes in a pair only, ignores case, and says so', async () => {

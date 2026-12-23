@@ -35,10 +35,10 @@ Before B1 a FASTQ was edited in the viewer and saved as a *new FASTQ file*, and 
 
 ## D. Trees (EV-U70 follow-up)
 
-1. Maximum likelihood is **not** to be written inside the program. Add an adapter for an installed IQ-TREE or RAxML-NG in the way BLAST+ and MAFFT are used (discovery, version check, no shell, progress, Stop, provenance, results labelled with the program and model). Acceptance: tree and support values equal the tool's own output file; the dialog says which program produced it.
-2. Rooting by an outgroup (explicit user choice), midpoint rooting labelled as an assumption; tree comparison (Robinson–Foulds, with the splits already computed for bootstrap); compare against Biopython `Phylo` and `dendropy` on shared inputs.
-3. Save the drawing as SVG and PNG (file write through the existing atomic writer); linked selection between a tree clade and alignment rows.
-4. Protein distance models beyond Poisson (JTT, WAG distances need published matrices stored with citation and checked against a reference implementation).
+1. **DONE on Linux (EV-U84).** Maximum likelihood is **not** to be written inside the program. Add an adapter for an installed IQ-TREE or RAxML-NG in the way BLAST+ and MAFFT are used (discovery, version check, no shell, progress, Stop, provenance, results labelled with the program and model). Acceptance: tree and support values equal the tool's own output file; the dialog says which program produced it.
+2. **DONE on Linux (EV-U85).** Rooting by an outgroup (explicit user choice), midpoint rooting labelled as an assumption; tree comparison (Robinson–Foulds, with the splits already computed for bootstrap); compare against Biopython `Phylo` and `dendropy` on shared inputs.
+3. **DONE on Linux (EV-U86).** Save the drawing as SVG and PNG (file write through the existing atomic writer); linked selection between a tree clade and alignment rows.
+4. **DONE on Linux (EV-U87; the matrices come from pyvolve, BSD 2-clause, with the notice kept in `third-party-notices.md`, and equal IQ-TREE's entry by entry).** Protein distance models beyond Poisson (JTT, WAG distances need published matrices stored with citation and checked against a reference implementation).
 
 ## E. Formats and traces
 

@@ -6,6 +6,8 @@
  *  - `jc`      Jukes and Cantor (1969), nucleotides: d = -3/4 ln(1 - 4p/3).
  *  - `k2p`     Kimura (1980) two-parameter, nucleotides: d = -1/2 ln(1 - 2P - Q) - 1/4 ln(1 - 2Q), P = transitions and Q = transversions per site.
  *  - `poisson` Poisson correction, protein: d = -ln(1 - p).
+ *  - `jtt`, `wag` protein: the maximum-likelihood distance under the JTT (Jones, Taylor and Thornton 1992) or WAG (Whelan and Goldman 2001)
+ *              substitution model, worked out pair by pair from the counts of aligned residue pairs (see protein-models.ts).
  *
  * A distance that does not exist (no site compared, or the logarithm's argument is not positive: the sequences are saturated for
  * the model) is `null`. It is never replaced by a number. Which sites are compared: a site counts for a pair only when both rows
@@ -18,9 +20,10 @@
  * every computer. A replicate in which some distance does not exist is counted as failed and left out of the share.
  */
 import { DomainError } from '../errors.js';
+import { mlDistance } from './protein-models.js';
 import { buildTree, type TreeMethod, type TreeNode } from './tree.js';
 
-export type DistanceModel = 'p' | 'jc' | 'k2p' | 'poisson';
+export type DistanceModel = 'p' | 'jc' | 'k2p' | 'poisson' | 'jtt' | 'wag';
 export type Molecule = 'nucleotide' | 'protein';
 export type Deletion = 'pairwise' | 'complete';
 
@@ -36,7 +39,7 @@ export interface SiteTable {
   width: number;
 }
 
-export function modelsFor(m: Molecule): DistanceModel[] { return m === 'nucleotide' ? ['p', 'jc', 'k2p'] : ['p', 'poisson']; }
+export function modelsFor(m: Molecule): DistanceModel[] { return m === 'nucleotide' ? ['p', 'jc', 'k2p'] : ['p', 'poisson', 'jtt', 'wag']; }
 
 export function siteTable(rows: readonly string[], molecule: Molecule, deletion: Deletion): SiteTable {
   const width = rows[0]?.length ?? 0;
@@ -59,18 +62,24 @@ export function siteTable(rows: readonly string[], molecule: Molecule, deletion:
   return { molecule, codes, columns, width };
 }
 
-export interface PairCounts { compared: number; different: number; transitions: number; transversions: number }
+export interface PairCounts {
+  compared: number; different: number; transitions: number; transversions: number;
+  /** For the maximum-likelihood protein models: the number of sites with residue x in the first row and y in the second, at (x - 1) * 20 + (y - 1). */
+  cells?: Uint32Array;
+}
 
-export function pairCounts(a: Uint8Array, b: Uint8Array, cols: ArrayLike<number>, molecule: Molecule): PairCounts {
+export function pairCounts(a: Uint8Array, b: Uint8Array, cols: ArrayLike<number>, molecule: Molecule, withCells = false): PairCounts {
   let compared = 0, different = 0, ts = 0;
+  const cells = withCells ? new Uint32Array(400) : null;
   for (let k = 0; k < cols.length; k++) {
     const i = cols[k] as number;
     const x = a[i] as number, y = b[i] as number;
     if (x === 0 || y === 0) continue;
     compared++;
+    if (cells) { const at = (x - 1) * 20 + (y - 1); cells[at] = (cells[at] as number) + 1; }
     if (x !== y) { different++; if (molecule === 'nucleotide' && Math.abs(x - y) === 2) ts++; }
   }
-  return { compared, different, transitions: ts, transversions: different - ts };
+  return { compared, different, transitions: ts, transversions: different - ts, ...(cells ? { cells } : {}) };
 }
 
 /** The distance for counts under a model, or the reason it does not exist. */
@@ -81,6 +90,10 @@ export function distanceOf(c: PairCounts, model: DistanceModel): { d: number } |
   if (model === 'jc') {
     const w = 1 - (4 * p) / 3;
     return w > 0 ? { d: -0.75 * Math.log(w) } : { reason: `they differ at ${(100 * p).toFixed(1)}% of the sites, which is too many for the Jukes-Cantor correction (at 75% or more the distance is infinite)` };
+  }
+  if (model === 'jtt' || model === 'wag') {
+    if (!c.cells) throw new DomainError('INVARIANT', 'The counts of residue pairs are needed for a maximum-likelihood distance.');
+    return mlDistance(model, c.cells);
   }
   if (model === 'poisson') {
     return p < 1 ? { d: -Math.log(1 - p) } : { reason: 'they differ at every compared site, so the Poisson correction is infinite' };
@@ -107,7 +120,7 @@ export function distances(t: SiteTable, cols: ArrayLike<number>, model: Distance
   let undef: DistanceMatrix['undefinedPair'] = null;
   for (let i = 0; i < n; i++) {
     for (let j = 0; j < i; j++) {
-      const c = pairCounts(t.codes[i] as Uint8Array, t.codes[j] as Uint8Array, cols, t.molecule);
+      const c = pairCounts(t.codes[i] as Uint8Array, t.codes[j] as Uint8Array, cols, t.molecule, model === 'jtt' || model === 'wag');
       (compared[i] as number[])[j] = (compared[j] as number[])[i] = c.compared;
       const r = distanceOf(c, model);
       if ('reason' in r) { if (!undef) undef = { i, j, reason: r.reason }; continue; }

@@ -295,8 +295,8 @@ export const channels = {
       z.object({ task: z.literal('identity'), recordIds: z.array(id).max(300).optional(), denominator: z.enum(['compared', 'shorter', 'alignment']), caseSensitive: z.boolean().optional() }),
       z.object({
         task: z.literal('tree'), recordIds: z.array(id).max(300).optional(), method: z.enum(['nj', 'upgma']),
-        /** The distance: `p` (default), `jc` and `k2p` for nucleotides, `poisson` for protein. */
-        model: z.enum(['p', 'jc', 'k2p', 'poisson']).optional(),
+        /** The distance: `p` (default), `jc` and `k2p` for nucleotides, `poisson`, `jtt` and `wag` for protein. */
+        model: z.enum(['p', 'jc', 'k2p', 'poisson', 'jtt', 'wag']).optional(),
         /** What to do with a column that has a gap or an ambiguity code in some row: leave it out for that pair (default) or for every pair. */
         deletion: z.enum(['pairwise', 'complete']).optional(),
         /** Bootstrap: columns are drawn with replacement `replicates` times from the generator seeded with `seed`. */

@@ -14,7 +14,7 @@ import { moleculeOf, withRecordIds } from './tree-view.js';
 import { CLOCK, type Clock } from './tokens.js';
 
 const ROW_CAP = 20_000;
-const modelText = (m: DistanceModel): string => ({ p: 'p-distance', jc: 'Jukes-Cantor', k2p: 'Kimura two-parameter', poisson: 'Poisson-corrected' }[m]);
+const modelText = (m: DistanceModel): string => ({ p: 'p-distance', jc: 'Jukes-Cantor', k2p: 'Kimura two-parameter', poisson: 'Poisson-corrected', jtt: 'JTT maximum-likelihood', wag: 'WAG maximum-likelihood' }[m]);
 
 type RunReq = Request<'analysis.run'>['request'];
 
@@ -185,6 +185,8 @@ export class AnalysisService {
           jc: 'the Jukes-Cantor (1969) distance, -3/4 ln(1 - 4p/3), where p is the proportion of compared sites that differ',
           k2p: 'the Kimura (1980) two-parameter distance, -1/2 ln(1 - 2P - Q) - 1/4 ln(1 - 2Q), where P and Q are the proportions of compared sites that differ by a transition and by a transversion',
           poisson: 'the Poisson-corrected distance, -ln(1 - p), where p is the proportion of compared sites that differ',
+          jtt: 'the maximum-likelihood distance under the JTT substitution model (Jones, Taylor and Thornton 1992): for each pair of rows, the number of expected substitutions per site that makes the observed pairs of residues most probable, with the model\'s own exchangeabilities and amino-acid frequencies and the same rate at every site',
+          wag: 'the maximum-likelihood distance under the WAG substitution model (Whelan and Goldman 2001): for each pair of rows, the number of expected substitutions per site that makes the observed pairs of residues most probable, with the model\'s own exchangeabilities and amino-acid frequencies and the same rate at every site',
         }[model];
         const delText = deletion === 'pairwise'
           ? `A site is compared for two rows only when both hold an unambiguous ${molText} residue (pairwise deletion): gaps and ambiguity codes take the site out for that pair only.`

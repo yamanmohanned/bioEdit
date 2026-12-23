@@ -69,7 +69,7 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
   const [gapExtend, setGapExtend] = useState(protein ? 1 : 2);
   const [matrix, setMatrix] = useState<'BLOSUM62' | 'BLOSUM45' | 'BLOSUM80' | 'PAM250'>('BLOSUM62');
   const [treeMethod, setTreeMethod] = useState<'nj' | 'upgma' | 'ml'>('nj');
-  const [treeModel, setTreeModel] = useState<'p' | 'jc' | 'k2p' | 'poisson'>('p');
+  const [treeModel, setTreeModel] = useState<'p' | 'jc' | 'k2p' | 'poisson' | 'jtt' | 'wag'>('p');
   const [deletion, setDeletion] = useState<'pairwise' | 'complete'>('pairwise');
   const [bootReps, setBootReps] = useState(0);
   const [bootSeed, setBootSeed] = useState(1);
@@ -193,11 +193,13 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
                 </>
               ) : (<>
               <div className="field"><label htmlFor="an-tree-model">Distance</label>
-                <select id="an-tree-model" value={protein ? (treeModel === 'poisson' ? 'poisson' : 'p') : (treeModel === 'poisson' ? 'p' : treeModel)} onChange={(e) => setTreeModel(e.target.value as typeof treeModel)} data-testid="an-tree-model">
+                <select id="an-tree-model" value={(protein ? ['p', 'poisson', 'jtt', 'wag'] : ['p', 'jc', 'k2p']).includes(treeModel) ? treeModel : 'p'} onChange={(e) => setTreeModel(e.target.value as typeof treeModel)} data-testid="an-tree-model">
                   <option value="p">p-distance (proportion of differences)</option>
                   {!protein && <option value="jc">Jukes-Cantor</option>}
                   {!protein && <option value="k2p">Kimura two-parameter</option>}
                   {protein && <option value="poisson">Poisson correction</option>}
+                  {protein && <option value="jtt">JTT maximum-likelihood distance (Jones, Taylor and Thornton 1992)</option>}
+                  {protein && <option value="wag">WAG maximum-likelihood distance (Whelan and Goldman 2001)</option>}
                 </select></div>
               <div className="field"><label htmlFor="an-tree-deletion">Gaps and ambiguity codes</label>
                 <select id="an-tree-deletion" value={deletion} onChange={(e) => setDeletion(e.target.value as typeof deletion)} data-testid="an-tree-deletion">
