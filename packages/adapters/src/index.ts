@@ -21,3 +21,6 @@ export * from './gff3.js';
 export * from './gff3-write.js';
 export * from './flatfile.js';
 export * from './blast.js';
+export * from './run-program.js';
+export * from './iqtree.js';
+export * from './image-check.js';

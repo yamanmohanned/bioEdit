@@ -91,6 +91,27 @@ jobs:
           & "$bin\blastn.exe" -version 2>&1 | Tee-Object ci-logs/blast-version.log
           "$bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
+      # IQ-TREE is not part of the program and is not shipped. It is installed here only so that the maximum-likelihood tests run on
+      # Windows; if the download fails those tests are skipped and the run says so. The SHA-256 of the archive is written to the log
+      # (ci-logs/iqtree-version.log) so that it can be pinned in a later change; until then the file is trusted on first use.
+      - name: Install IQ-TREE from its release page (tests only, not shipped)
+        id: iqtree
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          $v = '2.3.6'
+          $name = "iqtree-$v-Windows.zip"
+          curl.exe -fsSL --retry 3 -o $name "https://github.com/iqtree/iqtree2/releases/download/v$v/$name"
+          $sha = (Get-FileHash $name -Algorithm SHA256).Hash.ToLower()
+          "archive $name sha256 $sha" | Tee-Object ci-logs/iqtree-version.log
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/iqtree" | Out-Null
+          Expand-Archive -Path $name -DestinationPath "$env:RUNNER_TEMP/iqtree" -Force
+          $exe = Get-ChildItem "$env:RUNNER_TEMP/iqtree" -Recurse -Filter 'iqtree2.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'iqtree2.exe was not found in the archive' }
+          & $exe.FullName --version 2>&1 | Tee-Object -Append ci-logs/iqtree-version.log
+          $exe.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
       - name: Lint, type check and unit tests
         shell: pwsh
         run: |

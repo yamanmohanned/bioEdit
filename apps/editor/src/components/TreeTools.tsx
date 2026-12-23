@@ -1,11 +1,22 @@
 import { useState } from 'react';
 import type { AppError, BlastSaveResult, PickOpenResult, PickSaveResult, TreeImport } from '@seqstudio/contracts';
 import { api, ApiError } from '../api';
-import { gotoRange } from '../store';
+import { gotoRange, hideRecords, selectedRowIds, showAllRows, showOnlyRecords } from '../store';
 import type { Session } from '../store';
-import { TreeDrawing } from './TreeDrawing';
+import { TreeDrawing, type TreeLinks } from './TreeDrawing';
 
 const asError = (e: unknown): AppError => (e instanceof ApiError ? e.error : { code: 'INTERNAL', message: e instanceof Error ? e.message : String(e) });
+
+/** The ties between a tree drawn in the dialog and the rows of the alignment behind it: which rows are selected, and what a clade may do to the rows shown. */
+export function treeLinks(s: Session): TreeLinks {
+  return {
+    selected: new Set(selectedRowIds(s)),
+    hiddenCount: s.hidden.length,
+    onlyRows: (ids) => { showOnlyRecords(s.caseId, ids); },
+    hideRows: (ids) => { hideRecords(s.caseId, ids); },
+    showAll: () => showAllRows(s.caseId),
+  };
+}
 
 /** Select the first cell of a record in the grid: what a click on a leaf of a tree does. */
 export function goToRecord(caseId: string, recordId: string): void { gotoRange(caseId, { recordId, col: 0, colEnd: 0 }); }
@@ -32,7 +43,7 @@ export function TreeSave({ newick, suggested }: { newick: string; suggested: str
 }
 
 /** Opens a Newick file and draws it, saying which leaves are records of the open case. The file is only read. */
-export function TreeImportPanel({ s, onClose }: { s: Session; onClose: () => void }) {
+export function TreeImportPanel({ s, onClose, onKeep }: { s: Session; onClose: () => void; onKeep?: (label: string, newick: string) => void }) {
   const [imp, setImp] = useState<TreeImport | null>(null);
   const [error, setError] = useState<AppError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -58,8 +69,8 @@ export function TreeImportPanel({ s, onClose }: { s: Session; onClose: () => voi
           </div>
           {imp.warnings.length > 0 && <ul className="issues" data-testid="tree-import-warnings">{imp.warnings.map((w, i) => <li key={i} className="warn">{w}</li>)}</ul>}
           {imp.unmatched.length > 0 && <div className="sub" data-testid="tree-import-unmatched">Not in this case: {imp.unmatched.slice(0, 12).join(', ')}{imp.unmatched.length > 12 ? `, and ${imp.unmatched.length - 12} more` : ''}</div>}
-          <TreeDrawing tree={imp.tree} onLeaf={(id) => { goToRecord(s.caseId, id); onClose(); }} supportNote="Numbers on inner nodes are shown as written in the file; the file does not say whether they are bootstrap shares or percentages." />
-          <div className="row"><TreeSave newick={imp.newick} suggested={`${imp.fileName.replace(/\.[^.]*$/, '')}.nwk`} /></div>
+          <TreeDrawing tree={imp.tree} links={treeLinks(s)} fileBase={imp.fileName.replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9._-]+/g, '-')} onLeaf={(id) => { goToRecord(s.caseId, id); onClose(); }} supportNote="Numbers on inner nodes are shown as written in the file; the file does not say whether they are bootstrap shares or percentages." />
+          <div className="row"><TreeSave newick={imp.newick} suggested={`${imp.fileName.replace(/\.[^.]*$/, '')}.nwk`} />{onKeep && <button type="button" onClick={() => onKeep(imp.fileName, imp.newick)} data-testid="tree-keep-imported">Keep for comparison</button>}</div>
         </div>
       )}
     </div>

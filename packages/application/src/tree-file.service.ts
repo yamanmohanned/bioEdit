@@ -1,9 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { readFileSync, statSync } from 'node:fs';
 import { basename } from 'node:path';
-import { sha256, writeAtomic } from '@seqstudio/adapters';
+import { checkPng, checkSvg, sha256, writeAtomic } from '@seqstudio/adapters';
 import { DomainError, parseNewick, toNewick, type TreeNode } from '@seqstudio/domain';
-import type { TreeImport, TreeSaveResult, TreeView } from '@seqstudio/contracts';
+import type { Request, TreeImport, TreeSaveResult, TreeView } from '@seqstudio/contracts';
 import { CaseManager } from './case-manager.service.js';
 import { AppFailure } from './errors.js';
 import { GrantService } from './grants.service.js';
@@ -61,6 +61,29 @@ export class TreeFileService {
       fileName: basename(path), fileSha256: sha256(bytes), treesInFile: trees.length, tree: view(first.root, byName), newick: toNewick(first.root), leaves: first.leaves.length,
       unmatched, missingRecords: missing, hasLengths: first.hasLengths, hasSupport: first.hasSupport, negativeLengths: first.negativeLengths, polytomies: first.polytomies, warnings,
     };
+  }
+
+  /** The drawing of a tree as an SVG or a PNG: checked before it is written, written atomically, read back and checked again. */
+  saveImage(req: Request<'analysis.treeImage'>): TreeSaveResult {
+    const check = (bytes: Buffer): void => {
+      if (req.image.format === 'svg') {
+        const info = checkSvg(bytes.toString('utf8'));
+        if (info.texts.length === 0) throw new Error('The SVG has no leaf names, so it is not the drawing of a tree.');
+      } else {
+        const info = checkPng(bytes);
+        if (info.width !== req.image.width || info.height !== req.image.height) throw new Error(`The PNG is ${info.width} by ${info.height} where ${req.image.width} by ${req.image.height} was said.`);
+      }
+    };
+    const bytes = req.image.format === 'svg' ? Buffer.from(req.image.svg, 'utf8') : Buffer.from(req.image.pngBase64, 'base64');
+    try { check(bytes); } catch (e) {
+      throw new AppFailure('UNSUPPORTED', `${e instanceof Error ? e.message : 'The image is not valid.'} Nothing was written.`, 'Try saving again. If it happens again, copy the drawing as SVG instead.');
+    }
+    const dest = this.grants.resolve(req.saveGrantId, 'save');
+    const w = writeAtomic(dest, bytes, { overwrite: req.overwrite ?? false, protectedDirs: [this.cases.paths.root] });
+    const back = readFileSync(dest);
+    if (sha256(back) !== w.digest || back.length !== bytes.length) throw new AppFailure('STORAGE_FAILED', 'The saved file does not match what was written.', 'Try another folder.');
+    try { check(back); } catch { throw new AppFailure('STORAGE_FAILED', 'The saved image does not read back as a valid picture.', 'Try another folder.'); }
+    return { fileName: basename(dest), bytes: w.bytes, sha256: w.digest };
   }
 
   save(newick: string, saveGrantId: string, overwrite: boolean): TreeSaveResult {

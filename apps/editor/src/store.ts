@@ -2464,6 +2464,22 @@ export function showOnlySelectedRows(caseId: string): boolean {
   return setHiddenRows(caseId, s.summary.records.filter((r) => !keep.has(r.id)).map((r) => r.id));
 }
 
+/** Hide every record except these (a clade of a tree, for one). Only the view changes. */
+export function showOnlyRecords(caseId: string, ids: readonly string[], message?: string): boolean {
+  const s = store.state.sessions[caseId];
+  if (!s) return false;
+  const keep = new Set(ids);
+  if (!s.summary.records.some((r) => keep.has(r.id))) { store.toast('info', 'None of these records is in the case any more.'); return false; }
+  return setHiddenRows(caseId, s.summary.records.filter((r) => !keep.has(r.id)).map((r) => r.id), message);
+}
+
+/** Hide these records, keeping the ones already hidden. Only the view changes. */
+export function hideRecords(caseId: string, ids: readonly string[], message?: string): boolean {
+  const s = store.state.sessions[caseId];
+  if (!s) return false;
+  return setHiddenRows(caseId, [...s.hidden, ...ids], message);
+}
+
 export function showAllRows(caseId: string): void {
   const s = store.state.sessions[caseId];
   if (!s) return;

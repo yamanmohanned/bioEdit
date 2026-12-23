@@ -777,6 +777,47 @@ export interface BlastStatus {
   minVersion: string;
 }
 
+/** A tree with a root put on it by the person's choice of outgroup, or at the midpoint, and what that choice assumes. */
+export interface TreeRooting {
+  tree: TreeView;
+  /** The rooted tree as Newick text. */
+  newick: string;
+  outline: string;
+  method: 'outgroup' | 'midpoint';
+  /** What the rooting assumes, in words. */
+  definition: string;
+  outgroup: string[] | null;
+  /** The longest path between two leaves and the two leaves, for the midpoint. */
+  diameter: number | null;
+  between: [string, string] | null;
+  warnings: string[];
+}
+
+/** Two trees with the same leaves compared as unrooted trees (Robinson-Foulds). Splits are written as leaf names. */
+export interface TreeComparisonView {
+  leaves: string[];
+  splitsA: number;
+  splitsB: number;
+  shared: string[][];
+  onlyA: string[][];
+  onlyB: string[][];
+  rf: number;
+  maxRf: number;
+  normalised: number | null;
+  definition: string;
+}
+
+/** Whether IQ-TREE can be used for a maximum-likelihood tree, and what is wrong when it cannot. Nothing is run to find out except `--version`. */
+export interface MlStatus {
+  available: boolean;
+  program: 'IQ-TREE';
+  version: string | null;
+  problems: string[];
+  minVersion: string;
+  nucleotideModels: string[];
+  proteinModels: string[];
+}
+
 export interface BlastQueryInfo { recordId: string; name: string; residues: number; gapsRemoved: number; uracilsRead: number }
 
 /** One local alignment (HSP) of a query against a subject. Positions are 1-based and inclusive, in the residues of the query or subject WITHOUT gaps; a start after the end means the minus strand or a minus frame. */

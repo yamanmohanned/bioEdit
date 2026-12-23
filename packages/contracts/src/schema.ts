@@ -189,7 +189,7 @@ export const channels = {
   'app.info': z.object({}),
   'files.pickOpen': z.object({ multiple: z.boolean().optional(), kind: z.enum(['sequence', 'blast-database', 'fasta', 'newick', 'blast-xml']).optional() }),
   'files.takeLaunch': z.object({}),
-  'files.pickSave': z.object({ suggestedName: z.string().max(200), kind: z.enum(['fasta', 'report', 'backup', 'case', 'clustal', 'phylip', 'stockholm', 'msf', 'nexus', 'genbank', 'embl', 'gff3', 'fastq', 'blast', 'newick']) }),
+  'files.pickSave': z.object({ suggestedName: z.string().max(200), kind: z.enum(['fasta', 'report', 'backup', 'case', 'clustal', 'phylip', 'stockholm', 'msf', 'nexus', 'genbank', 'embl', 'gff3', 'fastq', 'blast', 'newick', 'svg', 'png']) }),
   'cases.list': z.object({}),
   'cases.open': z.object({ ...caseRef }),
   'cases.rename': z.object({ ...caseRef, alias: z.string().min(1).max(120) }),
@@ -364,7 +364,47 @@ export const channels = {
   }),
   /** Reads a Newick file the person chose (a file grant) and says which of its leaves are records of the case. Nothing is written. */
   'analysis.treeImport': z.object({ ...caseRef, grantId: uuidish }),
+  /** Whether IQ-TREE is installed, its version, and the models that can be chosen. */
+  'analysis.mlStatus': z.object({}),
+  /**
+   * A maximum-likelihood tree made by the installed IQ-TREE from the rows of an alignment (3 to 300 records). The result is an
+   * ordinary analysis result (tree, Newick, definition) that names the program, its version, the model and the log-likelihood.
+   */
+  'analysis.mlTree': z.object({
+    ...caseRef, revision: uuidish, jobId: uuidish.optional(), recordIds: z.array(id).max(300).optional(),
+    model: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('auto') }),
+      z.object({ kind: z.literal('fixed'), name: z.string().min(1).max(12), gamma: z.boolean(), invariant: z.boolean() }),
+    ]),
+    /** Ultrafast bootstrap (UFBoot2), 1,000 to 10,000 replicates. */
+    bootstrap: z.object({ replicates: z.number().int().min(1000).max(10_000) }).optional(),
+    seed: z.number().int().min(0).max(2_147_483_647),
+  }),
   /** Writes Newick text as a file. The text is read again as a tree, and the file is read back, before it is reported saved. */
+  /**
+   * Puts a root on a tree the program showed (its Newick text). `leafRecords` says which record each leaf is, so that the rooted tree can
+   * be drawn with the same links; ids that are not in the case are left unlinked. Nothing is written to the case.
+   */
+  'analysis.treeRoot': z.object({
+    ...caseRef, newick: z.string().min(1).max(5_000_000), leafRecords: z.record(z.string().min(1).max(500), id).optional(),
+    mode: z.discriminatedUnion('kind', [
+      z.object({ kind: z.literal('outgroup'), leaves: z.array(z.string().min(1).max(500)).min(1).max(5000) }),
+      z.object({ kind: z.literal('midpoint') }),
+    ]),
+  }),
+  /** Robinson-Foulds comparison of two trees (Newick text) that have the same leaves. */
+  'analysis.treeCompare': z.object({ a: z.string().min(1).max(5_000_000), b: z.string().min(1).max(5_000_000) }),
+  /**
+   * Writes the drawing of a tree as an SVG text or a PNG (base64) to a file the person chose. The program checks that the SVG is a
+   * well-formed drawing and that the PNG is a valid picture of the stated size before writing, and reads the file back after.
+   */
+  'analysis.treeImage': z.object({
+    saveGrantId: uuidish, overwrite: z.boolean().optional(),
+    image: z.discriminatedUnion('format', [
+      z.object({ format: z.literal('svg'), svg: z.string().min(1).max(20_000_000) }),
+      z.object({ format: z.literal('png'), pngBase64: z.string().min(1).max(40_000_000).regex(/^[A-Za-z0-9+/]+={0,2}$/), width: z.number().int().min(1).max(16_384), height: z.number().int().min(1).max(16_384) }),
+    ]),
+  }),
   'analysis.treeSave': z.object({ newick: z.string().min(1).max(5_000_000), saveGrantId: uuidish, overwrite: z.boolean().optional() }),
   'analysis.blastSave': z.object({ resultId: uuidish, saveGrantId: uuidish, overwrite: z.boolean().optional() }),
   /** Read the XML (`-outfmt 5`) of a BLAST+ search run elsewhere and tie its queries to records of the case by name and length. Nothing is written to the case. */

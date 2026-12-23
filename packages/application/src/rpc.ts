@@ -4,6 +4,8 @@ import { AnalysisService } from './analysis.service.js';
 import { JobService } from './jobs.service.js';
 import { TraceService } from './trace.service.js';
 import { BlastService } from './blast.service.js';
+import { MlTreeService } from './ml-tree.service.js';
+import { TreeOpsService } from './tree-ops.service.js';
 import { BlastDatabaseService } from './blast-db.service.js';
 import { TreeFileService } from './tree-file.service.js';
 import { BulkService } from './bulk.service.js';
@@ -45,6 +47,8 @@ export class StudioFacade {
     @Inject(AnalysisService) private readonly analysis: AnalysisService,
     @Inject(TraceService) private readonly traces: TraceService,
     @Inject(BlastService) private readonly blast: BlastService,
+    @Inject(MlTreeService) private readonly ml: MlTreeService,
+    @Inject(TreeOpsService) private readonly treeOps: TreeOpsService,
     @Inject(BlastDatabaseService) private readonly blastDbs: BlastDatabaseService,
     @Inject(TreeFileService) private readonly treeFiles: TreeFileService,
     @Inject(JobService) private readonly jobs: JobService,
@@ -121,7 +125,12 @@ export class StudioFacade {
       'analysis.blastStatus': h<'analysis.blastStatus'>(() => this.blast.status()),
       'analysis.blast': h<'analysis.blast'>((r) => this.blast.run(r)),
       'analysis.treeImport': h<'analysis.treeImport'>((r) => this.treeFiles.import(r.caseId, r.grantId)),
+      'analysis.treeImage': h<'analysis.treeImage'>((r) => this.treeFiles.saveImage(r)),
       'analysis.treeSave': h<'analysis.treeSave'>((r) => this.treeFiles.save(r.newick, r.saveGrantId, r.overwrite ?? false)),
+      'analysis.treeRoot': h<'analysis.treeRoot'>((r) => this.treeOps.root(r)),
+      'analysis.treeCompare': h<'analysis.treeCompare'>((r) => this.treeOps.compare(r.a, r.b)),
+      'analysis.mlStatus': h<'analysis.mlStatus'>(() => this.ml.status()),
+      'analysis.mlTree': h<'analysis.mlTree'>((r) => this.ml.run(r)),
       'analysis.blastImport': h<'analysis.blastImport'>((r) => this.blast.import(r)),
       'analysis.blastDbList': h<'analysis.blastDbList'>(() => this.blastDbs.list()),
       'analysis.blastDbBuild': h<'analysis.blastDbBuild'>((r) => this.blastDbs.build(r)),

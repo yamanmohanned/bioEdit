@@ -3,37 +3,19 @@ import { existsSync } from 'node:fs';
 import { findMafft, runMafft, sha256 } from '@seqstudio/adapters';
 import {
   applySupport, bootstrap, buildTree, distances, modelsFor, negativeBranches, siteTable, type BootstrapResult, type DistanceModel, outline, toNewick, codonTable, columnStats, composition, consensus, countGroups, findOrfs, findScheme, identityMatrixJob, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
-  type AlphabetKind, type CaseState, type SeqRecord, type TreeNode,
+  type AlphabetKind, type CaseState, type SeqRecord,
 } from '@seqstudio/domain';
-import type { AlignResult, AnalysisResult, TreeView, AnalysisTable, EngineInfo, GroupComposition, GroupSchemeView, Request, RowMeasures } from '@seqstudio/contracts';
+import type { AlignResult, AnalysisResult, AnalysisTable, EngineInfo, GroupComposition, GroupSchemeView, Request, RowMeasures } from '@seqstudio/contracts';
 import { JobCancelled, runDomainJob } from '@seqstudio/workers';
 import { CaseManager } from './case-manager.service.js';
 import { JobService, type JobContext } from './jobs.service.js';
 import { AppFailure } from './errors.js';
+import { moleculeOf, withRecordIds } from './tree-view.js';
 import { CLOCK, type Clock } from './tokens.js';
 
 const ROW_CAP = 20_000;
 const modelText = (m: DistanceModel): string => ({ p: 'p-distance', jc: 'Jukes-Cantor', k2p: 'Kimura two-parameter', poisson: 'Poisson-corrected' }[m]);
 
-/** nucleotide when nearly every residue is a nucleotide code, protein otherwise */
-function moleculeOf(rows: string[]): 'nucleotide' | 'protein' {
-  let nuc = 0, all = 0;
-  for (const r of rows) for (const ch of r) {
-    const c = ch.toUpperCase();
-    if (c === '-' || c === '*' || c === '.') continue;
-    all++;
-    if ('ACGTUN'.includes(c)) nuc++;
-  }
-  return all > 0 && nuc / all >= 0.9 ? 'nucleotide' : 'protein';
-}
-
-/** The tree for the page, with the record each leaf is. */
-function withRecordIds(n: TreeNode, ids: Map<string, string>): TreeView {
-  const v: TreeView = { name: n.name, length: n.length, children: n.children.map((c) => withRecordIds(c, ids)) };
-  if (n.support !== undefined && n.support !== null && n.children.length) v.support = n.support;
-  if (!n.children.length && n.name !== null && ids.has(n.name)) v.recordId = ids.get(n.name) as string;
-  return v;
-}
 type RunReq = Request<'analysis.run'>['request'];
 
 /**

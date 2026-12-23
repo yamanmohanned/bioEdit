@@ -1,8 +1,9 @@
 import { TreeDrawing } from './TreeDrawing';
 import { BlastTab } from './BlastTab';
-import { TreeImportPanel, TreeSave, goToRecord } from './TreeTools';
+import { TreeImportPanel, TreeSave, goToRecord, treeLinks } from './TreeTools';
+import { ComparePanel, RootPanel, type KeptTree } from './TreeOps';
 import { useEffect, useMemo, useState } from 'react';
-import type { AlignResult, AnalysisResult, AppError, EngineInfo } from '@seqstudio/contracts';
+import type { AlignResult, AnalysisResult, AppError, EngineInfo, MlStatus } from '@seqstudio/contracts';
 import { api, ApiError } from '../api';
 import { copyText } from '../clipboard';
 import { displayName } from '../alias';
@@ -16,7 +17,7 @@ const TABS: { id: Tab; label: string; needsAligned?: boolean }[] = [
   { id: 'composition', label: 'Composition' },
   { id: 'identity', label: 'Identity', needsAligned: true },
   { id: 'columns', label: 'Conservation and consensus', needsAligned: true },
-  { id: 'tree', label: 'Distance tree', needsAligned: true },
+  { id: 'tree', label: 'Tree', needsAligned: true },
   { id: 'translate', label: 'Translate' },
   { id: 'codons', label: 'Codon usage' },
   { id: 'orfs', label: 'Open reading frames' },
@@ -67,27 +68,42 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
   const [gapOpen, setGapOpen] = useState(protein ? 11 : 5);
   const [gapExtend, setGapExtend] = useState(protein ? 1 : 2);
   const [matrix, setMatrix] = useState<'BLOSUM62' | 'BLOSUM45' | 'BLOSUM80' | 'PAM250'>('BLOSUM62');
-  const [treeMethod, setTreeMethod] = useState<'nj' | 'upgma'>('nj');
+  const [treeMethod, setTreeMethod] = useState<'nj' | 'upgma' | 'ml'>('nj');
   const [treeModel, setTreeModel] = useState<'p' | 'jc' | 'k2p' | 'poisson'>('p');
   const [deletion, setDeletion] = useState<'pairwise' | 'complete'>('pairwise');
   const [bootReps, setBootReps] = useState(0);
   const [bootSeed, setBootSeed] = useState(1);
+  // maximum likelihood by an installed IQ-TREE
+  const [ml, setMl] = useState<MlStatus | null>(null);
+  const [mlAuto, setMlAuto] = useState(false);
+  const [mlName, setMlName] = useState('');
+  const [mlGamma, setMlGamma] = useState(true);
+  const [mlInvariant, setMlInvariant] = useState(false);
+  const [mlBoot, setMlBoot] = useState(true);
+  const [mlReps, setMlReps] = useState(1000);
+  const [mlSeed, setMlSeed] = useState(1);
+  const [kept, setKept] = useState<KeptTree[]>([]);
+  const keep = (label: string, newick: string) => setKept((k) => (k.some((x) => x.newick === newick && x.label === label) ? k : [...k, { id: (k.at(-1)?.id ?? 0) + 1, label, newick }]));
   const [engines, setEngines] = useState<EngineInfo[]>([]);
   const [engine, setEngine] = useState<'centre-star' | 'mafft'>('centre-star');
   const [alias, setAlias] = useState('');
   const [aligned, setAligned] = useState<AlignResult | null>(null);
 
   useEffect(() => { void api<EngineInfo[]>('analysis.engines').then((e) => { setEngines(e); const m = e.find((x) => x.id === 'mafft'); if (m?.available) setEngine('mafft'); }).catch(() => undefined); }, []);
+  useEffect(() => { void api<MlStatus>('analysis.mlStatus').then(setMl).catch(() => undefined); }, []);
   useEffect(() => { setResult(null); setError(null); setAligned(null); }, [tab]);
 
   const stale = result !== null && result.revision !== s.summary.revision;
   const nucleotide = s.summary.alphabet === 'dna' || s.summary.alphabet === 'rna';
   const tabInfo = TABS.find((t) => t.id === tab) as (typeof TABS)[number];
   const blocked = tabInfo.needsAligned && !s.summary.aligned ? 'This needs an aligned case (all rows the same length).' : null;
+  const mlModels = ml ? (protein ? ml.proteinModels : ml.nucleotideModels) : [];
+  const mlModel = mlModels.includes(mlName) ? mlName : (protein ? 'LG' : 'GTR');
+  const mlBlocked = tab === 'tree' && treeMethod === 'ml' ? (ml === null ? 'Looking for IQ-TREE…' : !ml.available ? `${ml.problems[0] ?? 'IQ-TREE is not available.'} Maximum likelihood needs IQ-TREE ${ml.minVersion} or newer, which is not part of this program.` : recs.length < 3 ? 'A maximum-likelihood tree needs at least three records.' : null) : null;
   const recordOptions = useMemo(() => recs.map((r, i) => <option key={r.id} value={r.id}>{`${i + 1}. ${displayName(r.header)}`}</option>), [recs]);
 
   const run = async () => {
-    if (tab === 'tree' && bootReps > 0 && bootReps < 10) { setError({ code: 'BAD_REQUEST', message: 'A bootstrap needs at least 10 replicates.' }); return; }
+    if (tab === 'tree' && treeMethod !== 'ml' && bootReps > 0 && bootReps < 10) { setError({ code: 'BAD_REQUEST', message: 'A bootstrap needs at least 10 replicates.' }); return; }
     setBusy(true); setError(null); setResult(null);
     try {
       const request =
@@ -99,6 +115,11 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
         tab === 'codons' ? { task: 'codons', recordId, code, frame } :
         tab === 'orfs' ? { task: 'orfs', recordId, code, minAminoAcids: minAa, strands: ['+', '-'], allowOpenEnd: openEnd } :
         { task: 'pairwise', aRecordId: recordId, bRecordId: bId, mode, match, mismatch, gapOpen, gapExtend, ...(protein ? { matrix } : {}) };
+      if (tab === 'tree' && treeMethod === 'ml') {
+        const model = mlAuto ? { kind: 'auto' } : { kind: 'fixed', name: mlModel, gamma: mlGamma, invariant: mlInvariant };
+        setResult(await runJob('Building a maximum-likelihood tree with IQ-TREE', (jobId) => api<AnalysisResult>('analysis.mlTree', { caseId: s.caseId, revision: s.summary.revision, jobId, model, seed: mlSeed, ...(mlBoot ? { bootstrap: { replicates: mlReps } } : {}) })));
+        return;
+      }
       setResult(await runJob('Analysing', (jobId) => api<AnalysisResult>('analysis.run', { caseId: s.caseId, revision: s.summary.revision, request, jobId })));
     } catch (e) {
       setError(asError(e));
@@ -155,7 +176,22 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
                 <select id="an-tree-method" value={treeMethod} onChange={(e) => setTreeMethod(e.target.value as typeof treeMethod)} data-testid="an-tree-method">
                   <option value="nj">Neighbour joining (unrooted)</option>
                   <option value="upgma">UPGMA (rooted, equal rates)</option>
+                  <option value="ml">Maximum likelihood (IQ-TREE, installed separately)</option>
                 </select></div>
+              {treeMethod === 'ml' ? (
+                <>
+                  <div className="field"><label htmlFor="an-ml-model">Substitution model</label>
+                    <select id="an-ml-model" value={mlAuto ? 'auto' : mlModel} onChange={(e) => { if (e.target.value === 'auto') setMlAuto(true); else { setMlAuto(false); setMlName(e.target.value); } }} data-testid="an-ml-model">
+                      {mlModels.map((m) => <option key={m} value={m}>{m}</option>)}
+                      <option value="auto">Choose the best model (ModelFinder)</option>
+                    </select></div>
+                  {!mlAuto && <label className="row"><input type="checkbox" checked={mlGamma} onChange={(e) => setMlGamma(e.target.checked)} data-testid="an-ml-gamma" /> +G4 (rates differ between sites)</label>}
+                  {!mlAuto && <label className="row"><input type="checkbox" checked={mlInvariant} onChange={(e) => setMlInvariant(e.target.checked)} data-testid="an-ml-invariant" /> +I (some sites never change)</label>}
+                  <label className="row"><input type="checkbox" checked={mlBoot} onChange={(e) => setMlBoot(e.target.checked)} data-testid="an-ml-boot" /> Ultrafast bootstrap</label>
+                  {mlBoot && num('Replicates (1,000 to 10,000)', mlReps, (n) => setMlReps(Math.max(1000, Math.min(10000, Math.trunc(n)))), 1000, 10000, 500, 'ml-reps')}
+                  {num('Seed', mlSeed, (n) => setMlSeed(Math.max(0, Math.min(2147483647, Math.trunc(n)))), 0, 2147483647, 1, 'ml-seed')}
+                </>
+              ) : (<>
               <div className="field"><label htmlFor="an-tree-model">Distance</label>
                 <select id="an-tree-model" value={protein ? (treeModel === 'poisson' ? 'poisson' : 'p') : (treeModel === 'poisson' ? 'p' : treeModel)} onChange={(e) => setTreeModel(e.target.value as typeof treeModel)} data-testid="an-tree-model">
                   <option value="p">p-distance (proportion of differences)</option>
@@ -170,9 +206,15 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
                 </select></div>
               {num('Bootstrap replicates (0 = none)', bootReps, (n) => setBootReps(Math.max(0, Math.min(1000, Math.trunc(n)))), 0, 1000, 10, 'bootreps')}
               {bootReps > 0 && num('Bootstrap seed', bootSeed, (n) => setBootSeed(Math.max(0, Math.min(2147483647, Math.trunc(n)))), 0, 2147483647, 1, 'bootseed')}
+              </>)}
             </div>
-            {bootReps > 0 && bootReps < 10 && <div className="notice" data-testid="an-boot-note">A bootstrap needs at least 10 replicates; use 100 or more for support values worth reading.</div>}
-            <TreeImportPanel s={s} onClose={onClose} />
+            {treeMethod === 'ml' && (
+              <div className="sub" data-testid="an-ml-status">
+                {ml?.available ? `IQ-TREE ${ml.version ?? ''} was found on this computer. The tree is made by IQ-TREE, not by this program; the result says which version, which model and which log-likelihood.` : 'IQ-TREE is not part of this program: install it (https://iqtree.github.io/) and start the program again.'}
+              </div>
+            )}
+            {mlBlocked && <div className="notice" data-testid="an-ml-blocked">{mlBlocked}</div>}
+            {treeMethod !== 'ml' && bootReps > 0 && bootReps < 10 && <div className="notice" data-testid="an-boot-note">A bootstrap needs at least 10 replicates; use 100 or more for support values worth reading.</div>}
           </div>
         )}
         {tab === 'columns' && <div className="row">{num('Consensus threshold', threshold, setThreshold, 0.3, 1, 0.05, 'threshold')}{num('Gap share', gapShare, setGapShare, 0, 1, 0.05, 'gapshare')}</div>}
@@ -222,7 +264,7 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
         {tab !== 'blast' && <div className="row">
           {tab === 'align'
             ? <button type="button" className="primary" disabled={busy || !nucleotide || recs.length < 2 || engines.find((e) => e.id === engine)?.available === false} onClick={() => void align()} data-testid="an-align-run">{busy ? 'Aligning…' : 'Align into a new case'}</button>
-            : <button type="button" className="primary" disabled={busy || !!blocked || (!nucleotide && (tab === 'translate' || tab === 'codons' || tab === 'orfs'))} onClick={() => void run()} data-testid="an-run">{busy ? 'Working…' : 'Run'}</button>}
+            : <button type="button" className="primary" disabled={busy || !!blocked || !!mlBlocked || (!nucleotide && (tab === 'translate' || tab === 'codons' || tab === 'orfs'))} onClick={() => void run()} data-testid="an-run">{busy ? 'Working…' : 'Run'}</button>}
           {result && <button type="button" onClick={() => void copyText(tsv(result)).then((ok) => { setCopied(ok); setTimeout(() => setCopied(false), 1500); })} data-testid="an-copy">{copied ? 'Copied' : 'Copy as tab-separated text'}</button>}
         </div>}
         {busy && tab !== 'blast' && <JobStrip inline />}
@@ -249,9 +291,16 @@ export function AnalysisDialog({ s, onClose }: { s: Session; onClose: () => void
                 {(result.table.rows.length > ROW_LIMIT || result.table.truncated) && <div className="sub">{`Showing the first ${ROW_LIMIT} rows${result.table.truncated ? ' of the first 20,000 computed' : ''}. Copy as tab-separated text to get every row${result.table.truncated ? ' that was computed' : ''}.`}</div>}
               </div>
             )}
-            {result.tree && <TreeDrawing tree={result.tree} onLeaf={(id) => { goToRecord(s.caseId, id); onClose(); }} supportNote={`Numbers on inner nodes are bootstrap percentages (${String(result.parameters['bootstrapValid'] ?? '')} valid replicates, seed ${String(result.parameters['bootstrapSeed'] ?? '')}): the share of resamplings of the alignment columns that give the same split.`} />}
-            {result.tree && result.blocks[0] && <div className="row"><TreeSave newick={result.blocks[0].text} suggested={`${s.summary.alias.replace(/[^A-Za-z0-9._-]+/g, '-')}.tree.nwk`} /></div>}
+            {result.tree && <TreeDrawing tree={result.tree} links={treeLinks(s)} fileBase={s.summary.alias.replace(/[^A-Za-z0-9._-]+/g, '-')} onLeaf={(id) => { goToRecord(s.caseId, id); onClose(); }} supportNote={result.task === 'mltree' ? `Numbers on inner nodes are ultrafast bootstrap values from IQ-TREE (${String(result.parameters['ultrafastBootstrapReplicates'] ?? '')} replicates, seed ${String(result.parameters['seed'] ?? '')}): not the standard bootstrap; 95 or more is read as reliable.` : `Numbers on inner nodes are bootstrap percentages (${String(result.parameters['bootstrapValid'] ?? '')} valid replicates, seed ${String(result.parameters['bootstrapSeed'] ?? '')}): the share of resamplings of the alignment columns that give the same split.`} />}
+            {result.tree && result.blocks[0] && <div className="row"><TreeSave newick={result.blocks[0].text} suggested={`${s.summary.alias.replace(/[^A-Za-z0-9._-]+/g, '-')}.tree.nwk`} /><button type="button" onClick={() => keep(result.algorithm, (result.blocks[0] as { text: string }).text)} data-testid="tree-keep-result">Keep for comparison</button></div>}
+            {result.tree && result.blocks[0] && !stale && <RootPanel key={result.blocks[0].text} s={s} onClose={onClose} result={result} onKeep={keep} />}
             {result.blocks.map((b, i) => (<div key={i}><div className="lbl sub">{b.title}</div><pre className="seqtext" data-testid={`an-block-${i}`}>{b.text}</pre></div>))}
+          </div>
+        )}
+        {tab === 'tree' && (
+          <div className="stack" data-testid="tree-others">
+            <TreeImportPanel s={s} onClose={onClose} onKeep={keep} />
+            <ComparePanel kept={kept} onRemove={(id) => setKept((k) => k.filter((x) => x.id !== id))} />
           </div>
         )}
       </div>

@@ -40,10 +40,10 @@ const TEST_SUPPORT_IMPORT = /@seqstudio\/test-support/;
 const ELECTRON_IMPORT = /from\s+['"]electron['"]|require\(\s*['"]electron['"]\s*\)|import\s+electron\s*=/;
 const WINDOW_OPEN = /\bwindow\.open\s*\(/;
 
-// The one place that may start a child process: the fixed-argument adapter for an external alignment engine (spec: "approved
+// The places that may start a child process: the fixed-argument adapters for external engines (alignment, BLAST+, IQ-TREE) and the one runner they share (spec: "approved
 // external engine adapters with fixed executable resolution and safe argument arrays"). It may import child_process only; the
 // network and dynamic-code rules still apply to it. Its use of spawn without a shell is asserted below.
-const ENGINE_ADAPTERS = new Set(['packages/adapters/src/mafft.ts', 'packages/adapters/src/blast.ts']);
+const ENGINE_ADAPTERS = new Set(['packages/adapters/src/mafft.ts', 'packages/adapters/src/blast.ts', 'packages/adapters/src/iqtree.ts', 'packages/adapters/src/run-program.ts']);
 
 const rules = [
   { id: 'no-network-api', re: NETWORK_API, areas: ['package', 'renderer', 'desktop'], why: 'the program makes no network requests' },

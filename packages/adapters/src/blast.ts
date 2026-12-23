@@ -1,7 +1,8 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
+import { runProgram } from './run-program.js';
 
 /**
  * Adapter for local BLAST+ (https://blast.ncbi.nlm.nih.gov/doc/blast-help/, public domain), run as external programs. Nothing is
@@ -74,30 +75,7 @@ export function findBlast(env: NodeJS.ProcessEnv = process.env): BlastInstall {
 interface RunOpts { cwd: string; timeoutMs: number; signal?: AbortSignal | undefined; maxOut?: number }
 
 function runTool(tool: string, args: string[], o: RunOpts): Promise<{ stdout: string; stderr: string; code: number }> {
-  return new Promise((resolve, reject) => {
-    if (o.signal?.aborted) { reject(new Error('Stopped.')); return; }
-    const child = spawn(tool, args, { cwd: o.cwd, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, shell: false });
-    let out = '', err = '', done = false;
-    let why: Error | null = null;
-    let backstop: NodeJS.Timeout | undefined;
-    const finish = (fn: () => void) => { if (done) return; done = true; clearTimeout(timer); clearTimeout(backstop); o.signal?.removeEventListener('abort', onAbort); fn(); };
-    // The answer to a stop, a timeout or an oversize output is given only after the program has really ended: on Windows a running
-    // program holds its working folder, so the caller could not remove the folder before that (found by the Windows run of the
-    // stop test). A backstop answers anyway if the program does not end.
-    const halt = (e: Error) => {
-      if (why) return;
-      why = e;
-      child.kill();
-      backstop = setTimeout(() => finish(() => reject(e)), 15_000);
-    };
-    const timer = setTimeout(() => halt(new Error('BLAST+ did not finish in time and was stopped.')), o.timeoutMs);
-    const onAbort = () => halt(new Error('Stopped.'));
-    o.signal?.addEventListener('abort', onAbort);
-    child.stdout.on('data', (d: Buffer) => { out += d.toString('utf8'); if (out.length > (o.maxOut ?? 400_000_000)) halt(new Error('The BLAST+ output is too large.')); });
-    child.stderr.on('data', (d: Buffer) => { if (err.length < 8000) err += d.toString('utf8'); });
-    child.on('error', () => finish(() => reject(why ?? new Error('A BLAST+ program could not be started.'))));
-    child.on('close', (code) => finish(() => (why ? reject(why) : resolve({ stdout: out, stderr: err, code: code ?? -1 }))));
-  });
+  return runProgram(tool, args, { ...o, label: 'BLAST+', startedAs: 'A BLAST+ program' });
 }
 
 /** Remove a working folder. A program that has just ended can still hold it for a moment on Windows, so a few retries are made; a folder that cannot be removed is left in the temporary folder of the system rather than hiding the real result of the search. */

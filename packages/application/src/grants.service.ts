@@ -74,7 +74,7 @@ export class GrantService {
     if (!paths || paths.length === 0) return { cancelled: true };
     return { cancelled: false, grants: paths.map((p) => this.grantOpen(p)) };
   }
-  async pickSave(suggestedName: string, kind: 'fasta' | 'report' | 'backup' | 'case' | 'clustal' | 'phylip' | 'stockholm' | 'msf' | 'nexus' | 'genbank' | 'embl' | 'gff3' | 'fastq' | 'blast' | 'newick'): Promise<PickSaveResult> {
+  async pickSave(suggestedName: string, kind: 'fasta' | 'report' | 'backup' | 'case' | 'clustal' | 'phylip' | 'stockholm' | 'msf' | 'nexus' | 'genbank' | 'embl' | 'gff3' | 'fastq' | 'blast' | 'newick' | 'svg' | 'png'): Promise<PickSaveResult> {
     const p = await this.dialogs.pickSave(suggestedName, kind);
     if (!p) return { cancelled: true };
     return { cancelled: false, grant: this.grantSave(p) };
