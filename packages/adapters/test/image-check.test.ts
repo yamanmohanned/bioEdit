@@ -9,11 +9,23 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deflateSync, crc32 as nodeCrc32 } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { checkPng, checkSvg, crc32 } from '../src/image-check';
 
 const hasPython = spawnSync('python3', ['-I', '-c', 'import xml.etree.ElementTree']).status === 0;
 const hasPillow = spawnSync('python3', ['-I', '-c', 'import PIL']).status === 0;
+const scripts = mkdtempSync(join(tmpdir(), 'imgpy-'));
+afterAll(() => rmSync(scripts, { recursive: true, force: true }));
+/**
+ * Runs a small Python script kept in a file (so no quoting of the command line is involved, which differs between systems), with
+ * the text on standard input as bytes (so no locale decides how it is read) and an answer that is plain ASCII.
+ */
+function python(name: string, code: string, args: string[] = [], input?: string | Buffer): { status: number | null; out: string } {
+  const file = join(scripts, `${name}.py`);
+  writeFileSync(file, code);
+  const r = spawnSync('python3', ['-I', file, ...args], { ...(input === undefined ? {} : { input }), encoding: 'utf8' });
+  return { status: r.status, out: String(r.stdout).trim() };
+}
 
 // ------------------------------------------------------------------------------------------------------------------------ PNG
 function chunk(type: string, body: Buffer): Buffer {
@@ -56,8 +68,8 @@ describe('PNG check', () => {
         const dir = mkdtempSync(join(tmpdir(), 'png-'));
         try {
           writeFileSync(join(dir, 'a.png'), b);
-          const out = spawnSync('python3', ['-I', '-c', 'import sys;from PIL import Image;i=Image.open(sys.argv[1]).convert("RGB");print(i.size[0],i.size[1],sum(1 for p in i.getdata() if p==(0,0,0)))', join(dir, 'a.png')], { encoding: 'utf8' });
-          expect(out.stdout.trim()).toBe(`${w} ${h} ${Math.min(w, h)}`);
+          const out = python('png', "import sys\nfrom PIL import Image\ni = Image.open(sys.argv[1]).convert('RGB')\nprint(i.size[0], i.size[1], sum(1 for p in i.getdata() if p == (0, 0, 0)))\n", [join(dir, 'a.png')]);
+          expect(out.out).toBe(`${w} ${h} ${Math.min(w, h)}`);
         } finally { rmSync(dir, { recursive: true, force: true }); }
       }
     }
@@ -104,8 +116,9 @@ describe('SVG check', () => {
     expect(info).toMatchObject({ width: 720, height: 100, elements: 7 });
     expect(info.texts).toEqual(['seq & “one” <1>', 'seq 2']);
     if (hasPython) {
-      const out = spawnSync('python3', ['-I', '-c', 'import sys,xml.etree.ElementTree as E;r=E.fromstring(sys.stdin.read());print(r.tag,[t.text for t in r.iter("{http://www.w3.org/2000/svg}text")])'], { input: DRAWING, encoding: 'utf8' });
-      expect(out.stdout.trim()).toBe("{http://www.w3.org/2000/svg}svg ['seq & “one” <1>', 'seq 2']");
+      // the bytes go in as they are (UTF-8, with the declaration saying so) and the answer is written as ASCII escapes
+      const out = python('xml', "import sys, json\nimport xml.etree.ElementTree as E\nr = E.fromstring(sys.stdin.buffer.read())\nprint(json.dumps([r.tag, [t.text for t in r.iter('{http://www.w3.org/2000/svg}text')]]))\n", [], Buffer.from(DRAWING, 'utf8'));
+      expect(JSON.parse(out.out)).toEqual(['{http://www.w3.org/2000/svg}svg', ['seq & “one” <1>', 'seq 2']]);
     }
   });
 
@@ -144,7 +157,7 @@ describe('SVG check', () => {
     if (hasPython) {
       // the ones refused for not being well-formed XML are refused by ElementTree too
       for (const text of [wrap('<g><line></g></line>'), wrap('<text>a & b</text>'), wrap('<g a="1" a="2"/>'), wrap('<g a=1/>'), '<svg xmlns="http://www.w3.org/2000/svg"><g>']) {
-        expect(spawnSync('python3', ['-I', '-c', 'import sys,xml.etree.ElementTree as E;E.fromstring(sys.stdin.read())'], { input: text }).status, text).not.toBe(0);
+        expect(python('parse', 'import sys\nimport xml.etree.ElementTree as E\nE.fromstring(sys.stdin.buffer.read())\n', [], Buffer.from(text, 'utf8')).status, text).not.toBe(0);
       }
     }
   });

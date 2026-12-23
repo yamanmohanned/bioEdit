@@ -18,6 +18,8 @@ const PY = spawnSync('python3', ['-I', '-c', 'import PIL, xml.etree.ElementTree'
 
 describe('saving the drawing of a tree and linking it to the alignment', () => {
   const work = makeWork();
+  /** A small Python script kept in a file under the work folder, so that no quoting of a command line is involved. */
+  const pyFile = (name: string, code: string): string => { const p = join(work, name); writeFileSync(p, code); return p; };
   let s: Session;
   const labels = async () => s.page.getByTestId('gutter').locator('.glabel').evaluateAll((els) => els.map((e) => (e.querySelector('.name')?.textContent ?? '').split(' ')[0]));
   beforeAll(async () => {
@@ -49,8 +51,8 @@ describe('saving the drawing of a tree and linking it to the alignment', () => {
     }));
     expect(screen.dots).toBeGreaterThan(0);
     if (PY) {
-      const py = 'import sys,json,xml.etree.ElementTree as E\nr=E.fromstring(open(sys.argv[1],encoding="utf-8").read())\nns="{http://www.w3.org/2000/svg}"\nprint(json.dumps({"lines":len(list(r.iter(ns+"line"))),"texts":[t.text or "" for t in r.iter(ns+"text")],"width":r.get("width"),"height":r.get("height"),"rects":len(list(r.iter(ns+"rect"))),"circles":len(list(r.iter(ns+"circle")))}))';
-      const out2 = spawnSync('python3', ['-I', '-c', py, out], { encoding: 'utf8' });
+      const py = pyFile('svg.py', "import sys, json\nimport xml.etree.ElementTree as E\nr = E.fromstring(open(sys.argv[1], 'rb').read())\nns = '{http://www.w3.org/2000/svg}'\nprint(json.dumps({'lines': len(list(r.iter(ns + 'line'))), 'texts': [t.text or '' for t in r.iter(ns + 'text')], 'width': r.get('width'), 'height': r.get('height'), 'rects': len(list(r.iter(ns + 'rect'))), 'circles': len(list(r.iter(ns + 'circle')))}))\n");
+      const out2 = spawnSync('python3', ['-I', py, out], { encoding: 'utf8' });
       expect(out2.status, out2.stderr).toBe(0);
       const got = JSON.parse(out2.stdout) as { lines: number; texts: string[]; width: string; height: string; rects: number; circles: number };
       expect(got.lines).toBe(screen.lines);
@@ -79,8 +81,8 @@ describe('saving the drawing of a tree and linking it to the alignment', () => {
     const svgW = Number(await s.page.getByTestId('an-tree-svg').getAttribute('width')), svgH = Number(await s.page.getByTestId('an-tree-svg').getAttribute('height'));
     expect([w, h]).toEqual([svgW * 2, svgH * 2]);
     if (PY) {
-      const py = 'import sys;from PIL import Image\ni=Image.open(sys.argv[1]);i.load()\nrgb=i.convert("RGB");px=list(rgb.getdata())\nwhite=sum(1 for p in px if p==(255,255,255))\ndark=sum(1 for p in px if sum(p)<200)\nprint(i.size[0],i.size[1],i.mode,len(px),white,dark,"-".join(map(str,px[0])))';
-      const r = spawnSync('python3', ['-I', '-c', py, out], { encoding: 'utf8' });
+      const py = pyFile('png.py', "import sys\nfrom PIL import Image\ni = Image.open(sys.argv[1])\ni.load()\npx = list(i.convert('RGB').getdata())\nwhite = sum(1 for p in px if p == (255, 255, 255))\ndark = sum(1 for p in px if sum(p) < 200)\nprint(i.size[0], i.size[1], i.mode, len(px), white, dark, '-'.join(map(str, px[0])))\n");
+      const r = spawnSync('python3', ['-I', py, out], { encoding: 'utf8' });
       expect(r.status, r.stderr).toBe(0);
       const [pw, ph, mode, n, white, dark, corner] = r.stdout.trim().split(' ') as [string, string, string, string, string, string, string];
       expect([Number(pw), Number(ph)]).toEqual([svgW * 2, svgH * 2]);
