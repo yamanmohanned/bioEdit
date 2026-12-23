@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import { findBlast } from '@seqstudio/adapters';
 import type { BlastResult, BlastSaveResult, BlastStatus, CaseSummary, ImportPreview } from '@seqstudio/contracts';
 import { startHarness, writeFixture, type Harness } from './harness.js';
@@ -23,6 +23,13 @@ let seed = 4242;
 const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed >> 12; };
 const dna = (n: number) => Array.from({ length: n }, () => 'ACGT'[rnd() % 4]).join('');
 const rc = (s: string) => [...s].reverse().map((c) => ({ A: 'T', C: 'G', G: 'C', T: 'A' }[c] as string)).join('');
+// A private temporary folder for this file: other test files that run in parallel (the BLAST locate, hit-case, database and import tests)
+// also make "sstudio-blast-" working folders in the shared one while they search, which changed the leftover count below under a correct
+// run (seen on the Windows runner). The adapter test does the same.
+const sharedTmp = tmpdir();
+const privateTmp = mkdtempSync(join(sharedTmp, 'sstudio-blasttest-'));
+for (const k of ['TMPDIR', 'TEMP', 'TMP']) process.env[k] = privateTmp;
+afterAll(() => { for (const k of ['TMPDIR', 'TEMP', 'TMP']) process.env[k] = sharedTmp; rmSync(privateTmp, { recursive: true, force: true }); });
 const leftovers = () => readdirSync(tmpdir()).filter((f) => f.startsWith('sstudio-blast-')).length;
 
 async function open(harness: Harness, name: string, text: string, aligned: boolean, alphabet: 'dna' | 'rna' | 'protein' = 'dna'): Promise<{ caseId: string; summary: CaseSummary }> {
