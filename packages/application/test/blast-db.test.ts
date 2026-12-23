@@ -43,13 +43,13 @@ async function buildFrom(harness: Harness, caseId: string, revision: string, rec
 function dump(prefix: string): string[][] {
   const r = spawnSync(tool('blastdbcmd'), ['-db', prefix, '-entry', 'all', '-outfmt', '%a\t%t\t%s'], { encoding: 'utf8' });
   expect(r.status).toBe(0);
-  return r.stdout.trim().split('\n').filter(Boolean).map((l) => l.split('\t'));
+  return r.stdout.trim().split(/\r?\n/).filter(Boolean).map((l) => l.split('\t'));
 }
 /** blastn or blastp run by hand on a database prefix. */
 function direct(program: 'blastn' | 'blastp', prefix: string, queryFile: string, extra: string[]): string[][] {
   const r = spawnSync(tool(program), ['-db', prefix, '-query', queryFile, '-outfmt', '6 sseqid qstart qend sstart send evalue bitscore', '-evalue', '1e-10', ...extra], { encoding: 'utf8' });
   expect(r.status).toBe(0);
-  return r.stdout.trim().split('\n').filter(Boolean).map((l) => l.split('\t'));
+  return r.stdout.trim().split(/\r?\n/).filter(Boolean).map((l) => l.split('\t'));
 }
 const close = (a: number, b: number) => Math.abs(a - b) <= Math.max(1e-300, 0.01 * Math.max(Math.abs(a), Math.abs(b)));
 

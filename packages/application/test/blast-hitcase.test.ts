@@ -41,7 +41,7 @@ async function rowsOf(harness: Harness, caseId: string): Promise<string[]> {
 function direct(program: string, query: string, subjectFile: string, extra: string[]): string[][] {
   const out = spawnSync(inst.tools[program as 'blastn']!.path, ['-query', query, '-subject', subjectFile, '-outfmt', '6 qstart qend sstart send qseq sseq', '-evalue', '1e-10', ...extra], { encoding: 'utf8' });
   expect(out.status).toBe(0);
-  return out.stdout.trim().split('\n').filter(Boolean).map((l) => l.split('\t'));
+  return out.stdout.trim().split(/\r?\n/).filter(Boolean).map((l) => l.split('\t'));
 }
 
 d('a BLAST hit opened as a case', () => {
