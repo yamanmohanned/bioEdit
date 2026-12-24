@@ -107,6 +107,13 @@ Source of the requirements: `prompt_2_update_1.md` (B02 command map and palettes
 5. Gate E workflow in the real window with a counter of every action a person makes: open a FASTQ-or-FASTA file → inspect → run the checks → decide the review items → align (or open an aligned file) → analyse → write the report → export → close and open the program → the same place. The test records the number of actions and the number of times the person had to leave the window (zero is asserted, not assumed: the test fails if a native dialog other than the file dialogs appears or a second window opens). The written report and export are read back by the independent readers that exist (G3 reader, Biopython for FASTA).
 6. Not part of this item and said so: saved workflows or presets with versioned settings, batch processing of many files with isolation of a failing file, a step that runs by itself, and an alignment engine other than the one already in the program.
 
+**Result of G (Linux; the Windows runs are in `windows-validation.md` rows 32 and 33):**
+
+* G1 **DONE (EV-U97, U99)**; G2 **DONE (EV-U98)**; G3 **DONE (EV-U100)**; G4 **DONE (EV-U101)**; G5 **DONE (EV-U103)**; G6 **DONE (EV-U102)**. Every acceptance paragraph above was written before its code; the evidence rows say which checks ran, which mutations were caught and what is not claimed.
+* **Changed on purpose against the first plan:** Navigate stays the default after a restart and Quick edit is never restored (G4); the project part is the smallest real one (no bundle with manifest, no sharing with redaction); PDF reports are not offered.
+* **Found by the Windows runner (EV-U104):** a refused case or index kept its database handle open. Fixed and covered by a test on Linux; the Windows run of the fix is the check on Windows.
+* Not done and not claimed: a screen-reader or user test, a check of the command map by a person who knows BioEdit, the Gate E count made by a person.
+
 **Owner and hardware items, not done here:** screen-reader testing with NVDA and Narrator on Windows; the owner's own check of the colour-blind palette (a numeric check of its contrast and distance exists, `apps/editor/test/palette.test.ts`).
 
 ## Order proposed
