@@ -6,6 +6,7 @@ import { CaseManager } from './case-manager.service.js';
 import { JobService, type JobContext } from './jobs.service.js';
 import { AppFailure } from './errors.js';
 import { moleculeOf, withRecordIds } from './tree-view.js';
+import { RunLog } from './run-log.service.js';
 
 type MlReq = Request<'analysis.mlTree'>;
 
@@ -23,6 +24,7 @@ export class MlTreeService {
   constructor(
     @Inject(CaseManager) private readonly cases: CaseManager,
     @Inject(JobService) private readonly jobs: JobService,
+    @Inject(RunLog) private readonly log: RunLog,
   ) {}
 
   status(): MlStatus {
@@ -33,8 +35,18 @@ export class MlTreeService {
     };
   }
 
-  run(req: MlReq): Promise<AnalysisResult> {
-    return this.jobs.run(req.jobId, 'Building a maximum-likelihood tree with IQ-TREE', (job) => this.task(req, job));
+  async run(req: MlReq, rerunOf: string | null = null): Promise<AnalysisResult> {
+    const result = await this.jobs.run(req.jobId, 'Building a maximum-likelihood tree with IQ-TREE', (job) => this.task(req, job));
+    // the run is kept with the program that did the work and its version: IQ-TREE, not Sequence Studio
+    const oc = this.cases.load(req.caseId);
+    const state = this.cases.stateOf(oc, result.revision);
+    const byId = new Map(state.records.map((r) => [r.id, r] as const));
+    const inputs = (req.recordIds ?? state.records.map((r) => r.id)).map((id) => byId.get(id)).filter((r): r is SeqRecord => r !== undefined);
+    const { caseId: _c, revision: _r, jobId: _j, ...asked } = req;
+    return this.log.keep({
+      caseId: req.caseId, asked: { channel: 'analysis.mlTree', request: asked }, inputs, result, rerunOf,
+      engine: { name: 'IQ-TREE', version: String(result.parameters['programVersion'] ?? 'unknown') },
+    });
   }
 
   private async task(req: MlReq, job: JobContext): Promise<AnalysisResult> {

@@ -810,6 +810,42 @@ export interface AnalysisResult {
   blocks: { title: string; text: string }[];
   /** A tree result: the tree itself, for drawing. A leaf has a name and no children; the root has no branch length. */
   tree?: TreeView;
+  /** The run this result was kept as (`analysis.runs` lists it), when it was kept with the case. */
+  runId?: string;
+}
+
+/** An analysis run kept with a case, with whether the rows it read are still as they were. */
+export interface AnalysisRunView {
+  id: string;
+  task: string;
+  algorithm: string;
+  parameters: Record<string, string | number | boolean>;
+  /** The revision the run read. */
+  revision: string;
+  /** SHA-256 of the exact input rows (headers and text, in order). */
+  inputDigest: string;
+  /** SHA-256 of the result without the case, the revision and the time it took. Two runs of one deterministic task on the same rows have the same one. */
+  resultDigest: string;
+  /** The program that did the work (the built-in code, or an outside program) and its version, and the version of Sequence Studio. */
+  engine: string;
+  engineVersion: string;
+  programVersion: string;
+  warnings: string[];
+  elapsedMs: number;
+  /** When it was run. */
+  createdAt: string;
+  /** Whether the result itself was kept (it is not when it was larger than the limit); `resultBytes` is its size. */
+  resultKept: boolean;
+  resultBytes: number;
+  /** The run this one repeats, or null. */
+  rerunOf: string | null;
+  /** current: the rows it read are as they were. stale: they are not; the lists say how. */
+  state: 'current' | 'stale';
+  changedRecords: string[];
+  removedRecords: string[];
+  addedRecords: string[];
+  /** True when the same records are read in another order than they were. */
+  reordered: boolean;
 }
 export interface TreeView {
   name: string | null;

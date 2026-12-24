@@ -126,10 +126,26 @@ describe('case schema 4 → 5 (measured quality)', () => {
     migrate(db, CASE_MIGRATIONS.filter((m) => m.version <= 4), s.backups);
     db.run("INSERT INTO meta(key,value) VALUES('alias','kept')");
     expect(db.get("SELECT name FROM sqlite_master WHERE name='quality'")).toBeUndefined();
-    expect(migrate(db, CASE_MIGRATIONS, s.backups)).toEqual({ from: 4, to: 5 });
+    expect(migrate(db, CASE_MIGRATIONS.filter((m) => m.version <= 5), s.backups)).toEqual({ from: 4, to: 5 });
     expect(db.get<{ value: string }>("SELECT value FROM meta WHERE key='alias'")?.value).toBe('kept');
     expect(db.all('SELECT * FROM quality')).toEqual([]);
     expect(db.get("SELECT value FROM meta WHERE key='quality_origin'")).toBeUndefined();
     expect(readdirSync(s.backups).length).toBe(1);
+  });
+});
+
+describe('case schema 5 → 6 (analysis runs)', () => {
+  it('adds an empty run table to a version-5 case, keeps its data and writes a copy of the old file first', () => {
+    const s = scratch();
+    const db = s.open();
+    migrate(db, CASE_MIGRATIONS.filter((m) => m.version <= 5), s.backups);
+    db.run("INSERT INTO meta(key,value) VALUES('alias','kept')");
+    expect(db.get("SELECT name FROM sqlite_master WHERE name='analysis_run'")).toBeUndefined();
+    expect(migrate(db, CASE_MIGRATIONS, s.backups)).toEqual({ from: 5, to: 6 });
+    expect(db.get<{ value: string }>("SELECT value FROM meta WHERE key='alias'")?.value).toBe('kept');
+    expect(db.all('SELECT * FROM analysis_run')).toEqual([]);
+    const copies = readdirSync(s.backups);
+    expect(copies).toHaveLength(1);
+    expect(copies[0]).toMatch(/^pre-upgrade-v5-to-v6-\d+\.db$/);
   });
 });

@@ -813,7 +813,12 @@ function aliasMatch(c: Command, q: string): string | null {
 export function CommandPalette({ commands, onClose }: { commands: Command[]; onClose: () => void }) {
   const [q, setQ] = useState('');
   const [i, setI] = useState(0);
-  const list = useMemo(() => commands.filter((c) => c.enabled !== false && (c.label.toLowerCase().includes(q.toLowerCase()) || aliasMatch(c, q) !== null)), [commands, q]);
+  // A command whose own name matches comes before one that only a BioEdit name leads to, so that what was typed before the map existed still runs the command it ran.
+  const list = useMemo(() => {
+    const on = commands.filter((c) => c.enabled !== false);
+    const own = on.filter((c) => c.label.toLowerCase().includes(q.toLowerCase()));
+    return [...own, ...on.filter((c) => !own.includes(c) && aliasMatch(c, q) !== null)];
+  }, [commands, q]);
   return (
     <Modal title="Commands" onClose={onClose} testid="command-palette">
       <div onKeyDown={(e) => {

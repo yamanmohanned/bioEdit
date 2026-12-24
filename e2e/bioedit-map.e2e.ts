@@ -65,6 +65,13 @@ describe('Coming from BioEdit', () => {
     await expect(opts).toHaveCount(1);
     await expect(opts.first()).toContainText('Make an unaligned copy without gaps');
     await expect(s.page.getByTestId('alias-hit')).toHaveText(' (BioEdit: Degap)');
+    // a command whose own name matches comes first; one that only a BioEdit name leads to comes after it ("Analysed channels" leads to Open)
+    await s.page.getByTestId('command-input').fill('Analyse');
+    const first = s.page.getByRole('option').first();
+    await expect(first).toContainText('Analyse: composition');
+    await expect(first.getByTestId('alias-hit')).toHaveCount(0);
+    await expect(s.page.getByTestId('alias-hit').first()).toContainText('BioEdit: Analysed channels');
+    expect(await s.page.getByRole('option').count()).toBeGreaterThan(1);
     // a name that is the command's own label does not show the alias
     await s.page.getByTestId('command-input').fill('Sort rows');
     await expect(s.page.getByTestId('alias-hit')).toHaveCount(0);

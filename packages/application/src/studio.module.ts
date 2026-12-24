@@ -32,6 +32,7 @@ import { FastqExportService } from './fastq-export.service.js';
 import { Gff3ExportService } from './gff3-export.service.js';
 import { AnnotationService } from './annotation.service.js';
 import { ViewService } from './view.service.js';
+import { RunLog } from './run-log.service.js';
 
 export interface StudioOptions {
   profileDir: string;
@@ -89,7 +90,7 @@ class FeatureModule {}
 class ImportModule {}
 @Module({ providers: [EditService, BulkService, MarksService], exports: [EditService, BulkService, MarksService] })
 class EditingModule {}
-@Module({ imports: [ImportModule], providers: [AnalysisService, TraceService, TraceCaseService, BlastService, BlastDatabaseService, MlTreeService, TreeOpsService, TreeFileService], exports: [AnalysisService, TraceService, TraceCaseService, BlastService, BlastDatabaseService, MlTreeService, TreeOpsService, TreeFileService] })
+@Module({ imports: [ImportModule], providers: [RunLog, AnalysisService, TraceService, TraceCaseService, BlastService, BlastDatabaseService, MlTreeService, TreeOpsService, TreeFileService], exports: [AnalysisService, TraceService, TraceCaseService, BlastService, BlastDatabaseService, MlTreeService, TreeOpsService, TreeFileService] })
 class AnalysisModule {}
 @Module({ imports: [EditingModule], providers: [ReviewService], exports: [ReviewService] })
 class ReviewModule {}

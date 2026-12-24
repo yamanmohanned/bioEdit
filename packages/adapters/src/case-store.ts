@@ -5,7 +5,7 @@ import type { ImportIssue, ViewStateInput } from '@seqstudio/contracts';
 import { makeState, ungap, type AlphabetKind, type CaseState, type Effect, type Patch, type RevisionNode, type SeqEdit } from '@seqstudio/domain';
 import { Db, migrate, type Migration } from './sqlite.js';
 
-export const CASE_SCHEMA_VERSION = 5;
+export const CASE_SCHEMA_VERSION = 6;
 
 export const CASE_MIGRATIONS: Migration[] = [
   {
@@ -97,7 +97,52 @@ CREATE TABLE annotation(
 CREATE TABLE quality(record_id TEXT PRIMARY KEY, bases INTEGER NOT NULL, phred BLOB NOT NULL);
 `,
   },
+  {
+    version: 6,
+    // Analysis runs: what was asked of the program, on which revision and which rows, which program ran, what it answered and a digest of
+    // the answer. A run is never changed and never replaced: running again adds a row. The result is kept as JSON unless it is larger than
+    // the limit of the application; then `result_json` is null and `result_bytes` says how large it was. A case made before this version
+    // has no rows here and is otherwise unchanged. Runs are not part of the revision history: Undo and Redo do not touch them.
+    sql: `
+CREATE TABLE analysis_run(
+  id TEXT PRIMARY KEY, task TEXT NOT NULL, revision_id TEXT NOT NULL, request_json TEXT NOT NULL,
+  input_digest TEXT NOT NULL, inputs_json TEXT NOT NULL, algorithm TEXT NOT NULL,
+  engine TEXT NOT NULL, engine_version TEXT NOT NULL, program_version TEXT NOT NULL,
+  parameters_json TEXT NOT NULL, warnings_json TEXT NOT NULL, elapsed_ms INTEGER NOT NULL,
+  result_digest TEXT NOT NULL, result_json TEXT, result_bytes INTEGER NOT NULL,
+  rerun_of TEXT, created_at TEXT NOT NULL);
+`,
+  },
 ];
+
+/** One analysis run as stored. */
+export interface StoredRun {
+  id: string;
+  task: string;
+  revisionId: string;
+  /** The request exactly as it was made, as JSON. */
+  requestJson: string;
+  /** SHA-256 of the exact input rows (headers and text, in order). */
+  inputDigest: string;
+  /** The records the run read, in order, each with a digest of its header and row. */
+  inputs: { id: string; digest: string }[];
+  algorithm: string;
+  engine: string;
+  engineVersion: string;
+  programVersion: string;
+  parametersJson: string;
+  warnings: string[];
+  elapsedMs: number;
+  /** SHA-256 of the result without the case, the revision and the time it took. */
+  resultDigest: string;
+  /** The result as JSON, or null when it was too large to keep (and in a list, where the text is left out). */
+  resultJson: string | null;
+  /** Whether the result was kept. A list leaves the text out and still says. */
+  resultKept: boolean;
+  resultBytes: number;
+  rerunOf: string | null;
+  createdAt: string;
+}
 
 /** Where the stored quality values came from. Written once with the case. */
 export interface QualityOrigin {
@@ -540,6 +585,37 @@ export class CaseStore {
     const r = this.db.all<{ status: string; n: number }>("SELECT status, COUNT(*) AS n FROM review_item WHERE status IN ('pending','deferred') GROUP BY status");
     const get = (k: string) => Number(r.find((x) => x.status === k)?.n ?? 0);
     return { pending: get('pending'), deferred: get('deferred') };
+  }
+
+  /** Adds a run. Never changes or replaces an earlier one. */
+  addRun(r: StoredRun): void {
+    this.db.run(
+      `INSERT INTO analysis_run(id,task,revision_id,request_json,input_digest,inputs_json,algorithm,engine,engine_version,program_version,parameters_json,warnings_json,elapsed_ms,result_digest,result_json,result_bytes,rerun_of,created_at)
+       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      r.id, r.task, r.revisionId, r.requestJson, r.inputDigest, JSON.stringify(r.inputs), r.algorithm, r.engine, r.engineVersion, r.programVersion,
+      r.parametersJson, JSON.stringify(r.warnings), r.elapsedMs, r.resultDigest, r.resultKept ? r.resultJson : null, r.resultBytes, r.rerunOf, r.createdAt,
+    );
+  }
+  private runFrom(x: Record<string, unknown>): StoredRun {
+    return {
+      id: String(x['id']), task: String(x['task']), revisionId: String(x['revision_id']), requestJson: String(x['request_json']),
+      inputDigest: String(x['input_digest']), inputs: JSON.parse(String(x['inputs_json'])) as StoredRun['inputs'], algorithm: String(x['algorithm']),
+      engine: String(x['engine']), engineVersion: String(x['engine_version']), programVersion: String(x['program_version']),
+      parametersJson: String(x['parameters_json']), warnings: JSON.parse(String(x['warnings_json'])) as string[], elapsedMs: Number(x['elapsed_ms']),
+      resultDigest: String(x['result_digest']), resultJson: x['result_json'] === null || x['result_json'] === undefined ? null : String(x['result_json']), resultKept: Number(x['kept']) === 1, resultBytes: Number(x['result_bytes']),
+      rerunOf: x['rerun_of'] === null ? null : String(x['rerun_of']), createdAt: String(x['created_at']),
+    };
+  }
+  /** Every run, the latest first. The result text is left out of the list (it can be large): `runResult` reads it. */
+  listRuns(): StoredRun[] {
+    return this.db.all<Record<string, unknown>>(
+      `SELECT id,task,revision_id,request_json,input_digest,inputs_json,algorithm,engine,engine_version,program_version,parameters_json,warnings_json,elapsed_ms,result_digest,NULL AS result_json,(result_json IS NOT NULL) AS kept,result_bytes,rerun_of,created_at
+       FROM analysis_run ORDER BY rowid DESC`,
+    ).map((x) => this.runFrom(x));
+  }
+  getRun(id: string): StoredRun | null {
+    const x = this.db.get<Record<string, unknown>>('SELECT *, (result_json IS NOT NULL) AS kept FROM analysis_run WHERE id=?', id);
+    return x ? this.runFrom(x) : null;
   }
 
   logExport(id: string, revisionId: string, kind: string, digest: string, bytes: number, now: string): void {

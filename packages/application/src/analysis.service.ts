@@ -5,12 +5,14 @@ import {
   applySupport, bootstrap, buildTree, distances, modelsFor, negativeBranches, siteTable, type BootstrapResult, type DistanceModel, outline, toNewick, codonTable, columnStats, composition, consensus, countGroups, findOrfsJob, findScheme, identityMatrixJob, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
   type AlphabetKind, type CaseState, type SeqRecord,
 } from '@seqstudio/domain';
-import type { AlignResult, AnalysisResult, AnalysisTable, EngineInfo, GroupComposition, GroupSchemeView, Request, RowMeasures } from '@seqstudio/contracts';
+import { channels, type AlignResult, type AnalysisResult, type AnalysisRunView, type AnalysisTable, type EngineInfo, type GroupComposition, type GroupSchemeView, type Request, type RowMeasures } from '@seqstudio/contracts';
 import { JobCancelled, runDomainJob } from '@seqstudio/workers';
 import { CaseManager } from './case-manager.service.js';
 import { JobService, type JobContext } from './jobs.service.js';
 import { AppFailure } from './errors.js';
 import { moleculeOf, withRecordIds } from './tree-view.js';
+import { MlTreeService } from './ml-tree.service.js';
+import { RunLog } from './run-log.service.js';
 import { CLOCK, type Clock } from './tokens.js';
 
 const ROW_CAP = 20_000;
@@ -29,6 +31,8 @@ export class AnalysisService {
     @Inject(CaseManager) private readonly cases: CaseManager,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(JobService) private readonly jobs: JobService,
+    @Inject(RunLog) private readonly log: RunLog,
+    @Inject(MlTreeService) private readonly ml: MlTreeService,
   ) {}
 
   private pick(state: CaseState, ids: string[] | undefined): SeqRecord[] {
@@ -97,7 +101,47 @@ export class AnalysisService {
 
   /** A pairwise alignment is the one analysis that can take long: it runs in a worker thread, reports its progress and can be stopped. */
   async run(caseId: string, revision: string, req: RunReq, jobId?: string): Promise<AnalysisResult> {
-    return this.jobs.run(jobId, req.task === 'pairwise' ? 'Aligning the two records' : 'Analysing', (job) => this.runTask(caseId, revision, req, job));
+    return this.runAndKeep(caseId, revision, req, jobId, null);
+  }
+
+  private async runAndKeep(caseId: string, revision: string, req: RunReq, jobId: string | undefined, rerunOf: string | null): Promise<AnalysisResult> {
+    const result = await this.jobs.run(jobId, req.task === 'pairwise' ? 'Aligning the two records' : 'Analysing', (job) => this.runTask(caseId, revision, req, job));
+    const oc = this.cases.load(caseId);
+    let inputs: SeqRecord[] = [];
+    try { inputs = this.inputsOf(this.cases.stateOf(oc, result.revision), req); } catch { /* the run succeeded, so its inputs exist; a failure here only leaves the run without them */ }
+    return this.log.keep({ caseId, asked: { channel: 'analysis.run', request: req as unknown as Record<string, unknown> }, inputs, result, rerunOf });
+  }
+
+  /** The records a request reads, in the order it reads them. The digest of these is the `inputDigest` of its result. */
+  private inputsOf(state: CaseState, req: RunReq): SeqRecord[] {
+    switch (req.task) {
+      case 'composition': case 'identity': case 'tree': case 'columns': return this.pick(state, req.recordIds);
+      case 'translate': case 'codons': case 'orfs': return this.pick(state, [req.recordId]);
+      case 'pairwise': return this.pick(state, [req.aRecordId, req.bRecordId]);
+    }
+  }
+
+  /** The runs kept with a case, the latest first, each saying whether the rows it read are still as they were at the head of the case. */
+  runs(caseId: string): AnalysisRunView[] {
+    return this.log.list(caseId);
+  }
+
+  /** The result of a kept run, as it was shown. */
+  runResult(caseId: string, runId: string): AnalysisResult {
+    return this.log.result(caseId, runId);
+  }
+
+  /** Runs a kept run's request again on the head of the case. The new run is added next to the old one; the old one is not changed. */
+  async rerun(caseId: string, runId: string, jobId?: string): Promise<AnalysisResult> {
+    const asked = this.log.asked(caseId, runId);
+    if (asked.channel === 'analysis.mlTree') {
+      const parsed = channels['analysis.mlTree'].safeParse({ ...asked.request, caseId, revision: 'head', ...(jobId ? { jobId } : {}) });
+      if (!parsed.success) throw new AppFailure('BAD_REQUEST', 'The request of this run cannot be read by this version of the program.');
+      return this.ml.run(parsed.data, runId);
+    }
+    const parsed = channels['analysis.run'].shape.request.safeParse(asked.request);
+    if (!parsed.success) throw new AppFailure('BAD_REQUEST', 'The request of this run cannot be read by this version of the program.');
+    return this.runAndKeep(caseId, 'head', parsed.data, jobId, runId);
   }
 
   private async runTask(caseId: string, revision: string, req: RunReq, job: JobContext): Promise<AnalysisResult> {

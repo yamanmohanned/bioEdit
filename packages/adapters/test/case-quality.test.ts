@@ -60,13 +60,13 @@ describe('quality stored with a case', () => {
     const dir = tmp();
     const made = CaseStore.create(join(dir, 'case'), join(dir, 'backups'), newCase(false));
     // make the file what version 4 wrote: no quality table, schema version 4
-    made.db.exec('DROP TABLE quality');
+    made.db.exec('DROP TABLE quality; DROP TABLE analysis_run');
     made.db.run("UPDATE meta SET value='4' WHERE key='schema_version'");
     made.close();
     const old = CaseStore.open(join(dir, 'case'), join(dir, 'backups'));
     stores.push(old);
     expect(schemaVersion(old.db)).toBe(CASE_SCHEMA_VERSION);
-    expect(readdirSync(join(dir, 'backups')).filter((f) => f.startsWith('pre-upgrade-v4-to-v5-'))).toHaveLength(1);
+    expect(readdirSync(join(dir, 'backups')).filter((f) => f.startsWith('pre-upgrade-v4-to-v6-'))).toHaveLength(1);
     expect(old.meta()).toMatchObject({ caseId: 'c1', alias: 'reads' });
     expect(old.rootState().records.map((r) => r.row)).toEqual(['ACGT', 'AC']);
     expect(old.qualityOrigin()).toBeNull();

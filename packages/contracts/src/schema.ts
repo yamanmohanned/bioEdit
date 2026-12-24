@@ -287,6 +287,9 @@ export const channels = {
   'bookmarks.update': z.object({ ...caseRef, bookmarkId: uuidish, note: z.string().max(1000), resolved: z.boolean().optional() }),
   'bookmarks.relocate': z.object({ ...caseRef, revision: uuidish, bookmarkId: uuidish, recordId: id, column: int }),
   'bookmarks.delete': z.object({ ...caseRef, bookmarkId: uuidish }),
+  'analysis.runs': z.object({ ...caseRef }),
+  'analysis.runResult': z.object({ ...caseRef, runId: uuidish }),
+  'analysis.rerun': z.object({ ...caseRef, runId: uuidish, jobId: uuidish.optional() }),
   'analysis.run': z.object({
     ...caseRef,
     revision: uuidish,
