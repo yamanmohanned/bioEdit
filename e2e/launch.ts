@@ -1,6 +1,7 @@
 import { _electron as electron } from 'playwright-core';
 import type { ElectronApplication, Page } from 'playwright-core';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +19,9 @@ export interface Session {
   work: string;
   close(): Promise<void>;
 }
+
+/** The process numbers of the programs this test file has started, for the report of a locked file. */
+const launchedPids: number[] = [];
 
 export function makeWork(prefix = 'sstudio-e2e-'): string {
   return mkdtempSync(join(tmpdir(), prefix));
@@ -53,6 +57,8 @@ export async function launch(opts: { profile: string; work: string; width?: numb
       ...(opts.env ?? {}),
     },
   });
+  const pid = app.process().pid;
+  if (pid !== undefined) launchedPids.push(pid);
   const page = await app.firstWindow();
   if (process.env['DEBUG_E2E']) page.on('console', (m) => console.log('[page]', m.text()));
   await page.waitForSelector('[data-testid=app]', { timeout: 20000 });
@@ -81,7 +87,30 @@ export async function invoke<T>(s: Session, channel: string, payload: Record<str
 
 export function cleanup(dir: string): void {
   // a file that a program which has just ended held can stay locked for a moment on Windows: try again before giving up
-  rmSync(dir, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
+  } catch (e) {
+    lockReport(e);
+    throw e;
+  }
+}
+
+/**
+ * On Windows, say which program holds a file that cannot be removed (Windows Restart Manager) and which program processes are alive,
+ * and whether the programs this test file started are still running. Printed to the log; changes nothing. Elsewhere it prints nothing.
+ */
+export function lockReport(error: unknown): void {
+  if (process.platform !== 'win32') return;
+  const path = (error as { path?: string }).path ?? '';
+  const alive = launchedPids.map((pid) => {
+    try { process.kill(pid, 0); return `${pid} alive`; } catch { return `${pid} gone`; }
+  });
+  console.log(`lockReport: ${(error as Error).message}\nlockReport: programs started by this test file: ${alive.join(', ') || 'none'}`);
+  try {
+    console.log(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', join(root, 'scripts', 'win-who-holds.ps1'), path], { encoding: 'utf8', timeout: 60000 }));
+  } catch (e) {
+    console.log(`lockReport: the report could not be made: ${(e as Error).message}`);
+  }
 }
 
 /**
@@ -96,7 +125,9 @@ export async function removeTree(dir: string): Promise<void> {
       if (waits > 0) console.log(`removeTree: waited ${waits * 250} ms for ${dir} to be released`);
       return;
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EBUSY' || waits >= 40) throw e;
+      if ((e as NodeJS.ErrnoException).code !== 'EBUSY') throw e;
+      if (waits === 0 || waits >= 40) lockReport(e);
+      if (waits >= 40) throw e;
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
   }

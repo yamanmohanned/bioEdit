@@ -102,6 +102,14 @@ describe('analysis runs stored with a case', () => {
     expect(old.getRun('a1')).toEqual(run('a1'));
   });
 
+  it('a case that cannot be written is not left open', () => {
+    const dir = tmp();
+    const bad = newCase();
+    bad.originalHeaders = [{ id: 'r1', header: 'a' }, { id: 'r1', header: 'b' }]; // the same record twice: the second row is refused
+    expect(() => CaseStore.create(join(dir, 'case'), join(dir, 'backups'), bad)).toThrow();
+    expect(handlesOn(join(dir, 'case', 'case.db'))).toBe(0);
+  });
+
   it('a case from a program that is newer than this one is refused and is not changed', () => {
     const dir = tmp();
     const made = CaseStore.create(join(dir, 'case'), join(dir, 'backups'), newCase());

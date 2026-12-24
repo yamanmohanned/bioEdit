@@ -104,7 +104,14 @@ export class CaseManager {
     } catch {
       throw new AppFailure('STORAGE_FAILED', 'This case file cannot be opened.', 'Restore it from a backup.', { caseId });
     }
-    const oc = this.build(caseId, dir, store);
+    let oc: OpenCase;
+    try {
+      oc = this.build(caseId, dir, store);
+    } catch (e) {
+      // a case whose history does not reproduce its content is refused; its file must not stay open (on Windows it could not be moved or removed)
+      try { store.close(); } catch { /* the first error is the useful one */ }
+      throw e;
+    }
     this.open.set(caseId, oc);
     return oc;
   }

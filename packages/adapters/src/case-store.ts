@@ -345,41 +345,47 @@ export class CaseStore {
     mkdirSync(dir, { recursive: true });
     const db = openMigrated(join(dir, 'case.db'), CASE_MIGRATIONS, backupsDir);
     const store = new CaseStore(db, dir);
-    db.tx(() => {
-      db.run("INSERT INTO meta(key,value) VALUES('case_id',?),('alias',?),('created_at',?)", c.caseId, c.alias, c.now);
-      if (c.selection) db.run("INSERT INTO meta(key,value) VALUES('source_selection',?)", c.selection);
-      if (c.annotationSnapshot) db.run("INSERT INTO meta(key,value) VALUES('annotation_snapshot',?)", JSON.stringify(c.annotationSnapshot));
-      const s = c.source;
-      db.run(
-        `INSERT INTO source(id,digest,size,file_name,format,parser_version,aligned,alphabet,issues_json,origin_path,origin_identity,created_at)
-         VALUES(1,?,?,?,?,?,?,?,?,?,?,?)`,
-        s.digest, s.size, s.fileName, s.format, s.parserVersion, s.aligned ? 1 : 0, s.alphabet,
-        JSON.stringify(s.issues), s.originPath, s.originIdentity, s.createdAt,
-      );
-      c.originalHeaders.forEach((h, i) => db.run('INSERT INTO record(id,ordinal,header_original) VALUES(?,?,?)', h.id, i, h.header));
-      db.run(
-        `INSERT INTO revision(id,seq,parent_id,kind,summary,patches_json,seq_edits_json,effects_json,author,reason,label,redo_child,content_digest,created_at)
-         VALUES(?,0,NULL,'import','Imported source','[]','[]','[]','system',NULL,'Original',NULL,?,?)`,
-        c.rootRevisionId, c.rootDigest, c.now,
-      );
-      db.run('INSERT INTO checkpoint(revision_id,state_json) VALUES(?,?)', c.rootRevisionId, stateToJson(c.rootState));
-      db.run('INSERT INTO case_head(id,revision_id,updated_at) VALUES(1,?,?)', c.rootRevisionId, c.now);
-      if (c.quality) {
-        db.run("INSERT INTO meta(key,value) VALUES('quality_origin',?)", JSON.stringify(c.quality.origin));
-        for (const q of c.quality.records) db.run('INSERT INTO quality(record_id,bases,phred) VALUES(?,?,?)', q.recordId, q.phred.length, q.phred);
-      }
-      if (c.derivation) {
-        const d = c.derivation;
-        db.run("INSERT INTO meta(key,value) VALUES('parent_case_id',?),('parent_revision',?),('derivation',?)", d.parentCaseId, d.parentRevision, d.kind);
-        if (d.provenance) db.run("INSERT INTO meta(key,value) VALUES('provenance',?)", d.provenance);
-        for (const e of d.events) {
-          db.run(
-            'INSERT INTO inherited_event(id,record_id,boundary,gaps,parent_case_id,parent_revision,parent_start,parent_end) VALUES(?,?,?,?,?,?,?,?)',
-            e.id, e.recordId, e.boundary, e.gaps, e.parentCaseId, e.parentRevision, e.parentStart, e.parentEnd,
-          );
+    try {
+      db.tx(() => {
+        db.run("INSERT INTO meta(key,value) VALUES('case_id',?),('alias',?),('created_at',?)", c.caseId, c.alias, c.now);
+        if (c.selection) db.run("INSERT INTO meta(key,value) VALUES('source_selection',?)", c.selection);
+        if (c.annotationSnapshot) db.run("INSERT INTO meta(key,value) VALUES('annotation_snapshot',?)", JSON.stringify(c.annotationSnapshot));
+        const s = c.source;
+        db.run(
+          `INSERT INTO source(id,digest,size,file_name,format,parser_version,aligned,alphabet,issues_json,origin_path,origin_identity,created_at)
+           VALUES(1,?,?,?,?,?,?,?,?,?,?,?)`,
+          s.digest, s.size, s.fileName, s.format, s.parserVersion, s.aligned ? 1 : 0, s.alphabet,
+          JSON.stringify(s.issues), s.originPath, s.originIdentity, s.createdAt,
+        );
+        c.originalHeaders.forEach((h, i) => db.run('INSERT INTO record(id,ordinal,header_original) VALUES(?,?,?)', h.id, i, h.header));
+        db.run(
+          `INSERT INTO revision(id,seq,parent_id,kind,summary,patches_json,seq_edits_json,effects_json,author,reason,label,redo_child,content_digest,created_at)
+           VALUES(?,0,NULL,'import','Imported source','[]','[]','[]','system',NULL,'Original',NULL,?,?)`,
+          c.rootRevisionId, c.rootDigest, c.now,
+        );
+        db.run('INSERT INTO checkpoint(revision_id,state_json) VALUES(?,?)', c.rootRevisionId, stateToJson(c.rootState));
+        db.run('INSERT INTO case_head(id,revision_id,updated_at) VALUES(1,?,?)', c.rootRevisionId, c.now);
+        if (c.quality) {
+          db.run("INSERT INTO meta(key,value) VALUES('quality_origin',?)", JSON.stringify(c.quality.origin));
+          for (const q of c.quality.records) db.run('INSERT INTO quality(record_id,bases,phred) VALUES(?,?,?)', q.recordId, q.phred.length, q.phred);
         }
-      }
-    });
+        if (c.derivation) {
+          const d = c.derivation;
+          db.run("INSERT INTO meta(key,value) VALUES('parent_case_id',?),('parent_revision',?),('derivation',?)", d.parentCaseId, d.parentRevision, d.kind);
+          if (d.provenance) db.run("INSERT INTO meta(key,value) VALUES('provenance',?)", d.provenance);
+          for (const e of d.events) {
+            db.run(
+              'INSERT INTO inherited_event(id,record_id,boundary,gaps,parent_case_id,parent_revision,parent_start,parent_end) VALUES(?,?,?,?,?,?,?,?)',
+              e.id, e.recordId, e.boundary, e.gaps, e.parentCaseId, e.parentRevision, e.parentStart, e.parentEnd,
+            );
+          }
+        }
+      });
+    } catch (e) {
+      // a case that could not be written is not left open: on Windows the folder could not be removed while the file was held
+      try { db.close(); } catch { /* the first error is the useful one */ }
+      throw e;
+    }
     return store;
   }
 
