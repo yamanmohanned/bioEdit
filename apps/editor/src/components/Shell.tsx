@@ -295,6 +295,7 @@ export function Toolbar({ s, onCommand }: { s: Session | null; onCommand: (id: s
               <MenuItem icon="text" disabled={!s} onClick={() => { close(); onCommand('text'); }}>Plain text view</MenuItem>
               <MenuItem icon="find" onClick={() => { close(); onCommand('commands'); }}>Command search</MenuItem>
               <MenuItem icon="keyboard" onClick={() => { close(); onCommand('help'); }}>Keyboard shortcuts</MenuItem>
+              <MenuItem icon="find" testid="bioedit-map-open" onClick={() => { close(); onCommand('bioedit-map'); }}>Coming from BioEdit…</MenuItem>
             </>
           )}
         </MenuButton>

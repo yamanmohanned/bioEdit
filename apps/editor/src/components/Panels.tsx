@@ -801,12 +801,19 @@ export function HelpPanel() {
   );
 }
 
-export interface Command { id: string; label: string; keys?: string; run: () => void; enabled?: boolean }
+export interface Command { id: string; label: string; keys?: string; run: () => void; enabled?: boolean; /** Other names the command is known by (the BioEdit functions that lead to it); the command search finds it by them. */ also?: string[] }
+
+/** The first other name of the command that contains the text, or null. An empty text matches no name (the label matches it already). */
+function aliasMatch(c: Command, q: string): string | null {
+  const t = q.trim().toLowerCase();
+  if (t === '') return null;
+  return c.also?.find((a) => a.toLowerCase().includes(t)) ?? null;
+}
 
 export function CommandPalette({ commands, onClose }: { commands: Command[]; onClose: () => void }) {
   const [q, setQ] = useState('');
   const [i, setI] = useState(0);
-  const list = useMemo(() => commands.filter((c) => c.enabled !== false && c.label.toLowerCase().includes(q.toLowerCase())), [commands, q]);
+  const list = useMemo(() => commands.filter((c) => c.enabled !== false && (c.label.toLowerCase().includes(q.toLowerCase()) || aliasMatch(c, q) !== null)), [commands, q]);
   return (
     <Modal title="Commands" onClose={onClose} testid="command-palette">
       <div onKeyDown={(e) => {
@@ -817,7 +824,7 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
         <input data-autofocus type="search" style={{ width: '100%' }} aria-label="Type a command" value={q} onChange={(e) => { setQ(e.target.value); setI(0); }} data-testid="command-input" />
         <ul className="cmdlist" role="listbox" aria-label="Commands">
           {list.map((c, k) => (
-            <li key={c.id}><button type="button" role="option" aria-selected={k === i} onClick={() => { onClose(); setTimeout(() => c.run(), 0); }}><span>{c.label}</span><span className="sub">{c.keys ?? ''}</span></button></li>
+            <li key={c.id}><button type="button" role="option" aria-selected={k === i} onClick={() => { onClose(); setTimeout(() => c.run(), 0); }}><span>{c.label}{!c.label.toLowerCase().includes(q.toLowerCase()) && aliasMatch(c, q) !== null && <span className="sub" data-testid="alias-hit"> (BioEdit: {aliasMatch(c, q)})</span>}</span><span className="sub">{c.keys ?? ''}</span></button></li>
           ))}
           {list.length === 0 && <li className="sub">No command matches.</li>}
         </ul>

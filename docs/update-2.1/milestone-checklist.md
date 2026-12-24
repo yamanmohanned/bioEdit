@@ -14,7 +14,7 @@ Branch `claude/kind-ritchie-hcpm0s`. Milestone 1 started at `fa1346a79a05b795d68
 | D1 | Guided onboarding on the sample case | DONE | EV-U61 |
 | D2 | Synchronized split view | DONE (Linux; Windows run 50892751160 passed) | a second view of the same alignment below the first: columns linked in both directions (and can be unlinked), rows independent, one selection, the keyboard goes to the pane that has it (Ctrl+Alt+Y open/close, Ctrl+Alt+W switch), deletion marks read for both windows (`e2e/split-view.e2e.ts` 7 tests, `apps/editor/test/split.test.ts` 4; 3 mutations caught; EV-U68). The original-and-current strip (`e2e/compare-strip.e2e.ts`) remains. Not built: a third reference pane, saved split layout across restarts |
 | D3 | Keyboard, focus, accessibility | PARTIAL | structural audit in the real window (EV-U62); **no screen-reader or user testing** |
-| D4 | Command map from BioEdit to Sequence Studio | NOT STARTED | |
+| D4 | Command map from BioEdit to Sequence Studio | DONE on Linux (Milestone 3 G1) | EV-U97: 56 rows from the inventory, checked against the inventory and the command list, run in the real window; not checked by a person who knows BioEdit |
 | D5 | English-only user-facing text | DONE | enforced by `pnpm lint` (450 text files) |
 | W1 | Windows: build, unit, e2e, package, installer on a real runner | DONE (hosted runner) | `windows-validation.md`, EV-U64, EV-U65 |
 | W2 | Windows: `verify:package` fully green | DONE (hosted runner) | 6 of 6 at `acde8d8`; cause of the earlier failure: the page check (fixed, EV-U64) and `fs.cpSync` garbling the test's destination |

@@ -55,7 +55,36 @@ Before B1 a FASTQ was edited in the viewer and saved as a *new FASTQ file*, and 
 
 ## G. Product work carried over from Milestone 1 and the first plan
 
-Project workspace; guided pipeline; reports with deterministic output; BioEdit command map; screen-reader testing (NVDA and Narrator) on Windows; colour-blind palettes check by the owner; persistent edit sessions. Each needs its own acceptance test before work starts; none is a prerequisite for A.
+Source of the requirements: `prompt_2_update_1.md` (B02 command map and palettes, E01 workspace and provenance, E02 guided pipeline, E03 reports) and the BioEdit inventory `bioedit_modernization_research/02_BIOEDIT_FUNCTIONAL_INVENTORY.md`. The backlog asked that each item has its own acceptance test before work starts; they are written here first and are the tests the work is judged by. Screen-reader testing and the owner's colour check need a person on real hardware and are listed at the end as not work this environment can do.
+
+**G1. BioEdit to Sequence Studio command map** (B02; milestone-checklist D4). A panel *Coming from BioEdit* (Help) and the same names found by the command search.
+1. Every row is one of three kinds and says which: a command (its id exists in the command list, and the real window runs it from the row; the command may open a dialog or panel), a gesture in the grid (said in words, with no button), or not offered (with the reason).
+2. Every BioEdit function named in a row appears, worded as there, in `02_BIOEDIT_FUNCTIONAL_INVENTORY.md`; no function is invented and no menu text of BioEdit is copied.
+3. No row says the result is the same as BioEdit's: the program has not been compared with BioEdit on any function except the identity matrix and a few others that the inventory marks as exercised, and the map says only that a function exists here. Where it is done differently (for example a BioEdit step that changes the file in place and one here that makes a copy) the row says how, in one line.
+4. Typing a BioEdit function name in the command search finds the Sequence Studio command.
+5. A function of the inventory sections 2 to 5 and 9 that has no row is listed as left out, with the reason, in the test's own list; the test fails if a function is in neither list.
+
+**G2. Saved analysis runs with provenance, stale marking and rerun** (E01). Case schema 6.
+1. Every analysis task the program runs on a case keeps a run with the task, the parameters, the revision, the SHA-256 of the exact input rows, the engine name and version where an outside program ran, the warnings, the time it took, the time it was run, and the SHA-256 of the result; the result itself is kept unless it is larger than a stated limit, and then the run says that it was not kept.
+2. The kept result read back equals the result that was shown (apart from the time it took).
+3. A run is stale when the rows it analysed now have another digest: an edit to one of them makes it stale and the run names which records changed; Undo to the same text makes it current again; an edit to a record the run did not use leaves it current.
+4. Rerun adds a new run beside the old one and never replaces it; for the deterministic tasks (composition, identity, ORFs, codon usage, translation, columns, distance trees with a seed) a rerun on unchanged rows gives the same result digest, shown in a test for each task.
+5. A case of schema 5 is migrated with a backup, its history is unchanged, and a backup made before this version restores; a backup made after it carries the runs.
+6. Runs survive closing and opening the program (real window); a case never shows the runs of another case; Undo and Redo of edits do not change runs.
+
+**G3. Reports with deterministic output** (E03).
+1. The same case, revision and options give byte-identical HTML and CSV twice and after a restart; no time of writing is in the file unless the person asks for it (the times of the runs are those stored).
+2. By default records appear under aliases (R001, R002 …) and no record name, symbol or file path is in any file; including names or symbols is an explicit option, and a test with distinctive names finds none of them without it.
+3. Every number in a table is a stored run's value or is computed from the case by a function named in the methods section; a stale run is labelled stale; warnings of the runs are carried.
+4. An independent reader (Python standard library `csv` and `html.parser`, never the program's code) reads the files back and recomputes the record count, lengths, composition and, where the report has one, the identity matrix; they equal the report.
+5. The file is written the way every export is (checked before the destination is touched, atomic, never over an existing file, read back).
+6. PDF is not part of this item unless it can be produced and checked without a new dependency; if not it is listed as not done.
+
+**G4. Persistent edit sessions** (E02 step 7). After closing and opening the program the same tab is active with its viewport, selection, mode, search, draft and the place in the review queue; the pending review items and the saved runs are those that were left. Real-window test that closes and opens twice.
+
+**G5. Project workspace** (E01) and **G6. Guided pipeline** (E02): scope is fixed after G1 to G4 from what is then in the code; the acceptance tests will be added here before any code, and nothing in them is inferred from a similar file name.
+
+**Owner and hardware items, not done here:** screen-reader testing with NVDA and Narrator on Windows; the owner's own check of the colour-blind palette (a numeric check of its contrast and distance exists, `apps/editor/test/palette.test.ts`).
 
 ## Order proposed
 
