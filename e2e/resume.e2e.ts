@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { afterAll, beforeAll, describe, it } from 'vitest';
-import { cleanup, clickCell, launch, makeWork, openAligned, removeTree, settled, writeText } from './launch.js';
+import { cleanup, clickCell, killApp, launch, makeWork, openAligned, removeTree, settled, writeText } from './launch.js';
 import type { Session } from './launch.js';
 
 const COLS = 400;
@@ -157,7 +157,7 @@ describe('the session between runs', () => {
     await expect(s.page.getByTestId('tab')).toHaveCount(2);
     await tab(ids.a).click();
     await s.page.waitForTimeout(900); // the session is saved shortly after a change, not only when the window closes
-    s.app.process().kill('SIGKILL');
+    killApp(s);
     s = await open();
     await expect(s.page.getByTestId('tab')).toHaveCount(2);
     expect(await tabIds()).toEqual([ids.c, ids.a]);

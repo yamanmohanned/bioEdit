@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'vitest';
 import type { CaseListItem, CaseSummary, ExportResult, HistoryEntry, PickSaveResult, PreviewResult } from '@seqstudio/contracts';
-import { cleanup, clickCell, fixture, invoke, launch, makeWork, openAligned, parseFastaForTest, queueOpen, queueSave, writeText } from './launch.js';
+import { cleanup, clickCell, fixture, invoke, killApp, launch, makeWork, openAligned, parseFastaForTest, queueOpen, queueSave, writeText } from './launch.js';
 import type { Session } from './launch.js';
 import { arabicWord } from '../packages/test-support/src/unicode.js';
 
@@ -129,7 +129,7 @@ describe('an unfinished edit survives the program being killed', () => {
     await s1.page.keyboard.type('G');
     await expect(s1.page.getByTestId('draft-text')).toHaveValue('G');
     await s1.page.waitForTimeout(900); // the view (with the draft) is saved shortly after it stops changing
-    s1.app.process().kill('SIGKILL'); // no orderly shutdown: nothing flushes on the way out
+    killApp(s1); // no orderly shutdown: nothing flushes on the way out
     await new Promise((r) => setTimeout(r, 500));
 
     const s2 = await start(work, 'p');

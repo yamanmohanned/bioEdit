@@ -6,7 +6,7 @@
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { afterEach, afterAll, beforeAll, describe, it } from 'vitest';
-import { activeRows, cleanup, clickCell, invoke, launch, makeWork, openAligned, writeText } from './launch.js';
+import { activeRows, cleanup, clickCell, invoke, killApp, launch, makeWork, openAligned, writeText } from './launch.js';
 import type { Session } from './launch.js';
 import type { CaseListItem } from '@seqstudio/contracts';
 
@@ -148,7 +148,7 @@ describe('an unfinished block edit', () => {
       await s1.page.keyboard.press('Control+Shift+v');
       await expect(s1.page.getByTestId('edit-chip')).toHaveAttribute('data-state', 'confirming');
       await s1.page.waitForTimeout(900); // the view (with the draft) is saved shortly after it stops changing
-      s1.app.process().kill('SIGKILL');
+      killApp(s1);
       await new Promise((r) => setTimeout(r, 500));
 
       const s2 = await launch({ profile: join(work, 'p'), work });

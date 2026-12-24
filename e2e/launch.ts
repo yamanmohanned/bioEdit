@@ -1,7 +1,7 @@
 import { _electron as electron } from 'playwright-core';
 import type { ElectronApplication, Page } from 'playwright-core';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,6 +83,22 @@ export async function invoke<T>(s: Session, channel: string, payload: Record<str
   const r = await s.page.evaluate(([c, p]) => (window as unknown as { studio: { invoke(c: string, p: unknown): Promise<unknown> } }).studio.invoke(c as string, p), [channel, payload] as const) as { ok: boolean; data?: T; error?: unknown };
   if (!r.ok) throw new Error(`${channel} failed: ${JSON.stringify(r.error)}`);
   return r.data as T;
+}
+
+/**
+ * End a program without an orderly shutdown, as a crash or a power cut would. On Windows `kill` ends only the process that Playwright
+ * started; in the process list of the Windows run 51678484362 that process had a child with the same command line, still running with the
+ * case files open after the first had been ended (the window of the next program then shared the folder with it). `taskkill /T` ends
+ * the process and everything it started. What it ended is printed.
+ */
+export function killApp(s: Session): void {
+  const pid = s.app.process().pid;
+  if (process.platform === 'win32' && pid !== undefined) {
+    const r = spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { encoding: 'utf8' });
+    console.log(`killApp: taskkill /PID ${pid} /T /F: ${`${r.stdout} ${r.stderr}`.replace(/\s+/g, ' ').trim()}`);
+    return;
+  }
+  s.app.process().kill('SIGKILL');
 }
 
 export function cleanup(dir: string): void {
