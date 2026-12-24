@@ -111,7 +111,7 @@ Source of the requirements: `prompt_2_update_1.md` (B02 command map and palettes
 
 * G1 **DONE (EV-U97, U99)**; G2 **DONE (EV-U98)**; G3 **DONE (EV-U100)**; G4 **DONE (EV-U101)**; G5 **DONE (EV-U103)**; G6 **DONE (EV-U102)**. Every acceptance paragraph above was written before its code; the evidence rows say which checks ran, which mutations were caught and what is not claimed.
 * **Changed on purpose against the first plan:** Navigate stays the default after a restart and Quick edit is never restored (G4); the project part is the smallest real one (no bundle with manifest, no sharing with redaction); PDF reports are not offered.
-* **Found by the Windows runner (EV-U104):** a refused case or index kept its database handle open. Fixed and covered by a test on Linux; the Windows run of the fix is the check on Windows.
+* **Found by the Windows runner (EV-U104):** a refused case or index kept its database handle open. Fixed and covered by a test on Linux; the Windows run of the fix passed unit, `verify:package` and the installer smoke test, and one window test failed in its own set-up (EV-U105, cause not found).
 * Not done and not claimed: a screen-reader or user test, a check of the command map by a person who knows BioEdit, the Gate E count made by a person.
 
 **Owner and hardware items, not done here:** screen-reader testing with NVDA and Narrator on Windows; the owner's own check of the colour-blind palette (a numeric check of its contrast and distance exists, `apps/editor/test/palette.test.ts`).

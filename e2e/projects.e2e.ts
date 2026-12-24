@@ -4,11 +4,10 @@
  * case folder by hand, opens the program again, and finds the project, the filter and the damaged member as they were left. No case
  * is changed by any of it.
  */
-import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { afterAll, describe, it } from 'vitest';
-import { cleanup, invoke, launch, makeWork, openAligned, writeText } from './launch.js';
+import { cleanup, invoke, launch, makeWork, openAligned, removeTree, writeText } from './launch.js';
 import type { Session } from './launch.js';
 
 const FASTA = (tag: string) => `>${tag}1\nACGTACGTACGT\n>${tag}2\nACGTACGAACGT\n`;
@@ -134,7 +133,7 @@ describe('projects and the Cases list', () => {
 
   it('after the program is closed and a case folder is removed by hand, the project, its roles and the filter are as they were, the member that needs recovery says so, and the rest can be opened together', async () => {
     await s.close();
-    rmSync(join(profile, 'cases', ids['gamma'] as string), { recursive: true, force: true });
+    await removeTree(join(profile, 'cases', ids['gamma'] as string));
     s = await launch({ profile, work });
     await expect(page().getByTestId('tab')).toHaveCount(0);
     await expect(page().getByTestId('case-row')).toHaveCount(3);

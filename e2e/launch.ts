@@ -80,7 +80,26 @@ export async function invoke<T>(s: Session, channel: string, payload: Record<str
 }
 
 export function cleanup(dir: string): void {
-  rmSync(dir, { recursive: true, force: true });
+  // a file that a program which has just ended held can stay locked for a moment on Windows: try again before giving up
+  rmSync(dir, { recursive: true, force: true, maxRetries: 40, retryDelay: 250 });
+}
+
+/**
+ * Remove a folder as a person deleting files by hand would, after the program that held it has ended. On Windows a file of a program that
+ * has just ended (or was killed) can stay locked for a moment, so a locked file is tried again every 250 ms for 10 s; a file that is still
+ * locked after that fails the test. The wait is printed, so that a run that needed one can be told from one that did not.
+ */
+export async function removeTree(dir: string): Promise<void> {
+  for (let waits = 0; ; waits++) {
+    try {
+      rmSync(dir, { recursive: true, force: true });
+      if (waits > 0) console.log(`removeTree: waited ${waits * 250} ms for ${dir} to be released`);
+      return;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EBUSY' || waits >= 40) throw e;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
 }
 
 export { copyFileSync };

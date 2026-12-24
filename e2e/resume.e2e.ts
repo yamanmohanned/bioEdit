@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { afterAll, beforeAll, describe, it } from 'vitest';
-import { cleanup, clickCell, launch, makeWork, openAligned, settled, writeText } from './launch.js';
+import { cleanup, clickCell, launch, makeWork, openAligned, removeTree, settled, writeText } from './launch.js';
 import type { Session } from './launch.js';
 
 const COLS = 400;
@@ -168,8 +168,7 @@ describe('the session between runs', () => {
   it('a case that is gone is named and the others open; and a program with a fresh profile starts at the list of cases', async () => {
     await s.close();
     // damage the case C by removing its folder (what a person deleting files by hand would do)
-    const { rmSync } = await import('node:fs');
-    rmSync(join(profile, 'cases', ids.c), { recursive: true, force: true });
+    await removeTree(join(profile, 'cases', ids.c));
     s = await open();
     await expect(s.page.getByTestId('tab')).toHaveCount(1);
     expect(await tabIds()).toEqual([ids.a]);
