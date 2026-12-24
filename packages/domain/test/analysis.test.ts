@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  GENETIC_CODES, alignPair, centreStar, codonUsage, columnStats, complement, composition, consensus, findOrfs, identityMatrix, identityMatrixJob, pairwiseIdentity, reverseComplement,
+  GENETIC_CODES, alignPair, centreStar, codonUsage, columnStats, complement, composition, consensus, findOrfs, findOrfsJob, identityMatrix, identityMatrixJob, pairwiseIdentity, reverseComplement,
   scoreAlignment, toDna, toRna, translate, translateCodon,
 } from '../src/index';
 
@@ -21,6 +21,22 @@ describe('sequence tools (hand-computed)', () => {
   it('is its own inverse', () => {
     const s = 'ACGTRYSWKMBDHVNacgtn';
     expect(reverseComplement(reverseComplement(s).text).text).toBe(s);
+  });
+  it('reverse complement in one pass over bytes equals the general path on ASCII text, and non-ASCII text still takes the general path', () => {
+    // the general path, as it was before Milestone 3 F1: complement every symbol, then reverse by code point
+    const general = (t: string, rna: boolean) => { const r = complement(t, rna); return { text: [...r.text].reverse().join(''), unknown: r.unknown }; };
+    let seed = 11;
+    const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+    const alphabet = 'ACGTUacgtuRYSWKMBDHVNrywkmbdhvn-X*?.1 \n\u007f';
+    for (let round = 0; round < 60; round++) {
+      const t = Array.from({ length: Math.floor(rnd() * 80) }, () => alphabet[Math.floor(rnd() * alphabet.length)]).join('');
+      for (const rna of [false, true]) expect(reverseComplement(t, rna), `${JSON.stringify(t)} rna=${rna}`).toEqual(general(t, rna));
+    }
+    expect(reverseComplement('', false)).toEqual({ text: '', unknown: 0 });
+    for (const t of ['ACGé', 'ACG😀T', 'é', 'ACGT\u0100acgt']) expect(reverseComplement(t)).toEqual(general(t, false));
+    expect(reverseComplement('AC😀GT').text).toBe('AC😀GT'); // a surrogate pair stays whole (and, in a palindrome, in place)
+    const long = 'ACGTN'.repeat(5000) + 'a'; // longer than one block of the byte path
+    expect(reverseComplement(long)).toEqual(general(long, false));
   });
   it('converts DNA and RNA keeping case', () => {
     expect(toRna('ACGTacgt')).toBe('ACGUacgu');
@@ -80,6 +96,48 @@ describe('sequence tools (hand-computed)', () => {
   it('no stop, no ORF unless an open end is allowed', () => {
     expect(findOrfs('ATGAAATTT', { minAminoAcids: 1, strands: ['+'] })).toHaveLength(0);
     expect(findOrfs('ATGAAATTT', { minAminoAcids: 1, strands: ['+'], allowOpenEnd: true })[0]).toMatchObject({ hasStop: false, length: 3 });
+  });
+  describe('ORF scan that can be stopped (Milestone 3 F2)', () => {
+    const random = (n: number, seed: number, alphabet = 'ACGT') => {
+      let x = seed;
+      const rnd = () => { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; return x / 4294967296; };
+      return Array.from({ length: n }, () => alphabet[Math.floor(rnd() * alphabet.length)]).join('');
+    };
+    it('finds exactly what findOrfs finds, for every code, both ends and both strands', async () => {
+      for (const [n, seed, alphabet] of [[2000, 1, 'ACGT'], [2000, 2, 'acgtu'], [3000, 3, 'ACGTNRY'], [50, 4, 'ACGT'], [0, 5, 'ACGT'], [2, 6, 'ACGT']] as const) {
+        const text = random(n, seed, alphabet);
+        for (const code of [1, 2, 4, 11] as const) for (const allowOpenEnd of [false, true]) for (const strands of [['+', '-'], ['+'], ['-']] as ('+' | '-')[][]) {
+          const opts = { code, minAminoAcids: 5, allowOpenEnd, strands };
+          expect(await findOrfsJob(text, opts)).toEqual(findOrfs(text, opts));
+        }
+      }
+    });
+    it('reports progress that never goes back and ends at the total, gives other work a turn, and checks before every stretch', async () => {
+      const text = random(1_200_000, 9);
+      const seen: [number, number][] = [];
+      let yields = 0, checks = 0;
+      await findOrfsJob(text, { minAminoAcids: 30 }, { check: () => { checks++; }, progress: (d, t) => seen.push([d, t]), yieldNow: async () => { yields++; } });
+      expect(seen.length).toBeGreaterThan(4);
+      expect(new Set(seen.map((x) => x[1])).size).toBe(1);
+      expect(seen.every((x, i) => i === 0 || x[0] >= (seen[i - 1] as [number, number])[0])).toBe(true);
+      expect(seen[seen.length - 1]).toEqual([seen[0]![1], seen[0]![1]]);
+      expect(yields).toBe(seen.length - 1);   // a turn after every stretch, none after the last
+      expect(checks).toBe(seen.length);       // once before the scan, once per stretch
+    });
+    it('gives the scan its stretches inside one very long ORF too (600,000 codons, no stop)', async () => {
+      const text = 'ATG' + 'GCC'.repeat(600_000);
+      let inFirstFrame = 0;
+      const orfs = await findOrfsJob(text, { strands: ['+'], allowOpenEnd: true }, { progress: (d) => { if (d < text.length) inFirstFrame++; } });
+      expect(orfs).toHaveLength(1);
+      expect(orfs[0]).toMatchObject({ strand: '+', frame: 1, start: 0, end: text.length, length: 600_001, hasStop: false });
+      expect(inFirstFrame).toBeGreaterThanOrEqual(4); // the whole first frame is one ORF: stretches inside it, not only after it
+    });
+    it('stops at the first check that throws and returns nothing', async () => {
+      const text = random(1_200_000, 9);
+      let calls = 0;
+      await expect(findOrfsJob(text, {}, { check: () => { if (++calls === 3) throw new Error('stopped'); } })).rejects.toThrow('stopped');
+      expect(calls).toBe(3);
+    });
   });
   it('counts codons and reports the ones it cannot count', () => {
     expect(codonUsage('ATGATGAAANNNTT')).toEqual({ codons: { ATG: 2, AAA: 1 }, total: 3, skipped: 1 });
@@ -282,6 +340,45 @@ describe('identity matrix that can be stopped', () => {
     for (const denominator of ['compared', 'shorter', 'alignment'] as const) for (const caseSensitive of [false, true]) {
       expect(await identityMatrixJob(rows, { denominator, caseSensitive })).toEqual(identityMatrix(rows, { denominator, caseSensitive }));
     }
+  });
+  // The job counts on small integers instead of text (Milestone 3 F1). The plain `identityMatrix` is the reference it must equal.
+  const same = async (rows: string[]) => {
+    for (const denominator of ['compared', 'shorter', 'alignment'] as const) for (const caseSensitive of [false, true]) {
+      expect(await identityMatrixJob(rows, { denominator, caseSensitive }), `${denominator} ${caseSensitive}`).toEqual(identityMatrix(rows, { denominator, caseSensitive }));
+    }
+  };
+  const seeded = (seed: number) => () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  it('equals identityMatrix on random rows with gaps, mixed case, ambiguity codes, empty rows and all-gap rows', async () => {
+    const r = seeded(42);
+    for (let round = 0; round < 40; round++) {
+      const len = Math.floor(r() * 60), n = 2 + Math.floor(r() * 6);
+      const alphabet = round % 2 ? 'ACGTacgtNn-' : 'ACDEFGHIKLMNPQRSTVWYacdefghiklmnpqrstvwyX*-';
+      const rows = Array.from({ length: n }, (_, i) => (i === 0 && round % 5 === 0 ? '-'.repeat(len) : Array.from({ length: len }, () => alphabet[Math.floor(r() * alphabet.length)]).join('')));
+      await same(rows);
+    }
+  });
+  it('equals identityMatrix when symbols are not ASCII: what upper-casing does to them, and more than 255 different symbols', async () => {
+    // 'ß' becomes 'SS' and so is not 's'; 'ǆ' and 'ǅ' both become 'Ǆ'; 'ı' becomes 'I'; 'ſ' becomes 'S'
+    await same(['ßsSſ-ǆǅǄıiIİ', 'ßsSſ-ǄǆǅiIıİ', 'SSsßǆ-Ǆǅİıi-', '-'.repeat(12)]);
+    const r = seeded(7);
+    const unit = () => String.fromCharCode(0x400 + Math.floor(r() * 400)); // Cyrillic and neighbours: 400 symbols with case pairs
+    for (let round = 0; round < 6; round++) await same(Array.from({ length: 4 }, () => Array.from({ length: 300 }, () => (r() < 0.1 ? '-' : unit())).join('')));
+  });
+  it('switches from one byte to two bytes per column exactly at 255 and 256 different symbols', async () => {
+    const symbols = (count: number) => Array.from({ length: count + 1 }, (_, k) => String.fromCharCode(0x100 + k)).filter((c) => c !== '-').slice(0, count);
+    for (const count of [254, 255, 256, 257]) {
+      const s = symbols(count);
+      // case matters, so each symbol is its own number; every symbol appears, in two rows that agree on half of the columns
+      const a = s.join('') + '-' + s.slice().reverse().join('');
+      const b = s.join('') + 'x' + s.join('');
+      await same([a, b, a]);
+      const m = await identityMatrixJob([a, b, a], { caseSensitive: true });
+      expect(m[0]![2]).toBe(100); // a row is identical to itself, however many symbols there are
+    }
+  });
+  it('refuses rows of different lengths with the same message as pairwiseIdentity', async () => {
+    await expect(identityMatrixJob(['ACGT', 'ACG'])).rejects.toThrow('Rows must have the same length.');
+    expect(() => identityMatrix(['ACGT', 'ACG'])).toThrow('Rows must have the same length.');
   });
   it('reports every pair once, ends at the total, and gives other work a turn after each row', async () => {
     const seen: [number, number][] = [];

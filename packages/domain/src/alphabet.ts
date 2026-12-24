@@ -44,14 +44,25 @@ export interface InvalidSymbol {
   symbol: string;
 }
 
+/**
+ * Whether each of the 128 ASCII symbols is a valid residue of each alphabet, taken from `isValidSymbol` itself so that the fast
+ * loops below cannot disagree with it. A symbol that is not ASCII always goes through `isValidSymbol`.
+ */
+const ASCII_VALID: Record<AlphabetKind, Uint8Array> = Object.fromEntries(
+  (['dna', 'rna', 'protein', 'unknown'] as const).map((kind) => [kind, Uint8Array.from({ length: 128 }, (_, c) => (isValidSymbol(kind, String.fromCharCode(c)) ? 1 : 0))]),
+) as Record<AlphabetKind, Uint8Array>;
+
 /** First invalid symbol in `text`, or null. `allowGap` admits the aligned gap symbol. */
 export function firstInvalidSymbol(kind: AlphabetKind, text: string, allowGap: boolean): InvalidSymbol | null {
+  const valid = ASCII_VALID[kind];
   for (let i = 0; i < text.length; i++) {
-    const ch = text[i] as string;
-    if (ch === GAP) {
-      if (allowGap) continue;
-      return { index: i, symbol: ch };
+    const c = text.charCodeAt(i);
+    if (c < 128) {
+      if (valid[c] === 1) continue;
+      if (c === 45 /* GAP */ && allowGap) continue;
+      return { index: i, symbol: text[i] as string };
     }
+    const ch = text[i] as string;
     if (!isValidSymbol(kind, ch)) return { index: i, symbol: ch };
   }
   return null;
@@ -72,17 +83,31 @@ export interface AlphabetDetection {
  * `ACGTN` is valid DNA and valid protein, so such input is reported as ambiguous and the user chooses.
  */
 export function detectAlphabet(sequences: Iterable<string>): AlphabetDetection {
+  // ASCII symbols are only counted (one table lookup per symbol); anything else is upper-cased and looked up as it always was
+  const counts = new Float64Array(128);
   const seen = new Set<string>();
-  let total = 0;
-  let nuc = 0;
+  let other = 0;
+  let otherNuc = 0;
   for (const s of sequences) {
     for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      if (c < 128) { counts[c] = (counts[c] as number) + 1; continue; }
       const ch = (s[i] as string).toUpperCase();
-      if (ch === GAP) continue;
       seen.add(ch);
-      total++;
-      if (ch === 'A' || ch === 'C' || ch === 'G' || ch === 'T' || ch === 'U' || ch === 'N') nuc++;
+      other++;
+      if (ch === 'A' || ch === 'C' || ch === 'G' || ch === 'T' || ch === 'U' || ch === 'N') otherNuc++;
     }
+  }
+  let total = other;
+  let nuc = otherNuc;
+  for (let c = 0; c < 128; c++) {
+    const n = counts[c] as number;
+    if (n === 0) continue;
+    const ch = String.fromCharCode(c).toUpperCase();
+    if (ch === GAP) continue;
+    seen.add(ch);
+    total += n;
+    if (ch === 'A' || ch === 'C' || ch === 'G' || ch === 'T' || ch === 'U' || ch === 'N') nuc += n;
   }
   const candidates: AlphabetKind[] = [];
   const fits = (set: ReadonlySet<string>) => [...seen].every((c) => set.has(c));

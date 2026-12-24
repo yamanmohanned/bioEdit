@@ -25,7 +25,7 @@ Branch `claude/kind-ritchie-hcpm0s`; the milestone started at `fa1346a79a05b795d
 | --- | --- | --- |
 | key-to-paint p95 | 31.3 ms | 31.5 ms (noise) |
 | 100 x 10,000 first paint, median | 334 ms | 322 ms |
-| 1,000 x 50,000 stress preview | 3,052 ms | 3,066 ms (noise) |
+| 1,000 x 50,000 stress preview | 3,052 ms | 3,066 ms (noise); 903 ms after Milestone 3 F3 (EV-U96; 3,920 ms before it on the same machine that day) |
 | cold launch, median | not recorded | 440 ms |
 
 ## Skipped tests: classification

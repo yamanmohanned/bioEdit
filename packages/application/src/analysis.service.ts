@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { existsSync } from 'node:fs';
 import { findMafft, runMafft, sha256 } from '@seqstudio/adapters';
 import {
-  applySupport, bootstrap, buildTree, distances, modelsFor, negativeBranches, siteTable, type BootstrapResult, type DistanceModel, outline, toNewick, codonTable, columnStats, composition, consensus, countGroups, findOrfs, findScheme, identityMatrixJob, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
+  applySupport, bootstrap, buildTree, distances, modelsFor, negativeBranches, siteTable, type BootstrapResult, type DistanceModel, outline, toNewick, codonTable, columnStats, composition, consensus, countGroups, findOrfsJob, findScheme, identityMatrixJob, makeState, recordMeasures, schemesFor, symbolsByGroup, translate, ungap,
   type AlphabetKind, type CaseState, type SeqRecord,
 } from '@seqstudio/domain';
 import type { AlignResult, AnalysisResult, AnalysisTable, EngineInfo, GroupComposition, GroupSchemeView, Request, RowMeasures } from '@seqstudio/contracts';
@@ -256,7 +256,7 @@ export class AnalysisService {
       case 'orfs': {
         const r = one(req.recordId);
         const seq = ungap(r.row);
-        const orfs = findOrfs(seq, { code: req.code, minAminoAcids: req.minAminoAcids, allowOpenEnd: req.allowOpenEnd, strands: req.strands });
+        const orfs = await findOrfsJob(seq, { code: req.code, minAminoAcids: req.minAminoAcids, allowOpenEnd: req.allowOpenEnd, strands: req.strands }, { check: () => job.check(), progress: (d, t) => job.progress(d, t), yieldNow: () => job.yieldNow() });
         return done({
           task: 'orfs', inputDigest: this.digest([r]), algorithm: 'ORF scan', parameters: { geneticCode: req.code, minAminoAcids: req.minAminoAcids, strands: req.strands.join(''), allowOpenEnd: req.allowOpenEnd },
           definition: 'An ORF runs from a start codon of the chosen code to the next stop in the same frame and strand. Positions are one-based, inclusive, on the gap-free forward sequence of the record (a reverse-strand ORF is reported in forward coordinates). An ORF is a feature of the sequence, not evidence of a gene.',

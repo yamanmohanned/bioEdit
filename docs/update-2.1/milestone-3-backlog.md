@@ -49,9 +49,9 @@ Before B1 a FASTQ was edited in the viewer and saved as a *new FASTQ file*, and 
 
 ## F. Performance (numbers from `milestone-checklist.md` C2 and `benchmarks.md`)
 
-1. Identity matrix: 9.9 s for 200 × 20,000 on one thread. Work: typed-array comparison and a worker thread; acceptance: identical matrix to `identityMatrix` on the existing oracle cases, at least 5× faster on the profiled size.
-2. ORF scan 3.1 s at 10 Mb: give Stop only if the benchmark on a 100 Mb case exceeds 10 s.
-3. 1,000 × 50,000 first paint 3.8 s: profile import and tile build before changing anything.
+1. **DONE on Linux (EV-U94): 10.9 s to 0.61 s (17.9 times), identical results; no worker thread, see the evidence for why.** Identity matrix: 9.9 s for 200 × 20,000 on one thread. Work: typed-array comparison and a worker thread; acceptance: identical matrix to `identityMatrix` on the existing oracle cases, at least 5× faster on the profiled size.
+2. **DONE on Linux (EV-U95): the 100 Mb benchmark gave 51.2 s (and 3.9 GB), so Stop and progress were added; the scan is also faster (20.6 s, 1.3 GB).** ORF scan 3.1 s at 10 Mb: give Stop only if the benchmark on a 100 Mb case exceeds 10 s.
+3. **DONE on Linux (EV-U96): the profile put 81 percent of the import in the alphabet check; first paint 3,808 ms to 1,313 ms in the real window.** 1,000 × 50,000 first paint 3.8 s: profile import and tile build before changing anything.
 
 ## G. Product work carried over from Milestone 1 and the first plan
 

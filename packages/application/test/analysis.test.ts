@@ -205,8 +205,9 @@ describe('identity of a large alignment', () => {
     h = await startHarness();
     let seed = 5;
     const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed >> 12; };
-    // 160 rows x 30,000 columns: about 12,800 pairs of 30,000 columns, several seconds of work
-    const rows = Array.from({ length: 160 }, () => Array.from({ length: 30000 }, () => 'ACGT'[rnd() % 4]).join(''));
+    // 400 rows x 30,000 columns: about 80,000 pairs of 30,000 columns, a few seconds of work (160 rows were enough before the job
+    // counted on small integers, Milestone 3 F1; that size now ends in well under half a second)
+    const rows = Array.from({ length: 400 }, () => Array.from({ length: 30000 }, () => 'ACGT'[rnd() % 4]).join(''));
     const big = await open(h, fa(rows), true);
     const request = { task: 'identity', denominator: 'compared' };
     const running = h.call('analysis.run', { caseId: big.caseId, revision: big.summary.revision, request, jobId: 'job-id-stop' });
@@ -216,5 +217,23 @@ describe('identity of a large alignment', () => {
     const small = await open(h, fa(rows.slice(0, 4).map((r) => r.slice(0, 200))), true);
     const r = await h.ok<AnalysisResult>('analysis.run', { caseId: small.caseId, revision: small.summary.revision, request });
     expect(r.table?.rows).toHaveLength(4);
+  }, 60_000);
+});
+
+describe('ORF scan of a large record', () => {
+  it('can be stopped, nothing is returned, and the same request then runs to the end on a short record', async () => {
+    h = await startHarness();
+    let seed = 9;
+    const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed >>> 30; };
+    // 12 Mb on both strands: a scan of several seconds (100 Mb took 20 s at the end of Milestone 3 F2, 51 s before)
+    const big = await open(h, fa([Array.from({ length: 12_000_000 }, () => 'ACGT'[rnd()]).join('')]), false);
+    const request = { task: 'orfs', recordId: big.summary.records[0]!.id, code: 1, minAminoAcids: 30, strands: ['+', '-'], allowOpenEnd: false };
+    const running = h.call('analysis.run', { caseId: big.caseId, revision: big.summary.revision, request, jobId: 'job-orf-stop' });
+    await new Promise((r) => setTimeout(r, 400));
+    expect(await h.call('job.cancel', { jobId: 'job-orf-stop' })).toMatchObject({ ok: true });
+    expect(await running).toMatchObject({ ok: false, error: { code: 'CANCELLED' } });
+    const small = await open(h, fa(['CC' + 'ATGAAATTTGGGCCCTAA' + 'GG']), false);
+    const r = await h.ok<AnalysisResult>('analysis.run', { caseId: small.caseId, revision: small.summary.revision, request: { ...request, recordId: small.summary.records[0]!.id, minAminoAcids: 3, strands: ['+'] } });
+    expect(r.table?.rows).toEqual([['+', 3, 3, 20, 5, 'yes']]);
   }, 60_000);
 });

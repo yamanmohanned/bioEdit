@@ -28,8 +28,40 @@ export function complement(text: string, rna = false): SeqResult {
   return { text: out, unknown };
 }
 
-/** Reverse complement (the opposite strand read 5' to 3'). */
+/**
+ * Complement of each of the 128 ASCII symbols, taken from `complementSymbol` itself (-1: not an IUPAC nucleotide, kept as written),
+ * so that the fast path below cannot give a different answer from the general one.
+ */
+const asciiComplement = (rna: boolean): Int16Array => Int16Array.from({ length: 128 }, (_, c) => {
+  const x = complementSymbol(String.fromCharCode(c), rna);
+  return x === null ? -1 : x.charCodeAt(0);
+});
+const ASCII_COMPLEMENT = { dna: asciiComplement(false), rna: asciiComplement(true) };
+
+/** Reverse complement of a string of ASCII symbols in one pass over bytes; null when a symbol is not ASCII. */
+function reverseComplementAscii(text: string, rna: boolean): SeqResult | null {
+  const table = rna ? ASCII_COMPLEMENT.rna : ASCII_COMPLEMENT.dna;
+  const n = text.length;
+  const out = new Uint8Array(n);
+  let unknown = 0;
+  for (let k = 0; k < n; k++) {
+    const c = text.charCodeAt(k);
+    if (c > 127) return null;
+    const m = table[c] as number;
+    if (m < 0) { unknown++; out[n - 1 - k] = c; } else out[n - 1 - k] = m;
+  }
+  const parts: string[] = [];
+  for (let a = 0; a < n; a += 8192) parts.push(String.fromCharCode(...out.subarray(a, Math.min(n, a + 8192))));
+  return { text: parts.join(''), unknown };
+}
+
+/**
+ * Reverse complement (the opposite strand read 5' to 3'). Text of ASCII symbols, which is every sequence the program reads,
+ * takes one pass over bytes (a 100 Mb sequence used to need several GB of memory for this); anything else takes the general path.
+ */
 export function reverseComplement(text: string, rna = false): SeqResult {
+  const fast = reverseComplementAscii(text, rna);
+  if (fast !== null) return fast;
   const r = complement(text, rna);
   return { text: [...r.text].reverse().join(''), unknown: r.unknown };
 }
@@ -119,19 +151,29 @@ export interface Orf {
   protein: string;
 }
 
+/** Hooks of a long scan: `check` throws to stop it, `progress` reports positions done of the total, `yieldNow` lets other work run. */
+export interface OrfHooks { check?: () => void; progress?: (done: number, total: number) => void; yieldNow?: () => Promise<void> }
+
+/** Codon steps between two stops of the scan (for `check`, `progress` and `yieldNow`): a stretch of well under a tenth of a second. */
+const ORF_STRIDE = 1 << 17;
+
+type OrfOptions = { code?: GeneticCodeId; minAminoAcids?: number; allowOpenEnd?: boolean; strands?: ('+' | '-')[] };
+
 /**
- * Open reading frames of an existing sequence: from a start codon of the chosen code to the next stop in the same frame, on
- * either strand. A frame is scanned left to right; a start inside an ORF does not begin a nested one. An ORF that reaches the end
- * of the sequence without a stop is reported with `hasStop: false` only when `allowOpenEnd` is set. This describes the sequence;
- * it does not claim the ORF is a gene.
+ * The one scan behind `findOrfs` and `findOrfsJob`. It yields `[done, total]` (bases of frames scanned, of all frames) every
+ * `ORF_STRIDE` codon steps and returns the ORFs, so the two callers cannot differ in what they find.
  */
-export function findOrfs(text: string, opts: { code?: GeneticCodeId; minAminoAcids?: number; allowOpenEnd?: boolean; strands?: ('+' | '-')[] } = {}): Orf[] {
+function* scanOrfs(text: string, opts: OrfOptions): Generator<[number, number], Orf[], undefined> {
   const code = opts.code ?? 1;
   const min = opts.minAminoAcids ?? 30;
   const { starts, table } = GENETIC_CODES[code];
   const out: Orf[] = [];
   const n = text.length;
-  for (const strand of opts.strands ?? ['+', '-']) {
+  const strands = opts.strands ?? ['+', '-'];
+  const total = strands.length * 3 * n;
+  let frames = 0;
+  let steps = 0;
+  for (const strand of strands) {
     const dna = (strand === '-' ? reverseComplement(text).text : text).toUpperCase().replace(/U/g, 'T');
     for (const frame of [1, 2, 3] as const) {
       let i = frame - 1;
@@ -145,6 +187,7 @@ export function findOrfs(text: string, opts: { code?: GeneticCodeId; minAminoAci
             if (aa === '*') { stop = true; break; }
             protein += aa;
             j += 3;
+            if (++steps >= ORF_STRIDE) { steps = 0; yield [frames * n + j, total]; }
           }
           const endFwd = stop ? j + 3 : j;
           if ((stop || opts.allowOpenEnd) && protein.length >= min) {
@@ -153,11 +196,42 @@ export function findOrfs(text: string, opts: { code?: GeneticCodeId; minAminoAci
           }
           i = stop ? j + 3 : dna.length;
         } else i += 3;
+        if (++steps >= ORF_STRIDE) { steps = 0; yield [frames * n + Math.min(i, n), total]; }
       }
+      frames++;
     }
   }
   void table;
   return out.sort((a, b) => a.start - b.start || b.length - a.length);
+}
+
+/**
+ * Open reading frames of an existing sequence: from a start codon of the chosen code to the next stop in the same frame, on
+ * either strand. A frame is scanned left to right; a start inside an ORF does not begin a nested one. An ORF that reaches the end
+ * of the sequence without a stop is reported with `hasStop: false` only when `allowOpenEnd` is set. This describes the sequence;
+ * it does not claim the ORF is a gene.
+ */
+export function findOrfs(text: string, opts: OrfOptions = {}): Orf[] {
+  const scan = scanOrfs(text, opts);
+  for (let r = scan.next(); ; r = scan.next()) if (r.done) return r.value;
+}
+
+/**
+ * The same ORFs as `findOrfs` (the same scan), made so that it can be stopped and can report progress: `check` is called before
+ * the scan and after every stretch of about 130,000 codon steps, and `progress` and `yieldNow` after every stretch. Nothing is
+ * returned when `check` throws.
+ */
+export async function findOrfsJob(text: string, opts: OrfOptions = {}, hooks: OrfHooks = {}): Promise<Orf[]> {
+  hooks.check?.();
+  const scan = scanOrfs(text, opts);
+  let total = 1;
+  for (let r = scan.next(); ; r = scan.next()) {
+    if (r.done) { hooks.progress?.(total, total); return r.value; }
+    total = r.value[1];
+    hooks.check?.();
+    hooks.progress?.(r.value[0], total);
+    await hooks.yieldNow?.();
+  }
 }
 
 /** Codon counts of an in-frame coding sequence. Codons with a symbol other than A, C, G, T or U are counted in `skipped`, not in `total`. */
