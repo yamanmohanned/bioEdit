@@ -8,7 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { afterAll, beforeAll, describe, it } from 'vitest';
-import { cleanup, clickCell, killApp, launch, makeWork, openAligned, removeTree, settled, writeText } from './launch.js';
+import { cleanup, clickCell, invoke, killApp, launch, makeWork, openAligned, removeTree, settled, writeText } from './launch.js';
 import type { Session } from './launch.js';
 
 const COLS = 400;
@@ -152,13 +152,23 @@ describe('the session between runs', () => {
   });
 
   it('killed without a close: a tab closed a moment before is still closed, and the others are as they were', async () => {
+    const saveFailures: string[] = [];
+    s.page.on('console', (m) => { if (m.text().includes('workspace.save')) saveFailures.push(m.text()); });
     await s.page.keyboard.press('Escape'); // closes the search panel
     await tab(ids.b).getByTestId('tab-close').click();
     await expect(s.page.getByTestId('tab')).toHaveCount(2);
     await tab(ids.a).click();
     await s.page.waitForTimeout(900); // the session is saved shortly after a change, not only when the window closes
+    const kept = async (): Promise<string> => {
+      const w = await invoke<{ tabs: { caseId: string }[]; pinned: string[]; active: string | null }>(s, 'workspace.load');
+      const name = (id: string): string => (id === ids.a ? 'A' : id === ids.b ? 'B' : id === ids.c ? 'C' : id);
+      return `tabs ${w.tabs.map((t) => name(t.caseId)).join(',')} pinned ${w.pinned.map(name).join(',') || 'none'} active ${name(w.active ?? '')}`;
+    };
+    // what was kept, and what the window shows, at the moment the program is ended (printed so that a failure after it can be read)
+    console.log(`before the end: kept ${await kept()}; window shows ${(await tabIds()).map((i) => (i === ids.a ? 'A' : i === ids.b ? 'B' : 'C')).join(',')}; save failures ${saveFailures.length}`);
     killApp(s);
     s = await open();
+    console.log(`after the start: kept ${await kept()}; window shows ${(await tabIds()).map((i) => (i === ids.a ? 'A' : i === ids.b ? 'B' : 'C')).join(',')}`);
     await expect(s.page.getByTestId('tab')).toHaveCount(2);
     expect(await tabIds()).toEqual([ids.c, ids.a]);
     expect(await activeTab()).toBe(ids.a);
