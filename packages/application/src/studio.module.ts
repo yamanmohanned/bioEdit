@@ -35,6 +35,7 @@ import { ViewService } from './view.service.js';
 import { RunLog } from './run-log.service.js';
 import { ReportService } from './report.service.js';
 import { PipelineService } from './pipeline.service.js';
+import { ProjectService } from './project.service.js';
 
 export interface StudioOptions {
   profileDir: string;
@@ -96,7 +97,7 @@ class EditingModule {}
 class AnalysisModule {}
 @Module({ imports: [EditingModule], providers: [ReviewService], exports: [ReviewService] })
 class ReviewModule {}
-@Module({ imports: [ReviewModule], providers: [ViewService, AnnotationService], exports: [ViewService, AnnotationService] })
+@Module({ imports: [ReviewModule], providers: [ViewService, AnnotationService, ProjectService], exports: [ViewService, AnnotationService, ProjectService] })
 class CasesModule {}
 @Module({ imports: [CasesModule, AnalysisModule], providers: [ExportService, ReportService, PipelineService, FlatExportService, Gff3ExportService, FastqExportService], exports: [ExportService, ReportService, PipelineService] })
 class ExportModule {}

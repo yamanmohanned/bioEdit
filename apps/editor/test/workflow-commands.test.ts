@@ -51,3 +51,14 @@ describe('guided workflow commands', () => {
     expect([...new Set(calls)].sort()).toEqual(['pipeline.set', 'pipeline.status']);
   });
 });
+
+describe('projects command', () => {
+  it('is in the command list, in the More menu and on the page of the empty window, and the dialog calls only the channels of projects and of the Cases list', () => {
+    expect(registeredCommands().has('projects')).toBe(true);
+    expect(shell.includes("onCommand('projects')")).toBe(true);
+    expect(shell.includes("openPanel('projects')")).toBe(true);
+    const dialog = readFileSync(join(here, 'components', 'ProjectsDialog.tsx'), 'utf8');
+    const calls = [...dialog.matchAll(/api<?[A-Za-z\[\]]*>?\('([A-Za-z.]+)'/g)].map((m) => m[1]);
+    expect([...new Set(calls)].sort()).toEqual(['projects.addCase', 'projects.create', 'projects.delete', 'projects.get', 'projects.list', 'projects.removeCase', 'projects.rename', 'projects.setMember']);
+  });
+});

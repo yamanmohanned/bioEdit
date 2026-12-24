@@ -1,5 +1,6 @@
 import type { AnnotationSnapshotInfo } from './annotation-snapshot.js';
 import { mkdirSync, existsSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import type { ImportIssue, ViewStateInput } from '@seqstudio/contracts';
 import { makeState, ungap, type AlphabetKind, type CaseState, type Effect, type Patch, type RevisionNode, type SeqEdit } from '@seqstudio/domain';
@@ -404,6 +405,25 @@ export class CaseStore {
     const m = new Map(this.db.all<{ key: string; value: string }>('SELECT key,value FROM meta').map((r) => [r.key, r.value]));
     const p = m.get('parent_case_id');
     return p ? { parentCaseId: p, parentRevision: m.get('parent_revision') ?? '', kind: m.get('derivation') ?? '' } : null;
+  }
+  /**
+   * Where a case on disk says it was made from, read without opening the case: no migration, no write, no check of its head. Null for a
+   * case made by importing a file and for a folder that holds no readable case; a project only displays this, it never acts on it.
+   */
+  static peekDerivation(caseDir: string): { parentCaseId: string; parentRevision: string; kind: string } | null {
+    const file = join(caseDir, 'case.db');
+    if (!existsSync(file)) return null;
+    let raw: DatabaseSync | null = null;
+    try {
+      raw = new DatabaseSync(file, { readOnly: true });
+      const m = new Map((raw.prepare("SELECT key,value FROM meta WHERE key IN ('parent_case_id','parent_revision','derivation')").all() as { key: string; value: string }[]).map((r) => [r.key, r.value]));
+      const p = m.get('parent_case_id');
+      return p ? { parentCaseId: p, parentRevision: m.get('parent_revision') ?? '', kind: m.get('derivation') ?? '' } : null;
+    } catch {
+      return null;
+    } finally {
+      try { raw?.close(); } catch { /* nothing to close */ }
+    }
   }
   provenance(): string | null {
     const r = this.db.all<{ value: string }>("SELECT value FROM meta WHERE key='provenance'")[0];

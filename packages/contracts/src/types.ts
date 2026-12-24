@@ -1311,6 +1311,28 @@ export interface PipelineStepView {
   canDecide: boolean;
 }
 
+/** The roles a person can give a case in a project. */
+export type ProjectRole = 'input' | 'reference' | 'trace' | 'derived' | 'other';
+export interface ProjectSummary { id: string; name: string; members: number; createdAt: string; updatedAt: string }
+export interface ProjectMemberView {
+  caseId: string;
+  /** The name of the case, or null when the case is no longer in the list of cases. */
+  alias: string | null;
+  role: ProjectRole;
+  /** 'not-found': the case is not in the list of cases any more; 'damaged' and 'source-missing' are the states of the Cases list. */
+  status: 'ok' | 'source-missing' | 'damaged' | 'not-found';
+  stateText: string;
+  /** The other member this one is associated with, as the person said. Never inferred. */
+  associatedWith: { caseId: string; alias: string | null } | null;
+  /** What the case itself records about where it was made from (a fact of the case, apart from the associations above). */
+  derivedFrom: { parentCaseId: string; parentAlias: string | null; parentRevision: string; kind: string; parentIsMember: boolean } | null;
+  addedAt: string;
+}
+export interface ProjectDetail { id: string; name: string; members: ProjectMemberView[]; createdAt: string; updatedAt: string }
+export interface CaseQueryView { text: string; projectId: string | null; state: 'any' | 'needs-recovery' | 'original-missing' | 'places-to-review'; pinned: boolean | null }
+export interface FoundCase extends CaseListItem { projects: { id: string; name: string }[] }
+export interface SavedFilterView { id: string; name: string; query: CaseQueryView; createdAt: string }
+
 export interface PipelineView {
   caseId: string;
   revision: string;

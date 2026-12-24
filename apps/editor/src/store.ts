@@ -201,7 +201,7 @@ export function freshSearch(): SearchState {
   };
 }
 
-export type Panel = null | 'workflow' | 'report' | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter' | 'groups' | 'export-fastq' | 'remove-records' | 'quality-trim' | 'quality-remove' | 'case-trace' | 'bioedit-map';
+export type Panel = null | 'projects' | 'workflow' | 'report' | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter' | 'groups' | 'export-fastq' | 'remove-records' | 'quality-trim' | 'quality-remove' | 'case-trace' | 'bioedit-map';
 
 export type OverviewKey = 'changes' | 'pending' | 'deferred' | 'accepted' | 'modified' | 'reversed' | 'bookmarks';
 export const OVERVIEW_KEYS: { key: OverviewKey; label: string }[] = [

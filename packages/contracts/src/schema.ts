@@ -5,6 +5,15 @@ export const CONTRACT_VERSION = '1.0.0';
 const id = z.string().min(1).max(80);
 const uuidish = z.string().min(1).max(80).regex(/^[A-Za-z0-9._:-]+$/);
 const int = z.number().int().min(0).max(2_000_000_000);
+/** A name a person gives a project or a saved filter: one line of text, not empty after trimming. */
+const shortName = z.string().trim().min(1).max(80).regex(/^[^\u0000-\u001f\u007f]+$/);
+const projectRole = z.enum(['input', 'reference', 'trace', 'derived', 'other']);
+export const caseQuery = z.object({
+  text: z.string().max(200),
+  projectId: uuidish.nullable(),
+  state: z.enum(['any', 'needs-recovery', 'original-missing', 'places-to-review']),
+  pinned: z.boolean().nullable(),
+});
 /** The name of a residue-group scheme or of one of its groups. */
 const groupName = z.string().min(1).max(40).regex(/^[a-z][a-z0-9-]*$/);
 const alphabet = z.enum(['dna', 'rna', 'protein', 'unknown']);
@@ -253,6 +262,20 @@ export const channels = {
   /** The tabs that are open, in order, which are pinned, which is active and which side panel is open (profile level, not part of any case). */
   'workspace.save': z.object({ tabs: z.array(id).max(60), pinned: z.array(id).max(60), active: id.nullable(), panel: z.enum(['search', 'history', 'bookmarks', 'features', 'review']).nullable() }),
   'workspace.load': z.object({}),
+  /** Projects (G5): named sets of cases kept at profile level. Nothing in them is inferred, and none of them touches a case. */
+  'projects.list': z.object({}),
+  'projects.get': z.object({ projectId: uuidish }),
+  'projects.create': z.object({ name: shortName }),
+  'projects.rename': z.object({ projectId: uuidish, name: shortName }),
+  'projects.delete': z.object({ projectId: uuidish }),
+  'projects.addCase': z.object({ projectId: uuidish, caseId: uuidish, role: projectRole }),
+  'projects.setMember': z.object({ projectId: uuidish, caseId: uuidish, role: projectRole, associatedWith: uuidish.nullable() }),
+  'projects.removeCase': z.object({ projectId: uuidish, caseId: uuidish }),
+  /** The Cases list narrowed by the text of a name, a project, a state and whether the case is pinned; run on the stored index. */
+  'cases.find': z.object({ query: caseQuery }),
+  'filters.list': z.object({}),
+  'filters.save': z.object({ name: shortName, query: caseQuery }),
+  'filters.delete': z.object({ filterId: uuidish }),
   /** Where the case stands in the guided workflow, from facts read from the case and the decisions a person made. */
   'pipeline.status': z.object({ ...caseRef }),
   'pipeline.set': z.object({ ...caseRef, step: z.number().int().min(1).max(7), state: z.enum(['done', 'skipped', 'open']), note: z.string().max(500).optional() }),

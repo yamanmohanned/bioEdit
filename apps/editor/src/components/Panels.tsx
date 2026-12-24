@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FeatureEntry, FeatureList, FeaturePart, FeatureStatus, GroupComposition, PipelineStepView, PipelineView } from '@seqstudio/contracts';
+import type { CaseQueryView, FeatureEntry, FeatureList, FeaturePart, FeatureStatus, FoundCase, GroupComposition, PipelineStepView, PipelineView, ProjectSummary, SavedFilterView } from '@seqstudio/contracts';
 import { api } from '../api';
 import {
   addBookmark, commitBulkAction, toggleFeatureTrack, gotoMark, gotoRange, loadHistory, loadProviders, makeUnalignedCopy, OVERVIEW_KEYS, previewUnalignedCopy, patchSearch, previewBulkAction, previewGapColumns,
   protectSelection, removeProtection, restoreRevision, runFind, runReview, searchIsCurrent, setAcknowledged, setPanel, stepMatch, store, toggleExcluded,
-  updateSettings, captureSelectionScope, useStore, refreshSide, setLayout, pickAnnotation, removeAnnotation, rowViewOf,
+  updateSettings, captureSelectionScope, useStore, openPanel, refreshSide, setLayout, pickAnnotation, removeAnnotation, rowViewOf,
   chooseGroupScheme, groupComposition, groupSchemeOf, loadGroupSchemes, setAllGroups, stepGroups, toggleGroup, openFeatureForm, removeFeature,
 } from '../store';
 import type { OverviewKey, SearchScopeKind, SearchState, Session } from '../store';
@@ -922,19 +922,77 @@ export function CommandPalette({ commands, onClose }: { commands: Command[]; onC
   );
 }
 
+const NO_QUERY: CaseQueryView = { text: '', projectId: null, state: 'any', pinned: null };
+const STATE_WORDS: Record<CaseQueryView['state'], string> = { any: 'Any state', 'needs-recovery': 'Needs recovery', 'original-missing': 'Original missing', 'places-to-review': 'Places to review' };
+
+/**
+ * The Cases list. A person narrows it by the text of a name, a project, a state or whether a case is pinned; the narrowing is done by the
+ * application on the stored list of cases, and the same query can be kept under a name (a saved filter) and used again.
+ */
 export function Switcher({ onClose, onOpen }: { onClose: () => void; onOpen: (caseId: string) => void }) {
   const cases = useStore((x) => x.cases);
   const privacy = useStore((x) => x.settings.privacy);
-  const [q, setQ] = useState('');
-  const list = cases.filter((c) => (c.alias.toLowerCase().includes(q.toLowerCase()) || displayName(c.alias).toLowerCase().includes(q.toLowerCase())));
+  const [query, setQuery] = useState<CaseQueryView>(NO_QUERY);
+  const [found, setFound] = useState<FoundCase[] | null>(null);
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [filters, setFilters] = useState<SavedFilterView[]>([]);
+  const [filterName, setFilterName] = useState('');
+  const [error, setError] = useState('');
+  const fail = (e: unknown) => setError(e instanceof Error ? e.message : 'That did not work.');
+  useEffect(() => {
+    let live = true;
+    void Promise.all([api<ProjectSummary[]>('projects.list'), api<SavedFilterView[]>('filters.list')])
+      .then(([p, f]) => { if (live) { setProjects(p); setFilters(f); } }).catch(fail);
+    return () => { live = false; };
+  }, []);
+  useEffect(() => {
+    let live = true;
+    api<FoundCase[]>('cases.find', { query })
+      .then((rows) => { if (live) { setFound(rows); setError(''); } })
+      .catch((e: unknown) => { if (live) fail(e); });
+    return () => { live = false; };
+  }, [query, cases]);
+  const narrowed = query.text !== '' || query.projectId !== null || query.state !== 'any' || query.pinned !== null;
+  const saveFilter = () => {
+    api<SavedFilterView[]>('filters.save', { name: filterName, query }).then((f) => { setFilters(f); setFilterName(''); setError(''); }).catch(fail);
+  };
+  const applied = filters.find((f) => JSON.stringify(f.query) === JSON.stringify(query));
   return (
     <Modal title="Cases" onClose={onClose} testid="switcher">
-      <input data-autofocus type="search" style={{ width: '100%' }} aria-label="Find a case" value={q} onChange={(e) => setQ(e.target.value)} />
-      <ul className="recent">
-        {list.map((c) => (
-          <li key={c.caseId}><CaseRow c={c} index={cases.indexOf(c)} privacy={privacy} onOpen={(id) => { onClose(); onOpen(id); }} /></li>
+      <input data-autofocus type="search" style={{ width: '100%' }} aria-label="Find a case" value={query.text} onChange={(e) => setQuery({ ...query, text: e.target.value })} data-testid="case-text" />
+      <div className="row" style={{ flexWrap: 'wrap', gap: '.4rem', margin: '.4rem 0' }}>
+        <select aria-label="Project" value={query.projectId ?? ''} onChange={(e) => setQuery({ ...query, projectId: e.target.value || null })} data-testid="case-project">
+          <option value="">Any project</option>
+          {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+        <select aria-label="State" value={query.state} onChange={(e) => setQuery({ ...query, state: e.target.value as CaseQueryView['state'] })} data-testid="case-state">
+          {(Object.keys(STATE_WORDS) as CaseQueryView['state'][]).map((k) => <option key={k} value={k}>{STATE_WORDS[k]}</option>)}
+        </select>
+        <select aria-label="Pinned" value={query.pinned === null ? '' : query.pinned ? 'yes' : 'no'} onChange={(e) => setQuery({ ...query, pinned: e.target.value === '' ? null : e.target.value === 'yes' })} data-testid="case-pinned">
+          <option value="">Pinned or not</option><option value="yes">Pinned</option><option value="no">Not pinned</option>
+        </select>
+        <button type="button" className="quiet" disabled={!narrowed} onClick={() => setQuery(NO_QUERY)} data-testid="case-clear">Clear</button>
+        <button type="button" className="quiet" onClick={() => { onClose(); openPanel('projects'); }} data-testid="switcher-projects">Projects…</button>
+      </div>
+      <div className="row" style={{ flexWrap: 'wrap', gap: '.4rem', margin: '.4rem 0' }}>
+        <select aria-label="Saved filters" value={applied?.id ?? ''} onChange={(e) => { const f = filters.find((x) => x.id === e.target.value); if (f) setQuery(f.query); }} data-testid="filter-apply">
+          <option value="" disabled={!applied}>{filters.length === 0 ? 'No saved filters' : 'Saved filters'}</option>
+          {filters.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+        </select>
+        {applied && <button type="button" className="quiet" onClick={() => api<SavedFilterView[]>('filters.delete', { filterId: applied.id }).then(setFilters).catch(fail)} data-testid="filter-delete">Delete this filter</button>}
+        <input type="text" maxLength={80} placeholder="Name for this filter" aria-label="Name for this filter" value={filterName} onChange={(e) => setFilterName(e.target.value)} style={{ flex: 1, minWidth: '8rem' }} data-testid="filter-name" />
+        <button type="button" disabled={!filterName.trim() || !narrowed} onClick={saveFilter} data-testid="filter-save">Save this filter</button>
+      </div>
+      {error && <div className="note error" role="alert" data-testid="switcher-error">{error}</div>}
+      <div className="sub" aria-live="polite" data-testid="case-count">{found === null ? 'Reading the list…' : `${found.length} of ${cases.length} ${cases.length === 1 ? 'case' : 'cases'}`}</div>
+      <ul className="recent" data-testid="case-results">
+        {(found ?? []).map((c) => (
+          <li key={c.caseId}>
+            <CaseRow c={c} index={Math.max(0, cases.findIndex((x) => x.caseId === c.caseId))} privacy={privacy} onOpen={(id) => { onClose(); onOpen(id); }} />
+            {c.projects.length > 0 && <div className="sub" data-testid="case-projects">In {c.projects.map((p) => p.name).join(', ')}</div>}
+          </li>
         ))}
-        {list.length === 0 && <li className="sub">No case matches.</li>}
+        {found !== null && found.length === 0 && <li className="sub">No case matches.</li>}
       </ul>
     </Modal>
   );

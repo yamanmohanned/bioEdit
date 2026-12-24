@@ -16,6 +16,7 @@ import { toAppError } from './errors.js';
 import { ExportService } from './export.service.js';
 import { ReportService } from './report.service.js';
 import { PipelineService } from './pipeline.service.js';
+import { ProjectService } from './project.service.js';
 import { GrantService } from './grants.service.js';
 import { ImportService } from './import.service.js';
 import { MarksService } from './marks.service.js';
@@ -46,6 +47,7 @@ export class StudioFacade {
     @Inject(ExportService) private readonly exports: ExportService,
     @Inject(ReportService) private readonly reports: ReportService,
     @Inject(PipelineService) private readonly pipeline: PipelineService,
+    @Inject(ProjectService) private readonly projects: ProjectService,
     @Inject(ReviewService) private readonly reviews: ReviewService,
     @Inject(BulkService) private readonly bulk: BulkService,
     @Inject(MarksService) private readonly marks: MarksService,
@@ -94,6 +96,18 @@ export class StudioFacade {
       'view.save': h<'view.save'>((r) => this.views.saveView(r.caseId, r.view)),
       'workspace.save': h<'workspace.save'>((r) => this.views.saveWorkspace(r)),
       'workspace.load': h<'workspace.load'>(() => this.views.loadWorkspace()),
+      'projects.list': h<'projects.list'>(() => this.projects.list()),
+      'projects.get': h<'projects.get'>((r) => this.projects.get(r.projectId)),
+      'projects.create': h<'projects.create'>((r) => this.projects.create(r.name)),
+      'projects.rename': h<'projects.rename'>((r) => this.projects.rename(r.projectId, r.name)),
+      'projects.delete': h<'projects.delete'>((r) => this.projects.delete(r.projectId)),
+      'projects.addCase': h<'projects.addCase'>((r) => this.projects.addCase(r.projectId, r.caseId, r.role)),
+      'projects.setMember': h<'projects.setMember'>((r) => this.projects.setMember(r.projectId, r.caseId, r.role, r.associatedWith)),
+      'projects.removeCase': h<'projects.removeCase'>((r) => this.projects.removeCase(r.projectId, r.caseId)),
+      'cases.find': h<'cases.find'>((r) => this.projects.find(r.query)),
+      'filters.list': h<'filters.list'>(() => this.projects.filters()),
+      'filters.save': h<'filters.save'>((r) => this.projects.saveFilter(r.name, r.query)),
+      'filters.delete': h<'filters.delete'>((r) => this.projects.deleteFilter(r.filterId)),
       'pipeline.status': h<'pipeline.status'>((r) => this.pipeline.status(r.caseId)),
       'pipeline.set': h<'pipeline.set'>((r) => this.pipeline.set(r.caseId, r.step, r.state, r.note ?? '')),
       'search.run': h<'search.run'>((r) => this.views.search(r.caseId, r.revision, r.query, r.scope, r.caseSensitive)),

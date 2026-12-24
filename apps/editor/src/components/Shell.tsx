@@ -294,6 +294,7 @@ export function Toolbar({ s, onCommand }: { s: Session | null; onCommand: (id: s
               <MenuItem icon="edit" disabled={!hasSel} hint={!hasSel ? 'Select a cell first' : undefined} testid="edit-feature" onClick={() => { close(); onCommand('edit-feature'); }}>Edit the feature at the selection…</MenuItem>
               <MenuItem icon="text" disabled={!s || s.summary.alphabet === 'unknown'} hint={s && s.summary.alphabet === 'unknown' ? 'Needs a DNA, RNA or protein case' : undefined} onClick={() => { close(); onCommand('residue-groups'); }}>Residue groups</MenuItem>
               <MenuItem icon="text" disabled={!s} onClick={() => { close(); onCommand('text'); }}>Plain text view</MenuItem>
+              <MenuItem icon="find" testid="projects-open" onClick={() => { close(); onCommand('projects'); }}>Projects and saved filters…</MenuItem>
               <MenuItem icon="find" onClick={() => { close(); onCommand('commands'); }}>Command search</MenuItem>
               <MenuItem icon="keyboard" onClick={() => { close(); onCommand('help'); }}>Keyboard shortcuts</MenuItem>
               <MenuItem icon="find" testid="bioedit-map-open" onClick={() => { close(); onCommand('bioedit-map'); }}>Coming from BioEdit…</MenuItem>
@@ -567,7 +568,10 @@ export function EmptyState() {
         </div>
         {cases.length > 0 && (
           <>
-            <h2 style={{ fontSize: '.9rem', margin: '1.1rem 0 0', color: 'var(--faint)' }}>Recent cases</h2>
+            <div className="row" style={{ justifyContent: 'space-between', margin: '1.1rem 0 0' }}>
+              <h2 style={{ fontSize: '.9rem', margin: 0, color: 'var(--faint)' }}>Recent cases</h2>
+              <button type="button" className="quiet" onClick={() => openPanel('projects')} data-testid="empty-projects">Projects…</button>
+            </div>
             <ul className="recent" data-testid="recent-list">
               {cases.map((c, i) => (
                 <li key={c.caseId}>

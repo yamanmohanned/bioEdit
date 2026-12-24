@@ -18,6 +18,7 @@ import { AnalysisDialog } from './components/AnalysisDialog';
 import { ReportDialog } from './components/ReportDialog';
 import { BioeditMapDialog } from './components/BioeditMap';
 import { aliasesByCommand } from './bioedit-map';
+import { ProjectsDialog } from './components/ProjectsDialog';
 import { WorkflowPanel, BookmarksPanel, ChecksDialog, CommandPalette, FeaturesPanel, GroupsPanel, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
 import type { Command } from './components/Panels';
 import { effectiveBindings, eventBinding, lookup } from './keymap';
@@ -161,6 +162,7 @@ export function App() {
       case 'bioedit-map': setPanel('bioedit-map'); break;
       case 'report': if (cur) openDialog('report'); break;
       case 'workflow': if (cur) setPanel('workflow'); break;
+      case 'projects': setPanel('projects'); break;
       case 'mode-quick': if (cur) setMode(cur.caseId, cur.mode === 'quick' ? 'navigation' : 'quick'); break;
       case 'mode-review': if (cur) { setMode(cur.caseId, cur.mode === 'review' ? 'navigation' : 'review'); if (store.state.sessions[cur.caseId]?.mode === 'review') setPanel('review'); } break;
       case 'about': setPanel('about'); break;
@@ -312,6 +314,7 @@ export function App() {
     { id: 'analysis', label: 'Analyse: composition, identity, translation, ORFs, pairwise alignment…', run: () => runCommand('analysis'), enabled: !!s },
     { id: 'align-records', label: 'Align the records of this case into a new case…', run: () => runCommand('align-records'), enabled: !!s },
     { id: 'help', label: 'Keyboard shortcuts', run: () => runCommand('help') },
+    { id: 'projects', label: 'Projects: sets of cases, with roles and saved filters…', run: () => runCommand('projects') },
     { id: 'workflow', label: 'Guided workflow: where this case stands', run: () => runCommand('workflow'), enabled: !!s },
     { id: 'report', label: 'Write a report (HTML or CSV)…', run: () => runCommand('report'), enabled: !!s },
     { id: 'bioedit-map', label: 'Coming from BioEdit: where each function is', run: () => runCommand('bioedit-map') },
@@ -495,6 +498,7 @@ export function App() {
       {panel === 'report' && s && <ReportDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'bioedit-map' && <BioeditMapDialog commands={commands} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'switcher' && <SwitcherHost />}
+      {panel === 'projects' && <ProjectsDialog onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'analysis' && s && <AnalysisDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'about' && <AboutDialog onClose={() => { setPanel(null); focusGrid(); }} />}
       <TraceDialog />
