@@ -14,6 +14,7 @@ import { CaseManager } from './case-manager.service.js';
 import { EditService } from './edit.service.js';
 import { toAppError } from './errors.js';
 import { ExportService } from './export.service.js';
+import { ReportService } from './report.service.js';
 import { GrantService } from './grants.service.js';
 import { ImportService } from './import.service.js';
 import { MarksService } from './marks.service.js';
@@ -42,6 +43,7 @@ export class StudioFacade {
     @Inject(AnnotationService) private readonly annotations: AnnotationService,
     @Inject(EditService) private readonly edits: EditService,
     @Inject(ExportService) private readonly exports: ExportService,
+    @Inject(ReportService) private readonly reports: ReportService,
     @Inject(ReviewService) private readonly reviews: ReviewService,
     @Inject(BulkService) private readonly bulk: BulkService,
     @Inject(MarksService) private readonly marks: MarksService,
@@ -115,6 +117,7 @@ export class StudioFacade {
       'bookmarks.relocate': h<'bookmarks.relocate'>((r) => this.views.relocateBookmark(r.caseId, r.revision, r.bookmarkId, r.recordId, r.column)),
       'bookmarks.delete': h<'bookmarks.delete'>((r) => this.views.deleteBookmark(r.caseId, r.bookmarkId)),
       'analysis.run': h<'analysis.run'>((r) => this.analysis.run(r.caseId, r.revision, r.request, r.jobId)),
+      'report.write': h<'report.write'>((r) => this.reports.write(r)),
       'analysis.runs': h<'analysis.runs'>((r) => this.analysis.runs(r.caseId)),
       'analysis.runResult': h<'analysis.runResult'>((r) => this.analysis.runResult(r.caseId, r.runId)),
       'analysis.rerun': h<'analysis.rerun'>((r) => this.analysis.rerun(r.caseId, r.runId, r.jobId)),

@@ -15,6 +15,7 @@ import { CaseTraceDialog } from './components/CaseTraceDialog';
 import { AttachAnnotationDialog, BatchDialog, CloseDraftDialog, ExportDialog, ExportFastqDialog, FeatureDialog, FilterDialog, GotoDialog, ImportDialog, AboutDialog, RemoveRecordsDialog, RenameCaseDialog, SortDialog } from './components/Dialogs';
 import { TraceDialog } from './components/TraceViewer';
 import { AnalysisDialog } from './components/AnalysisDialog';
+import { ReportDialog } from './components/ReportDialog';
 import { BioeditMapDialog } from './components/BioeditMap';
 import { aliasesByCommand } from './bioedit-map';
 import { BookmarksPanel, ChecksDialog, CommandPalette, FeaturesPanel, GroupsPanel, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
@@ -37,7 +38,7 @@ function inGrid(t: EventTarget | null): boolean {
 
 /** Dialogs that hold the keyboard until they are closed. */
 const BIOEDIT_ALIASES = aliasesByCommand();
-const DIALOG_PANELS = new Set(['goto', 'sort', 'filter', 'rename-case', 'export-fastq', 'remove-records', 'quality-trim', 'quality-remove', 'case-trace', 'bioedit-map']);
+const DIALOG_PANELS = new Set(['report', 'goto', 'sort', 'filter', 'rename-case', 'export-fastq', 'remove-records', 'quality-trim', 'quality-remove', 'case-trace', 'bioedit-map']);
 
 /**
  * Open a dialog from its shortcut. Unlike a toolbar toggle it never closes the dialog: a shortcut typed while the dialog is open
@@ -158,6 +159,7 @@ export function App() {
       case 'text': if (cur) setPanel('text'); break;
       case 'help': setPanel('help'); break;
       case 'bioedit-map': setPanel('bioedit-map'); break;
+      case 'report': if (cur) openDialog('report'); break;
       case 'mode-quick': if (cur) setMode(cur.caseId, cur.mode === 'quick' ? 'navigation' : 'quick'); break;
       case 'mode-review': if (cur) { setMode(cur.caseId, cur.mode === 'review' ? 'navigation' : 'review'); if (store.state.sessions[cur.caseId]?.mode === 'review') setPanel('review'); } break;
       case 'about': setPanel('about'); break;
@@ -296,6 +298,7 @@ export function App() {
     { id: 'analysis', label: 'Analyse: composition, identity, translation, ORFs, pairwise alignment…', run: () => runCommand('analysis'), enabled: !!s },
     { id: 'align-records', label: 'Align the records of this case into a new case…', run: () => runCommand('align-records'), enabled: !!s },
     { id: 'help', label: 'Keyboard shortcuts', run: () => runCommand('help') },
+    { id: 'report', label: 'Write a report (HTML or CSV)…', run: () => runCommand('report'), enabled: !!s },
     { id: 'bioedit-map', label: 'Coming from BioEdit: where each function is', run: () => runCommand('bioedit-map') },
     { id: 'about', label: 'About Sequence Studio', run: () => runCommand('about') },
   ].map(({ keysText, ...c }) => ({ ...c, keys: keysText ?? bindings[c.id], also: BIOEDIT_ALIASES.get(c.id) })), [s, runCommand, bindings, casePinned, tabPinned]);
@@ -473,6 +476,7 @@ export function App() {
       {panel === 'filter' && s && <FilterDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'checks' && s && <ChecksDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'commands' && <CommandPalette commands={commands} onClose={() => { setPanel(null); focusGrid(); }} />}
+      {panel === 'report' && s && <ReportDialog caseId={s.caseId} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'bioedit-map' && <BioeditMapDialog commands={commands} onClose={() => { setPanel(null); focusGrid(); }} />}
       {panel === 'switcher' && <SwitcherHost />}
       {panel === 'analysis' && s && <AnalysisDialog s={s} onClose={() => { setPanel(null); focusGrid(); }} />}

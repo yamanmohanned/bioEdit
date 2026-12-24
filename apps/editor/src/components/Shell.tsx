@@ -219,6 +219,7 @@ export function Toolbar({ s, onCommand }: { s: Session | null; onCommand: (id: s
               <MenuItem icon="copy" disabled={!s} onClick={() => { close(); onCommand('export-original'); }}>Copy of the original file</MenuItem>
               <MenuItem icon="text" disabled={!s} onClick={() => { close(); onCommand('export-report'); }}>Change report (no symbols, no names)</MenuItem>
               <MenuItem icon="text" disabled={!s} onClick={() => { close(); onCommand('export-report-full'); }}>Change report with symbols and names</MenuItem>
+              <MenuItem icon="text" disabled={!s} testid="export-report-case" onClick={() => { close(); onCommand('report'); }}>Report of the case (HTML or CSV)…</MenuItem>
             </>
           )}
         </MenuButton>

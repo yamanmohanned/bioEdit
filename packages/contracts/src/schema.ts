@@ -189,7 +189,7 @@ export const channels = {
   'app.info': z.object({}),
   'files.pickOpen': z.object({ multiple: z.boolean().optional(), kind: z.enum(['sequence', 'blast-database', 'fasta', 'newick', 'blast-xml']).optional() }),
   'files.takeLaunch': z.object({}),
-  'files.pickSave': z.object({ suggestedName: z.string().max(200), kind: z.enum(['fasta', 'report', 'backup', 'case', 'clustal', 'phylip', 'stockholm', 'msf', 'nexus', 'genbank', 'embl', 'gff3', 'fastq', 'blast', 'newick', 'svg', 'png']) }),
+  'files.pickSave': z.object({ suggestedName: z.string().max(200), kind: z.enum(['fasta', 'report', 'backup', 'case', 'clustal', 'phylip', 'stockholm', 'msf', 'nexus', 'genbank', 'embl', 'gff3', 'fastq', 'blast', 'newick', 'svg', 'png', 'html', 'csv']) }),
   'cases.list': z.object({}),
   'cases.open': z.object({ ...caseRef }),
   'cases.rename': z.object({ ...caseRef, alias: z.string().min(1).max(120) }),
@@ -464,6 +464,16 @@ export const channels = {
     includeHeaders: z.boolean().optional(),
     overwrite: z.boolean().optional(),
     jobId: uuidish.optional(),
+  }),
+  /**
+   * A report of the head of the case: HTML (every table and the methods) or one table as CSV. Records are called R001, R002 … unless
+   * `includeNames` is set; the text of the rows is in it only if `includeSequences` is set; the time of writing only if `includeTime` is
+   * set. The same case, options and revision give the same bytes. The file is never written over an existing one.
+   */
+  'report.write': z.object({
+    ...caseRef, requestId: uuidish, grantId: uuidish,
+    format: z.enum(['html', 'records-csv', 'identity-csv', 'runs-csv']),
+    includeNames: z.boolean().optional(), includeSequences: z.boolean().optional(), includeTime: z.boolean().optional(),
   }),
   'backup.create': z.object({ ...caseRef, grantId: uuidish }),
   'backup.restore': z.object({ grantId: uuidish }),

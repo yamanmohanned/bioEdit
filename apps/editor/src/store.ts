@@ -200,7 +200,7 @@ export function freshSearch(): SearchState {
   };
 }
 
-export type Panel = null | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter' | 'groups' | 'export-fastq' | 'remove-records' | 'quality-trim' | 'quality-remove' | 'case-trace' | 'bioedit-map';
+export type Panel = null | 'report' | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter' | 'groups' | 'export-fastq' | 'remove-records' | 'quality-trim' | 'quality-remove' | 'case-trace' | 'bioedit-map';
 
 export type OverviewKey = 'changes' | 'pending' | 'deferred' | 'accepted' | 'modified' | 'reversed' | 'bookmarks';
 export const OVERVIEW_KEYS: { key: OverviewKey; label: string }[] = [
@@ -2793,6 +2793,26 @@ export async function exportCopy(kind: 'aligned-fasta' | 'original-copy' | 'chan
       return;
     }
     store.set({ exporting: { result: null, error: errorOf(e), busy: false, kind } });
+  }
+}
+
+/**
+ * Write a report of the open case (HTML, or one table as CSV). The file name that is suggested uses the name of the case, which is the
+ * person's own choice of file name; the report itself holds that name only if names were asked for.
+ */
+export async function writeReport(format: 'html' | 'records-csv' | 'identity-csv' | 'runs-csv', opts: { includeNames: boolean; includeSequences: boolean; includeTime: boolean }): Promise<void> {
+  const s = activeSession(store.state);
+  if (!s) return;
+  const base = fileStem(s.summary.alias);
+  const suggested = format === 'html' ? `${base}.report.html` : `${base}.${format.replace('-csv', '')}.csv`;
+  store.set({ exporting: { result: null, error: null, busy: true, kind: 'report' } });
+  try {
+    const picked = await api<PickSaveResult>('files.pickSave', { suggestedName: suggested, kind: format === 'html' ? 'html' : 'csv' });
+    if (picked.cancelled) { store.set({ exporting: null }); return; }
+    const result = await api<ExportResult>('report.write', { caseId: s.caseId, requestId: requestId(), grantId: picked.grant.grantId, format, ...opts });
+    store.set({ exporting: { result, error: null, busy: false, kind: 'report' } });
+  } catch (e) {
+    store.set({ exporting: { result: null, error: errorOf(e), busy: false, kind: 'report' } });
   }
 }
 
