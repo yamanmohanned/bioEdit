@@ -253,6 +253,9 @@ export const channels = {
   /** The tabs that are open, in order, which are pinned, which is active and which side panel is open (profile level, not part of any case). */
   'workspace.save': z.object({ tabs: z.array(id).max(60), pinned: z.array(id).max(60), active: id.nullable(), panel: z.enum(['search', 'history', 'bookmarks', 'features', 'review']).nullable() }),
   'workspace.load': z.object({}),
+  /** Where the case stands in the guided workflow, from facts read from the case and the decisions a person made. */
+  'pipeline.status': z.object({ ...caseRef }),
+  'pipeline.set': z.object({ ...caseRef, step: z.number().int().min(1).max(7), state: z.enum(['done', 'skipped', 'open']), note: z.string().max(500).optional() }),
   'search.run': z.object({
     ...caseRef,
     revision: uuidish,

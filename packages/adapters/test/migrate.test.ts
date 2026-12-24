@@ -141,11 +141,36 @@ describe('case schema 5 → 6 (analysis runs)', () => {
     migrate(db, CASE_MIGRATIONS.filter((m) => m.version <= 5), s.backups);
     db.run("INSERT INTO meta(key,value) VALUES('alias','kept')");
     expect(db.get("SELECT name FROM sqlite_master WHERE name='analysis_run'")).toBeUndefined();
-    expect(migrate(db, CASE_MIGRATIONS, s.backups)).toEqual({ from: 5, to: 6 });
+    expect(migrate(db, CASE_MIGRATIONS.filter((m) => m.version <= 6), s.backups)).toEqual({ from: 5, to: 6 });
     expect(db.get<{ value: string }>("SELECT value FROM meta WHERE key='alias'")?.value).toBe('kept');
     expect(db.all('SELECT * FROM analysis_run')).toEqual([]);
     const copies = readdirSync(s.backups);
     expect(copies).toHaveLength(1);
     expect(copies[0]).toMatch(/^pre-upgrade-v5-to-v6-\d+\.db$/);
+  });
+});
+
+describe('case schema 6 → 7 (decisions about the guided workflow)', () => {
+  it('adds an empty step table to a version-6 case, keeps its data and writes a copy of the old file first', () => {
+    const s = scratch();
+    const db = s.open();
+    migrate(db, CASE_MIGRATIONS.filter((m) => m.version <= 6), s.backups);
+    db.run("INSERT INTO meta(key,value) VALUES('alias','kept')");
+    expect(db.get("SELECT name FROM sqlite_master WHERE name='pipeline_step'")).toBeUndefined();
+    expect(migrate(db, CASE_MIGRATIONS, s.backups)).toEqual({ from: 6, to: 7 });
+    expect(db.get<{ value: string }>("SELECT value FROM meta WHERE key='alias'")?.value).toBe('kept');
+    expect(db.all('SELECT * FROM pipeline_step')).toEqual([]);
+    const copies = readdirSync(s.backups);
+    expect(copies).toHaveLength(1);
+    expect(copies[0]).toMatch(/^pre-upgrade-v6-to-v7-\d+\.db$/);
+  });
+
+  it('refuses a step outside 1 to 7 and a state that is not done or skipped', () => {
+    const s = scratch();
+    const db = s.open();
+    migrate(db, CASE_MIGRATIONS, s.backups);
+    expect(() => db.run("INSERT INTO pipeline_step(step,state,revision_id,note,decided_at) VALUES(8,'done','r','','t')")).toThrow();
+    expect(() => db.run("INSERT INTO pipeline_step(step,state,revision_id,note,decided_at) VALUES(2,'open','r','','t')")).toThrow();
+    db.run("INSERT INTO pipeline_step(step,state,revision_id,note,decided_at) VALUES(2,'done','r','','t')");
   });
 });

@@ -201,7 +201,7 @@ export function freshSearch(): SearchState {
   };
 }
 
-export type Panel = null | 'report' | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter' | 'groups' | 'export-fastq' | 'remove-records' | 'quality-trim' | 'quality-remove' | 'case-trace' | 'bioedit-map';
+export type Panel = null | 'workflow' | 'report' | 'history' | 'search' | 'switcher' | 'goto' | 'rename-case' | 'commands' | 'text' | 'review' | 'bookmarks' | 'features' | 'help' | 'checks' | 'about' | 'analysis' | 'sort' | 'filter' | 'groups' | 'export-fastq' | 'remove-records' | 'quality-trim' | 'quality-remove' | 'case-trace' | 'bioedit-map';
 
 export type OverviewKey = 'changes' | 'pending' | 'deferred' | 'accepted' | 'modified' | 'reversed' | 'bookmarks';
 export const OVERVIEW_KEYS: { key: OverviewKey; label: string }[] = [
@@ -261,6 +261,8 @@ export interface State {
   batch: BatchItem[] | null;
   batchRunning: boolean;
   batchAlphabet: 'dna' | 'rna' | 'protein' | 'unknown';
+  /** The panel was opened from the guided workflow, which comes back when it closes. */
+  workflowReturn: boolean;
   exporting: { result: ExportResult | null; error: AppError | null; busy: boolean; kind: string } | null;
   providers: ProviderInfo[];
   toasts: Toast[];
@@ -308,7 +310,7 @@ function loadSettings(): Settings {
 class Store {
   state: State = {
     tour: null, info: null, cases: [], tabs: [], active: null, sessions: {}, settings: loadSettings(), panel: null, importing: null, batch: null, batchRunning: false, batchAlphabet: 'unknown',
-    exporting: null, providers: [], toasts: [],
+    workflowReturn: false, exporting: null, providers: [], toasts: [],
     focusMode: false, overviewFilter: { changes: true, pending: true, deferred: true, accepted: true, modified: true, reversed: true, bookmarks: true }, inspectorOpen: true, gutterWidth: 184, split: { open: false, sync: true, focus: 'main', frac: 0.4 },
     paneHeight: 0, dockWidth: 0, pinnedTabs: [], closing: null, panelFocus: null, loading: false, jobs: {}, fatal: null, trace: null, attach: null, annotationTick: 0, featureEdit: null,
   };

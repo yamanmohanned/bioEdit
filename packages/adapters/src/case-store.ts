@@ -5,7 +5,7 @@ import type { ImportIssue, ViewStateInput } from '@seqstudio/contracts';
 import { makeState, ungap, type AlphabetKind, type CaseState, type Effect, type Patch, type RevisionNode, type SeqEdit } from '@seqstudio/domain';
 import { Db, migrate, type Migration } from './sqlite.js';
 
-export const CASE_SCHEMA_VERSION = 6;
+export const CASE_SCHEMA_VERSION = 7;
 
 export const CASE_MIGRATIONS: Migration[] = [
   {
@@ -113,7 +113,37 @@ CREATE TABLE analysis_run(
   rerun_of TEXT, created_at TEXT NOT NULL);
 `,
   },
+  {
+    version: 7,
+    // What a person decided about a step of the guided workflow: done or skipped, on which revision, with a note. The facts a step shows
+    // are read from the case when the panel is opened and are not stored. A decision is not a revision: Undo and Redo do not touch it,
+    // and taking it back removes the row. A case made before this version has no rows and is otherwise unchanged.
+    sql: `
+CREATE TABLE pipeline_step(
+  step INTEGER PRIMARY KEY CHECK(step BETWEEN 1 AND 7), state TEXT NOT NULL CHECK(state IN ('done','skipped')),
+  revision_id TEXT NOT NULL, note TEXT NOT NULL, decided_at TEXT NOT NULL);
+`,
+  },
 ];
+
+/** A decision about one step of the guided workflow, as stored. */
+export interface StoredPipelineStep {
+  step: number;
+  state: 'done' | 'skipped';
+  revisionId: string;
+  note: string;
+  decidedAt: string;
+}
+
+/** One file written from a case, as logged. */
+export interface StoredExport {
+  id: string;
+  revisionId: string;
+  kind: string;
+  digest: string;
+  bytes: number;
+  createdAt: string;
+}
 
 /** One analysis run as stored. */
 export interface StoredRun {
@@ -620,6 +650,31 @@ export class CaseStore {
 
   logExport(id: string, revisionId: string, kind: string, digest: string, bytes: number, now: string): void {
     this.db.run('INSERT INTO export_log(id,revision_id,kind,digest,bytes,created_at) VALUES(?,?,?,?,?,?)', id, revisionId, kind, digest, bytes, now);
+  }
+  /** Every file written from this case, oldest first. */
+  exportLog(): StoredExport[] {
+    return this.db.all<Record<string, unknown>>('SELECT id,revision_id,kind,digest,bytes,created_at FROM export_log ORDER BY rowid').map((r) => ({
+      id: String(r.id), revisionId: String(r.revision_id), kind: String(r.kind), digest: String(r.digest), bytes: Number(r.bytes), createdAt: String(r.created_at),
+    }));
+  }
+  /** How many times a check was run on this case. */
+  reviewRunCount(): number {
+    return Number(this.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM review_run')?.n ?? 0);
+  }
+  pipelineSteps(): StoredPipelineStep[] {
+    return this.db.all<Record<string, unknown>>('SELECT step,state,revision_id,note,decided_at FROM pipeline_step ORDER BY step').map((r) => ({
+      step: Number(r.step), state: r.state === 'skipped' ? 'skipped' : 'done', revisionId: String(r.revision_id), note: String(r.note), decidedAt: String(r.decided_at),
+    }));
+  }
+  /** Keep a decision about a step; a later one for the same step replaces it. */
+  setPipelineStep(step: number, state: 'done' | 'skipped', revisionId: string, note: string, now: string): void {
+    this.db.run(
+      'INSERT INTO pipeline_step(step,state,revision_id,note,decided_at) VALUES(?,?,?,?,?) ON CONFLICT(step) DO UPDATE SET state=excluded.state, revision_id=excluded.revision_id, note=excluded.note, decided_at=excluded.decided_at',
+      step, state, revisionId, note, now,
+    );
+  }
+  clearPipelineStep(step: number): void {
+    this.db.run('DELETE FROM pipeline_step WHERE step=?', step);
   }
   exportedRevisions(): Set<string> {
     return new Set(this.db.all<{ revision_id: string }>('SELECT DISTINCT revision_id FROM export_log').map((r) => r.revision_id));

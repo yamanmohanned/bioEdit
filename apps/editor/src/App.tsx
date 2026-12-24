@@ -18,7 +18,7 @@ import { AnalysisDialog } from './components/AnalysisDialog';
 import { ReportDialog } from './components/ReportDialog';
 import { BioeditMapDialog } from './components/BioeditMap';
 import { aliasesByCommand } from './bioedit-map';
-import { BookmarksPanel, ChecksDialog, CommandPalette, FeaturesPanel, GroupsPanel, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
+import { WorkflowPanel, BookmarksPanel, ChecksDialog, CommandPalette, FeaturesPanel, GroupsPanel, HelpPanel, HistoryPanel, ReviewPanel, SearchPanel, Switcher, TextView } from './components/Panels';
 import type { Command } from './components/Panels';
 import { effectiveBindings, eventBinding, lookup } from './keymap';
 import { TourCard } from './components/TourCard';
@@ -160,6 +160,7 @@ export function App() {
       case 'help': setPanel('help'); break;
       case 'bioedit-map': setPanel('bioedit-map'); break;
       case 'report': if (cur) openDialog('report'); break;
+      case 'workflow': if (cur) setPanel('workflow'); break;
       case 'mode-quick': if (cur) setMode(cur.caseId, cur.mode === 'quick' ? 'navigation' : 'quick'); break;
       case 'mode-review': if (cur) { setMode(cur.caseId, cur.mode === 'review' ? 'navigation' : 'review'); if (store.state.sessions[cur.caseId]?.mode === 'review') setPanel('review'); } break;
       case 'about': setPanel('about'); break;
@@ -196,6 +197,19 @@ export function App() {
       case 'zoom-reset': if (cur) setZoom(cur.caseId, 1); break;
     }
   }, []);
+
+  // A command started from the guided workflow brings the workflow back when its dialog closes, so the steps can be taken one after another.
+  const runFromWorkflow = useCallback((id: string) => {
+    store.set({ workflowReturn: true });
+    runCommand(id);
+    setTimeout(() => { if (store.state.panel === 'workflow') store.set({ workflowReturn: false }); }, 0);
+  }, [runCommand]);
+  useEffect(() => {
+    if (panel === null && store.state.workflowReturn) {
+      store.set({ workflowReturn: false });
+      setPanel('workflow');
+    }
+  }, [panel]);
 
   const commands: Command[] = useMemo(() => [
     { id: 'open', label: 'Open a file', run: () => runCommand('open') },
@@ -298,6 +312,7 @@ export function App() {
     { id: 'analysis', label: 'Analyse: composition, identity, translation, ORFs, pairwise alignment…', run: () => runCommand('analysis'), enabled: !!s },
     { id: 'align-records', label: 'Align the records of this case into a new case…', run: () => runCommand('align-records'), enabled: !!s },
     { id: 'help', label: 'Keyboard shortcuts', run: () => runCommand('help') },
+    { id: 'workflow', label: 'Guided workflow: where this case stands', run: () => runCommand('workflow'), enabled: !!s },
     { id: 'report', label: 'Write a report (HTML or CSV)…', run: () => runCommand('report'), enabled: !!s },
     { id: 'bioedit-map', label: 'Coming from BioEdit: where each function is', run: () => runCommand('bioedit-map') },
     { id: 'about', label: 'About Sequence Studio', run: () => runCommand('about') },
@@ -429,7 +444,7 @@ export function App() {
   }, [runCommand]);
 
   if (fatal) return <FatalScreen />;
-  const docked = panel === 'history' || panel === 'search' || panel === 'bookmarks' || panel === 'features' || panel === 'groups' || panel === 'review' || panel === 'text' || panel === 'help';
+  const docked = panel === 'workflow' || panel === 'history' || panel === 'search' || panel === 'bookmarks' || panel === 'features' || panel === 'groups' || panel === 'review' || panel === 'text' || panel === 'help';
   return (
     <div className="app" data-testid="app" data-build={info?.buildKind ?? ''} data-columns={columns} data-split={splitOpen ? 'open' : 'closed'}>
       <TabStrip />
@@ -450,6 +465,7 @@ export function App() {
         {docked && (
           s ? (
             <>
+              {panel === 'workflow' && <WorkflowPanel s={s} onRun={runFromWorkflow} />}
               {panel === 'history' && <HistoryPanel s={s} />}
               {panel === 'search' && <SearchPanel s={s} />}
               {panel === 'bookmarks' && <BookmarksPanel s={s} />}

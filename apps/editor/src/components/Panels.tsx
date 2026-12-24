@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FeatureEntry, FeatureList, FeaturePart, FeatureStatus, GroupComposition } from '@seqstudio/contracts';
+import type { FeatureEntry, FeatureList, FeaturePart, FeatureStatus, GroupComposition, PipelineStepView, PipelineView } from '@seqstudio/contracts';
 import { api } from '../api';
 import {
   addBookmark, commitBulkAction, toggleFeatureTrack, gotoMark, gotoRange, loadHistory, loadProviders, makeUnalignedCopy, OVERVIEW_KEYS, previewUnalignedCopy, patchSearch, previewBulkAction, previewGapColumns,
@@ -372,6 +372,90 @@ export function BookmarksPanel({ s }: { s: Session }) {
         ))}
         {s.bookmarks.length === 0 && <li className="sub">No bookmarks yet.</li>}
       </ul>
+    </Side>
+  );
+}
+
+const STEP_STATE_WORDS: Record<PipelineStepView['state'], string> = { done: 'Done', open: 'Not done yet', skipped: 'Skipped', changed: 'Decided earlier, case changed since', attention: 'Needs a look' };
+const STEP_COMMAND_LABEL: Record<string, string> = {
+  'quality-trim': 'Trim the reads by quality…', 'run-checks': 'Run checks…', analysis: 'Open the analysis tools…', report: 'Write a report…',
+};
+
+/**
+ * The guided workflow of the case in this tab (Milestone 3, G6): the seven steps from importing to resuming, each with the facts read from
+ * the case and the existing command that does it. Nothing here runs by itself and nothing changes a base. A person can mark a step done or
+ * skipped, and take that back; a mark made at an earlier revision says the case has changed since.
+ */
+export function WorkflowPanel({ s, onRun }: { s: Session; onRun: (command: string) => void }) {
+  const [view, setView] = useState<PipelineView | null>(null);
+  const [error, setError] = useState('');
+  const [notes, setNotes] = useState<Record<number, string>>({});
+  const exported = useStore((x) => x.exporting?.result?.fileName ?? '');
+  const caseId = s.caseId;
+  // the list of places changes when a check is run and when a place is decided, and the facts of the review step follow
+  const reviewSignature = s.review.map((r) => `${r.reviewId}:${r.status}`).join(',');
+  const refresh = (alive: () => boolean) => {
+    api<PipelineView>('pipeline.status', { caseId })
+      .then((v) => { if (alive()) { setView(v); setError(''); } })
+      .catch((e: unknown) => { if (alive()) setError(e instanceof Error ? e.message : 'The workflow could not be read.'); });
+  };
+  useEffect(() => {
+    let live = true;
+    refresh(() => live);
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caseId, s.summary.revision, s.summary.pendingReviewCount, reviewSignature, exported]);
+  // The place is saved a moment after it moves (the view is saved 350 ms after the last change), so the last step reads it after that.
+  const placeKey = `${s.sel?.recordId ?? ''}:${s.sel?.col ?? ''}:${s.sel?.colEnd ?? ''}`;
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(() => refresh(() => live), 700);
+    return () => { live = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [caseId, placeKey]);
+  const mark = (step: number, state: 'done' | 'skipped' | 'open') => {
+    api<PipelineView>('pipeline.set', { caseId, step, state, note: notes[step] ?? '' })
+      .then((v) => { setView(v); setError(''); })
+      .catch((e: unknown) => setError(e instanceof Error ? e.message : 'The decision could not be kept.'));
+  };
+  return (
+    <Side title="Guided workflow" onClose={() => setPanel(null)} testid="workflow-panel">
+      <p className="sub">Seven steps from an existing file to a checked report. What each step shows is read from this case. Nothing runs by itself, and no base is changed here. Every step is also in the menus.</p>
+      {error && <div className="note error" role="alert" data-testid="workflow-error">{error}</div>}
+      {!view && !error && <div className="sub" role="status">Reading the case…</div>}
+      {view && (
+        <ol className="workflow" data-testid="workflow-steps" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+          {view.steps.map((st) => (
+            <li key={st.step} className="card stack" style={{ marginBottom: '.6rem' }} data-testid="workflow-step" data-step={st.id} data-state={st.state}>
+              <div className="row" style={{ justifyContent: 'space-between', gap: '.5rem' }}>
+                <strong>{st.step}. {st.title}</strong>
+                <span className="sub" data-testid="workflow-state">{STEP_STATE_WORDS[st.state]}</span>
+              </div>
+              <div className="sub">{st.purpose}</div>
+              <ul className="issues" data-testid="workflow-facts">{st.facts.map((f, i) => <li key={i}>{f}</li>)}</ul>
+              {st.warnings.length > 0 && <ul className="issues" data-testid="workflow-warnings">{st.warnings.map((w, i) => <li key={i} className="error">{w}</li>)}</ul>}
+              {st.decision && (
+                <div className="sub" data-testid="workflow-decision">
+                  Marked {st.decision.state === 'done' ? 'done' : 'skipped'} at revision {st.decision.revisionNumber}{st.decision.note ? `: ${st.decision.note}` : ''}.
+                  {!st.decision.current ? ' The case has changed since, so look again.' : ''}
+                </div>
+              )}
+              <div className="row" style={{ flexWrap: 'wrap', gap: '.4rem' }}>
+                {st.command && <button type="button" onClick={() => onRun(st.command as string)} data-testid={`workflow-run-${st.id}`}>{STEP_COMMAND_LABEL[st.command] ?? st.command}</button>}
+                {st.id === 'report' && <button type="button" onClick={() => onRun('export')} data-testid="workflow-run-export">Export aligned FASTA…</button>}
+                {st.canDecide && (
+                  <>
+                    <input type="text" maxLength={500} placeholder="Note (optional)" aria-label={`Note for step ${st.step}`} value={notes[st.step] ?? ''} onChange={(e) => setNotes({ ...notes, [st.step]: e.target.value })} style={{ minWidth: '8rem', flex: 1 }} data-testid="workflow-note" />
+                    <button type="button" onClick={() => mark(st.step, 'done')} data-testid="workflow-done">Mark done</button>
+                    <button type="button" onClick={() => mark(st.step, 'skipped')} data-testid="workflow-skip">Skip</button>
+                    {st.decision && <button type="button" className="quiet" onClick={() => mark(st.step, 'open')} data-testid="workflow-undo">Take back</button>}
+                  </>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
     </Side>
   );
 }

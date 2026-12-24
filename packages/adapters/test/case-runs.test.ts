@@ -75,13 +75,13 @@ describe('analysis runs stored with a case', () => {
     const dir = tmp();
     const made = CaseStore.create(join(dir, 'case'), join(dir, 'backups'), newCase());
     // make the file what version 5 wrote: no run table, schema version 5
-    made.db.exec('DROP TABLE analysis_run');
+    made.db.exec('DROP TABLE analysis_run; DROP TABLE pipeline_step');
     made.db.run("UPDATE meta SET value='5' WHERE key='schema_version'");
     made.close();
     const old = CaseStore.open(join(dir, 'case'), join(dir, 'backups'));
     stores.push(old);
     expect(schemaVersion(old.db)).toBe(CASE_SCHEMA_VERSION);
-    const copies = readdirSync(join(dir, 'backups')).filter((f) => f.startsWith('pre-upgrade-v5-to-v6-'));
+    const copies = readdirSync(join(dir, 'backups')).filter((f) => f.startsWith('pre-upgrade-v5-to-v7-'));
     expect(copies).toHaveLength(1);
     // the copy is the old file: schema 5 and no run table
     const copy = new Db(join(dir, 'backups', copies[0] as string));

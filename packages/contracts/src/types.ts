@@ -1289,3 +1289,31 @@ export interface WorkspaceView {
   /** Saved tabs that were left out, and why. */
   dropped: { caseId: string; reason: string }[];
 }
+
+/** One step of the guided workflow for one case. The facts are read from the case when asked; only a decision is stored. */
+export interface PipelineStepView {
+  step: number;
+  id: 'import' | 'inspect' | 'review' | 'align' | 'analyse' | 'report' | 'resume';
+  title: string;
+  /** What the person does in this step, in one sentence. */
+  purpose: string;
+  /** done: a recorded outcome exists or it was marked done; open: nothing recorded; skipped: the person said so; changed: decided at an earlier revision; attention: a recorded fact needs a look. */
+  state: 'done' | 'open' | 'skipped' | 'changed' | 'attention';
+  /** Facts read from the case, in words. */
+  facts: string[];
+  /** What needs a look (missing evidence, stale runs, pending places). */
+  warnings: string[];
+  /** The command that does this step, by its id in the command list, or null when the step is only looked at. */
+  command: string | null;
+  /** The decision the person made, if any. `current` is false when the case has changed since. */
+  decision: { state: 'done' | 'skipped'; revision: string; revisionNumber: number; note: string; at: string; current: boolean } | null;
+  /** False for a step whose state is only what is recorded (step 1 and step 7). */
+  canDecide: boolean;
+}
+
+export interface PipelineView {
+  caseId: string;
+  revision: string;
+  revisionNumber: number;
+  steps: PipelineStepView[];
+}

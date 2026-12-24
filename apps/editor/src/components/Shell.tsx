@@ -359,6 +359,7 @@ function ViewMenuBody({ s, onCommand }: { s: Session; onCommand: (id: string) =>
         <button type="button" onClick={() => onCommand('quality-trim')} disabled={!s.summary.quality} title={s.summary.quality ? undefined : 'Needs a case opened from FASTQ reads or from the base calls of a trace file'} data-testid="quality-trim">Trim the reads by quality…</button>
         <button type="button" onClick={() => onCommand('quality-remove')} disabled={!s.summary.quality || s.summary.records.length < 2} title={s.summary.quality ? undefined : 'Needs a case opened from FASTQ reads or from the base calls of a trace file'} data-testid="quality-remove">Remove reads by quality, length or N…</button>
         <button type="button" onClick={() => onCommand('residue-groups')} disabled={s.summary.alphabet === 'unknown'} aria-pressed={panel === 'groups'} title={s.summary.alphabet === 'unknown' ? 'Needs a DNA, RNA or protein case' : 'Tint residues by what they have in common (Ctrl+Alt+Q)'} data-testid="open-groups">Residue groups</button>
+        <button type="button" onClick={() => onCommand('workflow')} aria-pressed={panel === 'workflow'} data-testid="open-workflow">Guided workflow</button>
         <button type="button" onClick={() => onCommand('run-checks')} data-testid="open-checks">Review places…</button>
         <button type="button" onClick={() => onCommand('bookmarks')}>Bookmarks</button>
         <button type="button" onClick={() => onCommand('changes')}>Changes</button>
