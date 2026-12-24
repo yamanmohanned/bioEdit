@@ -40,6 +40,8 @@ export interface AppInfo {
   offline: true;
   assistance: 'off';
   buildKind: 'production' | 'test';
+  /** True when the program reopens the tabs that were open when it was closed (always in a production build). */
+  resumeOnStart: boolean;
 }
 
 export interface ImportIssue {
@@ -1276,4 +1278,14 @@ export interface AnnotationPreview {
   /** The same file is already attached to this case. */
   alreadyAttached: boolean;
   canAttach: boolean;
+}
+
+/** The tabs of the last session, checked against the cases that exist now. */
+export interface WorkspaceView {
+  tabs: { caseId: string; alias: string }[];
+  pinned: string[];
+  active: string | null;
+  panel: 'search' | 'history' | 'bookmarks' | 'features' | 'review' | null;
+  /** Saved tabs that were left out, and why. */
+  dropped: { caseId: string; reason: string }[];
 }

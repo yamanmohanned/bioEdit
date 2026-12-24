@@ -80,7 +80,15 @@ Source of the requirements: `prompt_2_update_1.md` (B02 command map and palettes
 5. The file is written the way every export is (checked before the destination is touched, atomic, never over an existing file, read back).
 6. PDF is not part of this item unless it can be produced and checked without a new dependency; if not it is listed as not done.
 
-**G4. Persistent edit sessions** (E02 step 7). After closing and opening the program the same tab is active with its viewport, selection, mode, search, draft and the place in the review queue; the pending review items and the saved runs are those that were left. Real-window test that closes and opens twice.
+**G4. Persistent edit sessions** (E02 step 7). Written before the code; item 4 changes the first plan on purpose and says why.
+1. After the program is closed and opened, twice in a row, the same tabs are open in the same order, the same tab is active, the tabs that were pinned are pinned, and the side panel that was open is open. A dialog is never reopened. A real-window test closes and opens twice, and once ends the program without closing it (the session was saved when it changed, not only at a normal close).
+2. In every tab: selection, scroll position, zoom, hidden and pinned rows, reference row, residue colouring and the unfinished edit are those that were left. The numbers are read from the window (the selection read-out, the scroll position of the grid) and compared with what the test did, never with what the program saved.
+3. Search: the kind, the text, case sensitivity, scope, action and replacement text are restored; the matches are searched again on the revision that is open (a hit list from before is never shown); the current match is kept when it still exists. Matches the person had unchecked are not restored, because they belong to one revision; this is said in the known limits.
+4. Mode: Navigate stays the default in every tab after a restart (EV-U21, a safety decision of an earlier session: a restart must never land in a mode that writes at once). Review (which refuses every edit) is restored. **Quick edit is never restored.** This is a change of the first plan, which said "mode".
+5. Review queue: the pending and deferred items are those that were left; an item that was accepted, rejected or resolved before the restart does not come back; the card shows the item at the restored selection, so the same item is shown.
+6. The saved runs of G2 are those that were left, with Current or Stale decided at the revision that is open.
+7. A saved tab whose case was removed or cannot be opened is left out with a notice that names it, and the other tabs open. A saved session that cannot be read is ignored: the program starts at the list of cases and says nothing is wrong with the cases.
+8. Another profile never sees the tabs of this one.
 
 **G5. Project workspace** (E01) and **G6. Guided pipeline** (E02): scope is fixed after G1 to G4 from what is then in the code; the acceptance tests will be added here before any code, and nothing in them is inferred from a similar file name.
 

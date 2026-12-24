@@ -33,7 +33,7 @@ export function fixture(name: string): string {
   return readFileSync(join(root, 'fixtures', name), 'utf8');
 }
 
-export async function launch(opts: { profile: string; work: string; width?: number; height?: number; scale?: number; env?: Record<string, string>; netlog?: string; extraArgs?: string[] }): Promise<Session> {
+export async function launch(opts: { profile: string; work: string; width?: number; height?: number; scale?: number; env?: Record<string, string>; netlog?: string; extraArgs?: string[]; resume?: boolean }): Promise<Session> {
   const args = [join(root, 'apps/desktop/dist/e2e/e2e-main.js'), '--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage'];
   if (opts.scale && opts.scale !== 1) args.push(`--force-device-scale-factor=${opts.scale}`);
   if (opts.extraArgs) args.unshift(...opts.extraArgs);
@@ -46,6 +46,9 @@ export async function launch(opts: { profile: string; work: string; width?: numb
       SSTUDIO_PROFILE: opts.profile,
       SSTUDIO_WIDTH: String(opts.width ?? 1366),
       SSTUDIO_HEIGHT: String(opts.height ?? 768),
+      // Every test written before the session was kept starts at the list of cases after a restart, as it was written to expect.
+      // A test of the kept session asks for `resume: true`.
+      SSTUDIO_RESUME: opts.resume ? '1' : '0',
       NODE_NO_WARNINGS: '1',
       ...(opts.env ?? {}),
     },

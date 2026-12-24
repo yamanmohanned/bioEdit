@@ -4,7 +4,7 @@ import type {
   HistoryEntry, ImportPreview, LaunchFiles, MarkStep, MarkWindow, MatchPage, OperationInput, OverviewData, PickOpenResult, PickSaveResult, PreviewResult, ProtectionView,
   Readout, ReviewItemView, MotifResultView, ProviderInfo, RowStep, ReviewDecisionResult, ScopeInput, SearchResult, SourceCheck, TraceOpenResult, ViewStateInput,
   FastqSaveResult, FastqTrimParams, FastqTrimReport, PairSaveResult, PairTrimReport,
-  AnnotationPreview, FeatureDraft, FeatureList, GroupComposition, GroupSchemeView, RowMeasures,
+  AnnotationPreview, FeatureDraft, FeatureList, GroupComposition, GroupSchemeView, RowMeasures, WorkspaceView,
 } from '@seqstudio/contracts';
 import { ApiError, api, bridge } from './api';
 import { stepColumn } from './navigation';
@@ -21,6 +21,7 @@ import { MAX_PINNED_ROWS, afterRecordsChanged, livePins, sameRecordSet, togglePi
 import { MAX_STORED_HIDDEN, buildRowView, identityRowView, liveHidden, type RowView } from './row-view';
 import { applyFilter, neededMeasures, type FilterCriteria, type FilterOutcome, type FilterValues } from './row-filter';
 import { buildGroupPaint, resolveGroups, toggledGroups, type GroupPaint } from './residue-groups';
+import { restoredMode, restoredSearch, resumedCurrent, resumedOrder, savedMode, savedPanel, savedSearch, workspaceKey } from './session-resume';
 
 export interface Settings {
   theme: 'light' | 'dark';
@@ -405,6 +406,7 @@ export async function init(): Promise<void> {
     await refreshCases();
     bridge().onFlush?.(async () => {
       for (const id of store.state.tabs) await persistView(id);
+      await saveWorkspace();
     });
     bridge().onEvent((e) => {
       if (e.channel === 'launch.files') void openLaunchFiles();
@@ -418,9 +420,72 @@ export async function init(): Promise<void> {
         if (s && !ownWrites.get(e.caseId) && s.summary.revision !== e.revision) void externalChange(e.caseId);
       }
     });
+    await resumeWorkspace(info.resumeOnStart);
+    watchWorkspace();
     await openLaunchFiles();
   } catch (e) {
     store.set({ fatal: errorOf(e) });
+  }
+}
+
+// ---------------------------------------------------------------- the session between runs
+
+/**
+ * Reopen the tabs of the last session: the same tabs in the same order, the same one active, the same ones pinned and the same side panel
+ * open. Each tab comes back with its own view, search, draft, review items and runs (those are kept with the case). A tab that cannot be
+ * opened is left out and named; the others open. A session that cannot be read is no session, and the program starts at the list of cases.
+ */
+async function resumeWorkspace(enabled: boolean): Promise<void> {
+  if (!enabled) return;
+  let w: WorkspaceView;
+  try {
+    w = await api<WorkspaceView>('workspace.load');
+  } catch {
+    return;
+  }
+  const ids = w.tabs.map((t) => t.caseId);
+  const first = w.active && ids.includes(w.active) ? w.active : ids[0];
+  if (first) await openCase(first, true);
+  for (const id of ids) if (id !== first) await openCase(id, false);
+  const opened = new Set(Object.keys(store.state.sessions));
+  store.set({ tabs: resumedOrder(ids, opened, store.state.tabs), pinnedTabs: w.pinned.filter((p) => opened.has(p)) });
+  if (w.panel && first && store.state.active === first && opened.has(first)) store.set({ panel: w.panel });
+  const failed = w.tabs.filter((t) => !opened.has(t.caseId)).map((t) => `“${displayName(t.alias)}” could not be opened.`);
+  const left = [...new Set([...w.dropped.map((d) => d.reason), ...failed])];
+  if (left.length > 0) {
+    store.toast('error', `Some tabs of the last session were not reopened. ${left.join(' ')}`, 'The cases themselves are not changed. Open them from the list of cases.');
+  }
+}
+
+/** What the window last had saved. Null until the tabs of the last session are back, so a half-restored window is never written over it. */
+let workspaceSaved: string | null = null;
+let workspaceTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** From now on, a change of tabs, pins, the active tab or the side panel is kept shortly after it happens, so a killed program resumes too. */
+function watchWorkspace(): void {
+  workspaceSaved = workspaceKey(store.state);
+  store.subscribe(() => {
+    if (workspaceKey(store.state) === workspaceSaved) return;
+    if (workspaceTimer) clearTimeout(workspaceTimer);
+    workspaceTimer = setTimeout(() => { workspaceTimer = null; void saveWorkspace(); }, 250);
+  });
+}
+
+/** Keep the tabs now. Resolves to false when the save failed. */
+export async function saveWorkspace(): Promise<boolean> {
+  if (workspaceSaved === null) return true;
+  if (workspaceTimer) { clearTimeout(workspaceTimer); workspaceTimer = null; }
+  const key = workspaceKey(store.state);
+  if (key === workspaceSaved) return true;
+  const { tabs, pinnedTabs, active, panel } = store.state;
+  const kept = tabs.slice(0, 60);
+  try {
+    await api('workspace.save', { tabs: kept, pinned: pinnedTabs.filter((p) => kept.includes(p)), active: active && kept.includes(active) ? active : null, panel: savedPanel(panel) });
+    workspaceSaved = key;
+    return true;
+  } catch (e) {
+    console.error('workspace.save failed', e instanceof ApiError ? e.error.code : 'unknown');
+    return false;
   }
 }
 
@@ -843,8 +908,8 @@ function makeSession(summary: CaseSummary): Session {
     tiles: new TileCache(fetchTiles(() => store.state.sessions[caseId]?.summary.revision ?? summary.revision), bump, rows, cols, 400, () => store.state.sessions[caseId]?.summary.revision ?? summary.revision),
     sourceTiles: new TileCache(fetchTiles(() => store.state.sessions[caseId]?.summary.sourceRevision ?? summary.sourceRevision), bump, rows, cols, 400, () => store.state.sessions[caseId]?.summary.sourceRevision ?? summary.sourceRevision),
     tick: 0, reviewSel: null, focusRevision: null, scrollReq: null,
-    generation: ++sessionCounter, search: freshSearch(), marks: null, showMarks: view.showMarks ?? true, showFeatures: view.showFeatures ?? false, featureList: null, markFocus: null, protections: [],
-    mode: 'navigation', quickBusy: 0, changed: false,
+    generation: ++sessionCounter, search: (() => { const q = restoredSearch(view.search, new Set(summary.records.map((r) => r.id))); return q ? { ...freshSearch(), ...q } : freshSearch(); })(), marks: null, showMarks: view.showMarks ?? true, showFeatures: view.showFeatures ?? false, featureList: null, markFocus: null, protections: [],
+    mode: restoredMode(view.mode, !!recovered), quickBusy: 0, changed: false,
   };
 }
 let sessionCounter = 0;
@@ -888,6 +953,8 @@ async function loadCase(caseId: string, activate: boolean): Promise<void> {
     if (session.groupScheme) void loadGroupSchemes(caseId);
     await refreshSide(caseId);
     if (session.sel) await refreshReadout(caseId);
+    // The question of the find box comes back; the answer is worked out again on the revision that is open.
+    if (session.search.query) void resumeFind(caseId, view?.search?.current ?? 0);
   } catch (e) {
     const err = errorOf(e);
     store.toast('error', err.message, err.action);
@@ -1102,6 +1169,8 @@ function viewOf(s: Session): ViewStateInput {
     referenceId: s.referenceId, dimMatching: s.dim, showMarks: s.showMarks, showFeatures: s.showFeatures,
     residueScheme: s.groupScheme, ...(s.groupsOn ? { residueGroups: s.groupsOn.slice(0, 40) } : {}),
     draft: s.sel && isWorthKeeping(s) ? s.draft : null,
+    // Only the question of the find box is kept, and only Review among the modes (Quick edit writes at once and is never brought back).
+    mode: savedMode(s.mode), search: savedSearch(s.search),
   };
 }
 
@@ -1403,6 +1472,7 @@ export function setMode(caseId: string, mode: EditorMode): void {
     return;
   }
   store.patchSession(caseId, { mode });
+  schedulePersist(caseId);
   store.toast('info', mode === 'quick'
     ? 'Quick edit: a typed symbol replaces the selected symbol at once. Undo (Ctrl+Z) takes back one key press. Changes that need a decision are shown first.'
     : mode === 'review' ? 'Review: nothing can be edited here. Visit places with F8 and decide in the review list.' : 'Navigate: typing a symbol starts an edit that you confirm.');
@@ -1801,6 +1871,19 @@ export function patchSearch(caseId: string, patch: Partial<SearchState>, keepPre
   if (!s) return;
   const stale = !keepPreview && ('query' in patch || 'caseSensitive' in patch || 'scope' in patch || 'scopeSelection' in patch || 'scopeRecords' in patch || 'action' in patch || 'replacement' in patch || 'target' in patch);
   store.patchSession(caseId, { search: { ...s.search, ...patch, ...(stale ? { bulk: null, copy: null, acknowledged: [] } : {}) } });
+  if (QUESTION_KEYS.some((k) => k in patch)) schedulePersist(caseId);
+}
+
+/** The parts of the search state that are the question and not the answer. */
+const QUESTION_KEYS: (keyof SearchState)[] = ['target', 'query', 'replacement', 'caseSensitive', 'scope', 'scopeSelection', 'scopeRecords', 'action', 'bothStrands', 'ambiguity', 'current'];
+
+/** Ask a restored search again and stand on the match that was current when it still exists. */
+async function resumeFind(caseId: string, savedCurrent: number): Promise<void> {
+  await runFind(caseId, { keepCurrent: true });
+  const s = store.state.sessions[caseId];
+  if (!s || s.search.error) return;
+  const found = s.search.target === 'exact' ? (s.search.exact?.page.length ?? 0) : (s.search.ungapped?.hits.length ?? 0);
+  patchSearch(caseId, { current: resumedCurrent(savedCurrent, found) }, true);
 }
 
 /** The scope as the server understands it, or the reason it cannot be built. "Selection" uses the range captured for the search. */

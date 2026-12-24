@@ -40,6 +40,7 @@ void app.whenReady().then(async () => {
     profileDir: profile,
     dialogs,
     kind: 'test',
+    resume: process.env['SSTUDIO_RESUME'] !== '0',
     faults: e2e.faults,
     providers: [createFixtureProvider((process.env['SSTUDIO_FIXTURE'] as FixtureScript | undefined) ?? 'a01-substitution')],
     devTools: false,

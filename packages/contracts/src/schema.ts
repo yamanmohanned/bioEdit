@@ -136,6 +136,25 @@ const viewState = z.object({
   showMarks: z.boolean().optional(),
   /** The feature track above the grid is shown. */
   showFeatures: z.boolean().optional(),
+  /**
+   * What typing did in this tab. Only Review (which refuses every edit) is kept; Navigate is the default and Quick edit, which writes at once,
+   * is never brought back by a restart.
+   */
+  mode: z.enum(['navigation', 'review']).optional().catch(undefined),
+  /** The find box of this tab: the question, not the answer. The hits belong to one revision, so they are searched again when the case opens. */
+  search: z.object({
+    target: z.enum(['exact', 'ungapped', 'names', 'motif']),
+    query: z.string().max(10_000),
+    replacement: z.string().max(10_000),
+    caseSensitive: z.boolean(),
+    scope: z.enum(['selection', 'record', 'records', 'file']),
+    scopeSelection: z.object({ recordId: id, start: int, end: int }).nullable(),
+    scopeRecords: z.array(id).max(1000),
+    action: z.enum(['replace', 'delete']),
+    bothStrands: z.boolean(),
+    ambiguity: z.enum(['certain', 'possible']),
+    current: int,
+  }).nullable().optional().catch(null),
   filters: z.array(z.string().max(40)).max(10).optional(),
   /**
    * An unfinished edit. It is never a revision: it is kept beside the view so that a restart or a crash returns the
@@ -231,6 +250,9 @@ export const channels = {
   'history.label': z.object({ ...caseRef, revision: uuidish, label: z.string().max(120).nullable() }),
   'history.compare': z.object({ ...caseRef, revision: uuidish, against: uuidish.optional() }),
   'view.save': z.object({ ...caseRef, view: viewState }),
+  /** The tabs that are open, in order, which are pinned, which is active and which side panel is open (profile level, not part of any case). */
+  'workspace.save': z.object({ tabs: z.array(id).max(60), pinned: z.array(id).max(60), active: id.nullable(), panel: z.enum(['search', 'history', 'bookmarks', 'features', 'review']).nullable() }),
+  'workspace.load': z.object({}),
   'search.run': z.object({
     ...caseRef,
     revision: uuidish,

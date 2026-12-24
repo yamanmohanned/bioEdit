@@ -25,6 +25,8 @@ export interface DialogPort {
 
 export interface BuildInfo {
   kind: 'production' | 'test';
+  /** A test build may start without reopening the tabs of the last session. */
+  resume?: boolean;
   version: string;
   runtime: { node: string; electron?: string; chrome?: string };
 }

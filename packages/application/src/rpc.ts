@@ -90,6 +90,8 @@ export class StudioFacade {
       'history.label': h<'history.label'>((r) => this.edits.label(r.caseId, r.revision, r.label)),
       'history.compare': h<'history.compare'>((r) => this.edits.compare(r.caseId, r.revision, r.against)),
       'view.save': h<'view.save'>((r) => this.views.saveView(r.caseId, r.view)),
+      'workspace.save': h<'workspace.save'>((r) => this.views.saveWorkspace(r)),
+      'workspace.load': h<'workspace.load'>(() => this.views.loadWorkspace()),
       'search.run': h<'search.run'>((r) => this.views.search(r.caseId, r.revision, r.query, r.scope, r.caseSensitive)),
       'case.step': h<'case.step'>((r) => this.views.step(r.caseId, r.revision, r.recordId, r.from, r.direction === 'next' ? 1 : -1, r.kind)),
       'motif.find': h<'motif.find'>((r) => this.views.motif(r.caseId, r.revision, r.pattern, r.bothStrands, r.ambiguity)),
@@ -168,7 +170,7 @@ export class StudioFacade {
   private info(): AppInfo {
     return {
       name: 'Sequence Studio', version: this.build.version, contract: CONTRACT_VERSION, runtime: this.build.runtime,
-      offline: true, assistance: 'off', buildKind: this.build.kind,
+      offline: true, assistance: 'off', buildKind: this.build.kind, resumeOnStart: this.build.kind === 'production' || this.build.resume !== false,
     };
   }
 

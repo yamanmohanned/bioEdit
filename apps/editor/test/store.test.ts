@@ -151,6 +151,9 @@ describe('B02 each tab has its own search', () => {
     const asking = runFind(caseId);
     await hold.reached;
     const oldGeneration = session(caseId).generation;
+    // The question of a search is kept with the tab (G4). This one is emptied before the tab is closed, so the reopened tab has no search
+    // to ask again and the only way an answer could reach it is the late one.
+    patchSearch(caseId, { query: '' });
     await closeTab(caseId);
     await openCase(caseId);
     expect(session(caseId).generation).not.toBe(oldGeneration);
@@ -159,6 +162,26 @@ describe('B02 each tab has its own search', () => {
     expect(session(caseId).search.exact).toBeNull();
     expect(session(caseId).search.busy).toBe(false);
     expect(session(caseId).search.query).toBe('');
+  });
+
+  it('a tab that is closed and opened again asks the question of its search again, on the revision that is open', async () => {
+    const caseId = await env.importCase('b02-resume.fasta', '>x\nTTTTTT\n>y\nTTACGT\n');
+    await openCase(caseId);
+    patchSearch(caseId, { query: 'TT', caseSensitive: false });
+    await runFind(caseId);
+    await stepMatch(caseId, 1);
+    const asked = session(caseId).search;
+    expect(asked.current).toBe(1);
+    const generation = session(caseId).generation;
+    await closeTab(caseId);
+    await openCase(caseId);
+    expect(session(caseId).generation).not.toBe(generation);
+    // the question is back at once; the answer is worked out again and is never the old one
+    expect(session(caseId).search).toMatchObject({ query: 'TT', caseSensitive: false, target: 'exact', scope: 'file' });
+    await vi.waitFor(() => { expect(session(caseId).search.exact).not.toBeNull(); });
+    expect(session(caseId).search.exact?.effectiveTotal).toBe(asked.exact?.effectiveTotal);
+    expect(session(caseId).search.revision).toBe(session(caseId).summary.revision);
+    expect(session(caseId).search.current).toBe(1);
   });
 
   it('does not navigate results computed for an earlier revision', async () => {

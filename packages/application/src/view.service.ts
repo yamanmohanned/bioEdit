@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { sha256 } from '@seqstudio/adapters';
 import { isAmbiguousSymbol, describeColumn, readoutText, findMotif, referenceDifferences, searchState, stepGroupRun, stepInRow, sequenceToColumn } from '@seqstudio/domain';
 import type {
-  BookmarkView, CaseListItem, CaseSummary, MotifResultView, OverviewData, QualityView, Readout, RowStep, SearchResult, SourceCheck, ViewStateInput, WindowData,
+  BookmarkView, CaseListItem, CaseSummary, MotifResultView, OverviewData, QualityView, Readout, RowStep, SearchResult, SourceCheck, ViewStateInput, WindowData, WorkspaceView,
 } from '@seqstudio/contracts';
 import { CaseManager } from './case-manager.service.js';
 import { ReviewService } from './review.service.js';
@@ -11,6 +11,8 @@ import { AppFailure } from './errors.js';
 import { GrantService } from './grants.service.js';
 import { CLOCK, IDS, type Clock, type IdSource } from './tokens.js';
 
+/** The profile-level preference that holds the tabs of the last session. */
+const WORKSPACE_KEY = 'workspace.session';
 const MAX_WINDOW_ROWS = 600;
 const MAX_WINDOW_COLS = 8000;
 
@@ -194,6 +196,44 @@ export class ViewService {
     const state = this.cases.stateOf(oc, revision === 'head' ? oc.history.head : revision);
     if (!state.records.some((r) => r.id === referenceId)) throw new AppFailure('UNKNOWN_RECORD', 'That reference row does not exist.');
     return referenceDifferences(state, referenceId);
+  }
+
+  /** Keep which tabs are open (profile level; it is not part of any case and never in a backup or an export). */
+  saveWorkspace(w: { tabs: string[]; pinned: string[]; active: string | null; panel: WorkspaceView['panel'] }): void {
+    this.cases.index.setPref(WORKSPACE_KEY, JSON.stringify({ version: 1, ...w }));
+  }
+
+  /**
+   * The tabs of the last session, kept only where the case still exists. A case that was removed or whose data is not found is left out
+   * and named; a session that cannot be read is treated as none. The cases themselves are not opened here.
+   */
+  loadWorkspace(): WorkspaceView {
+    const none: WorkspaceView = { tabs: [], pinned: [], active: null, panel: null, dropped: [] };
+    const raw = this.cases.index.getPref(WORKSPACE_KEY);
+    if (!raw) return none;
+    let saved: { tabs: string[]; pinned: string[]; active: string | null; panel: WorkspaceView['panel'] };
+    try {
+      const p = JSON.parse(raw) as Record<string, unknown>;
+      const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, 60) : []);
+      const panel = p['panel'];
+      saved = {
+        tabs: strings(p['tabs']), pinned: strings(p['pinned']), active: typeof p['active'] === 'string' ? p['active'] : null,
+        panel: panel === 'search' || panel === 'history' || panel === 'bookmarks' || panel === 'features' || panel === 'review' ? panel : null,
+      };
+    } catch {
+      return none;
+    }
+    const known = new Map(this.list().map((c) => [c.caseId, c]));
+    const tabs: WorkspaceView['tabs'] = [];
+    const dropped: WorkspaceView['dropped'] = [];
+    for (const caseId of [...new Set(saved.tabs)]) {
+      const c = known.get(caseId);
+      if (!c) dropped.push({ caseId, reason: 'A case that is no longer in the list of cases was left out.' });
+      else if (c.status === 'damaged') dropped.push({ caseId, reason: `${c.alias}: the case data was not found.` });
+      else tabs.push({ caseId, alias: c.alias });
+    }
+    const open = new Set(tabs.map((t) => t.caseId));
+    return { tabs, pinned: saved.pinned.filter((id) => open.has(id)), active: saved.active && open.has(saved.active) ? saved.active : (tabs[0]?.caseId ?? null), panel: saved.panel, dropped };
   }
 
   saveView(caseId: string, view: ViewStateInput): void {

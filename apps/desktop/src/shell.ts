@@ -33,6 +33,8 @@ export interface ShellOptions {
   faults?: Faults | null;
   /** Extra review providers. The application only accepts them in a build of kind 'test'. */
   providers?: ReviewProvider[];
+  /** Only a test build may start without reopening the tabs of the last session; a production build always reopens them. */
+  resume?: boolean;
   devTools?: boolean;
   width?: number;
   height?: number;
@@ -82,6 +84,7 @@ export async function startShell(o: ShellOptions): Promise<Shell> {
     dialogs: o.dialogs(() => win),
     build: {
       kind: o.kind,
+      ...(o.resume === false ? { resume: false } : {}),
       version: app.getVersion(),
       runtime: { node: process.versions.node, electron: process.versions.electron ?? '', chrome: process.versions.chrome ?? '' },
     } satisfies BuildInfo,
