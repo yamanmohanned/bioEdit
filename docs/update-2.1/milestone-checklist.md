@@ -63,6 +63,14 @@ Branch `claude/kind-ritchie-hcpm0s`. Milestone 1 started at `fa1346a79a05b795d68
 | M3-F3 | 1,000 × 50,000 import: profile, then change | DONE on Linux (the Windows runner result is in `windows-validation.md`) | EV-U96: 81 percent of the import was the alphabet check (three calls of about 3.8 s); table lookup instead of strings; preview 3,920 ms to 903 ms, first paint 3,808 ms to 1,313 ms in the real window; the profile is flat afterwards |
 
 
+| M3-G1 | Command map from the BioEdit functions to Sequence Studio commands (D4) | DONE on Linux (Windows: `windows-validation.md` row 32 and after) | EV-U97, EV-U99: 56 rows equal to the inventory, every command named exists, the row's button runs its command, found in the command search by the BioEdit name; a fault of the first push (the search ran the wrong command for *Analyse*) was found by existing tests and fixed. Not checked by a person who knows BioEdit |
+| M3-G2 | Analysis runs kept with the case, stale marking, rerun | DONE on Linux (schema 6) | EV-U98: 13 + 6 + 5 + 1 unit tests and 4 window tests; 10 mutations caught. BLAST searches, rooting and alignment into a new case are not runs in this sense |
+| M3-G3 | Reports with deterministic output | DONE on Linux | EV-U100: HTML and three CSV files, read back by an independent Python reader; 14 mutations caught. No PDF |
+| M3-G4 | The session is kept between runs (E02 step 7) | DONE on Linux | EV-U101: tabs, order, pins, active tab, side panel, the question of the find box, Review mode; closed twice and killed; Navigate stays the default and Quick edit is never restored (a change of the first plan, recorded) |
+| M3-G5 | Projects, the narrowed Cases list and saved filters (E01, smallest part) | DONE on Linux (`index.db` schema 2) | EV-U103: roles, associations the person makes, recorded origin shown apart; no case touched; survives a removed case; 100 cases; filters up to 20; 12 + 3 mutations caught. No bundle with manifest, no sharing with redaction, no batch beyond opening every member |
+| M3-G6 | Guided workflow and the Gate E count (E02, E03, smallest part) | DONE on Linux (case schema 7) | EV-U102: seven steps with facts read from the case; marks stored with the case, never a revision; Gate E in the real window: 37 actions, 1 window, 0 tool switches; report and export read back by independent readers; 11 mutations caught. No saved workflows, no batch processing |
+| M3-G7 | A refused case or index no longer stays open (found by the Windows runner) | DONE on Linux; the Windows run of the fix is in `windows-validation.md` | EV-U104 |
+
 ## Not declared
 
 Release candidate: not declared (open: W3 real-hardware cases, D3, D4; Milestone 3 backlog in `milestone-3-backlog.md`). No pull request has been merged; the draft pull request is prepared from this branch and not merged.

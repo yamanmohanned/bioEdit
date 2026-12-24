@@ -2,7 +2,7 @@
  * Analysis runs stored with a case (Milestone 3, G2): every field is read back unchanged, runs are only ever added, an older case is
  * upgraded with a copy of the old file written first and keeps everything it had, and a case from a newer program is refused.
  */
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readlinkSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -16,6 +16,12 @@ afterEach(() => {
   for (const s of stores.splice(0)) { try { s.close(); } catch { /* already closed */ } }
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
+/** The number of file handles this process holds on a file or its journal (Linux only; elsewhere the answer is 0 and the test cannot tell). */
+function handlesOn(file: string): number {
+  if (process.platform !== 'linux') return 0;
+  const real = realpathSync(file);
+  return readdirSync('/proc/self/fd').filter((fd) => { try { return readlinkSync(`/proc/self/fd/${fd}`).startsWith(real); } catch { return false; } }).length;
+}
 const tmp = (): string => { const d = mkdtempSync(join(tmpdir(), 'sstudio-runs-')); dirs.push(d); return d; };
 
 function newCase(): NewCase {
@@ -104,6 +110,8 @@ describe('analysis runs stored with a case', () => {
     const before = join(dir, 'before.db');
     copyFileSync(join(dir, 'case', 'case.db'), before);
     expect(() => CaseStore.open(join(dir, 'case'), join(dir, 'backups'))).toThrow(/newer than this program supports/);
+    // the refused case is not left open: on Windows an open handle keeps the file from being moved or removed
+    expect(handlesOn(join(dir, 'case', 'case.db'))).toBe(0);
     const check = new Db(join(dir, 'case', 'case.db'));
     try { expect(schemaVersion(check)).toBe(CASE_SCHEMA_VERSION + 1); } finally { check.close(); }
   });

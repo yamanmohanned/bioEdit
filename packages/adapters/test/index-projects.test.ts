@@ -3,13 +3,19 @@
  * together, a member does not need a case in the list, an older index is upgraded with a copy of the old file written first, and an index
  * from a newer program is refused.
  */
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readlinkSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { IndexStore } from '../src/index-store.js';
 import { Db, schemaVersion } from '../src/sqlite.js';
 
+/** The number of file handles this process holds on a file or its journal (Linux only; elsewhere the answer is 0 and the test cannot tell). */
+function handlesOn(file: string): number {
+  if (process.platform !== 'linux') return 0;
+  const real = realpathSync(file);
+  return readdirSync('/proc/self/fd').filter((fd) => { try { return readlinkSync(`/proc/self/fd/${fd}`).startsWith(real); } catch { return false; } }).length;
+}
 const dirs: string[] = [];
 const stores: IndexStore[] = [];
 afterEach(() => {
@@ -142,6 +148,7 @@ describe('the index from before projects', () => {
     db.run("UPDATE meta SET value='99' WHERE key='schema_version'");
     db.close();
     expect(() => IndexStore.open(file, backups)).toThrow();
+    expect(handlesOn(file)).toBe(0); // the refused index is not left open
     const again = new Db(file);
     try { expect(schemaVersion(again)).toBe(99); } finally { again.close(); }
   });

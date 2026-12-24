@@ -109,3 +109,18 @@ export function migrate(db: Db, migrations: readonly Migration[], backupDir: str
 export function copyDbFile(src: string, dest: string): void {
   copyFileSync(src, dest);
 }
+
+/**
+ * Open a database and bring it to the latest version. When that fails (a file from a newer program is refused, a step fails and is rolled
+ * back) the handle is closed before the error goes on: a handle left open keeps the file from being moved or deleted on Windows.
+ */
+export function openMigrated(path: string, migrations: Migration[], backupsDir: string): Db {
+  const db = new Db(path);
+  try {
+    migrate(db, migrations, backupsDir);
+  } catch (e) {
+    try { db.close(); } catch { /* the first error is the useful one */ }
+    throw e;
+  }
+  return db;
+}

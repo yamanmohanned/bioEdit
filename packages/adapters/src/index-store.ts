@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { Db, migrate, type Migration } from './sqlite.js';
+import { Db, openMigrated, type Migration } from './sqlite.js';
 
 const MIGRATIONS: Migration[] = [
   {
@@ -51,9 +51,7 @@ export class IndexStore {
   private constructor(private readonly db: Db) {}
   static open(path: string, backupsDir: string): IndexStore {
     mkdirSync(dirname(path), { recursive: true });
-    const db = new Db(path);
-    migrate(db, MIGRATIONS, backupsDir);
-    return new IndexStore(db);
+    return new IndexStore(openMigrated(path, MIGRATIONS, backupsDir));
   }
   close(): void {
     this.db.close();

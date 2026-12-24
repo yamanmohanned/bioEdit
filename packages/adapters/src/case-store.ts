@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import type { ImportIssue, ViewStateInput } from '@seqstudio/contracts';
 import { makeState, ungap, type AlphabetKind, type CaseState, type Effect, type Patch, type RevisionNode, type SeqEdit } from '@seqstudio/domain';
-import { Db, migrate, type Migration } from './sqlite.js';
+import { Db, openMigrated, type Migration } from './sqlite.js';
 
 export const CASE_SCHEMA_VERSION = 7;
 
@@ -343,8 +343,7 @@ export class CaseStore {
   static create(dir: string, backupsDir: string, c: NewCase): CaseStore {
     if (c.quality) CaseStore.checkQuality(c.rootState, c.quality);
     mkdirSync(dir, { recursive: true });
-    const db = new Db(join(dir, 'case.db'));
-    migrate(db, CASE_MIGRATIONS, backupsDir);
+    const db = openMigrated(join(dir, 'case.db'), CASE_MIGRATIONS, backupsDir);
     const store = new CaseStore(db, dir);
     db.tx(() => {
       db.run("INSERT INTO meta(key,value) VALUES('case_id',?),('alias',?),('created_at',?)", c.caseId, c.alias, c.now);
@@ -387,9 +386,7 @@ export class CaseStore {
   static open(dir: string, backupsDir: string): CaseStore {
     const file = join(dir, 'case.db');
     if (!existsSync(file)) throw new Error('This case has no database file.');
-    const db = new Db(file);
-    migrate(db, CASE_MIGRATIONS, backupsDir);
-    return new CaseStore(db, dir);
+    return new CaseStore(openMigrated(file, CASE_MIGRATIONS, backupsDir), dir);
   }
 
   close(): void {
