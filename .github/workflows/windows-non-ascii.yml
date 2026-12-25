@@ -109,13 +109,28 @@ jobs:
           "package.json present: $(Test-Path package.json)"
           "DEST=$dest" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
-      - name: Install, build and package in that folder
+      - name: Install and make sure the Electron runtime is there (as in the main job), in that folder
         shell: pwsh
         run: |
           [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
           Set-Location $env:DEST
           pnpm install --frozen-lockfile
           if ($LASTEXITCODE -ne 0) { throw "pnpm install failed in the folder with Arabic letters ($LASTEXITCODE)" }
+          $dir = (Resolve-Path apps/desktop/node_modules/electron).Path
+          "electron package folder: $dir"
+          if (-not (Test-Path "$dir/dist")) {
+            "dist is missing after install; running the package's install script"
+            pnpm rebuild electron
+          }
+          if (-not (Test-Path "$dir/dist")) { node "$dir/install.js" }
+          if (-not (Test-Path "$dir/dist")) { throw 'The Electron runtime could not be downloaded.' }
+          "electron runtime files: " + (Get-ChildItem "$dir/dist" | Measure-Object).Count
+
+      - name: Build and package in that folder
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          Set-Location $env:DEST
           pnpm build
           if ($LASTEXITCODE -ne 0) { throw "pnpm build failed in the folder with Arabic letters ($LASTEXITCODE)" }
           pnpm package
