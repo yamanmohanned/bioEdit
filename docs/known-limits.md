@@ -23,6 +23,7 @@ Each item is a limit of this release or something that was **not tested**. Nothi
   repeated names, names with edge spaces, bookmarks that lost their place). A scripted test provider exists only in the test
   build to exercise failure handling (R05); it is not part of the packaged program and is never a model.
 - **Backups across versions.** Only backups made by this version were restored.
+- **Window tests on the Windows runner are not always steady.** Over the Windows runs of Milestone 3, four window tests failed once each and passed in the runs before and after, with no cause found: the Stop click of the IQ-TREE test (`ml-tree.e2e.ts`) and of the alignment test (`jobs.e2e.ts`) did not return for 30 s, a preview card did not show within 5 s (`split-view.e2e.ts`), and the order of the tabs after a program was ended (`resume.e2e.ts`). Nothing shows that the program was at fault in any of them, and nothing shows that it was not (`windows-validation.md` rows 31, 35, 36, 37). Separately, on Windows the process that a test starts has a child process with the same command line that does the work (found with `taskkill /T`, EV-U105); why is not known, and it was not checked whether the packaged program does the same.
 
 ## Behaviour limits
 
