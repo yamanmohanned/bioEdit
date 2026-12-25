@@ -13,7 +13,9 @@ Branch `claude/kind-ritchie-hcpm0s`; the milestone started at `fa1346a79a05b795d
 | Benchmarks (`pnpm bench`) | PASS 8 of 8, no regression against the baseline (table below) | not run (software rendering; not comparable) | `docs/benchmarks.md` |
 | Installer (NSIS, unsigned) | script compiled against a stub folder | **PASS**: silent install, same files as the portable folder, starts and draws, upgrade keeps user data, uninstall removes program and registry entry and keeps user data (13 of 13 checks) | `scripts/win-installer-smoke.ps1` |
 | Real-data and oracle validation | PASS | not applicable (no oracles on the runner) | `real-data-validation.md`, `scientific-validation.md` |
-| Real monitors, per-monitor DPI, UNC and long paths, FAT/exFAT, antivirus locks, SmartScreen | not applicable | **NOT TESTED** (no such host) | `windows-validation.md` W1 to W9 |
+| Real monitors, per-monitor DPI, UNC and long paths, FAT/exFAT, antivirus locks, SmartScreen | not applicable | **NOT TESTED** (no such host) | `windows-validation.md` W1 to W9; the owner's worksheet is `owner-checklist.md` |
+| Build and package from a checkout with Arabic letters and a space in its path | not applicable | **PASS on the runner** (run 51724503856: install, build, package, `verify:package` 6 of 6) after two defects of the build scripts were fixed | EV-U106, `windows-validation.md` §4 |
+| BLAST+ with a space or non-ASCII letters in a folder name | database in a folder with spaces searched and built (Linux, BLAST+ 2.12.0) | **MEASURED and PASS on the runner** (BLAST+ 2.16.0): spaces work, accented and Arabic letters are refused with the measured reason; 54 BLAST+ tests passed, 3 skipped by design | EV-U107, `blast-design.md` |
 | Owner's Windows "changes not immediately visible" | not reproduced | **NOT REPRODUCED, NOT CLAIMED FIXED** (the pixel regression test passes on the runner) | EV-U47, EV-U65 |
 | Signing | NOT DONE | NOT DONE | owner decision |
 
@@ -37,6 +39,7 @@ Every skip is conditional. None is obsolete, none hides a failing assertion, non
 | `SEQSTUDIO_ABIF_DIR`, `_FASTQ_DIR`, `_ALIGNMENT_DIR`, `_GENBANK_DIR`, `_EMBL_DIR`, `_GFF3_DIR`, `_KAT_FASTA`, `_ANOLIS_FST` are unset | real-data tests | conditional: third-party files, offline by default |
 | Python with Biopython 1.89, BCBio-GFF 0.7.1, scipy 1.18.1 not on PATH; MAFFT absent | oracle tests | conditional: independent oracles are not installed (on the Windows runner too) |
 | `db-handle.test.ts` | 1 file | platform-specific: reads `/proc/self/fd` (Linux only) |
+| not Windows | 1 test in `blast.test.ts` (Milestone 3 A5: a temporary folder with a space or Arabic letters) | platform-specific: Windows only; it ran on the runner (EV-U107). It is the one unit test skipped on Linux; three BLAST+ tests that use a POSIX shell wrapper are skipped on Windows (`skipIf(win32)`) |
 | e2e: real KAT file absent | 4 tests, 1 file | conditional, as the real-data rows |
 
 On Linux with every variable set and every oracle installed nothing is skipped (1,360 of 1,360 unit tests, 270 of 270 e2e tests; the unit runs need `PATH` with the Biopython virtual environment and `SEQSTUDIO_ABIF_DIR=<Tests>/Abi`, `SEQSTUDIO_FASTQ_DIR=<Tests>/Quality`, and the Biopython `Tests` folder itself for the alignment, GenBank and EMBL variables). Without them the Linux default is about 4 files / 232 tests skipped.

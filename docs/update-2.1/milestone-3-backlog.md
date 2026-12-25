@@ -15,6 +15,13 @@ the evidence, a Windows run before an item is called Windows-verified.
 | A4 | Build from a checkout whose path has non-English letters (`scripts/build.mjs`, `scripts/package.mjs` use `fs.cpSync`) | `pnpm build && pnpm package` succeeds in such a folder on the runner | new CI job with a non-ASCII checkout path |
 | A5 | BLAST+ on Windows: result of the CI step that installs BLAST+ (see `windows-validation.md`); non-ASCII database paths | BLAST+ unit, service and window tests run (not skipped) on Windows | CI log with test counts |
 
+**Result of A (session 15; the Windows runs are in `windows-validation.md` §4 and rows 38 and 39):**
+
+* **A4 DONE on the runner (EV-U106).** The first run of the new job failed exactly where predicted (`fs.cpSync`, exit code 0xC0000409) and showed a second fault (`shell: true` split a path with a space); both are fixed and the job passes: install, build, package (3,107 files) and `verify:package` 6 of 6 in a checkout folder named with Arabic letters and a space.
+* **A5 DONE on the runner (EV-U107).** The BLAST+ unit, service and window tests ran without being skipped (counts in the evidence row). The folder-name behaviour of BLAST+ 2.16.0 was measured instead of assumed and it differed from the assumption in two places: a space in a database path made a database unusable (fixed by quoting), and `makeblastdb` fails in a working folder with a space (fixed by running it in a plain folder and copying). A database in a folder with accented or Arabic letters stays refused, now with a measured reason.
+* **A1, A2, A3 are the owner's and are not done.** `owner-checklist.md` is the worksheet: the W1 to W19 table to fill in, the code-signing decision with its acceptance, and the repaint report with the steps to run on the owner's machine. Nothing in it is a result.
+* Not claimed: a real Windows machine for any case; a user name with non-ASCII letters (the program refuses the databases it would keep under that profile and says so, which is an owner decision if such users are a use case, `known-limits.md`); IQ-TREE with such paths (not probed).
+
 ## B. FASTQ as an editable case (EV-U71 follow-up)
 
 Before B1 a FASTQ was edited in the viewer and saved as a *new FASTQ file*, and quality was not stored inside a case. **B1 is done on Linux and on the Windows runner (session 6, EV-U75); B2 is done on Linux and on the Windows runner (session 7, EV-U76 to EV-U78; `windows-validation.md` rows 22 to 25)**; B3 is done on Linux (session 8, EV-U79); B4 is done on Linux (session 9, EV-U80). Section B is complete; section C is done on Linux (session 10, EV-U81 to EV-U83); what remains of Milestone 3 is in sections A and D.

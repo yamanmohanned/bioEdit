@@ -1,7 +1,8 @@
 // What BLAST+ does with folder names that hold letters outside plain ASCII, on Windows (Milestone 3, A5).
-// A probe, not a test: it prints what happened and always ends with exit code 0. The adapter refuses such a database path on
-// Windows (`pathProblem` in packages/adapters/src/blast.ts) on the ground that BLAST+ takes its command line in the system code page;
-// this prints whether that ground holds. No letter outside ASCII is written in this file: the names are built from code points.
+// A probe, not a test: it prints what happened and always ends with exit code 0. Its output on a Windows runner (BLAST+ 2.16.0, run
+// 51724145388, docs/update-2.1/blast-design.md "Folder names on Windows") is what the rules in packages/adapters/src/blast.ts rest on:
+// `dbArgument` (quotes for a space), `blastWorkRoot` (makeblastdb only in a plain working folder) and `pathProblem` (no database in a
+// folder with accented or Arabic letters). No letter outside ASCII is written in this file: the names are built from code points.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
