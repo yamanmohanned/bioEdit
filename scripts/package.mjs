@@ -5,11 +5,12 @@
 //
 // Needs: pnpm (for `pnpm deploy`, which resolves production dependencies only) and a completed `pnpm install`.
 // Linux and Windows folders are built by running this script on that platform; it does not cross-build.
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { copyTree } from './copy-tree.mjs';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 
@@ -57,7 +58,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
 // 1. Electron runtime
-cpSync(electronDist, out, { recursive: true });
+copyTree(electronDist, out);
 const exeFrom = process.platform === 'win32' ? 'electron.exe' : 'electron';
 const exeTo = process.platform === 'win32' ? 'SequenceStudio.exe' : 'SequenceStudio';
 renameSync(join(out, exeFrom), join(out, exeTo));
@@ -72,7 +73,7 @@ mkdirSync(brandingOut, { recursive: true });
 for (const f of brandingFiles) {
   const from = join(root, 'assets', 'branding', f);
   if (!existsSync(from)) { console.error(`Missing branding file assets/branding/${f}`); process.exit(1); }
-  cpSync(from, join(brandingOut, f));
+  copyTree(from, join(brandingOut, f));
 }
 
 // 2. the program itself: built shell and renderer, no maps, no declarations, no test entry
@@ -83,8 +84,8 @@ const keepBuilt = (src) => {
   if (n.endsWith('.map') || n.endsWith('.d.ts') || n.endsWith('.d.cts') || n.endsWith('.tsbuildinfo')) return false;
   return true;
 };
-cpSync(join(root, 'apps/desktop/dist/src'), join(app, 'dist/src'), { recursive: true, filter: keepBuilt });
-cpSync(join(root, 'apps/desktop/dist/renderer'), join(app, 'dist/renderer'), { recursive: true, filter: keepBuilt });
+copyTree(join(root, 'apps/desktop/dist/src'), join(app, 'dist/src'), keepBuilt);
+copyTree(join(root, 'apps/desktop/dist/renderer'), join(app, 'dist/renderer'), keepBuilt);
 writeFileSync(join(app, 'package.json'), JSON.stringify({
   name: 'sequence-studio', productName: 'Sequence Studio', version: rootPkg.version, description: rootPkg.description,
   main: 'dist/src/main.js', type: 'module', private: true,
@@ -101,7 +102,7 @@ if (process.platform === 'win32') {
     'version-string': { ProductName: 'Sequence Studio', FileDescription: 'Sequence Studio', InternalName: 'SequenceStudio', OriginalFilename: 'SequenceStudio.exe', CompanyName: 'Sequence Studio' },
   });
   // Shortcut helper for the portable folder: creates a Start menu or desktop shortcut that uses the same icon.
-  cpSync(join(root, 'installer', 'Create-Shortcut.ps1'), join(out, 'Create-Shortcut.ps1'));
+  copyTree(join(root, 'installer', 'Create-Shortcut.ps1'), join(out, 'Create-Shortcut.ps1'));
 }
 
 // 3. production dependencies only, flat, from pnpm
@@ -114,25 +115,22 @@ try {
   run('pnpm', ['--config.node-linker=hoisted', '--filter', '@seqstudio/desktop', 'deploy', '--prod', '--legacy', stage]);
   const nm = join(stage, 'node_modules');
   const ours = `${sep}@seqstudio${sep}`;
-  cpSync(nm, join(app, 'node_modules'), {
-    recursive: true,
-    filter: (src) => {
-      const rel = relative(nm, src);
-      if (rel === '') return true;
-      const top = rel.split(sep)[0];
-      if (top === '.pnpm' || top === '.modules.yaml' || top === '.bin' || top === '.pnpm-workspace-state-v1.json') return false;
-      // third-party packages ship source maps and their own tests; the program needs neither
-      const leaf = basename(src);
-      if (leaf.endsWith('.map') || /\.(test|spec)\./.test(leaf) || ['test', 'tests', '__tests__'].includes(leaf)) return false;
-      if (src.includes(ours)) {
-        const inner = src.slice(src.indexOf(ours) + ours.length).split(sep).slice(1); // path inside the package
-        const first = inner[0];
-        if (first && ['src', 'test', 'tsconfig.json', 'tsconfig.tsbuildinfo', 'node_modules'].includes(first)) return false;
-        const n = basename(src);
-        if (n.endsWith('.map') || n.endsWith('.d.ts') || n.endsWith('.tsbuildinfo')) return false;
-      }
-      return true;
-    },
+  copyTree(nm, join(app, 'node_modules'), (src) => {
+    const rel = relative(nm, src);
+    if (rel === '') return true;
+    const top = rel.split(sep)[0];
+    if (top === '.pnpm' || top === '.modules.yaml' || top === '.bin' || top === '.pnpm-workspace-state-v1.json') return false;
+    // third-party packages ship source maps and their own tests; the program needs neither
+    const leaf = basename(src);
+    if (leaf.endsWith('.map') || /\.(test|spec)\./.test(leaf) || ['test', 'tests', '__tests__'].includes(leaf)) return false;
+    if (src.includes(ours)) {
+      const inner = src.slice(src.indexOf(ours) + ours.length).split(sep).slice(1); // path inside the package
+      const first = inner[0];
+      if (first && ['src', 'test', 'tsconfig.json', 'tsconfig.tsbuildinfo', 'node_modules'].includes(first)) return false;
+      const n = basename(src);
+      if (n.endsWith('.map') || n.endsWith('.d.ts') || n.endsWith('.tsbuildinfo')) return false;
+    }
+    return true;
   });
 } finally {
   rmSync(stage, { recursive: true, force: true });

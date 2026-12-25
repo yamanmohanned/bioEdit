@@ -50,6 +50,26 @@ jobs:
         shell: pwsh
         run: node scripts/win-blast-path-probe.mjs 2>&1 | Tee-Object ci-logs/blast-paths.log
 
+      # A5 acceptance: the BLAST+ unit, service and adapter tests run on Windows against the installed BLAST+ (not skipped); the
+      # log carries the counts. Run after the probe so that the probe's output is there even when a test fails.
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+
+      - name: Install dependencies and build the packages
+        shell: pwsh
+        run: |
+          pnpm install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { throw "pnpm install failed ($LASTEXITCODE)" }
+          npx tsc -b
+          if ($LASTEXITCODE -ne 0) { throw "tsc -b failed ($LASTEXITCODE)" }
+
+      - name: BLAST+ tests on Windows (adapter, databases, import, hit cases, locate)
+        shell: pwsh
+        run: |
+          npx vitest run packages/adapters/test/blast.test.ts packages/application/test/blast-db.test.ts packages/application/test/blast-import.test.ts packages/application/test/blast-hitcase.test.ts packages/application/test/blast-locate.test.ts packages/application/test/blast.test.ts --reporter=verbose 2>&1 | Tee-Object ci-logs/blast-tests.log
+          exit $LASTEXITCODE
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -124,3 +144,12 @@ jobs:
           if (-not (Test-Path $exe)) { throw 'SequenceStudio.exe is missing from the packaged folder' }
           if ($n -lt 3000) { throw "the packaged folder holds $n files; the normal build holds about 3,100" }
           if ($bad.Count -gt 0) { throw 'a folder or file with garbled letters was made' }
+
+      # The packaged program, started from the folder that was just built in the Arabic-named checkout (six tests, as in the main job).
+      - name: Verify the packaged folder built there
+        shell: pwsh
+        run: |
+          [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+          Set-Location $env:DEST
+          pnpm verify:package
+          if ($LASTEXITCODE -ne 0) { throw "pnpm verify:package failed in the folder with Arabic letters ($LASTEXITCODE)" }

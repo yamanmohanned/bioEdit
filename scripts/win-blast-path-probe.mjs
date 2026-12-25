@@ -3,7 +3,7 @@
 // Windows (`pathProblem` in packages/adapters/src/blast.ts) on the ground that BLAST+ takes its command line in the system code page;
 // this prints whether that ground holds. No letter outside ASCII is written in this file: the names are built from code points.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -33,14 +33,25 @@ const kinds = [
   ['plain, with a space in the name', 'plain name', true],
   ['accented (letters the Western European code page holds)', `with_${String.fromCodePoint(0xe9, 0xe8, 0xfc)}_letters`, false],
   ['Arabic (letters that code page cannot hold)', `with_${String.fromCodePoint(0x639, 0x64a, 0x646, 0x629)}_letters`, false],
+  // a plain folder under the Public folder of the machine (C:\\Users\\Public), the place a plain working folder could be made when the
+  // person's own temporary folder is not plain; on other systems this is the temporary folder again
+  ['plain, under the Public folder', 'plain_name', false, process.platform === 'win32' ? join(process.env['PUBLIC'] ?? 'C:\\Users\\Public', `sstudio-probe-${process.pid}`) : null],
 ];
 const base = mkdtempSync(join(process.env['RUNNER_TEMP'] ?? tmpdir(), 'blastprobe-'));
 const run = (cmd, args, cwd) => spawnSync(cmd, args, { cwd, encoding: 'utf8', windowsHide: true, timeout: 120000 });
 const hits = (file) => (existsSync(file) ? readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).length : 0);
 const table = [];
 
-for (const [kind, name, withSpace] of kinds) {
-  const dir = join(base, name);
+// a database built in a plain folder, used from the folders below as the one that is read while the working folder is not plain
+const plainRef = join(base, 'plainref');
+mkdirSync(plainRef, { recursive: true });
+writeFileSync(join(plainRef, 'subject.fa'), `>s1\n${subject}\n`);
+const refBuild = run(makeblastdb, ['-in', 'subject.fa', '-dbtype', 'nucl', '-out', 'db', '-parse_seqids'], plainRef);
+const plainDb = join(plainRef, 'db');
+console.log(`reference database in a plain folder: makeblastdb exit ${refBuild.status}`);
+
+for (const [kind, name, withSpace, own] of kinds) {
+  const dir = join(own ?? base, name);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'subject.fa'), `>s1\n${subject}\n`);
   writeFileSync(join(dir, 'q.fa'), `>q1\n${query}\n`);
@@ -63,6 +74,8 @@ for (const [kind, name, withSpace] of kinds) {
   // B: working folder is the cwd and every name is relative and plain (what the adapter does for temporary files)
   r = run(makeblastdb, ['-in', 'subject.fa', '-dbtype', 'nucl', '-out', 'dbB', '-parse_seqids'], dir);
   report('B1 makeblastdb, cwd = the folder, relative names', r.status === 0 && existsSync(join(dir, 'dbB.nsq')), r.status === 0 ? '' : `exit ${r.status}: ${brief(r.stderr || r.stdout)}`);
+  console.log(`      files after B1: ${readdirSync(dir).filter((f) => f.startsWith('dbB')).sort().join(' ') || '(none)'}`);
+  if (r.status !== 0) console.log(`      B1 stderr in full: ${brief(r.stderr).replace(/(.{150})/g, '$1 / ').slice(0, 600)}`);
   r = run(blastn, ['-query', 'q.fa', '-db', 'dbB', '-outfmt', '6', '-out', 'outB.tsv'], dir);
   report('B2 blastn, cwd = the folder, relative names', r.status === 0 && hits(join(dir, 'outB.tsv')) > 0, r.status === 0 ? `${hits(join(dir, 'outB.tsv'))} hit line(s)` : `exit ${r.status}: ${brief(r.stderr || r.stdout)}`);
 
@@ -75,6 +88,19 @@ for (const [kind, name, withSpace] of kinds) {
     report('C1q blastn from elsewhere, -db absolute inside double quotes', r.status === 0 && hits(join(base, `outCq-${table.length}.tsv`)) > 0, r.status === 0 ? '' : `exit ${r.status}: ${brief(r.stderr || r.stdout)}`);
   }
 
+  // E: the working folder (cwd) is this folder, the database is the plain one: is it only the database path that matters, or also where BLAST+ runs
+  r = run(blastn, ['-query', 'q.fa', '-db', plainDb, '-outfmt', '6', '-out', 'outE.tsv'], dir);
+  report('E1 blastn, cwd = this folder, -db = a plain database elsewhere', r.status === 0 && hits(join(dir, 'outE.tsv')) > 0, r.status === 0 ? '' : `exit ${r.status}: ${brief(r.stderr || r.stdout)}`);
+  const cmdE = find('blastdbcmd');
+  if (cmdE) {
+    r = run(cmdE, ['-db', plainDb, '-info'], dir);
+    report('E2 blastdbcmd -info, cwd = this folder, -db = a plain database elsewhere', r.status === 0 && /sequences/i.test(r.stdout), r.status === 0 ? '' : `exit ${r.status}: ${brief(r.stderr || r.stdout)}`);
+    if (withSpace) {
+      r = run(cmdE, ['-db', `"${join(dir, 'dbB')}"`, '-info'], base);
+      report('D1q blastdbcmd -info, -db absolute inside double quotes', r.status === 0 && /sequences/i.test(r.stdout), r.status === 0 ? '' : `exit ${r.status}: ${brief(r.stderr || r.stdout)}`);
+    }
+  }
+
   // D: blastdbcmd -info on the database by its absolute path (what the adapter reads a database with)
   const cmd = find('blastdbcmd');
   if (cmd) {
@@ -85,5 +111,6 @@ for (const [kind, name, withSpace] of kinds) {
 
 console.log('\n=== summary');
 for (const [kind, label, result] of table) console.log(`${result.padEnd(6)} ${kind} :: ${label}`);
+for (const [, , , own] of kinds) if (own) try { rmSync(own, { recursive: true, force: true }); } catch { /* only a probe's */ }
 try { rmSync(base, { recursive: true, force: true }); } catch { /* the folder is only a probe's */ }
 process.exit(0);
