@@ -1,0 +1,89 @@
+{
+  "source": "bioedit_modernization_research/testdata (synthetic files from the earlier study)",
+  "results": [
+    {
+      "test": "T-IO-01, T-IO-03",
+      "studyResult": "PASS: characters preserved; 111/111 bytes identical",
+      "thisProduct": "rows read as written; original copy and normalised export both byte-identical to the 111-byte input",
+      "decision": "preserve"
+    },
+    {
+      "test": "E3, E4, E5, E10",
+      "studyResult": "Slide intact but \"~~\" padding written to the saved file; \"-\" is \"locked\"; unlocking rewrites every \"-\" as \"~\"",
+      "thisProduct": "one gap symbol \"-\"; slide keeps every ungapped row; no \"~\" is ever written; no lock state hidden in characters",
+      "decision": "deliberately differs"
+    },
+    {
+      "test": "T-UNDO-01, E13, B-05",
+      "studyResult": "4 of 6 edits undone (default depth 4); after Ctrl+S Undo and Redo are greyed",
+      "thisProduct": "6 of 6 undone; export between the edits and the undos left history intact; history is stored per case, not cleared by export (restart persistence: see A01 tests)",
+      "decision": "repair"
+    },
+    {
+      "test": "T-FM-03, T-FM-04, B-08",
+      "studyResult": "NBRF loads; description lines replaced on save",
+      "thisProduct": "named as \"This looks like an NBRF/PIR file. NBRF/PIR is not supported …\"; refused before any record is created; source bytes unchanged",
+      "decision": "defer"
+    },
+    {
+      "test": "T-ABI-01..05, B-03, B-04",
+      "studyResult": "base calls shown; trace-value export crashes; editing and saving overwrites the instrument file",
+      "thisProduct": "named as \"This looks like an ABI trace file (ABIF). Trace files are vi…\"; refused before any record is created; source bytes unchanged",
+      "decision": "defer (evidence-led, read-only first)"
+    },
+    {
+      "test": "T-SCF-01, T-SCF-02, B-13",
+      "studyResult": "SCF 3.00 fails; 2.00 loads with empty error dialogs",
+      "thisProduct": "named as \"This looks like an SCF trace file. Trace files are viewed, n…\"; refused before any record is created; source bytes unchanged",
+      "decision": "defer"
+    },
+    {
+      "test": "T-FM-MSF",
+      "studyResult": "MSF expected to fail through ReadSeq (documented, not tested)",
+      "thisProduct": "opens as the 2 x 20 alignment; the two “.” gaps are read as “-” and the file says so; the original is kept byte for byte",
+      "decision": "implemented (read and write; checksums not verified, see EV-U55)"
+    },
+    {
+      "test": "T-FM-01, B-10",
+      "studyResult": "EMBL fails (16-bit converter)",
+      "thisProduct": "opens as the 60-base sequence; features named as not carried; the original file is kept and exported byte for byte",
+      "decision": "implemented (sequence plus read-only feature view)"
+    },
+    {
+      "test": "T-GB-01, T-GB-02, B-01, B-09",
+      "studyResult": "GenBank round trip lossy (DBLINK dropped, TITLE added); after a one-base deletion the features were not re-mapped and LOCUS length was wrong",
+      "thisProduct": "opens as the 200-base sequence; the 6 features and header fields are named as not carried; the original file is kept and exported byte for byte",
+      "decision": "implemented (sequence only, read-only annotations not yet)"
+    },
+    {
+      "test": "T-FM-02, T-FM-06",
+      "studyResult": "Clustal import correct; PHYLIP 4 loads and PHYLIP names are cut to 10 characters",
+      "thisProduct": "both open as alignments with whole names; the source file stays byte-identical (export of these formats is not offered)",
+      "decision": "implemented (read only)"
+    },
+    {
+      "test": "T-FM-05, B-07",
+      "studyResult": "First name cut to \"gi|123456|\", duplicates written, shorter rows padded with \"-\"",
+      "thisProduct": "full headers kept; duplicates warned with distinct internal IDs; no name cut, no padding, no PHYLIP export",
+      "decision": "repair"
+    },
+    {
+      "test": "T-FM-07, B-17",
+      "studyResult": "Symbols \"* ? ! 1 2 3 X J O Z\" accepted silently; spaces dropped; empty record kept",
+      "thisProduct": "every invalid symbol reported with record, line and position; an empty record is an error; nothing is changed or stored until the person fixes the file",
+      "decision": "repair"
+    },
+    {
+      "test": "T-FM-08",
+      "studyResult": "PASS",
+      "thisProduct": "opens; line ending recorded as LF and restored by the original-copy export",
+      "decision": "preserve"
+    },
+    {
+      "test": "E5, E13 (output files)",
+      "studyResult": "BioEdit writes \"~\" for unlocked gaps into saved FASTA",
+      "thisProduct": "refused with the symbol, record, line and position; “~” and “.” are never converted without the person",
+      "decision": "investigate (a one-click \"treat ~ and . as gaps\" import option is a candidate; needs the owner's decision)"
+    }
+  ]
+}

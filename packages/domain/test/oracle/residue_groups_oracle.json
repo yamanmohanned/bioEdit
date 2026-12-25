@@ -1,0 +1,8819 @@
+{
+"ambiguous_dna": {
+"A": "A",
+"B": "CGT",
+"C": "C",
+"D": "AGT",
+"G": "G",
+"H": "ACT",
+"K": "GT",
+"M": "AC",
+"N": "GATC",
+"R": "AG",
+"S": "CG",
+"T": "T",
+"V": "ACG",
+"W": "AT",
+"X": "GATC",
+"Y": "CT"
+},
+"ambiguous_rna": {
+"A": "A",
+"B": "CGU",
+"C": "C",
+"D": "AGU",
+"G": "G",
+"H": "ACU",
+"K": "GU",
+"M": "AC",
+"N": "GAUC",
+"R": "AG",
+"S": "CG",
+"U": "U",
+"V": "ACG",
+"W": "AU",
+"X": "GAUC",
+"Y": "CU"
+},
+"expected": {
+"dna": {
+"amino-keto": {
+"A": "amino",
+"B": null,
+"C": "amino",
+"D": null,
+"G": "keto",
+"H": null,
+"K": "keto",
+"M": "amino",
+"N": null,
+"R": null,
+"S": null,
+"T": "keto",
+"V": null,
+"W": null,
+"X": null,
+"Y": null
+},
+"purine-pyrimidine": {
+"A": "purine",
+"B": null,
+"C": "pyrimidine",
+"D": null,
+"G": "purine",
+"H": null,
+"K": null,
+"M": null,
+"N": null,
+"R": "purine",
+"S": null,
+"T": "pyrimidine",
+"V": null,
+"W": null,
+"X": null,
+"Y": "pyrimidine"
+},
+"strong-weak": {
+"A": "weak",
+"B": null,
+"C": "strong",
+"D": null,
+"G": "strong",
+"H": null,
+"K": null,
+"M": null,
+"N": null,
+"R": null,
+"S": "strong",
+"T": "weak",
+"V": null,
+"W": "weak",
+"X": null,
+"Y": null
+}
+},
+"protein": {
+"charge": {
+"A": "uncharged",
+"B": null,
+"C": "uncharged",
+"D": "negative",
+"E": "negative",
+"F": "uncharged",
+"G": "uncharged",
+"H": "histidine",
+"I": "uncharged",
+"J": "uncharged",
+"K": "positive",
+"L": "uncharged",
+"M": "uncharged",
+"N": "uncharged",
+"O": null,
+"P": "uncharged",
+"Q": "uncharged",
+"R": "positive",
+"S": "uncharged",
+"T": "uncharged",
+"U": null,
+"V": "uncharged",
+"W": "uncharged",
+"X": null,
+"Y": "uncharged",
+"Z": null
+},
+"hydropathy": {
+"A": "hydrophobic",
+"B": "hydrophilic",
+"C": "hydrophobic",
+"D": "hydrophilic",
+"E": "hydrophilic",
+"F": "hydrophobic",
+"G": "neutral",
+"H": "neutral",
+"I": "hydrophobic",
+"J": "hydrophobic",
+"K": "hydrophilic",
+"L": "hydrophobic",
+"M": "hydrophobic",
+"N": "hydrophilic",
+"O": null,
+"P": "neutral",
+"Q": "hydrophilic",
+"R": "hydrophilic",
+"S": "neutral",
+"T": "neutral",
+"U": null,
+"V": "hydrophobic",
+"W": "hydrophobic",
+"X": null,
+"Y": "neutral",
+"Z": "hydrophilic"
+}
+},
+"rna": {
+"amino-keto": {
+"A": "amino",
+"B": null,
+"C": "amino",
+"D": null,
+"G": "keto",
+"H": null,
+"K": "keto",
+"M": "amino",
+"N": null,
+"R": null,
+"S": null,
+"U": "keto",
+"V": null,
+"W": null,
+"X": null,
+"Y": null
+},
+"purine-pyrimidine": {
+"A": "purine",
+"B": null,
+"C": "pyrimidine",
+"D": null,
+"G": "purine",
+"H": null,
+"K": null,
+"M": null,
+"N": null,
+"R": "purine",
+"S": null,
+"U": "pyrimidine",
+"V": null,
+"W": null,
+"X": null,
+"Y": "pyrimidine"
+},
+"strong-weak": {
+"A": "weak",
+"B": null,
+"C": "strong",
+"D": null,
+"G": "strong",
+"H": null,
+"K": null,
+"M": null,
+"N": null,
+"R": null,
+"S": "strong",
+"U": "weak",
+"V": null,
+"W": "weak",
+"X": null,
+"Y": null
+}
+}
+},
+"extended_protein": {
+"A": "A",
+"B": "ND",
+"C": "C",
+"D": "D",
+"E": "E",
+"F": "F",
+"G": "G",
+"H": "H",
+"I": "I",
+"J": "IL",
+"K": "K",
+"L": "L",
+"M": "M",
+"N": "N",
+"O": "O",
+"P": "P",
+"Q": "Q",
+"R": "R",
+"S": "S",
+"T": "T",
+"U": "U",
+"V": "V",
+"W": "W",
+"X": "ACDEFGHIKLMNPQRSTVWY",
+"Y": "Y",
+"Z": "QE"
+},
+"groups": {
+"dna": {
+"amino-keto": {
+"amino": "AC",
+"keto": "GT"
+},
+"purine-pyrimidine": {
+"purine": "AG",
+"pyrimidine": "CT"
+},
+"strong-weak": {
+"strong": "CG",
+"weak": "AT"
+}
+},
+"protein": {
+"charge": {
+"histidine": "H",
+"negative": "DE",
+"positive": "KR",
+"uncharged": "ACFGILMNPQSTVWY"
+},
+"hydropathy": {
+"hydrophilic": "DEKNQR",
+"hydrophobic": "ACFILMVW",
+"neutral": "GHPSTY"
+}
+},
+"rna": {
+"amino-keto": {
+"amino": "AC",
+"keto": "GU"
+},
+"purine-pyrimidine": {
+"purine": "AG",
+"pyrimidine": "CU"
+},
+"strong-weak": {
+"strong": "CG",
+"weak": "AU"
+}
+}
+},
+"kd": {
+"A": 1.8,
+"C": 2.5,
+"D": -3.5,
+"E": -3.5,
+"F": 2.8,
+"G": -0.4,
+"H": -3.2,
+"I": 4.5,
+"K": -3.9,
+"L": 3.8,
+"M": 1.9,
+"N": -3.5,
+"P": -1.6,
+"Q": -3.5,
+"R": -4.5,
+"S": -0.8,
+"T": -0.7,
+"V": 4.2,
+"W": -0.9,
+"Y": -1.3
+},
+"negative_pKs": {
+"C": 9.0,
+"Cterm": 3.55,
+"D": 4.05,
+"E": 4.45,
+"Y": 10.0
+},
+"positive_pKs": {
+"H": 5.98,
+"K": 10.0,
+"Nterm": 7.5,
+"R": 12.0
+},
+"rows": [
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 16,
+"keto": 21
+},
+"gaps": 4,
+"unclassified": 36
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 23,
+"pyrimidine": 13
+},
+"gaps": 4,
+"unclassified": 37
+},
+"strong-weak": {
+"counts": {
+"strong": 15,
+"weak": 23
+},
+"gaps": 4,
+"unclassified": 35
+}
+},
+"row": "GgTMHgMWtDrArYgA-MWY-ag*KWYaGWT-gWW*RACKaGSCwnRKUCDKSBRN*AggN-WUNTTMTY*NKMNAW"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 13,
+"keto": 9
+},
+"gaps": 3,
+"unclassified": 30
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 12,
+"pyrimidine": 14
+},
+"gaps": 3,
+"unclassified": 26
+},
+"strong-weak": {
+"counts": {
+"strong": 11,
+"weak": 12
+},
+"gaps": 3,
+"unclassified": 29
+}
+},
+"row": "RcDHgYDTgYDtRC-YWS-ADARNTgYyUcMTUMNUWMMna-VwgwCwgnrNDCM"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 9,
+"keto": 16
+},
+"gaps": 2,
+"unclassified": 33
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 17,
+"pyrimidine": 12
+},
+"gaps": 2,
+"unclassified": 29
+},
+"strong-weak": {
+"counts": {
+"strong": 9,
+"weak": 19
+},
+"gaps": 2,
+"unclassified": 30
+}
+},
+"row": "gNGGarYTntNGWDTR--*SHCwGtSVKBwWnUaVnAtVADBMKMRVTWyynTraAr*tg"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 10,
+"keto": 12
+},
+"gaps": 2,
+"unclassified": 19
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 17,
+"pyrimidine": 6
+},
+"gaps": 2,
+"unclassified": 18
+},
+"strong-weak": {
+"counts": {
+"strong": 13,
+"weak": 10
+},
+"gaps": 2,
+"unclassified": 18
+}
+},
+"row": "rGRVrWTgtB*cCrSGGKMGcaSASUnTGB*KBAawA-GMN-r"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 9,
+"keto": 15
+},
+"gaps": 5,
+"unclassified": 24
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 11,
+"pyrimidine": 16
+},
+"gaps": 5,
+"unclassified": 21
+},
+"strong-weak": {
+"counts": {
+"strong": 9,
+"weak": 17
+},
+"gaps": 5,
+"unclassified": 22
+}
+},
+"row": "M*T-wTwHyGtWrGwC-WYSDGSrN-THUtYYMctgTMtaVYBK-MNGrAT-a"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 0,
+"keto": 2
+},
+"gaps": 0,
+"unclassified": 12
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 4,
+"pyrimidine": 1
+},
+"gaps": 0,
+"unclassified": 9
+},
+"strong-weak": {
+"counts": {
+"strong": 2,
+"weak": 3
+},
+"gaps": 0,
+"unclassified": 9
+}
+},
+"row": "nWUrTrWrUSnNGn"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 20,
+"keto": 19
+},
+"gaps": 3,
+"unclassified": 66
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 25,
+"pyrimidine": 25
+},
+"gaps": 3,
+"unclassified": 55
+},
+"strong-weak": {
+"counts": {
+"strong": 14,
+"weak": 25
+},
+"gaps": 3,
+"unclassified": 66
+}
+},
+"row": "V*R*taMGWyaRyntKTBU-*BtD-RcBRUNWMRtDrRygStS*nwwwgcKYV*RcNy*aYMrcn*yCyaSNDaWHMMHCaDaKNTWBnytG-nYNBaAKGVTKRVrV"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 5,
+"keto": 3
+},
+"gaps": 1,
+"unclassified": 11
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 7,
+"pyrimidine": 5
+},
+"gaps": 1,
+"unclassified": 7
+},
+"strong-weak": {
+"counts": {
+"strong": 5,
+"weak": 5
+},
+"gaps": 1,
+"unclassified": 9
+}
+},
+"row": "gYAGwa-grHVnAYwYCcDD"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 4,
+"keto": 7
+},
+"gaps": 0,
+"unclassified": 12
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 4,
+"pyrimidine": 5
+},
+"gaps": 0,
+"unclassified": 14
+},
+"strong-weak": {
+"counts": {
+"strong": 1,
+"weak": 8
+},
+"gaps": 0,
+"unclassified": 14
+}
+},
+"row": "DBTUcrt*KNKyTDKaANKAHww"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 18,
+"keto": 24
+},
+"gaps": 6,
+"unclassified": 71
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 26,
+"pyrimidine": 27
+},
+"gaps": 6,
+"unclassified": 60
+},
+"strong-weak": {
+"counts": {
+"strong": 31,
+"weak": 19
+},
+"gaps": 6,
+"unclassified": 63
+}
+},
+"row": "*DGSDcTTK-TRNrMCD*U-rryrBVyCcWSSK*BCnrrNnACUgKtnGSKSwY-YU*RSaGrccTw*WKaNVgcWNcRrHaSD-GSU-w*g*BVyncwCGHwHTKYgCg-TURKBUyN"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 3,
+"keto": 1
+},
+"gaps": 0,
+"unclassified": 9
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 1,
+"pyrimidine": 3
+},
+"gaps": 0,
+"unclassified": 9
+},
+"strong-weak": {
+"counts": {
+"strong": 1,
+"weak": 5
+},
+"gaps": 0,
+"unclassified": 7
+}
+},
+"row": "yCUwM*UWwHaDT"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 1,
+"keto": 1
+},
+"gaps": 0,
+"unclassified": 0
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 0,
+"pyrimidine": 2
+},
+"gaps": 0,
+"unclassified": 0
+},
+"strong-weak": {
+"counts": {
+"strong": 1,
+"weak": 1
+},
+"gaps": 0,
+"unclassified": 0
+}
+},
+"row": "tc"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 7,
+"keto": 6
+},
+"gaps": 1,
+"unclassified": 17
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 6,
+"pyrimidine": 9
+},
+"gaps": 1,
+"unclassified": 15
+},
+"strong-weak": {
+"counts": {
+"strong": 7,
+"weak": 5
+},
+"gaps": 1,
+"unclassified": 18
+}
+},
+"row": "*-rrgwByyMGaUcCM*SnWt*RKNKCt*yC"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 21,
+"keto": 26
+},
+"gaps": 4,
+"unclassified": 44
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 29,
+"pyrimidine": 23
+},
+"gaps": 4,
+"unclassified": 39
+},
+"strong-weak": {
+"counts": {
+"strong": 28,
+"weak": 23
+},
+"gaps": 4,
+"unclassified": 40
+}
+},
+"row": "*tVcYSKSyGKVcGMKwYMYT-NYGRaaG*gBGACGWURGSCyYUHM-WATCG-nNAMU-T*SRCaWrYnaTNTHBSgRGGTCSKgGwWAMaYGW"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 6,
+"keto": 8
+},
+"gaps": 2,
+"unclassified": 22
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 9,
+"pyrimidine": 12
+},
+"gaps": 2,
+"unclassified": 15
+},
+"strong-weak": {
+"counts": {
+"strong": 4,
+"weak": 11
+},
+"gaps": 2,
+"unclassified": 21
+}
+},
+"row": "RAHWTyVWCURtTNt-tD*ttnArHcGMyDc*-V*RRr"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 6,
+"keto": 9
+},
+"gaps": 1,
+"unclassified": 22
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 11,
+"pyrimidine": 7
+},
+"gaps": 1,
+"unclassified": 19
+},
+"strong-weak": {
+"counts": {
+"strong": 7,
+"weak": 8
+},
+"gaps": 1,
+"unclassified": 22
+}
+},
+"row": "KraMBaGyYVK-DSKWg*VgVyAWYT*U*yGRcgWVaB"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 8,
+"keto": 4
+},
+"gaps": 0,
+"unclassified": 14
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 4,
+"pyrimidine": 9
+},
+"gaps": 0,
+"unclassified": 13
+},
+"strong-weak": {
+"counts": {
+"strong": 6,
+"weak": 5
+},
+"gaps": 0,
+"unclassified": 15
+}
+},
+"row": "D*NaC*YTAKwRMNUCwDygccVCKY"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 13,
+"keto": 6
+},
+"gaps": 3,
+"unclassified": 38
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 11,
+"pyrimidine": 13
+},
+"gaps": 3,
+"unclassified": 33
+},
+"strong-weak": {
+"counts": {
+"strong": 14,
+"weak": 11
+},
+"gaps": 3,
+"unclassified": 32
+}
+},
+"row": "tUwwBw-rrSRVMYVgKBMHaRaCDVrDCCCVTct-UcSAB*rSGcSwy*c*wDn*nDV-"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 16,
+"keto": 16
+},
+"gaps": 4,
+"unclassified": 45
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 17,
+"pyrimidine": 13
+},
+"gaps": 4,
+"unclassified": 47
+},
+"strong-weak": {
+"counts": {
+"strong": 17,
+"weak": 14
+},
+"gaps": 4,
+"unclassified": 46
+}
+},
+"row": "KT*SUDRBSUwgtnBMUcU-HKBAgnKcVWranA-KNUSUAHS*aC-rnc*rR-BccDtSa*NKRcKBcMWrGKVTUGDnt"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 0,
+"keto": 1
+},
+"gaps": 0,
+"unclassified": 1
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 0,
+"pyrimidine": 0
+},
+"gaps": 0,
+"unclassified": 2
+},
+"strong-weak": {
+"counts": {
+"strong": 0,
+"weak": 0
+},
+"gaps": 0,
+"unclassified": 2
+}
+},
+"row": "KV"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 15,
+"keto": 12
+},
+"gaps": 1,
+"unclassified": 36
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 17,
+"pyrimidine": 11
+},
+"gaps": 1,
+"unclassified": 35
+},
+"strong-weak": {
+"counts": {
+"strong": 23,
+"weak": 12
+},
+"gaps": 1,
+"unclassified": 28
+}
+},
+"row": "SA*GUGAcBgrtS*KYBWHVTcWAnUMrCR*BrWSMt-Ncg*HSASKacSBGcwSMCNGRSSVG"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 2,
+"keto": 5
+},
+"gaps": 2,
+"unclassified": 10
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 2,
+"pyrimidine": 4
+},
+"gaps": 2,
+"unclassified": 11
+},
+"strong-weak": {
+"counts": {
+"strong": 6,
+"weak": 3
+},
+"gaps": 2,
+"unclassified": 8
+}
+},
+"row": "HSCtggS*Nc-KUtDUV-W"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 30,
+"keto": 13
+},
+"gaps": 4,
+"unclassified": 67
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 16,
+"pyrimidine": 27
+},
+"gaps": 4,
+"unclassified": 67
+},
+"strong-weak": {
+"counts": {
+"strong": 19,
+"weak": 34
+},
+"gaps": 4,
+"unclassified": 57
+}
+},
+"row": "HTAaM-UASc**rABAAwRCWtMWSwCwn*wMWAVDWAnCNB-*VKMD-VcYNV-VCWntyUMBaWnnWtHaMnYcHCwNgccrTHwMNtcByyU*tABKSDS*UCGTUytwHS"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 16,
+"keto": 24
+},
+"gaps": 5,
+"unclassified": 53
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 31,
+"pyrimidine": 19
+},
+"gaps": 5,
+"unclassified": 43
+},
+"strong-weak": {
+"counts": {
+"strong": 22,
+"weak": 20
+},
+"gaps": 5,
+"unclassified": 51
+}
+},
+"row": "GgKNKS*CAnSR*rCaHMWHU*GN*RNty-*rHcHcAMrTrADHwRMGT-AYGYNRGBYwUgUWTVwDtaUyGyKrYg-UwgKggR-CnGnC-HAtGw"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 14,
+"keto": 19
+},
+"gaps": 6,
+"unclassified": 44
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 16,
+"pyrimidine": 16
+},
+"gaps": 6,
+"unclassified": 45
+},
+"strong-weak": {
+"counts": {
+"strong": 15,
+"weak": 20
+},
+"gaps": 6,
+"unclassified": 42
+}
+},
+"row": "nwRYKwCKHKH*NgaTCNtS--WGrKC--SgBWRaN-gUWW*KKTGMB-VWnnnUaaR*TytyUSNHAAUVGy*VCMWBCKCt"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 11,
+"keto": 8
+},
+"gaps": 2,
+"unclassified": 32
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 15,
+"pyrimidine": 13
+},
+"gaps": 2,
+"unclassified": 23
+},
+"strong-weak": {
+"counts": {
+"strong": 16,
+"weak": 6
+},
+"gaps": 2,
+"unclassified": 29
+}
+},
+"row": "RgUGcrrnC-YGRANHVacCtYgVUSa-GnyABYrDBSDVcDSCDGCBwUYKU"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 24,
+"keto": 15
+},
+"gaps": 5,
+"unclassified": 65
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 20,
+"pyrimidine": 27
+},
+"gaps": 5,
+"unclassified": 57
+},
+"strong-weak": {
+"counts": {
+"strong": 21,
+"weak": 30
+},
+"gaps": 5,
+"unclassified": 53
+}
+},
+"row": "cHBAUWAWABAGNW*NAMSA-SwNTNUARUY-NNMSMAHyy-ABnNBgctW-gYMDMCyGycAtYyDDyMSwWNWCySgUwtDCt**-BwKGwYWScYSyrWGtKBany"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 25,
+"keto": 19
+},
+"gaps": 4,
+"unclassified": 52
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 23,
+"pyrimidine": 26
+},
+"gaps": 4,
+"unclassified": 47
+},
+"strong-weak": {
+"counts": {
+"strong": 22,
+"weak": 26
+},
+"gaps": 4,
+"unclassified": 48
+}
+},
+"row": "yaByDU-WwgcYtry*NUAHKGAnTc-CCTTVAKY-KygAaHNUNcTacrBcMwGMSSw*VCTMrDyKaMCANCWaNUBrwA*GStYw-StBgBr*SGBD"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 0,
+"keto": 0
+},
+"gaps": 0,
+"unclassified": 1
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 0,
+"pyrimidine": 0
+},
+"gaps": 0,
+"unclassified": 1
+},
+"strong-weak": {
+"counts": {
+"strong": 0,
+"weak": 0
+},
+"gaps": 0,
+"unclassified": 1
+}
+},
+"row": "H"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 13,
+"keto": 18
+},
+"gaps": 2,
+"unclassified": 59
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 18,
+"pyrimidine": 17
+},
+"gaps": 2,
+"unclassified": 55
+},
+"strong-weak": {
+"counts": {
+"strong": 18,
+"weak": 26
+},
+"gaps": 2,
+"unclassified": 46
+}
+},
+"row": "Nw-HMYDWYSSgagHAwMWgB**CRyTAtGnwgwSBrwUKwC-YRMSDgBWK*yTttMHGtwVUSVTUHSVWgYBMCVUHrDDWtSWUAarH"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 12,
+"keto": 11
+},
+"gaps": 3,
+"unclassified": 36
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 15,
+"pyrimidine": 14
+},
+"gaps": 3,
+"unclassified": 30
+},
+"strong-weak": {
+"counts": {
+"strong": 13,
+"weak": 10
+},
+"gaps": 3,
+"unclassified": 36
+}
+},
+"row": "*UKNMCrBgSrRntHHwyc-SKyaY-Vyyw-UVBtRgwBwBraacnSrMKaKrGBKgYCCUC"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 9,
+"keto": 11
+},
+"gaps": 3,
+"unclassified": 43
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 11,
+"pyrimidine": 10
+},
+"gaps": 3,
+"unclassified": 42
+},
+"strong-weak": {
+"counts": {
+"strong": 10,
+"weak": 11
+},
+"gaps": 3,
+"unclassified": 42
+}
+},
+"row": "tcwcN-Vrw*MKtCgnBRatNDRCDKtgHaVDDVr*w*UKW-S*BGc*AUNBYn*n***VgV-NNn"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 4,
+"keto": 9
+},
+"gaps": 1,
+"unclassified": 34
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 9,
+"pyrimidine": 9
+},
+"gaps": 1,
+"unclassified": 29
+},
+"strong-weak": {
+"counts": {
+"strong": 6,
+"weak": 6
+},
+"gaps": 1,
+"unclassified": 35
+}
+},
+"row": "tM*DtWgMBCDSKDyNDYVVRU-HyrDKrRDwGrUyHDTKNRcnngVW"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 28,
+"keto": 19
+},
+"gaps": 4,
+"unclassified": 62
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 32,
+"pyrimidine": 24
+},
+"gaps": 4,
+"unclassified": 53
+},
+"strong-weak": {
+"counts": {
+"strong": 29,
+"weak": 22
+},
+"gaps": 4,
+"unclassified": 58
+}
+},
+"row": "SwDC*C*Y-U-TrTNDgRr*A-gMYAgyWStCRgwWCAUAcVYtywMSag*MBMBRHNtSKARcScnBSRHyMRSDGCSNgGRMUHAMNYTGHnR*AHVngGtAH-*MaCrc*"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 18,
+"keto": 27
+},
+"gaps": 2,
+"unclassified": 62
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 28,
+"pyrimidine": 19
+},
+"gaps": 2,
+"unclassified": 60
+},
+"strong-weak": {
+"counts": {
+"strong": 27,
+"weak": 26
+},
+"gaps": 2,
+"unclassified": 54
+}
+},
+"row": "U-Mg*StnSwgCCaStDYUTUMHHDH-NGGSnYagWWKgKUtgc*aGKBB*wHVcBUrtNHUHrAVGGYyyW*yDWDWSgYHMRARwMaSTGwGKaGwDaUgGtNWCMD"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 1,
+"keto": 1
+},
+"gaps": 0,
+"unclassified": 2
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 0,
+"pyrimidine": 2
+},
+"gaps": 0,
+"unclassified": 2
+},
+"strong-weak": {
+"counts": {
+"strong": 1,
+"weak": 3
+},
+"gaps": 0,
+"unclassified": 0
+}
+},
+"row": "CwWT"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 4,
+"keto": 7
+},
+"gaps": 0,
+"unclassified": 13
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 7,
+"pyrimidine": 6
+},
+"gaps": 0,
+"unclassified": 11
+},
+"strong-weak": {
+"counts": {
+"strong": 4,
+"weak": 7
+},
+"gaps": 0,
+"unclassified": 13
+}
+},
+"row": "TBgDtMyWgURaRDSUt*tKrCAH"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 8,
+"keto": 11
+},
+"gaps": 2,
+"unclassified": 25
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 10,
+"pyrimidine": 12
+},
+"gaps": 2,
+"unclassified": 22
+},
+"strong-weak": {
+"counts": {
+"strong": 9,
+"weak": 11
+},
+"gaps": 2,
+"unclassified": 24
+}
+},
+"row": "CT*UUAADnUgUCtgtWAW*SrnUGtYYKCgyMYBKyg-wHNHAH-"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 22,
+"keto": 21
+},
+"gaps": 1,
+"unclassified": 42
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 22,
+"pyrimidine": 19
+},
+"gaps": 1,
+"unclassified": 44
+},
+"strong-weak": {
+"counts": {
+"strong": 21,
+"weak": 15
+},
+"gaps": 1,
+"unclassified": 49
+}
+},
+"row": "ggrUcGCUStaNNnKRKKSC*yG-*cKgtAg*USYDDgHDgCaMTACaMTSMMUTU*WKnUy*rnKyMaSKRWCKYanRUACyMHR"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 11,
+"keto": 4
+},
+"gaps": 1,
+"unclassified": 21
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 7,
+"pyrimidine": 8
+},
+"gaps": 1,
+"unclassified": 21
+},
+"strong-weak": {
+"counts": {
+"strong": 5,
+"weak": 8
+},
+"gaps": 1,
+"unclassified": 23
+}
+},
+"row": "cwDaHN-VVaRKBRMKD*SYHMBCtDCRMHtAWVCya"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 6,
+"keto": 5
+},
+"gaps": 1,
+"unclassified": 17
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 7,
+"pyrimidine": 9
+},
+"gaps": 1,
+"unclassified": 12
+},
+"strong-weak": {
+"counts": {
+"strong": 4,
+"weak": 9
+},
+"gaps": 1,
+"unclassified": 15
+}
+},
+"row": "H-wVrSHC*MctAGByTUTatyayrWUVr"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 0,
+"keto": 1
+},
+"gaps": 0,
+"unclassified": 6
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 1,
+"pyrimidine": 1
+},
+"gaps": 0,
+"unclassified": 5
+},
+"strong-weak": {
+"counts": {
+"strong": 1,
+"weak": 2
+},
+"gaps": 0,
+"unclassified": 4
+}
+},
+"row": "SVrHTwH"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 2,
+"keto": 1
+},
+"gaps": 0,
+"unclassified": 0
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 2,
+"pyrimidine": 0
+},
+"gaps": 0,
+"unclassified": 1
+},
+"strong-weak": {
+"counts": {
+"strong": 0,
+"weak": 2
+},
+"gaps": 0,
+"unclassified": 1
+}
+},
+"row": "AKA"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 3,
+"keto": 1
+},
+"gaps": 0,
+"unclassified": 0
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 0,
+"pyrimidine": 3
+},
+"gaps": 0,
+"unclassified": 1
+},
+"strong-weak": {
+"counts": {
+"strong": 2,
+"weak": 1
+},
+"gaps": 0,
+"unclassified": 1
+}
+},
+"row": "MtCc"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 2,
+"keto": 2
+},
+"gaps": 1,
+"unclassified": 5
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 5,
+"pyrimidine": 4
+},
+"gaps": 1,
+"unclassified": 0
+},
+"strong-weak": {
+"counts": {
+"strong": 3,
+"weak": 1
+},
+"gaps": 1,
+"unclassified": 5
+}
+},
+"row": "RrRtR-cYgC"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 8,
+"keto": 9
+},
+"gaps": 3,
+"unclassified": 32
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 15,
+"pyrimidine": 6
+},
+"gaps": 3,
+"unclassified": 28
+},
+"strong-weak": {
+"counts": {
+"strong": 14,
+"weak": 12
+},
+"gaps": 3,
+"unclassified": 23
+}
+},
+"row": "UG-NA*DKDArrWaGDKwCanSSTH-*rDCgSUWDaAwSSNYYGSGyUW-gD"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 11,
+"keto": 9
+},
+"gaps": 0,
+"unclassified": 48
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 12,
+"pyrimidine": 16
+},
+"gaps": 0,
+"unclassified": 40
+},
+"strong-weak": {
+"counts": {
+"strong": 7,
+"weak": 19
+},
+"gaps": 0,
+"unclassified": 42
+}
+},
+"row": "MBwrWy*WrDA*RSTtKWHHtYBaRKMcyawywKUWDa*wSKYrAyHSHHYDr*cWWUDyAKYKVSYc"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 10,
+"keto": 12
+},
+"gaps": 5,
+"unclassified": 38
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 14,
+"pyrimidine": 18
+},
+"gaps": 5,
+"unclassified": 28
+},
+"strong-weak": {
+"counts": {
+"strong": 9,
+"weak": 15
+},
+"gaps": 5,
+"unclassified": 36
+}
+},
+"row": "R-cc*-KM*KCyA*-TargyNyDWyc-*TSnYATSRHyHT*UWDBrVRNGNNWTRVAatnVYtg-"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 11,
+"keto": 13
+},
+"gaps": 5,
+"unclassified": 40
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 10,
+"pyrimidine": 18
+},
+"gaps": 5,
+"unclassified": 36
+},
+"strong-weak": {
+"counts": {
+"strong": 13,
+"weak": 15
+},
+"gaps": 5,
+"unclassified": 36
+}
+},
+"row": "gURCVt*DtcTU*gCAn*wMYKWc-TNTBDMTK-YWNS*SgyTnVnaSBRDHw-NCwyCyB-*GaHRH-"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 6,
+"keto": 5
+},
+"gaps": 2,
+"unclassified": 20
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 8,
+"pyrimidine": 7
+},
+"gaps": 2,
+"unclassified": 16
+},
+"strong-weak": {
+"counts": {
+"strong": 9,
+"weak": 5
+},
+"gaps": 2,
+"unclassified": 17
+}
+},
+"row": "cg-HccCTRY-SUBNHAVHHSrarGTHgwBn*N"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 15,
+"keto": 20
+},
+"gaps": 3,
+"unclassified": 50
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 17,
+"pyrimidine": 27
+},
+"gaps": 3,
+"unclassified": 41
+},
+"strong-weak": {
+"counts": {
+"strong": 19,
+"weak": 22
+},
+"gaps": 3,
+"unclassified": 44
+}
+},
+"row": "yRyRanY*WV-RVDncC*TVtCKSNaK-BwUrg*waGaTYVYSDCCKKTSnSgtSyttVVyScN-CTNwRtDMyrYKWcAaWHgKgYW"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 14,
+"keto": 12
+},
+"gaps": 0,
+"unclassified": 42
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 19,
+"pyrimidine": 20
+},
+"gaps": 0,
+"unclassified": 29
+},
+"strong-weak": {
+"counts": {
+"strong": 12,
+"weak": 19
+},
+"gaps": 0,
+"unclassified": 37
+}
+},
+"row": "DUWyTgWYCtNAANyGyRrNAcACBMKVwTWrWSVyg*ACVcYDwKTA*BYcRrYTUantHRNNSrGr"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 3,
+"keto": 3
+},
+"gaps": 0,
+"unclassified": 16
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 3,
+"pyrimidine": 4
+},
+"gaps": 0,
+"unclassified": 15
+},
+"strong-weak": {
+"counts": {
+"strong": 5,
+"weak": 3
+},
+"gaps": 0,
+"unclassified": 14
+}
+},
+"row": "HGWMDNYMwUGDTBSYRDnVSc"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 16,
+"keto": 23
+},
+"gaps": 4,
+"unclassified": 40
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 21,
+"pyrimidine": 20
+},
+"gaps": 4,
+"unclassified": 38
+},
+"strong-weak": {
+"counts": {
+"strong": 23,
+"weak": 23
+},
+"gaps": 4,
+"unclassified": 33
+}
+},
+"row": "y-**HWWtDcKGaW*WCrgTKcy-wtMCaSWGSggcWGcgNUtnyBMVrGwH*VtAWGtTKgSYyC-HAUAVgnwAMgVUGy-"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 18,
+"keto": 12
+},
+"gaps": 4,
+"unclassified": 64
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 13,
+"pyrimidine": 25
+},
+"gaps": 4,
+"unclassified": 56
+},
+"strong-weak": {
+"counts": {
+"strong": 15,
+"weak": 23
+},
+"gaps": 4,
+"unclassified": 56
+}
+},
+"row": "BMyYSy*WCH**DwwBMNVTtDYC-UANYMatByUBTCwaCDctAwSBwwSgA*VRSDwTnGRMDwCrWVTM*RKGKRnYYYC-WBYDCBHH-U-BN*"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 15,
+"keto": 17
+},
+"gaps": 2,
+"unclassified": 31
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 14,
+"pyrimidine": 19
+},
+"gaps": 2,
+"unclassified": 30
+},
+"strong-weak": {
+"counts": {
+"strong": 14,
+"weak": 21
+},
+"gaps": 2,
+"unclassified": 28
+}
+},
+"row": "VGcSCHaNcwVM-gBYYY*tTGNCaUUGWaWwNMMKRtUSSTagyyUKDATwT*DM-CtAgrTWT"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 0,
+"keto": 0
+},
+"gaps": 0,
+"unclassified": 1
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 1,
+"pyrimidine": 0
+},
+"gaps": 0,
+"unclassified": 0
+},
+"strong-weak": {
+"counts": {
+"strong": 0,
+"weak": 0
+},
+"gaps": 0,
+"unclassified": 1
+}
+},
+"row": "r"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 17,
+"keto": 18
+},
+"gaps": 2,
+"unclassified": 53
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 23,
+"pyrimidine": 17
+},
+"gaps": 2,
+"unclassified": 48
+},
+"strong-weak": {
+"counts": {
+"strong": 16,
+"weak": 23
+},
+"gaps": 2,
+"unclassified": 49
+}
+},
+"row": "BAygKRgwV-*WtaGaaNc*KKa-MDUHYwSKCGVyn*HcVSRtVRWWM*wtDnwRrcgTHNnAVDNBUBNYGMraWSUaYtTGcyNADG"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 18,
+"keto": 16
+},
+"gaps": 4,
+"unclassified": 54
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 17,
+"pyrimidine": 24
+},
+"gaps": 4,
+"unclassified": 47
+},
+"strong-weak": {
+"counts": {
+"strong": 20,
+"weak": 18
+},
+"gaps": 4,
+"unclassified": 50
+}
+},
+"row": "--CUcY-nGcwgwCGanBKKWynwt*DcBGHyaCKtBNGRwHHSaYKSD-RCCVrNnwyYVynBAWrDTRWDGVcRSKCKHMtUYHMYAwUc"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 15,
+"keto": 13
+},
+"gaps": 1,
+"unclassified": 46
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 18,
+"pyrimidine": 10
+},
+"gaps": 1,
+"unclassified": 46
+},
+"strong-weak": {
+"counts": {
+"strong": 13,
+"weak": 18
+},
+"gaps": 1,
+"unclassified": 43
+}
+},
+"row": "W*ANMMRUCK*wAHWSKKKwaA*UCrDWGrwnSYKKrtSSCHCnRNaAWyRKnYBWDBtKgV-aVrS*HADBGnc"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 11,
+"keto": 18
+},
+"gaps": 4,
+"unclassified": 42
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 20,
+"pyrimidine": 18
+},
+"gaps": 4,
+"unclassified": 33
+},
+"strong-weak": {
+"counts": {
+"strong": 10,
+"weak": 21
+},
+"gaps": 4,
+"unclassified": 40
+}
+},
+"row": "RYyGyGTNWNAw-TgUgrMHDVK--VWattKMnrGyYS*nnTNaVaRDMtwRUWarAwCygyt-HDTnB**TcGR"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 1,
+"keto": 0
+},
+"gaps": 0,
+"unclassified": 2
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 1,
+"pyrimidine": 0
+},
+"gaps": 0,
+"unclassified": 2
+},
+"strong-weak": {
+"counts": {
+"strong": 1,
+"weak": 2
+},
+"gaps": 0,
+"unclassified": 0
+}
+},
+"row": "WaS"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 12,
+"keto": 21
+},
+"gaps": 6,
+"unclassified": 44
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 21,
+"pyrimidine": 21
+},
+"gaps": 6,
+"unclassified": 35
+},
+"strong-weak": {
+"counts": {
+"strong": 16,
+"weak": 17
+},
+"gaps": 6,
+"unclassified": 44
+}
+},
+"row": "ARwUyVH*yyGaHtUGMtrryGRDtgtC-SStVVTHrBKtVRa-MYADtCnRK*rYK-aSg-wVCCN*K-Tc-SgKWVG*NYR"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 0,
+"keto": 0
+},
+"gaps": 0,
+"unclassified": 2
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 0,
+"pyrimidine": 1
+},
+"gaps": 0,
+"unclassified": 1
+},
+"strong-weak": {
+"counts": {
+"strong": 1,
+"weak": 0
+},
+"gaps": 0,
+"unclassified": 1
+}
+},
+"row": "YS"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 2,
+"keto": 2
+},
+"gaps": 0,
+"unclassified": 2
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 1,
+"pyrimidine": 5
+},
+"gaps": 0,
+"unclassified": 0
+},
+"strong-weak": {
+"counts": {
+"strong": 3,
+"weak": 1
+},
+"gaps": 0,
+"unclassified": 2
+}
+},
+"row": "gYctCy"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 21,
+"keto": 15
+},
+"gaps": 2,
+"unclassified": 60
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 21,
+"pyrimidine": 22
+},
+"gaps": 2,
+"unclassified": 53
+},
+"strong-weak": {
+"counts": {
+"strong": 23,
+"weak": 23
+},
+"gaps": 2,
+"unclassified": 50
+}
+},
+"row": "grRNtnSRM*wVy*MKVcVwKyCM*SSYWCAcBrSSAActV-ByHSRTR-RUWNWcKSBDGHCGTgaVWYMSUwDtUDWrSyAnCcUDaBwtUKgYAA"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 11,
+"keto": 6
+},
+"gaps": 2,
+"unclassified": 21
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 10,
+"pyrimidine": 11
+},
+"gaps": 2,
+"unclassified": 17
+},
+"strong-weak": {
+"counts": {
+"strong": 9,
+"weak": 8
+},
+"gaps": 2,
+"unclassified": 21
+}
+},
+"row": "nCD-UA**RTYGTHHKGw-BYAcrVcANHUyA*AcCVc*g"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 26,
+"keto": 12
+},
+"gaps": 1,
+"unclassified": 44
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 21,
+"pyrimidine": 23
+},
+"gaps": 1,
+"unclassified": 38
+},
+"strong-weak": {
+"counts": {
+"strong": 15,
+"weak": 24
+},
+"gaps": 1,
+"unclassified": 43
+}
+},
+"row": "RgMKgwAWYYDty*caya*rwCGNDg*BA-ccHtCnMDUtVARccRtD*nANWaSYC*AtRwVYaCwKBDMaaMNtYACUUNB"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 2,
+"keto": 1
+},
+"gaps": 0,
+"unclassified": 5
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 3,
+"pyrimidine": 1
+},
+"gaps": 0,
+"unclassified": 4
+},
+"strong-weak": {
+"counts": {
+"strong": 1,
+"weak": 2
+},
+"gaps": 0,
+"unclassified": 5
+}
+},
+"row": "DyNaDa*g"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 8,
+"keto": 10
+},
+"gaps": 5,
+"unclassified": 10
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 11,
+"pyrimidine": 8
+},
+"gaps": 5,
+"unclassified": 9
+},
+"strong-weak": {
+"counts": {
+"strong": 13,
+"weak": 5
+},
+"gaps": 5,
+"unclassified": 10
+}
+},
+"row": "-DUtgG*-rrG-UtCnGBCAgSacC-ctD-GgM"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 8,
+"keto": 6
+},
+"gaps": 1,
+"unclassified": 25
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 9,
+"pyrimidine": 10
+},
+"gaps": 1,
+"unclassified": 20
+},
+"strong-weak": {
+"counts": {
+"strong": 8,
+"weak": 7
+},
+"gaps": 1,
+"unclassified": 24
+}
+},
+"row": "HUCy-cBURKWcDHDrwBcTwMgnrRUAHrNwtYGcgyMB"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 22,
+"keto": 16
+},
+"gaps": 4,
+"unclassified": 55
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 22,
+"pyrimidine": 27
+},
+"gaps": 4,
+"unclassified": 44
+},
+"strong-weak": {
+"counts": {
+"strong": 26,
+"weak": 20
+},
+"gaps": 4,
+"unclassified": 47
+}
+},
+"row": "SStUcBRSTUTVWNUYGUCYDaWYRYVGywT-YMGcn*cUywBnnMUVnnwMrNcGHCGABa-grMAHrCT-GcUcTVCCSAYCgtUNwwSaB-RGR"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 7,
+"keto": 3
+},
+"gaps": 0,
+"unclassified": 16
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 9,
+"pyrimidine": 6
+},
+"gaps": 0,
+"unclassified": 11
+},
+"strong-weak": {
+"counts": {
+"strong": 1,
+"weak": 6
+},
+"gaps": 0,
+"unclassified": 19
+}
+},
+"row": "RKDyHcyUwyyaYrAMMwaR*aKrrK"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 14,
+"keto": 9
+},
+"gaps": 2,
+"unclassified": 24
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 10,
+"pyrimidine": 14
+},
+"gaps": 2,
+"unclassified": 23
+},
+"strong-weak": {
+"counts": {
+"strong": 10,
+"weak": 13
+},
+"gaps": 2,
+"unclassified": 24
+}
+},
+"row": "-GcaMcVYWVMgRBYaHHBS*cVNSyAHaWNaK*VrDCTKTac-CT*TT"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 10,
+"keto": 6
+},
+"gaps": 1,
+"unclassified": 27
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 10,
+"pyrimidine": 15
+},
+"gaps": 1,
+"unclassified": 18
+},
+"strong-weak": {
+"counts": {
+"strong": 7,
+"weak": 12
+},
+"gaps": 1,
+"unclassified": 24
+}
+},
+"row": "TcVyyBgWWBwAyArGyB*MGwac-yyVDgMTyBywVynDAcya"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 8,
+"keto": 7
+},
+"gaps": 0,
+"unclassified": 23
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 9,
+"pyrimidine": 7
+},
+"gaps": 0,
+"unclassified": 22
+},
+"strong-weak": {
+"counts": {
+"strong": 8,
+"weak": 9
+},
+"gaps": 0,
+"unclassified": 21
+}
+},
+"row": "yrNGUS*BMSTgHHyATKAS*SYaBYtaMAnSDKAVSU"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 18,
+"keto": 16
+},
+"gaps": 3,
+"unclassified": 41
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 19,
+"pyrimidine": 24
+},
+"gaps": 3,
+"unclassified": 32
+},
+"strong-weak": {
+"counts": {
+"strong": 13,
+"weak": 24
+},
+"gaps": 3,
+"unclassified": 38
+}
+},
+"row": "rCnYyNGaDM-t*Dy*YWW*TwWGWtaMtNWCStTyVMRGTRBVCYgn-TM*ag-VGKAYaSaCVMAAyyWDyTRr*c"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 12,
+"keto": 15
+},
+"gaps": 3,
+"unclassified": 48
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 19,
+"pyrimidine": 18
+},
+"gaps": 3,
+"unclassified": 38
+},
+"strong-weak": {
+"counts": {
+"strong": 12,
+"weak": 15
+},
+"gaps": 3,
+"unclassified": 48
+}
+},
+"row": "tDYSH-gyRyycUT*tByNKDtTKB*MaVaKyGDUMRVHayGWcWGH*VDNDgWwCRCBYM-GUBwRNABgaRyR-rn"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 11,
+"keto": 15
+},
+"gaps": 5,
+"unclassified": 43
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 23,
+"pyrimidine": 13
+},
+"gaps": 5,
+"unclassified": 33
+},
+"strong-weak": {
+"counts": {
+"strong": 16,
+"weak": 17
+},
+"gaps": 5,
+"unclassified": 36
+}
+},
+"row": "-CwAYcrG-WBWNcSHraWgWWKGBaVSrwrGyRB*rrCHVW-AUUtRYSV-YggBHtw-AKRGMYGK*MgyTB"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 21,
+"keto": 22
+},
+"gaps": 4,
+"unclassified": 61
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 29,
+"pyrimidine": 29
+},
+"gaps": 4,
+"unclassified": 46
+},
+"strong-weak": {
+"counts": {
+"strong": 16,
+"weak": 28
+},
+"gaps": 4,
+"unclassified": 60
+}
+},
+"row": "ggTDrBNrBUWaTawRt*GUHnSrrBcyW-yKry*BnrDAM-KBcTTwaaayyTRRTTRAHRwCSMgcCUwtCBUGynANGMtBU*gYnY-aDK-tYRaHNnMnHTCy"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 7,
+"keto": 9
+},
+"gaps": 2,
+"unclassified": 25
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 8,
+"pyrimidine": 12
+},
+"gaps": 2,
+"unclassified": 21
+},
+"strong-weak": {
+"counts": {
+"strong": 8,
+"weak": 11
+},
+"gaps": 2,
+"unclassified": 22
+}
+},
+"row": "ACNCMTUwRwUwgTGCg-ynrYDW*Vt-*YNKwyayWKBNgDC"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 25,
+"keto": 22
+},
+"gaps": 5,
+"unclassified": 55
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 28,
+"pyrimidine": 24
+},
+"gaps": 5,
+"unclassified": 50
+},
+"strong-weak": {
+"counts": {
+"strong": 28,
+"weak": 22
+},
+"gaps": 5,
+"unclassified": 52
+}
+},
+"row": "wNGGGVTVwn-MnASCHGyATcD*crrwcUccGHKDNAgKR-MnNBAaCcNHVWBAYVgGcKgHSHAcMR-rntHWnwtN-DCYNgYyArwagBHY-TCgSn*nMTg"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 2,
+"keto": 1
+},
+"gaps": 1,
+"unclassified": 9
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 4,
+"pyrimidine": 1
+},
+"gaps": 1,
+"unclassified": 7
+},
+"strong-weak": {
+"counts": {
+"strong": 4,
+"weak": 2
+},
+"gaps": 1,
+"unclassified": 6
+}
+},
+"row": "rRC*NSWG-SAnN"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 15,
+"keto": 11
+},
+"gaps": 2,
+"unclassified": 38
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 14,
+"pyrimidine": 18
+},
+"gaps": 2,
+"unclassified": 32
+},
+"strong-weak": {
+"counts": {
+"strong": 13,
+"weak": 13
+},
+"gaps": 2,
+"unclassified": 38
+}
+},
+"row": "H-SMtMHHynHnnWCtyAwg-RUHMcTNDtGHTcwrynNcSaVgMnY*GCRVrVTgcyNVMaAYRH"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 16,
+"keto": 18
+},
+"gaps": 1,
+"unclassified": 33
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 17,
+"pyrimidine": 20
+},
+"gaps": 1,
+"unclassified": 30
+},
+"strong-weak": {
+"counts": {
+"strong": 15,
+"weak": 26
+},
+"gaps": 1,
+"unclassified": 26
+}
+},
+"row": "MCT*tTWUCG-nCaTgVyDVtYVUaKVWwDRaMwTAW*gAgTGHcAKCWAcUBgywAWRTYSGySTwH"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 3,
+"keto": 6
+},
+"gaps": 0,
+"unclassified": 10
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 5,
+"pyrimidine": 4
+},
+"gaps": 0,
+"unclassified": 10
+},
+"strong-weak": {
+"counts": {
+"strong": 4,
+"weak": 6
+},
+"gaps": 0,
+"unclassified": 9
+}
+},
+"row": "RRwMNwKMSYTWKSGTyag"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 20,
+"keto": 17
+},
+"gaps": 5,
+"unclassified": 59
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 25,
+"pyrimidine": 22
+},
+"gaps": 5,
+"unclassified": 49
+},
+"strong-weak": {
+"counts": {
+"strong": 18,
+"weak": 25
+},
+"gaps": 5,
+"unclassified": 53
+}
+},
+"row": "ABRrtYWMYA*wYaDGBD*W*NTtBUagDcBYSHaBDNKHgCUTWcM---RSarHyTRcNSwSCUMarynNyga-nDyGgWaTYr-GMcUTHWKw*HAg*n"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 9,
+"keto": 10
+},
+"gaps": 1,
+"unclassified": 19
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 10,
+"pyrimidine": 8
+},
+"gaps": 1,
+"unclassified": 20
+},
+"strong-weak": {
+"counts": {
+"strong": 12,
+"weak": 8
+},
+"gaps": 1,
+"unclassified": 18
+}
+},
+"row": "MgWGMUcSUwGgycMaKK*DtrcwNy*rKatCSgWS-R*"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 6,
+"keto": 3
+},
+"gaps": 1,
+"unclassified": 15
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 2,
+"pyrimidine": 9
+},
+"gaps": 1,
+"unclassified": 13
+},
+"strong-weak": {
+"counts": {
+"strong": 7,
+"weak": 6
+},
+"gaps": 1,
+"unclassified": 11
+}
+},
+"row": "c*tSSSVWcTMNy-cT*YaVSUUaY"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 9,
+"keto": 1
+},
+"gaps": 1,
+"unclassified": 17
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 8,
+"pyrimidine": 7
+},
+"gaps": 1,
+"unclassified": 12
+},
+"strong-weak": {
+"counts": {
+"strong": 4,
+"weak": 6
+},
+"gaps": 1,
+"unclassified": 17
+}
+},
+"row": "RUnN-caRSRy*DBYMKAAcyDcHAYWa"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 20,
+"keto": 15
+},
+"gaps": 4,
+"unclassified": 51
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 22,
+"pyrimidine": 19
+},
+"gaps": 4,
+"unclassified": 45
+},
+"strong-weak": {
+"counts": {
+"strong": 17,
+"weak": 22
+},
+"gaps": 4,
+"unclassified": 47
+}
+},
+"row": "NWNRaBVggNyVVS-ggyAU-MWArnwBCGCAtcTtDtarTgUcTV-YKMya-CWBnBCDHrRyYgWanaNUKMwSrwB*WnCMUSnr*M"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 17,
+"keto": 16
+},
+"gaps": 1,
+"unclassified": 60
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 25,
+"pyrimidine": 12
+},
+"gaps": 1,
+"unclassified": 56
+},
+"strong-weak": {
+"counts": {
+"strong": 16,
+"weak": 22
+},
+"gaps": 1,
+"unclassified": 55
+}
+},
+"row": "YgMBSSVW*BVKWGaAY*wnyRKVR-GyTSaKCgRDaVWSwAaArwMUDnnHUCwURUWaRrg*MMyKUMUYTNrwtwVcVKSDUgH*GngABD"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 19,
+"keto": 18
+},
+"gaps": 5,
+"unclassified": 69
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 24,
+"pyrimidine": 26
+},
+"gaps": 5,
+"unclassified": 56
+},
+"strong-weak": {
+"counts": {
+"strong": 20,
+"weak": 23
+},
+"gaps": 5,
+"unclassified": 63
+}
+},
+"row": "wWNYYBVUWgVr-taHrSnWYVnMCABnDUHTyTScYnyw*GDKUBDacaWyKGWaDNwHryGNrCTAyCC-gD-rCNTgKaY**D*M-RcWUNagyWGrnNNNcKG-DnY"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 25,
+"keto": 8
+},
+"gaps": 2,
+"unclassified": 56
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 27,
+"pyrimidine": 22
+},
+"gaps": 2,
+"unclassified": 40
+},
+"strong-weak": {
+"counts": {
+"strong": 13,
+"weak": 24
+},
+"gaps": 2,
+"unclassified": 52
+}
+},
+"row": "rtNaCC*VYHcB-ySVcyBycD-CSKVRRcMNrWAWtHRyRrBVAAwNMtcWAgwnAyRAMVaSWNA*RYTMA*KNSRYayHYRwrArnKA"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 11,
+"keto": 14
+},
+"gaps": 4,
+"unclassified": 48
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 18,
+"pyrimidine": 18
+},
+"gaps": 4,
+"unclassified": 37
+},
+"strong-weak": {
+"counts": {
+"strong": 15,
+"weak": 12
+},
+"gaps": 4,
+"unclassified": 46
+}
+},
+"row": "crG-UtKSnnncM-****yV-WGtMynCVBGVtNRBTT*rYCYtYnDrcHNSRrNaAGnVT*BGSRVr*GWVaRcH-"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 22,
+"keto": 20
+},
+"gaps": 1,
+"unclassified": 73
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 16,
+"pyrimidine": 41
+},
+"gaps": 1,
+"unclassified": 58
+},
+"strong-weak": {
+"counts": {
+"strong": 24,
+"weak": 21
+},
+"gaps": 1,
+"unclassified": 70
+}
+},
+"row": "YrCccMnWYBnwStcDt*YNGcCYHTDnMUWMS*NAKw*cHVRVCgVnrgUTwyNRBYyYcwG*UyVwYWT-nyDyDyKtnVRTMVyHyNtnTMDcGgaSYnyDCaCKcGnaSKYy"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 13,
+"keto": 11
+},
+"gaps": 2,
+"unclassified": 50
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 17,
+"pyrimidine": 17
+},
+"gaps": 2,
+"unclassified": 40
+},
+"strong-weak": {
+"counts": {
+"strong": 14,
+"weak": 12
+},
+"gaps": 2,
+"unclassified": 48
+}
+},
+"row": "gKtyGcDyBtgDcNNWTN*UYMrY*SaywrMUDRUwUDSVyg-yWSrVn**ANSMRT-rrHUcYcWAKGMBRcBMr"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 1,
+"keto": 0
+},
+"gaps": 0,
+"unclassified": 4
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 1,
+"pyrimidine": 1
+},
+"gaps": 0,
+"unclassified": 3
+},
+"strong-weak": {
+"counts": {
+"strong": 0,
+"weak": 1
+},
+"gaps": 0,
+"unclassified": 4
+}
+},
+"row": "yVNA*"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 2,
+"keto": 2
+},
+"gaps": 3,
+"unclassified": 12
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 5,
+"pyrimidine": 2
+},
+"gaps": 3,
+"unclassified": 9
+},
+"strong-weak": {
+"counts": {
+"strong": 1,
+"weak": 5
+},
+"gaps": 3,
+"unclassified": 10
+}
+},
+"row": "rrA*HN-r-tVDWaSUB-T"
+},
+{
+"alphabet": "dna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 4,
+"keto": 7
+},
+"gaps": 1,
+"unclassified": 30
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 7,
+"pyrimidine": 12
+},
+"gaps": 1,
+"unclassified": 22
+},
+"strong-weak": {
+"counts": {
+"strong": 8,
+"weak": 10
+},
+"gaps": 1,
+"unclassified": 23
+}
+},
+"row": "gDwBrwY-cTyRT*t*NaVNwy*BHS*AgyYWUnVSUCStgy"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 2,
+"keto": 1
+},
+"gaps": 0,
+"unclassified": 1
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 0,
+"pyrimidine": 2
+},
+"gaps": 0,
+"unclassified": 2
+},
+"strong-weak": {
+"counts": {
+"strong": 1,
+"weak": 1
+},
+"gaps": 0,
+"unclassified": 2
+}
+},
+"row": "McHu"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 5,
+"keto": 4
+},
+"gaps": 0,
+"unclassified": 10
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 5,
+"pyrimidine": 5
+},
+"gaps": 0,
+"unclassified": 9
+},
+"strong-weak": {
+"counts": {
+"strong": 6,
+"weak": 2
+},
+"gaps": 0,
+"unclassified": 11
+}
+},
+"row": "CKSRUMYSHrwyCGMVGMr"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 11,
+"keto": 7
+},
+"gaps": 2,
+"unclassified": 30
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 8,
+"pyrimidine": 12
+},
+"gaps": 2,
+"unclassified": 28
+},
+"strong-weak": {
+"counts": {
+"strong": 12,
+"weak": 8
+},
+"gaps": 2,
+"unclassified": 28
+}
+},
+"row": "YANNYSMHTASTrCMNTVUHY*SKCWgY-ACSWHHagY-nSKUcKrDncT"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 27,
+"keto": 25
+},
+"gaps": 2,
+"unclassified": 66
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 27,
+"pyrimidine": 30
+},
+"gaps": 2,
+"unclassified": 61
+},
+"strong-weak": {
+"counts": {
+"strong": 22,
+"weak": 26
+},
+"gaps": 2,
+"unclassified": 70
+}
+},
+"row": "CgMGCWGGD-G*rwrrNVMHCrWWruNWKAaBNgucY-UTwVHnCygNA*uHuWcC*DDaaHURMBMUVgHSMM*yRTrNCMyM*HV*awMCyB*yarVKrKuBHGwKVCUKyYHCyGuV"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 17,
+"keto": 11
+},
+"gaps": 1,
+"unclassified": 49
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 23,
+"pyrimidine": 13
+},
+"gaps": 1,
+"unclassified": 41
+},
+"strong-weak": {
+"counts": {
+"strong": 18,
+"weak": 17
+},
+"gaps": 1,
+"unclassified": 42
+}
+},
+"row": "ccuTTRWgrACRcNGKnrrV*wwgaaGwaYDSuNWASayYNcDSMDTgMVw-*BnwWCRMRVSrHGyrABTMnTSgYK"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 22,
+"keto": 16
+},
+"gaps": 3,
+"unclassified": 57
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 27,
+"pyrimidine": 17
+},
+"gaps": 3,
+"unclassified": 51
+},
+"strong-weak": {
+"counts": {
+"strong": 24,
+"weak": 23
+},
+"gaps": 3,
+"unclassified": 48
+}
+},
+"row": "MCH*nM*VTgVBHMuUKTTcSaWSrVSASaRyuSacGCWKrHGcRyNySVKVrcwBRwAnSGHDna-RWuwgaKAgHNTCNSaruYC-ATgHR-WnAS"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 31,
+"keto": 25
+},
+"gaps": 3,
+"unclassified": 58
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 30,
+"pyrimidine": 38
+},
+"gaps": 3,
+"unclassified": 46
+},
+"strong-weak": {
+"counts": {
+"strong": 25,
+"weak": 26
+},
+"gaps": 3,
+"unclassified": 63
+}
+},
+"row": "rurYcaDYcVDNrcVCr*YMAMcDDugHcTTrYYDwcyHuuggnDYUrHaDCua-rVGuuArBgMgMUABYSyAgKawgNyMy-nc-cyAGy*N*caMcVwKgHUUT*NVHgUMACn"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 20,
+"keto": 22
+},
+"gaps": 4,
+"unclassified": 44
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 23,
+"pyrimidine": 21
+},
+"gaps": 4,
+"unclassified": 42
+},
+"strong-weak": {
+"counts": {
+"strong": 24,
+"weak": 13
+},
+"gaps": 4,
+"unclassified": 49
+}
+},
+"row": "N*cgg-KDAwTVaDScnG-VuKSAA-TrGDKHYcgg*KYyyYAUuM*MrScRNKucrAMCM*MRgSYCSuG*B-BBUryGTMGgHDNVCB"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 4,
+"keto": 6
+},
+"gaps": 0,
+"unclassified": 12
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 6,
+"pyrimidine": 5
+},
+"gaps": 0,
+"unclassified": 11
+},
+"strong-weak": {
+"counts": {
+"strong": 8,
+"weak": 5
+},
+"gaps": 0,
+"unclassified": 9
+}
+},
+"row": "SDSyAY*wGDwMGAGNGcYKuS"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 0,
+"keto": 1
+},
+"gaps": 0,
+"unclassified": 0
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 1,
+"pyrimidine": 0
+},
+"gaps": 0,
+"unclassified": 0
+},
+"strong-weak": {
+"counts": {
+"strong": 1,
+"weak": 0
+},
+"gaps": 0,
+"unclassified": 0
+}
+},
+"row": "G"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 23,
+"keto": 14
+},
+"gaps": 6,
+"unclassified": 56
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 24,
+"pyrimidine": 20
+},
+"gaps": 6,
+"unclassified": 49
+},
+"strong-weak": {
+"counts": {
+"strong": 23,
+"weak": 19
+},
+"gaps": 6,
+"unclassified": 51
+}
+},
+"row": "MCByV-GBnTrRH-aaaNYKrwSMB-CcGASDVAanuMWMUT-wScB*AgYUNHGRRYSnD-M*ncHauTBSYSwn*NHCYKrawyMSRcR-GcngSug"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 13,
+"keto": 17
+},
+"gaps": 1,
+"unclassified": 40
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 19,
+"pyrimidine": 16
+},
+"gaps": 1,
+"unclassified": 35
+},
+"strong-weak": {
+"counts": {
+"strong": 21,
+"weak": 11
+},
+"gaps": 1,
+"unclassified": 38
+}
+},
+"row": "nnWRRNgW*nNn-HgSUGryngNCacYCr*gcTKBanAnUTVnMArGScnuYCBGcWSKHTVugcGVNgKY"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 9,
+"keto": 4
+},
+"gaps": 3,
+"unclassified": 37
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 8,
+"pyrimidine": 12
+},
+"gaps": 3,
+"unclassified": 30
+},
+"strong-weak": {
+"counts": {
+"strong": 7,
+"weak": 11
+},
+"gaps": 3,
+"unclassified": 32
+}
+},
+"row": "SHc*SuTVarTBUBH-nnA*UyDrA-UVycYccrrn*N-MHNRHNwNwCWwD*"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 16,
+"keto": 22
+},
+"gaps": 3,
+"unclassified": 58
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 22,
+"pyrimidine": 28
+},
+"gaps": 3,
+"unclassified": 46
+},
+"strong-weak": {
+"counts": {
+"strong": 16,
+"weak": 28
+},
+"gaps": 3,
+"unclassified": 52
+}
+},
+"row": "DHunyYTYAnaTuWyAWnyCR-GKNgG-aCYuHDYUCrSW*KUTn*YGGayYSRDuwrBUDY*BSVuy-CCKRNNAuDMBwSuWUwKVNVAgDBAAgVa"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 10,
+"keto": 13
+},
+"gaps": 2,
+"unclassified": 32
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 16,
+"pyrimidine": 16
+},
+"gaps": 2,
+"unclassified": 23
+},
+"strong-weak": {
+"counts": {
+"strong": 8,
+"weak": 18
+},
+"gaps": 2,
+"unclassified": 29
+}
+},
+"row": "YAGRygUrMGRrBa*wwAyBGuHUW*MwYCMNRUUuG-VMSyyMNrW-YDYWVaUGW"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 11,
+"keto": 11
+},
+"gaps": 5,
+"unclassified": 36
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 9,
+"pyrimidine": 15
+},
+"gaps": 5,
+"unclassified": 34
+},
+"strong-weak": {
+"counts": {
+"strong": 9,
+"weak": 10
+},
+"gaps": 5,
+"unclassified": 39
+}
+},
+"row": "NH-SuDB-*NMNWBanrurTHu-BUCNHyMRcnU*VyauMwCMHSy-GKRYMRGKDKc-BVSY"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 8,
+"keto": 6
+},
+"gaps": 0,
+"unclassified": 15
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 6,
+"pyrimidine": 9
+},
+"gaps": 0,
+"unclassified": 14
+},
+"strong-weak": {
+"counts": {
+"strong": 10,
+"weak": 10
+},
+"gaps": 0,
+"unclassified": 9
+}
+},
+"row": "TVyWrcaaWSC*SnUGUSTUUwCNCMGaS"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 1,
+"keto": 0
+},
+"gaps": 0,
+"unclassified": 5
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 3,
+"pyrimidine": 0
+},
+"gaps": 0,
+"unclassified": 3
+},
+"strong-weak": {
+"counts": {
+"strong": 0,
+"weak": 2
+},
+"gaps": 0,
+"unclassified": 4
+}
+},
+"row": "rHWTAr"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 14,
+"keto": 12
+},
+"gaps": 2,
+"unclassified": 36
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 18,
+"pyrimidine": 18
+},
+"gaps": 2,
+"unclassified": 26
+},
+"strong-weak": {
+"counts": {
+"strong": 14,
+"weak": 13
+},
+"gaps": 2,
+"unclassified": 35
+}
+},
+"row": "YCuVgHaSgRAwNrraYnWGVr-rVCCySyCWTAuKKCDn*M-gYrDKrTyCgyMUwa*unCrT"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 7,
+"keto": 6
+},
+"gaps": 1,
+"unclassified": 13
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 5,
+"pyrimidine": 8
+},
+"gaps": 1,
+"unclassified": 13
+},
+"strong-weak": {
+"counts": {
+"strong": 4,
+"weak": 9
+},
+"gaps": 1,
+"unclassified": 13
+}
+},
+"row": "-MKCgRCAcyNuWVVaU*TUwTAnVHU"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 18,
+"keto": 13
+},
+"gaps": 2,
+"unclassified": 42
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 20,
+"pyrimidine": 19
+},
+"gaps": 2,
+"unclassified": 34
+},
+"strong-weak": {
+"counts": {
+"strong": 18,
+"weak": 18
+},
+"gaps": 2,
+"unclassified": 37
+}
+},
+"row": "VCTACDNCWDgwgSwgauBuK*gBcyrcwAcyWgw-rRaHMSTragayrYUArnuyKDDUnV*-RCCMSCNNDHV"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 9,
+"keto": 13
+},
+"gaps": 3,
+"unclassified": 51
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 14,
+"pyrimidine": 21
+},
+"gaps": 3,
+"unclassified": 38
+},
+"strong-weak": {
+"counts": {
+"strong": 14,
+"weak": 13
+},
+"gaps": 3,
+"unclassified": 46
+}
+},
+"row": "cBSDwYRYyBYKuyVNT-VrYYHGwGGH*TNTUg-UBWYanCBNVcygRWBrYMHWTy-UcKCDSAHWcKWRnrGn"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 6,
+"keto": 7
+},
+"gaps": 2,
+"unclassified": 13
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 10,
+"pyrimidine": 5
+},
+"gaps": 2,
+"unclassified": 11
+},
+"strong-weak": {
+"counts": {
+"strong": 8,
+"weak": 5
+},
+"gaps": 2,
+"unclassified": 13
+}
+},
+"row": "GnaUYnGaTRcMgDR-UgGHC-*NSaHD"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 23,
+"keto": 19
+},
+"gaps": 0,
+"unclassified": 49
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 27,
+"pyrimidine": 21
+},
+"gaps": 0,
+"unclassified": 43
+},
+"strong-weak": {
+"counts": {
+"strong": 25,
+"weak": 26
+},
+"gaps": 0,
+"unclassified": 40
+}
+},
+"row": "HKNMDSBUHcrN*CAyCuNrMWwCnNWgMWRA*rrMgYGYwganYGVSBcGNaGwWgHwuMCDTYcgA*auWTGWCrGAuGacrVWwUHSc"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 4,
+"keto": 10
+},
+"gaps": 0,
+"unclassified": 25
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 6,
+"pyrimidine": 7
+},
+"gaps": 0,
+"unclassified": 26
+},
+"strong-weak": {
+"counts": {
+"strong": 7,
+"weak": 4
+},
+"gaps": 0,
+"unclassified": 28
+}
+},
+"row": "CAUSK*rG**Y*MyKTGgDYBDVDS*aDuHTVSYnKDKK"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 19,
+"keto": 11
+},
+"gaps": 2,
+"unclassified": 56
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 21,
+"pyrimidine": 17
+},
+"gaps": 2,
+"unclassified": 48
+},
+"strong-weak": {
+"counts": {
+"strong": 19,
+"weak": 20
+},
+"gaps": 2,
+"unclassified": 47
+}
+},
+"row": "*nANuyauraMNcDSBYNKnUgarTDTDHyDCRAwDGSNRV-TgNVBWVAGcTDa-SBArDccycwCanHSNSWgWyMHUnDAGTywS"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 2,
+"keto": 3
+},
+"gaps": 0,
+"unclassified": 5
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 5,
+"pyrimidine": 0
+},
+"gaps": 0,
+"unclassified": 5
+},
+"strong-weak": {
+"counts": {
+"strong": 3,
+"weak": 1
+},
+"gaps": 0,
+"unclassified": 6
+}
+},
+"row": "rDaGGHnHgM"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 6,
+"keto": 13
+},
+"gaps": 3,
+"unclassified": 49
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 11,
+"pyrimidine": 23
+},
+"gaps": 3,
+"unclassified": 34
+},
+"strong-weak": {
+"counts": {
+"strong": 9,
+"weak": 18
+},
+"gaps": 3,
+"unclassified": 41
+}
+},
+"row": "WgryYYwAVrA-CUBNWryMUgDWununNKUYwUwyWyBBnYHUS*nT-yDD*RgVyGNwS-UNCDcYY*r"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 1,
+"keto": 3
+},
+"gaps": 0,
+"unclassified": 5
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 3,
+"pyrimidine": 2
+},
+"gaps": 0,
+"unclassified": 4
+},
+"strong-weak": {
+"counts": {
+"strong": 2,
+"weak": 4
+},
+"gaps": 0,
+"unclassified": 3
+}
+},
+"row": "wUyWnaTgg"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 18,
+"keto": 11
+},
+"gaps": 5,
+"unclassified": 46
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 20,
+"pyrimidine": 20
+},
+"gaps": 5,
+"unclassified": 35
+},
+"strong-weak": {
+"counts": {
+"strong": 15,
+"weak": 20
+},
+"gaps": 5,
+"unclassified": 40
+}
+},
+"row": "gVuAA-rVUcr*-Sy-YCYHRAuwNcYTYaABT-rC*SuaGRyTyWSSUn*N-RV**AVHKacwCVDauDVRCTSAwKgM"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 8,
+"keto": 8
+},
+"gaps": 0,
+"unclassified": 27
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 11,
+"pyrimidine": 10
+},
+"gaps": 0,
+"unclassified": 22
+},
+"strong-weak": {
+"counts": {
+"strong": 4,
+"weak": 11
+},
+"gaps": 0,
+"unclassified": 28
+}
+},
+"row": "YCSWnVMAMU*UrrgrVruWHyHDYUDnBRnMRaGUHMuWRMn"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 0,
+"keto": 5
+},
+"gaps": 1,
+"unclassified": 6
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 1,
+"pyrimidine": 3
+},
+"gaps": 1,
+"unclassified": 7
+},
+"strong-weak": {
+"counts": {
+"strong": 0,
+"weak": 2
+},
+"gaps": 1,
+"unclassified": 9
+}
+},
+"row": "K-YKURKDW*KY"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 21,
+"keto": 19
+},
+"gaps": 3,
+"unclassified": 59
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 27,
+"pyrimidine": 25
+},
+"gaps": 3,
+"unclassified": 47
+},
+"strong-weak": {
+"counts": {
+"strong": 19,
+"weak": 25
+},
+"gaps": 3,
+"unclassified": 55
+}
+},
+"row": "KrMVSYGKrV-GAaSyTuT-RWMCGyryTHDAYg*rAWg*CKyTauHCwGWwU-BMUwyCAR*yVrCTTcHcWUaNCaaGVTMyHNYTRBTKuDWyTwGrGW"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 6,
+"keto": 6
+},
+"gaps": 2,
+"unclassified": 12
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 6,
+"pyrimidine": 5
+},
+"gaps": 2,
+"unclassified": 13
+},
+"strong-weak": {
+"counts": {
+"strong": 2,
+"weak": 9
+},
+"gaps": 2,
+"unclassified": 13
+}
+},
+"row": "DBKuDMT-yUDaAuac-*rTwGWHAK"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 11,
+"keto": 17
+},
+"gaps": 2,
+"unclassified": 35
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 13,
+"pyrimidine": 21
+},
+"gaps": 2,
+"unclassified": 29
+},
+"strong-weak": {
+"counts": {
+"strong": 16,
+"weak": 17
+},
+"gaps": 2,
+"unclassified": 30
+}
+},
+"row": "KKySKgYTwUgrNCTBNwgDDHyGgywuyuAKCNT-cgaWNwCW-CyRnUwDAC*cVrcgyVwuu"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 11,
+"keto": 16
+},
+"gaps": 2,
+"unclassified": 46
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 18,
+"pyrimidine": 19
+},
+"gaps": 2,
+"unclassified": 36
+},
+"strong-weak": {
+"counts": {
+"strong": 19,
+"weak": 15
+},
+"gaps": 2,
+"unclassified": 39
+}
+},
+"row": "gN-crcDNgTTGTYRHgaGn*B*RyuwRHGBUgHKcNgrYWMyc-yayNBAWYHBSUnDDWcVuugWcgcwVwSN"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 9,
+"keto": 5
+},
+"gaps": 2,
+"unclassified": 25
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 9,
+"pyrimidine": 10
+},
+"gaps": 2,
+"unclassified": 20
+},
+"strong-weak": {
+"counts": {
+"strong": 9,
+"weak": 8
+},
+"gaps": 2,
+"unclassified": 22
+}
+},
+"row": "uwWY*DAH-GBHnCaBCwGMcHSNUr-GRannYycBBCnnr"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 7,
+"keto": 3
+},
+"gaps": 1,
+"unclassified": 7
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 7,
+"pyrimidine": 6
+},
+"gaps": 1,
+"unclassified": 4
+},
+"strong-weak": {
+"counts": {
+"strong": 8,
+"weak": 3
+},
+"gaps": 1,
+"unclassified": 6
+}
+},
+"row": "cgcMRwngwgRYACR-CC"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 5,
+"keto": 7
+},
+"gaps": 0,
+"unclassified": 14
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 9,
+"pyrimidine": 4
+},
+"gaps": 0,
+"unclassified": 13
+},
+"strong-weak": {
+"counts": {
+"strong": 6,
+"weak": 7
+},
+"gaps": 0,
+"unclassified": 13
+}
+},
+"row": "cABarTgwUHaNGKUBnGHcWBgTBr"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 8,
+"keto": 1
+},
+"gaps": 0,
+"unclassified": 28
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 7,
+"pyrimidine": 4
+},
+"gaps": 0,
+"unclassified": 26
+},
+"strong-weak": {
+"counts": {
+"strong": 4,
+"weak": 7
+},
+"gaps": 0,
+"unclassified": 26
+}
+},
+"row": "SrHYBMSWNDDaTAYNTYMCBBDMwBrTABn*GAVHw"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 20,
+"keto": 19
+},
+"gaps": 8,
+"unclassified": 65
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 22,
+"pyrimidine": 29
+},
+"gaps": 8,
+"unclassified": 53
+},
+"strong-weak": {
+"counts": {
+"strong": 18,
+"weak": 25
+},
+"gaps": 8,
+"unclassified": 61
+}
+},
+"row": "-*rVuSnKnSKcS-TRGANVV-cRyUrCN-W*BUWYRan-VKDc-YGWBAUBD*ac*MUBWnyGgyuMCWKNwSVRYUAKHDuyVauDracyCaNyGyTNyVrDNN*c-a-w"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 21,
+"keto": 21
+},
+"gaps": 7,
+"unclassified": 68
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 27,
+"pyrimidine": 28
+},
+"gaps": 7,
+"unclassified": 55
+},
+"strong-weak": {
+"counts": {
+"strong": 19,
+"weak": 22
+},
+"gaps": 7,
+"unclassified": 69
+}
+},
+"row": "uCVGuBNSGNKHYuRNHHMgnYGnAUDU-NABV-AnyyYNnCa-rV-AKTRNnNwGCrU-aNAacMVW*R*YGnTKrBau*unynDTH-YD*nUHcBgCrCrVAS-uBrTcSKYrVC"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 11,
+"keto": 10
+},
+"gaps": 0,
+"unclassified": 49
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 18,
+"pyrimidine": 11
+},
+"gaps": 0,
+"unclassified": 41
+},
+"strong-weak": {
+"counts": {
+"strong": 9,
+"weak": 9
+},
+"gaps": 0,
+"unclassified": 52
+}
+},
+"row": "GTrYyrRVTwDANRGVHHrrAC*TYKAMyuDrcDGMySKgnaHBnMrBrDcKwHTKBVVDNTDwTU*rCn"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 4,
+"keto": 9
+},
+"gaps": 1,
+"unclassified": 16
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 7,
+"pyrimidine": 5
+},
+"gaps": 1,
+"unclassified": 17
+},
+"strong-weak": {
+"counts": {
+"strong": 4,
+"weak": 4
+},
+"gaps": 1,
+"unclassified": 21
+}
+},
+"row": "HuTGuHNVrUGyHHurNKGHgM-*NMRNMM"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 16,
+"keto": 9
+},
+"gaps": 1,
+"unclassified": 48
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 21,
+"pyrimidine": 10
+},
+"gaps": 1,
+"unclassified": 42
+},
+"strong-weak": {
+"counts": {
+"strong": 7,
+"weak": 23
+},
+"gaps": 1,
+"unclassified": 43
+}
+},
+"row": "HnwATYRRrgKNA*VAnMWyaNUMnNAWyAT*wHRArwVn-Da*AYKNUaSagVyKHnSHwurSCDSwDnaMur"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 1,
+"keto": 0
+},
+"gaps": 1,
+"unclassified": 3
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 0,
+"pyrimidine": 2
+},
+"gaps": 1,
+"unclassified": 2
+},
+"strong-weak": {
+"counts": {
+"strong": 1,
+"weak": 0
+},
+"gaps": 1,
+"unclassified": 3
+}
+},
+"row": "-YB*C"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 13,
+"keto": 15
+},
+"gaps": 2,
+"unclassified": 57
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 17,
+"pyrimidine": 18
+},
+"gaps": 2,
+"unclassified": 50
+},
+"strong-weak": {
+"counts": {
+"strong": 14,
+"weak": 18
+},
+"gaps": 2,
+"unclassified": 53
+}
+},
+"row": "SNGWuUVNHwuGWSngYNRwBrKwVaAnU*gurMTwnYrCBBYTBDDCYTVBHMGcBVTWHYNBAy--KcRarcwaTGKDcTKHYTD"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 20,
+"keto": 16
+},
+"gaps": 7,
+"unclassified": 52
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 22,
+"pyrimidine": 17
+},
+"gaps": 7,
+"unclassified": 49
+},
+"strong-weak": {
+"counts": {
+"strong": 17,
+"weak": 22
+},
+"gaps": 7,
+"unclassified": 49
+}
+},
+"row": "wCuy-aw-NNCCTN*RVGyyVRcaNaNKGaSASaG-BUrByVBNUWV-BMgTAMnArK-HDnHDSwYNgKDAwBABwC-DuSRM-VCDyGgWKuM"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 10,
+"keto": 20
+},
+"gaps": 3,
+"unclassified": 57
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 24,
+"pyrimidine": 24
+},
+"gaps": 3,
+"unclassified": 39
+},
+"strong-weak": {
+"counts": {
+"strong": 13,
+"weak": 21
+},
+"gaps": 3,
+"unclassified": 53
+}
+},
+"row": "VuUDgncMKBHD-HrG-aur*MggygHyRSUURWyuD-rnwNyVywKHRTSaByyuuu*arWGHyyDwRcUHYrwCrVHaDRGUSNDMrr"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 4,
+"keto": 2
+},
+"gaps": 0,
+"unclassified": 13
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 3,
+"pyrimidine": 3
+},
+"gaps": 0,
+"unclassified": 13
+},
+"strong-weak": {
+"counts": {
+"strong": 2,
+"weak": 3
+},
+"gaps": 0,
+"unclassified": 14
+}
+},
+"row": "cnHBBUNBNDyHaVgMDaT"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 19,
+"keto": 17
+},
+"gaps": 4,
+"unclassified": 67
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 20,
+"pyrimidine": 21
+},
+"gaps": 4,
+"unclassified": 62
+},
+"strong-weak": {
+"counts": {
+"strong": 14,
+"weak": 22
+},
+"gaps": 4,
+"unclassified": 67
+}
+},
+"row": "UYyawRnuTSVNB-DDMBaYKYBSW*DDrnNcGauYDrunruHnKaHTMWRHySGaUMKTWaKTVwRGgKcT*N-NMTSM-rSuY-VryWrAcNcnWMMyDuDSTNM"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 18,
+"keto": 25
+},
+"gaps": 2,
+"unclassified": 74
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 28,
+"pyrimidine": 24
+},
+"gaps": 2,
+"unclassified": 65
+},
+"strong-weak": {
+"counts": {
+"strong": 23,
+"weak": 31
+},
+"gaps": 2,
+"unclassified": 63
+}
+},
+"row": "GAAYCWBAUBHrRwWaTuHSHyCTGyuyGwa-VSaSWnnTr-Gc*KGKYNyKKVNSVMBKKuDSNHywYrcuHVGwruCAWawKaSggDSUD*yrKNADwTA*Ywn*RuWcS**GHBVr"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 15,
+"keto": 12
+},
+"gaps": 5,
+"unclassified": 36
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 17,
+"pyrimidine": 20
+},
+"gaps": 5,
+"unclassified": 26
+},
+"strong-weak": {
+"counts": {
+"strong": 12,
+"weak": 18
+},
+"gaps": 5,
+"unclassified": 33
+}
+},
+"row": "CATBYwN-gVUD-AyASY*GuTUR-anacRcVMy**-NcRyMKunCByNHUGrwUYaGyraB-SwUAS"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 17,
+"keto": 21
+},
+"gaps": 3,
+"unclassified": 61
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 25,
+"pyrimidine": 21
+},
+"gaps": 3,
+"unclassified": 53
+},
+"strong-weak": {
+"counts": {
+"strong": 18,
+"weak": 24
+},
+"gaps": 3,
+"unclassified": 57
+}
+},
+"row": "uS-KTaaGHnWwwYWrKUMaYHCaKWuwTucyV*gVD*HrHR*BTMyUuUgBAaSRBAgDVHUSGVRRHYYKSNDHuDyaHnr*CGcGMcSGRnDwnRT-M-"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 6,
+"keto": 5
+},
+"gaps": 0,
+"unclassified": 13
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 6,
+"pyrimidine": 1
+},
+"gaps": 0,
+"unclassified": 17
+},
+"strong-weak": {
+"counts": {
+"strong": 7,
+"weak": 3
+},
+"gaps": 0,
+"unclassified": 14
+}
+},
+"row": "BMgSKNMArKnWnSVgCSgVaN*M"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 12,
+"keto": 15
+},
+"gaps": 4,
+"unclassified": 34
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 19,
+"pyrimidine": 15
+},
+"gaps": 4,
+"unclassified": 27
+},
+"strong-weak": {
+"counts": {
+"strong": 8,
+"weak": 20
+},
+"gaps": 4,
+"unclassified": 33
+}
+},
+"row": "WrcA*uGrRyR*UDrMaMAg-WKKWugYaBGuAwCNK-wrUYKSYA-u-H**wDyaVHAB*YVYg"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 3,
+"keto": 5
+},
+"gaps": 1,
+"unclassified": 23
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 7,
+"pyrimidine": 8
+},
+"gaps": 1,
+"unclassified": 16
+},
+"strong-weak": {
+"counts": {
+"strong": 3,
+"weak": 7
+},
+"gaps": 1,
+"unclassified": 21
+}
+},
+"row": "yYAYuYRWDRMgw*W-nHNUrUncB*DBrHGB"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 10,
+"keto": 14
+},
+"gaps": 1,
+"unclassified": 35
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 17,
+"pyrimidine": 16
+},
+"gaps": 1,
+"unclassified": 26
+},
+"strong-weak": {
+"counts": {
+"strong": 10,
+"weak": 18
+},
+"gaps": 1,
+"unclassified": 31
+}
+},
+"row": "n**CSHrWrHYUgywNWUYauUuGDDAGwWGwAMRDCnYYyDHABrMTyKrGGwCKAr-U"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 19,
+"keto": 18
+},
+"gaps": 1,
+"unclassified": 41
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 19,
+"pyrimidine": 20
+},
+"gaps": 1,
+"unclassified": 39
+},
+"strong-weak": {
+"counts": {
+"strong": 20,
+"weak": 17
+},
+"gaps": 1,
+"unclassified": 41
+}
+},
+"row": "SrRNwanagHacKUuyCMna*aNUaNa*GUCUGYcgTTBVgTVByCSCwHVGBSyBuG*NHHcUy*aBGMHT-GCDBMK"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 12,
+"keto": 9
+},
+"gaps": 2,
+"unclassified": 37
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 13,
+"pyrimidine": 14
+},
+"gaps": 2,
+"unclassified": 31
+},
+"strong-weak": {
+"counts": {
+"strong": 11,
+"weak": 14
+},
+"gaps": 2,
+"unclassified": 33
+}
+},
+"row": "AVYrnAHWKcRRMugHV-rDRDaHTwCcVMWTuccurWSM-BDwNYyUrgcSWURnKHSV"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 0,
+"keto": 2
+},
+"gaps": 0,
+"unclassified": 2
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 0,
+"pyrimidine": 1
+},
+"gaps": 0,
+"unclassified": 3
+},
+"strong-weak": {
+"counts": {
+"strong": 0,
+"weak": 1
+},
+"gaps": 0,
+"unclassified": 3
+}
+},
+"row": "uKND"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 14,
+"keto": 13
+},
+"gaps": 2,
+"unclassified": 51
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 20,
+"pyrimidine": 16
+},
+"gaps": 2,
+"unclassified": 42
+},
+"strong-weak": {
+"counts": {
+"strong": 15,
+"weak": 16
+},
+"gaps": 2,
+"unclassified": 47
+}
+},
+"row": "WRMDBnARgBRKB*rV*DWuHCgSy*cwY-RNCUgnCaw**cGHaTDWnRGgaCRuRV*HnV*W-VnnT*cHUMYDgyau"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 21,
+"keto": 22
+},
+"gaps": 6,
+"unclassified": 66
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 17,
+"pyrimidine": 26
+},
+"gaps": 6,
+"unclassified": 66
+},
+"strong-weak": {
+"counts": {
+"strong": 20,
+"weak": 24
+},
+"gaps": 6,
+"unclassified": 65
+}
+},
+"row": "grGV-KKaBcCncHYKCnyWDMcRn-CwNMnwUYUKy-T*MMwMuM*NHHrSTW-nTRGnNUGGuMwVB-GcRANKuDBSVucyUnwDnMMTHywSwWKYR*THaBrSrcwUU-S"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 22,
+"keto": 24
+},
+"gaps": 2,
+"unclassified": 71
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 26,
+"pyrimidine": 30
+},
+"gaps": 2,
+"unclassified": 61
+},
+"strong-weak": {
+"counts": {
+"strong": 34,
+"weak": 24
+},
+"gaps": 2,
+"unclassified": 59
+}
+},
+"row": "YUCAr-nuNCnUr*Hnr-uHSSSag*GgcnTgGBKKDR*DMGWrcYMcM*GHySTRWMCScTAGAwDVgMRSWWrSGyBUHWUncwVScWT*MHwYSUUHGUSAyV*wyCGnBYGByCY"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 7,
+"keto": 13
+},
+"gaps": 5,
+"unclassified": 34
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 11,
+"pyrimidine": 13
+},
+"gaps": 5,
+"unclassified": 30
+},
+"strong-weak": {
+"counts": {
+"strong": 11,
+"weak": 16
+},
+"gaps": 5,
+"unclassified": 27
+}
+},
+"row": "R-TBYyKUS**V-YVR-TNyNWcu-MgyKgWGSWyCBWAuwMwGaaGTHnwBuGuHwS-"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 16,
+"keto": 24
+},
+"gaps": 6,
+"unclassified": 73
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 25,
+"pyrimidine": 24
+},
+"gaps": 6,
+"unclassified": 64
+},
+"strong-weak": {
+"counts": {
+"strong": 21,
+"weak": 29
+},
+"gaps": 6,
+"unclassified": 63
+}
+},
+"row": "WnNAWwHBDANUDCDwDMSUW-GBKBARnSuBYRVSNrMUgDWUDgaGgD*KUHNrNHH*-yWwuTM-DNNaSWcyASHDNTUR*KVAgGCnGYY-YwSruKwYCgYRT--ADucngNY"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 11,
+"keto": 13
+},
+"gaps": 1,
+"unclassified": 40
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 20,
+"pyrimidine": 7
+},
+"gaps": 1,
+"unclassified": 37
+},
+"strong-weak": {
+"counts": {
+"strong": 19,
+"weak": 13
+},
+"gaps": 1,
+"unclassified": 32
+}
+},
+"row": "nGAY*wgS-VSBNWM*KCgASBRAR*HBgDSrcSKBBWwwTGWwRSBrrgcHAK*uVGaCgYNMG"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 0,
+"keto": 3
+},
+"gaps": 0,
+"unclassified": 5
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 1,
+"pyrimidine": 3
+},
+"gaps": 0,
+"unclassified": 4
+},
+"strong-weak": {
+"counts": {
+"strong": 1,
+"weak": 3
+},
+"gaps": 0,
+"unclassified": 4
+}
+},
+"row": "UyVu**gW"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 7,
+"keto": 7
+},
+"gaps": 1,
+"unclassified": 27
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 8,
+"pyrimidine": 9
+},
+"gaps": 1,
+"unclassified": 24
+},
+"strong-weak": {
+"counts": {
+"strong": 8,
+"weak": 10
+},
+"gaps": 1,
+"unclassified": 23
+}
+},
+"row": "y-BHcYSSnrRSwDUKTTr*wKyCGUTKKaACAnBwncwrDw"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 17,
+"keto": 21
+},
+"gaps": 1,
+"unclassified": 49
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 17,
+"pyrimidine": 18
+},
+"gaps": 1,
+"unclassified": 52
+},
+"strong-weak": {
+"counts": {
+"strong": 12,
+"weak": 23
+},
+"gaps": 1,
+"unclassified": 52
+}
+},
+"row": "UCuUu*gMAyTMTNDWKr*BaGNyrWAKRgHUaKHNVVHMwyDSWSKwNKKMy*ucVKnVNgwrNVwcuMRaVnCWVCarTMKuW-GY"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 4,
+"keto": 4
+},
+"gaps": 1,
+"unclassified": 10
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 4,
+"pyrimidine": 5
+},
+"gaps": 1,
+"unclassified": 9
+},
+"strong-weak": {
+"counts": {
+"strong": 3,
+"weak": 8
+},
+"gaps": 1,
+"unclassified": 7
+}
+},
+"row": "-AwVSUuDWNaUDYNADGC"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 16,
+"keto": 15
+},
+"gaps": 0,
+"unclassified": 31
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 13,
+"pyrimidine": 15
+},
+"gaps": 0,
+"unclassified": 34
+},
+"strong-weak": {
+"counts": {
+"strong": 14,
+"weak": 19
+},
+"gaps": 0,
+"unclassified": 29
+}
+},
+"row": "wMVYgBSMu*CWDMyaUWNaKVBAMuaUNCKVUNuCVGCWHNuCGaAS*cWVGnRSKTRg*W"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 6,
+"keto": 8
+},
+"gaps": 3,
+"unclassified": 21
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 5,
+"pyrimidine": 7
+},
+"gaps": 3,
+"unclassified": 23
+},
+"strong-weak": {
+"counts": {
+"strong": 7,
+"weak": 8
+},
+"gaps": 3,
+"unclassified": 20
+}
+},
+"row": "DTHWcUGVHKCDwYK-awTHuWH-KRBgCA*KNNC-BS"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 23,
+"keto": 22
+},
+"gaps": 4,
+"unclassified": 69
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 29,
+"pyrimidine": 32
+},
+"gaps": 4,
+"unclassified": 53
+},
+"strong-weak": {
+"counts": {
+"strong": 20,
+"weak": 27
+},
+"gaps": 4,
+"unclassified": 67
+}
+},
+"row": "cSMRUMrnRWMuH-CyHc-yKBRATuYRDGnWRNG*NTCDguacMyNaanuUA-TVYruCGYyKC*GgrWCyDnG*nAUCYTa-NWMRuwrrWDrrwDYwUGYGHDNBcNMHwHDUnD"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 15,
+"keto": 10
+},
+"gaps": 2,
+"unclassified": 36
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 14,
+"pyrimidine": 18
+},
+"gaps": 2,
+"unclassified": 29
+},
+"strong-weak": {
+"counts": {
+"strong": 15,
+"weak": 13
+},
+"gaps": 2,
+"unclassified": 33
+}
+},
+"row": "auSRnnuDHVDDCD-UcMKc-cBCAySg*MruaMUrDGySrSAWYwy*WySrRyNHHaKGCTc"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 29,
+"keto": 23
+},
+"gaps": 3,
+"unclassified": 62
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 38,
+"pyrimidine": 27
+},
+"gaps": 3,
+"unclassified": 49
+},
+"strong-weak": {
+"counts": {
+"strong": 28,
+"weak": 21
+},
+"gaps": 3,
+"unclassified": 65
+}
+},
+"row": "UTragrrWacUaCGnrArKHCKSYNDyYNccgyCngCKMrCSWMAAYGc*RyKRRKN*rr*gVRAKSRSGHNSMGSA-wayNMTTADUNncrRaMKwUycWBK*KyRT-gcrRc-nu"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 9,
+"keto": 16
+},
+"gaps": 2,
+"unclassified": 40
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 15,
+"pyrimidine": 15
+},
+"gaps": 2,
+"unclassified": 35
+},
+"strong-weak": {
+"counts": {
+"strong": 18,
+"weak": 15
+},
+"gaps": 2,
+"unclassified": 32
+}
+},
+"row": "SCanVBaVguGBugCBWy*TVgTDSGNBUwAUMDVycYWWS*KSYTuc-ASRuRRYwTGTS-HgHKg"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 10,
+"keto": 7
+},
+"gaps": 3,
+"unclassified": 39
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 11,
+"pyrimidine": 14
+},
+"gaps": 3,
+"unclassified": 31
+},
+"strong-weak": {
+"counts": {
+"strong": 15,
+"weak": 2
+},
+"gaps": 3,
+"unclassified": 39
+}
+},
+"row": "MVMRBHyrSgHY-HSR-CSG*HBNcucD*HG-*YMCVrYG*VrgHnRBycUcMTSTVNY"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 23,
+"keto": 19
+},
+"gaps": 5,
+"unclassified": 55
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 27,
+"pyrimidine": 25
+},
+"gaps": 5,
+"unclassified": 45
+},
+"strong-weak": {
+"counts": {
+"strong": 21,
+"weak": 33
+},
+"gaps": 5,
+"unclassified": 43
+}
+},
+"row": "wSU-uTVRy*AuNYYUWcCASAWVAwSWaU-MnuHAaAWucAcU-rCRBDTTK*wGnaYGSuwMrgKVN*RAcAg*GWNRyCGGU*TD-rcVwVnwSnc-yr"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 15,
+"keto": 23
+},
+"gaps": 4,
+"unclassified": 57
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 22,
+"pyrimidine": 26
+},
+"gaps": 4,
+"unclassified": 47
+},
+"strong-weak": {
+"counts": {
+"strong": 25,
+"weak": 24
+},
+"gaps": 4,
+"unclassified": 46
+}
+},
+"row": "GBBSaMaWDaruS*YDguuTwuyD-*uDKRAGWyuWyAcDNGGTD-SWDyGVHCccNNgw*SCGy-NBnGUYATSggYNV*RnUcgVYcDU-cwrWDwK"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 20,
+"keto": 11
+},
+"gaps": 2,
+"unclassified": 49
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 17,
+"pyrimidine": 17
+},
+"gaps": 2,
+"unclassified": 46
+},
+"strong-weak": {
+"counts": {
+"strong": 15,
+"weak": 17
+},
+"gaps": 2,
+"unclassified": 48
+}
+},
+"row": "CBKHnRNwYGYBwTNHCYABKGWCYAYHgVMgnMBVUgMHyyWCcMaYnHB-WwMVU-CMNTWrA*wYAggWNSS*NaRMRM"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 22,
+"keto": 22
+},
+"gaps": 6,
+"unclassified": 60
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 28,
+"pyrimidine": 27
+},
+"gaps": 6,
+"unclassified": 49
+},
+"strong-weak": {
+"counts": {
+"strong": 24,
+"weak": 28
+},
+"gaps": 6,
+"unclassified": 52
+}
+},
+"row": "YHYBWCN-gGwKgGHw-aUaTNgcNHanwgaCYwyAuGUKaNKDgDnCSr*VuN-*a-yuScaTADWwCBHrNS*HYyYcWaUVGGNaRMDGVDATcS-RDNucRyBYu-"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 20,
+"keto": 23
+},
+"gaps": 6,
+"unclassified": 60
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 27,
+"pyrimidine": 21
+},
+"gaps": 6,
+"unclassified": 55
+},
+"strong-weak": {
+"counts": {
+"strong": 20,
+"weak": 26
+},
+"gaps": 6,
+"unclassified": 57
+}
+},
+"row": "KyDTBYHRBCnBGGKWVTMuUCag*AAMYSYarCHgg-D--wDHBnuKKCn-W*w*aAUGaWwURGHR*wAyg*K-WwBcVNuGGHBHT-WBCTMGRYyDnTgAAyNTC"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 21,
+"keto": 17
+},
+"gaps": 2,
+"unclassified": 76
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 20,
+"pyrimidine": 28
+},
+"gaps": 2,
+"unclassified": 66
+},
+"strong-weak": {
+"counts": {
+"strong": 20,
+"weak": 23
+},
+"gaps": 2,
+"unclassified": 71
+}
+},
+"row": "DD*CVaU*ynSrcKuYY*NBNanHB-UDWDRVwT-DUHHNuMGryRRWTWTywnYcDyATCGARTSCRVHgyVyKDWNASSTWRHyAMBGgVWVgBCUUKcCBDKCMTVHWcWMMy"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 18,
+"keto": 18
+},
+"gaps": 3,
+"unclassified": 51
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 19,
+"pyrimidine": 25
+},
+"gaps": 3,
+"unclassified": 43
+},
+"strong-weak": {
+"counts": {
+"strong": 14,
+"weak": 30
+},
+"gaps": 3,
+"unclassified": 43
+}
+},
+"row": "SaK-VBunuH*RGaBurUUunnWwURUuHcYwUAVVAVW-DyycnD*aCDuWBHcDRcBABYAGwWTVKngYAwn-ncMURSGrTTcCaW"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 4,
+"keto": 2
+},
+"gaps": 0,
+"unclassified": 4
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 5,
+"pyrimidine": 3
+},
+"gaps": 0,
+"unclassified": 2
+},
+"strong-weak": {
+"counts": {
+"strong": 2,
+"weak": 3
+},
+"gaps": 0,
+"unclassified": 5
+}
+},
+"row": "BaRMYGCaRU"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 2,
+"keto": 7
+},
+"gaps": 1,
+"unclassified": 25
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 4,
+"pyrimidine": 8
+},
+"gaps": 1,
+"unclassified": 22
+},
+"strong-weak": {
+"counts": {
+"strong": 3,
+"weak": 8
+},
+"gaps": 1,
+"unclassified": 23
+}
+},
+"row": "NwUCDaKK*nyrVDBDNHWYVS*y*wrB-GBuuuH"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 10,
+"keto": 7
+},
+"gaps": 0,
+"unclassified": 27
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 13,
+"pyrimidine": 10
+},
+"gaps": 0,
+"unclassified": 21
+},
+"strong-weak": {
+"counts": {
+"strong": 6,
+"weak": 15
+},
+"gaps": 0,
+"unclassified": 23
+}
+},
+"row": "ATRRcwK**ayTWuarawcaRGVcY*DgwBAYRHKWwKYDwNCU"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 13,
+"keto": 11
+},
+"gaps": 2,
+"unclassified": 35
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 21,
+"pyrimidine": 11
+},
+"gaps": 2,
+"unclassified": 27
+},
+"strong-weak": {
+"counts": {
+"strong": 6,
+"weak": 17
+},
+"gaps": 2,
+"unclassified": 36
+}
+},
+"row": "DragWYaaAy-KRwKRyHyBRBGGnRUMMTruaHH*HVrBWAnMc-MDNrGTyuRaUwSaU"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 21,
+"keto": 25
+},
+"gaps": 1,
+"unclassified": 70
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 24,
+"pyrimidine": 28
+},
+"gaps": 1,
+"unclassified": 64
+},
+"strong-weak": {
+"counts": {
+"strong": 23,
+"weak": 33
+},
+"gaps": 1,
+"unclassified": 60
+}
+},
+"row": "CrTBKHaKAUUS*RHYDNBKDScBHrUgwrgu-WWHSnwyGGyu*HagwgHUwcBnTaYHrMuDaBcCnVYnrHKWTSCgBBTruAuHRaWUWWCUCTnTNCwDC**MuABGuMSwn"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 9,
+"keto": 9
+},
+"gaps": 3,
+"unclassified": 27
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 9,
+"pyrimidine": 11
+},
+"gaps": 3,
+"unclassified": 25
+},
+"strong-weak": {
+"counts": {
+"strong": 7,
+"weak": 10
+},
+"gaps": 3,
+"unclassified": 28
+}
+},
+"row": "GWwKYVMGTnNV-KCBN-WygAYDaBUKYByGMM-TcnRRBwUCYBaW"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 22,
+"keto": 17
+},
+"gaps": 1,
+"unclassified": 55
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 29,
+"pyrimidine": 14
+},
+"gaps": 1,
+"unclassified": 51
+},
+"strong-weak": {
+"counts": {
+"strong": 20,
+"weak": 26
+},
+"gaps": 1,
+"unclassified": 48
+}
+},
+"row": "BDMDBK*WNnwCRGrVHaaTTU-ggACGB*HTHSUarcHBrncWDHUwynacGMWCAgRarK*TUDWaTg*DAGMYWDTNGTGwAaDrVUSSwAC"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 8,
+"keto": 6
+},
+"gaps": 0,
+"unclassified": 16
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 11,
+"pyrimidine": 8
+},
+"gaps": 0,
+"unclassified": 11
+},
+"strong-weak": {
+"counts": {
+"strong": 6,
+"weak": 8
+},
+"gaps": 0,
+"unclassified": 16
+}
+},
+"row": "RwnUgarYBrAWCgKVAyHKY*HyACNaGc"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 9,
+"keto": 15
+},
+"gaps": 0,
+"unclassified": 32
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 17,
+"pyrimidine": 11
+},
+"gaps": 0,
+"unclassified": 28
+},
+"strong-weak": {
+"counts": {
+"strong": 11,
+"weak": 14
+},
+"gaps": 0,
+"unclassified": 31
+}
+},
+"row": "ATTuWyWVKuUHTrGRDgBGGgDUVCrnuDBAgcWTKDHYyngNGBAHRAMHwcHa"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 5,
+"keto": 5
+},
+"gaps": 0,
+"unclassified": 16
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 8,
+"pyrimidine": 5
+},
+"gaps": 0,
+"unclassified": 13
+},
+"strong-weak": {
+"counts": {
+"strong": 3,
+"weak": 6
+},
+"gaps": 0,
+"unclassified": 17
+}
+},
+"row": "ygVrRg*AWrW*yuMVDNAUMDMNGY"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 26,
+"keto": 16
+},
+"gaps": 4,
+"unclassified": 66
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 26,
+"pyrimidine": 27
+},
+"gaps": 4,
+"unclassified": 55
+},
+"strong-weak": {
+"counts": {
+"strong": 21,
+"weak": 30
+},
+"gaps": 4,
+"unclassified": 57
+}
+},
+"row": "-rVCYYCMyurBgcGYcAwUWTBDrg-g*VMuSSWDaMcKYMVTSawSCRaWwNarSc-AVn-TWyRYcayUWRVMAWVUgyVUTHwKTH*KMyRwRgwcaWnUTVcaHRNN"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 13,
+"keto": 11
+},
+"gaps": 1,
+"unclassified": 19
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 7,
+"pyrimidine": 17
+},
+"gaps": 1,
+"unclassified": 19
+},
+"strong-weak": {
+"counts": {
+"strong": 7,
+"weak": 13
+},
+"gaps": 1,
+"unclassified": 23
+}
+},
+"row": "AnNW*CCuMMKU-McNSWcuCRKyuwcauRnHMyRKUurRHYUM"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 20,
+"keto": 23
+},
+"gaps": 2,
+"unclassified": 63
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 26,
+"pyrimidine": 25
+},
+"gaps": 2,
+"unclassified": 55
+},
+"strong-weak": {
+"counts": {
+"strong": 15,
+"weak": 28
+},
+"gaps": 2,
+"unclassified": 63
+}
+},
+"row": "yK-CRrWHwwngnuCnNTHTYraUUB*RBMWaTARBGMHUAK*H*BuuKBRYHVNDTNAacyrwYBwVUruV-VcrUTCrNagVNAKMUUAMcSu*SrnDUcGVBGGV"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 4,
+"keto": 6
+},
+"gaps": 4,
+"unclassified": 17
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 7,
+"pyrimidine": 5
+},
+"gaps": 4,
+"unclassified": 15
+},
+"strong-weak": {
+"counts": {
+"strong": 5,
+"weak": 4
+},
+"gaps": 4,
+"unclassified": 18
+}
+},
+"row": "VW-BcNDAV-BN*rKyVGg-UnKaBCn-gRy"
+},
+{
+"alphabet": "rna",
+"expect": {
+"amino-keto": {
+"counts": {
+"amino": 23,
+"keto": 22
+},
+"gaps": 1,
+"unclassified": 45
+},
+"purine-pyrimidine": {
+"counts": {
+"purine": 22,
+"pyrimidine": 16
+},
+"gaps": 1,
+"unclassified": 52
+},
+"strong-weak": {
+"counts": {
+"strong": 19,
+"weak": 24
+},
+"gaps": 1,
+"unclassified": 47
+}
+},
+"row": "yV-aaCgKNw*KGDGKVSg*KNnyMMSACaa*uuADKaAaUYHaWVCaNNSyD*unnKcNTKHMSrUGwVKgTGacwHBAMCWWNNG*KYS"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 0,
+"positive": 0,
+"uncharged": 1
+},
+"gaps": 0,
+"unclassified": 1
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 0,
+"hydrophobic": 0,
+"neutral": 1
+},
+"gaps": 0,
+"unclassified": 1
+}
+},
+"row": "pX"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 7,
+"positive": 14,
+"uncharged": 64
+},
+"gaps": 1,
+"unclassified": 13
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 39,
+"hydrophobic": 31,
+"neutral": 23
+},
+"gaps": 1,
+"unclassified": 8
+}
+},
+"row": "OslqKthTMVlfWJfDWrZZWldWSv*COBrtOqGKcOrdUXNkBlsH-tdFaNUrcMtPRFntLYQEqClvnPJHTdNryKmPNFyErBrRTgaQcNqrCG"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 5,
+"negative": 7,
+"positive": 6,
+"uncharged": 58
+},
+"gaps": 2,
+"unclassified": 12
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 25,
+"hydrophobic": 31,
+"neutral": 23
+},
+"gaps": 2,
+"unclassified": 9
+}
+},
+"row": "HRCvIQDrlncOtUlWTVtnaQePJdOOgFAHUhZtNYW-wha-JQgVlFwNfSdHKVCncBcOQKKTLSsOeEBYG*aMpOecYVKLtY"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 2,
+"negative": 5,
+"positive": 10,
+"uncharged": 62
+},
+"gaps": 0,
+"unclassified": 14
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 31,
+"hydrophobic": 34,
+"neutral": 19
+},
+"gaps": 0,
+"unclassified": 9
+}
+},
+"row": "ZcXf**iLNNVyQySyXIKSOklKgAwerpaJvAnkcMTRPdfTdnNqm*PJQOEIYnvXGapRaEIaBcrckfygLZhZUMNPIMrHfWmNZ"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 5,
+"positive": 4,
+"uncharged": 35
+},
+"gaps": 2,
+"unclassified": 6
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 12,
+"hydrophobic": 22,
+"neutral": 16
+},
+"gaps": 2,
+"unclassified": 3
+}
+},
+"row": "LICKVMIWcJAptUcpkBKZdvsy*eJDPhVD-MASahyGZhVEayFK*cmytG-"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 1,
+"negative": 6,
+"positive": 10,
+"uncharged": 60
+},
+"gaps": 2,
+"unclassified": 15
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 25,
+"hydrophobic": 36,
+"neutral": 21
+},
+"gaps": 2,
+"unclassified": 10
+}
+},
+"row": "UZyeLOHckJcsvrQZJYaCJifmvZVkvOGmvwdyVDRQ*G*rPOPKscOI-ypBpKvVIi*NAPYfUiqOSSLfyDEMMgCEfyPKA-BKKf"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 8,
+"negative": 5,
+"positive": 3,
+"uncharged": 43
+},
+"gaps": 1,
+"unclassified": 12
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 21,
+"hydrophobic": 24,
+"neutral": 20
+},
+"gaps": 1,
+"unclassified": 6
+}
+},
+"row": "qcPnfOH*heZUySHYamMvZmgZDHiVqwLgIaHmQtZON*XJgZhWih-ZJnWRVemPiAlYhRtdEkgN"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 4,
+"negative": 2,
+"positive": 5,
+"uncharged": 36
+},
+"gaps": 1,
+"unclassified": 8
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 20,
+"hydrophobic": 17,
+"neutral": 14
+},
+"gaps": 1,
+"unclassified": 4
+}
+},
+"row": "sSAqmQkpHRUQHFJMqVykHTNiBZthrZEQeRqfIgMXMZfLX*SapW-ICNpn"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 4,
+"negative": 13,
+"positive": 13,
+"uncharged": 73
+},
+"gaps": 2,
+"unclassified": 11
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 46,
+"hydrophobic": 35,
+"neutral": 28
+},
+"gaps": 2,
+"unclassified": 5
+}
+},
+"row": "qtqOVZwkPkamRLhFRFs-ItU*qNCdYBCMqdNMNnDrZhQfcYaNEpEYBWJl-mtrmqdEXEgAkLCWQvkntGgZDvdghRiRrfPrAeTgfYDWGegsXrSZgIpNAhIl"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 7,
+"negative": 11,
+"positive": 8,
+"uncharged": 72
+},
+"gaps": 1,
+"unclassified": 17
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 34,
+"hydrophobic": 36,
+"neutral": 34
+},
+"gaps": 1,
+"unclassified": 11
+}
+},
+"row": "DEeekSsEZDFRUhffNDXCShcZHncH-JMXIS*IYcyqiYOGaIpYinRTNQZZPUGpOtGTFYpcFROHqTCECBPqrPhCRm*DACFCYDMZcL*dnWpmiUyRHJGrwylv"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 6,
+"positive": 3,
+"uncharged": 30
+},
+"gaps": 1,
+"unclassified": 9
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 15,
+"hydrophobic": 19,
+"neutral": 11
+},
+"gaps": 1,
+"unclassified": 6
+}
+},
+"row": "wsJDBXVEULweFpKTwfLdWWlHhZi-*sFwLkZdsUpTQVTicUEQOHkQ"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 6,
+"negative": 10,
+"positive": 9,
+"uncharged": 65
+},
+"gaps": 1,
+"unclassified": 17
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 28,
+"hydrophobic": 36,
+"neutral": 31
+},
+"gaps": 1,
+"unclassified": 12
+}
+},
+"row": "MLvaCDtBYirUcaXLBhHDNv*CDgFMGgpktOgdSmdlkKgcfBakgeKamE*WTFemCXsaIFP*BrQwD*yKhlft*fPvOlHGk*DgYNG-AhGhZnSUtYfI"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 3,
+"positive": 2,
+"uncharged": 15
+},
+"gaps": 1,
+"unclassified": 1
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 9,
+"hydrophobic": 12,
+"neutral": 0
+},
+"gaps": 1,
+"unclassified": 0
+}
+},
+"row": "MefVAIRIVDiAIQ-QZRDimn"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 3,
+"positive": 3,
+"uncharged": 21
+},
+"gaps": 0,
+"unclassified": 2
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 11,
+"hydrophobic": 9,
+"neutral": 10
+},
+"gaps": 0,
+"unclassified": 2
+}
+},
+"row": "RUeTtgHYqLNcVnifRSYDhRWQQEChmXfg"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 5,
+"negative": 4,
+"positive": 2,
+"uncharged": 47
+},
+"gaps": 1,
+"unclassified": 11
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 14,
+"hydrophobic": 25,
+"neutral": 22
+},
+"gaps": 1,
+"unclassified": 8
+}
+},
+"row": "ZTshJ*agwAYeUnPgnPviTrFOwpgAsqnUhRfFAETe*YhLSZHvHAUmXpVsfUZpNcdWAwVv-C"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 5,
+"negative": 7,
+"positive": 4,
+"uncharged": 51
+},
+"gaps": 0,
+"unclassified": 9
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 21,
+"hydrophobic": 29,
+"neutral": 20
+},
+"gaps": 0,
+"unclassified": 6
+}
+},
+"row": "IqANnH*J*nUACDmRpYMSlGfOFcCEBVhMSchErDUUiLYRsDGBhSrnLfFDvTsJZWGPQMHvLLCYAqdT"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 7,
+"negative": 9,
+"positive": 10,
+"uncharged": 67
+},
+"gaps": 4,
+"unclassified": 16
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 34,
+"hydrophobic": 31,
+"neutral": 31
+},
+"gaps": 4,
+"unclassified": 13
+}
+},
+"row": "FNNnaOkOMyiVPpcSKkPEV*SyltSQOhndweNaqiZGpRCEvSH*KOPwGrFHZrTQcYcmH--MkEUKHfhYSrqZXeOyUsOQOTP-OeaIaIFDJqMMCcng-JdHG"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 2,
+"negative": 6,
+"positive": 8,
+"uncharged": 24
+},
+"gaps": 2,
+"unclassified": 13
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 19,
+"hydrophobic": 11,
+"neutral": 13
+},
+"gaps": 2,
+"unclassified": 10
+}
+},
+"row": "UNOdicOyRSFGkEDkmSKAUZtTHfZNOZMtOMYURUMtKH-rSUEfdsr-L*D"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 6,
+"negative": 5,
+"positive": 12,
+"uncharged": 46
+},
+"gaps": 1,
+"unclassified": 7
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 24,
+"hydrophobic": 28,
+"neutral": 20
+},
+"gaps": 1,
+"unclassified": 4
+}
+},
+"row": "DcBTJafTCrhqUBImftZQAERHsRhEAcrmvKJLvsiAgF-OpiEXkKAkmSlHQCdYmshgirFaRsXpRHskn"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 4,
+"negative": 4,
+"positive": 4,
+"uncharged": 32
+},
+"gaps": 1,
+"unclassified": 5
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 12,
+"hydrophobic": 20,
+"neutral": 13
+},
+"gaps": 1,
+"unclassified": 4
+}
+},
+"row": "EyYrVqMCNhvvcd-UTmShSFPFrWsRvTWIwhODARH*MdCXGZnmCM"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 3,
+"positive": 4,
+"uncharged": 22
+},
+"gaps": 0,
+"unclassified": 3
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 10,
+"hydrophobic": 16,
+"neutral": 4
+},
+"gaps": 0,
+"unclassified": 2
+}
+},
+"row": "cJJcWRLWpcCEkmPO*wfMgkAacgNrDZqd"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 1,
+"positive": 1,
+"uncharged": 6
+},
+"gaps": 1,
+"unclassified": 0
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 3,
+"hydrophobic": 2,
+"neutral": 3
+},
+"gaps": 1,
+"unclassified": 0
+}
+},
+"row": "Pnitkce-G"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 2,
+"negative": 8,
+"positive": 5,
+"uncharged": 34
+},
+"gaps": 0,
+"unclassified": 5
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 16,
+"hydrophobic": 19,
+"neutral": 15
+},
+"gaps": 0,
+"unclassified": 4
+}
+},
+"row": "VZwQlHFOiTdwDGRdp*SWfAQRIySFDsFgUEFPmPLdKLwr*HDsKYpaIE"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 1,
+"negative": 6,
+"positive": 5,
+"uncharged": 51
+},
+"gaps": 2,
+"unclassified": 10
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 22,
+"hydrophobic": 27,
+"neutral": 19
+},
+"gaps": 2,
+"unclassified": 5
+}
+},
+"row": "GItrYaykGhEABtnwYqiOZUwYGIwAZIDdE*egF-anffDVIZttfFOJ-YrArqMOwVwKINWPpQSApBS"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 1,
+"negative": 3,
+"positive": 7,
+"uncharged": 53
+},
+"gaps": 3,
+"unclassified": 10
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 20,
+"hydrophobic": 34,
+"neutral": 13
+},
+"gaps": 3,
+"unclassified": 7
+}
+},
+"row": "*-XvLWAQcVUSqtWJanSRRZmRas-CAS-KcMmsJLLXIskVKBn*AmDlvKIqTVVehYyXJaMfN*GNTwDBI"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 4,
+"negative": 5,
+"positive": 7,
+"uncharged": 42
+},
+"gaps": 3,
+"unclassified": 6
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 21,
+"hydrophobic": 22,
+"neutral": 17
+},
+"gaps": 3,
+"unclassified": 4
+}
+},
+"row": "gAegJNlYHJhQLLJgvUh-OaT-EnIKwt-rrnQvKasDsiBi*qprflP*HGpVpiwedqKVRBf"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 4,
+"negative": 4,
+"positive": 3,
+"uncharged": 29
+},
+"gaps": 1,
+"unclassified": 5
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 15,
+"hydrophobic": 12,
+"neutral": 14
+},
+"gaps": 1,
+"unclassified": 4
+}
+},
+"row": "MMKWQOlyUyySMPOdRQDJTBSOQhLDnehwHpNFikJnWhTQS-"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 4,
+"positive": 2,
+"uncharged": 11
+},
+"gaps": 1,
+"unclassified": 3
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 11,
+"hydrophobic": 6,
+"neutral": 2
+},
+"gaps": 1,
+"unclassified": 1
+}
+},
+"row": "BlyeQe-EXCKqmZWdCRQfT"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 5,
+"negative": 5,
+"positive": 7,
+"uncharged": 53
+},
+"gaps": 3,
+"unclassified": 14
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 20,
+"hydrophobic": 31,
+"neutral": 23
+},
+"gaps": 3,
+"unclassified": 10
+}
+},
+"row": "CGtXXSwEMClNXCfnUPvaaHy*nUtaKhpRLi-WTqyYJOKtUZJRHRHZA*HLPFiweKwyYCLIMvOMdT-aDstdB-kZIYa"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 2,
+"positive": 5,
+"uncharged": 21
+},
+"gaps": 0,
+"unclassified": 5
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 13,
+"hydrophobic": 10,
+"neutral": 7
+},
+"gaps": 0,
+"unclassified": 3
+}
+},
+"row": "XrLgJlsiIONRgrdneSpZVRNqpCsZFrvXC"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 0,
+"positive": 0,
+"uncharged": 13
+},
+"gaps": 0,
+"unclassified": 4
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 2,
+"hydrophobic": 10,
+"neutral": 3
+},
+"gaps": 0,
+"unclassified": 2
+}
+},
+"row": "FZVCgZXmtSAcvAIUL"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 6,
+"negative": 7,
+"positive": 6,
+"uncharged": 50
+},
+"gaps": 5,
+"unclassified": 16
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 25,
+"hydrophobic": 27,
+"neutral": 23
+},
+"gaps": 5,
+"unclassified": 10
+}
+},
+"row": "sZaglnE-TKphLqcPIQVXmEFZ*LHnvHOXMTYDRBH-GgWXTTMAHZaXUERXFUIElcMUr-Va-tYNCevSWPnBZ-rwkhtEAT"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 0,
+"positive": 0,
+"uncharged": 2
+},
+"gaps": 0,
+"unclassified": 0
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 1,
+"hydrophobic": 1,
+"neutral": 0
+},
+"gaps": 0,
+"unclassified": 0
+}
+},
+"row": "NF"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 7,
+"negative": 6,
+"positive": 3,
+"uncharged": 38
+},
+"gaps": 1,
+"unclassified": 7
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 16,
+"hydrophobic": 19,
+"neutral": 23
+},
+"gaps": 1,
+"unclassified": 3
+}
+},
+"row": "YtpNspTlPDthHqnWclRDsGCSVDmHhdHSMXtUfttFKpdBefHcOBBKcVWBwhVVJ-"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 2,
+"positive": 3,
+"uncharged": 38
+},
+"gaps": 2,
+"unclassified": 10
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 15,
+"hydrophobic": 18,
+"neutral": 15
+},
+"gaps": 2,
+"unclassified": 8
+}
+},
+"row": "kpiQOTikFPntQfnTCXVnUkMS-XwXeZLNpAYyiFXHPHDiAAFNBGqCXahU-T"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 8,
+"negative": 12,
+"positive": 6,
+"uncharged": 72
+},
+"gaps": 1,
+"unclassified": 5
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 30,
+"hydrophobic": 38,
+"neutral": 30
+},
+"gaps": 1,
+"unclassified": 5
+}
+},
+"row": "MdMJGcEnveQSEiYhTeCNOdMWitpvQNrPCmSwVtFlgVNHEYqSWHivAFgN*dkGlYNKITKRkIasHCVpUHnFUVQvve*PDeD-FyhqMIgvHhGI"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 5,
+"positive": 5,
+"uncharged": 49
+},
+"gaps": 0,
+"unclassified": 8
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 18,
+"hydrophobic": 19,
+"neutral": 25
+},
+"gaps": 0,
+"unclassified": 5
+}
+},
+"row": "UKiPimwByv*dgrytQnRELCaGcdZnpQaGlOrLYdppspTTGc*gwkTNYUdJtsJiBPyGVYF"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 7,
+"positive": 7,
+"uncharged": 54
+},
+"gaps": 1,
+"unclassified": 14
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 23,
+"hydrophobic": 29,
+"neutral": 22
+},
+"gaps": 1,
+"unclassified": 11
+}
+},
+"row": "SmkTURRnelyqwYWZTeeQYO*D*OhJWPlt*CvVFGVsBliXlVDCgwTRpkvckfHNBsSyFUsEcEOPFUSqAKImq-MhOa"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 5,
+"negative": 6,
+"positive": 4,
+"uncharged": 59
+},
+"gaps": 3,
+"unclassified": 9
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 17,
+"hydrophobic": 38,
+"neutral": 23
+},
+"gaps": 3,
+"unclassified": 5
+}
+},
+"row": "UWCgYCHiKFJeieerGLIIDsvpiqmRWZLTw-iwWCeyLHytJsWI*-gXyJZLeOQwAOYIYaaVWh-YscRHpHwLvZnZly"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 0,
+"positive": 1,
+"uncharged": 3
+},
+"gaps": 0,
+"unclassified": 1
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 2,
+"hydrophobic": 3,
+"neutral": 0
+},
+"gaps": 0,
+"unclassified": 0
+}
+},
+"row": "KAVBw"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 2,
+"negative": 2,
+"positive": 1,
+"uncharged": 30
+},
+"gaps": 2,
+"unclassified": 13
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 13,
+"hydrophobic": 17,
+"neutral": 10
+},
+"gaps": 2,
+"unclassified": 8
+}
+},
+"row": "XZ-**KUUBTXYNQEMZl-LWCHwhUTMZwBGNqLWdYYIAacvIUyNgA"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 4,
+"negative": 4,
+"positive": 7,
+"uncharged": 56
+},
+"gaps": 1,
+"unclassified": 16
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 20,
+"hydrophobic": 31,
+"neutral": 24
+},
+"gaps": 1,
+"unclassified": 12
+}
+},
+"row": "yPqOklGmAlSwGfMGveOHZSQLBKtcBDsOGJDULpLLGaWKirpMOnOAFgRfgHgfUUWXB-iHUkiXNKnlfpiyHiUlEYYV"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 8,
+"positive": 5,
+"uncharged": 42
+},
+"gaps": 0,
+"unclassified": 7
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 22,
+"hydrophobic": 26,
+"neutral": 8
+},
+"gaps": 0,
+"unclassified": 6
+}
+},
+"row": "pEWIv*Iwe*GqgNOZcWPpVFAgURkmkLRDAmyVFdQUNLFwEndatADDJnUVVnqkVI"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 1,
+"negative": 3,
+"positive": 4,
+"uncharged": 21
+},
+"gaps": 1,
+"unclassified": 5
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 11,
+"hydrophobic": 4,
+"neutral": 16
+},
+"gaps": 1,
+"unclassified": 3
+}
+},
+"row": "NGBWrthUB*iGt-sYdtkGJqK*DgePrYsYYvp"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 1,
+"negative": 6,
+"positive": 8,
+"uncharged": 48
+},
+"gaps": 1,
+"unclassified": 13
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 23,
+"hydrophobic": 20,
+"neutral": 22
+},
+"gaps": 1,
+"unclassified": 11
+}
+},
+"row": "QeWSatXyXNnnqTcSgvAXspAULXIPriUtFBQiNERtlRPOfv*GJKRO-GBEhYTiYYKgisODOFiIdRKeY"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 1,
+"positive": 1,
+"uncharged": 2
+},
+"gaps": 0,
+"unclassified": 0
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 3,
+"hydrophobic": 1,
+"neutral": 0
+},
+"gaps": 0,
+"unclassified": 0
+}
+},
+"row": "RwNE"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 2,
+"negative": 5,
+"positive": 3,
+"uncharged": 33
+},
+"gaps": 0,
+"unclassified": 8
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 16,
+"hydrophobic": 20,
+"neutral": 11
+},
+"gaps": 0,
+"unclassified": 4
+}
+},
+"row": "DlJAkBpDLmGEBLaLHMUBrOOVQfNlAfCwMEMinGyYSenhS*sKBPw"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 2,
+"positive": 2,
+"uncharged": 23
+},
+"gaps": 0,
+"unclassified": 4
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 9,
+"hydrophobic": 11,
+"neutral": 9
+},
+"gaps": 0,
+"unclassified": 2
+}
+},
+"row": "GwKPlwQWXtEfTtwgPvEvYnWZSQR*fVZ"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 0,
+"positive": 1,
+"uncharged": 4
+},
+"gaps": 1,
+"unclassified": 1
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 2,
+"hydrophobic": 1,
+"neutral": 2
+},
+"gaps": 1,
+"unclassified": 1
+}
+},
+"row": "QJPKOY-"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 5,
+"positive": 5,
+"uncharged": 42
+},
+"gaps": 2,
+"unclassified": 11
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 15,
+"hydrophobic": 26,
+"neutral": 18
+},
+"gaps": 2,
+"unclassified": 7
+}
+},
+"row": "WPgEivwhDkWmTBsOWLiYdWkOUimrp*XpkZitM*pcZafpei-hwdi-VlHmfYasgNUBrggv"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 12,
+"positive": 15,
+"uncharged": 71
+},
+"gaps": 2,
+"unclassified": 6
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 40,
+"hydrophobic": 39,
+"neutral": 24
+},
+"gaps": 2,
+"unclassified": 4
+}
+},
+"row": "kSmmiRLiGlBLOFkmemKrGPDZfRYMreVnKOGeMiFQUHkgMAKNMReqfvQHICFYNsdRpcKdFLiDGdTEyJ-EhJnMDyppUnSkiatryFVni-iCqSAtN"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 3,
+"positive": 2,
+"uncharged": 17
+},
+"gaps": 1,
+"unclassified": 1
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 9,
+"hydrophobic": 8,
+"neutral": 5
+},
+"gaps": 1,
+"unclassified": 1
+}
+},
+"row": "waVvqeTEqvGrcdnqRPWP-wUY"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 2,
+"positive": 4,
+"uncharged": 20
+},
+"gaps": 0,
+"unclassified": 3
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 9,
+"hydrophobic": 10,
+"neutral": 11
+},
+"gaps": 0,
+"unclassified": 2
+}
+},
+"row": "HVtITqsKsYmYiKKXDwFlhBUncMhTESkM"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 6,
+"negative": 12,
+"positive": 7,
+"uncharged": 70
+},
+"gaps": 3,
+"unclassified": 20
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 38,
+"hydrophobic": 30,
+"neutral": 34
+},
+"gaps": 3,
+"unclassified": 13
+}
+},
+"row": "L*PaYpyTBBrEgtAnOiAcgBnUwRZHDDsIHGkyiNnUEKT*iwhOdOqI-BfGHQenZDT-vTUT-VUYPZMTdAknFDUgCMVTkXiDhpOAwgHqNCqTlYTkPOplEDLFQV"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 2,
+"negative": 4,
+"positive": 2,
+"uncharged": 35
+},
+"gaps": 2,
+"unclassified": 9
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 11,
+"hydrophobic": 24,
+"neutral": 12
+},
+"gaps": 2,
+"unclassified": 5
+}
+},
+"row": "YOV-yFeeJIhI-aGfStdJmZSQp*BHOkaWDfSWfFMXTZBARFGivvviJU"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 2,
+"negative": 3,
+"positive": 3,
+"uncharged": 20
+},
+"gaps": 2,
+"unclassified": 3
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 11,
+"hydrophobic": 9,
+"neutral": 9
+},
+"gaps": 2,
+"unclassified": 2
+}
+},
+"row": "vfyZVk-fSAHdO-DYnHTIXNdYRmRlpJQtN"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 2,
+"positive": 1,
+"uncharged": 2
+},
+"gaps": 1,
+"unclassified": 0
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 4,
+"hydrophobic": 1,
+"neutral": 0
+},
+"gaps": 1,
+"unclassified": 0
+}
+},
+"row": "IRen-e"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 5,
+"negative": 12,
+"positive": 13,
+"uncharged": 67
+},
+"gaps": 1,
+"unclassified": 10
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 35,
+"hydrophobic": 36,
+"neutral": 28
+},
+"gaps": 1,
+"unclassified": 8
+}
+},
+"row": "vYRPesRJyOFkBIIrXcyfPlFJVPTFPrDrYEyXyhJiK*qDddscddGSOHJQVwSVLPvMrUEPAgvEqJBrAvHVtlhqPLFNKCEHXQfKeVtkwWRQGXq-"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 6,
+"negative": 8,
+"positive": 10,
+"uncharged": 65
+},
+"gaps": 3,
+"unclassified": 6
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 26,
+"hydrophobic": 41,
+"neutral": 24
+},
+"gaps": 3,
+"unclassified": 4
+}
+},
+"row": "WZGPyeQhXriyGkMLMWnAEGsWJKiwZsOniOgLJRwIdlEEgRJNI--VWGitwSFD*VHmWkRhrHPIPwhWLetiElCylnfv-hkrQJfgMl"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 1,
+"positive": 1,
+"uncharged": 17
+},
+"gaps": 0,
+"unclassified": 4
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 3,
+"hydrophobic": 14,
+"neutral": 6
+},
+"gaps": 0,
+"unclassified": 3
+}
+},
+"row": "ChtlOBLAiRlaMivHUtHIJEiOAY"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 6,
+"negative": 10,
+"positive": 12,
+"uncharged": 51
+},
+"gaps": 3,
+"unclassified": 16
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 37,
+"hydrophobic": 31,
+"neutral": 19
+},
+"gaps": 3,
+"unclassified": 8
+}
+},
+"row": "dRdADff-HHcFiHdeAeP*eZPwcOvktBnBfchkeJdmJrYnR-QrfkUvplsq-yLgrBrNZ*RfWHlgBFkvSL*BiZiNYyUHaVif*nrPXe"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 1,
+"negative": 6,
+"positive": 1,
+"uncharged": 33
+},
+"gaps": 1,
+"unclassified": 10
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 12,
+"hydrophobic": 16,
+"neutral": 16
+},
+"gaps": 1,
+"unclassified": 7
+}
+},
+"row": "eSGwZpOOsymwIewdJCTaeBdTUHdWpYwYSNJGvX-lNvCOtgi*XSrZ"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 4,
+"positive": 4,
+"uncharged": 52
+},
+"gaps": 2,
+"unclassified": 13
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 25,
+"hydrophobic": 30,
+"neutral": 15
+},
+"gaps": 2,
+"unclassified": 6
+}
+},
+"row": "cEZqiKYClnNfcOXJHhVlOyqAwKaSqZQRmafCYPsJfqQyOIEFZ*-BmBwFCeO-vkZQVGNBdfTHlgtIyL"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 4,
+"negative": 6,
+"positive": 4,
+"uncharged": 43
+},
+"gaps": 0,
+"unclassified": 7
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 19,
+"hydrophobic": 27,
+"neutral": 14
+},
+"gaps": 0,
+"unclassified": 4
+}
+},
+"row": "MsllTWUZyHBPXnfIceKYQCAQCEVqZmCNsWiKhWPDKEaISaFFAYUhILXvhSekMEAq"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 1,
+"negative": 10,
+"positive": 11,
+"uncharged": 49
+},
+"gaps": 1,
+"unclassified": 7
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 33,
+"hydrophobic": 22,
+"neutral": 21
+},
+"gaps": 1,
+"unclassified": 2
+}
+},
+"row": "rdCMVfEUyVvpw-KDppPaBeRInYgsXckmSDRBYGcYdFNarYhYKrEePBYWKqZDBMNnmgWREwGpiNnlpMk"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 4,
+"positive": 9,
+"uncharged": 38
+},
+"gaps": 2,
+"unclassified": 8
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 21,
+"hydrophobic": 20,
+"neutral": 17
+},
+"gaps": 2,
+"unclassified": 4
+}
+},
+"row": "GYVISEYaJa*firK-qBgKMAkLQKBFsHZHLiJyUXLkSEMAyYh-rIvNGdK*YNTeskWZ"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 5,
+"positive": 3,
+"uncharged": 16
+},
+"gaps": 2,
+"unclassified": 5
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 11,
+"hydrophobic": 10,
+"neutral": 9
+},
+"gaps": 2,
+"unclassified": 2
+}
+},
+"row": "R*d-YW-hr*aHaHALwPeCZDVBGZKtfDyVds"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 6,
+"negative": 12,
+"positive": 4,
+"uncharged": 53
+},
+"gaps": 2,
+"unclassified": 13
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 32,
+"hydrophobic": 27,
+"neutral": 23
+},
+"gaps": 2,
+"unclassified": 6
+}
+},
+"row": "BXqEwnfQD*lDpEHHHhTWBspmdwkRiQIBdAPcnIylv-tDnTaADLHMNPZtSDKTCZFBU*lVna-WTHZUAPtWTWDEQXekLP"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 1,
+"negative": 2,
+"positive": 0,
+"uncharged": 11
+},
+"gaps": 1,
+"unclassified": 3
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 7,
+"hydrophobic": 5,
+"neutral": 5
+},
+"gaps": 1,
+"unclassified": 0
+}
+},
+"row": "yZZSDdayfBhCW-NQYv"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 6,
+"negative": 8,
+"positive": 10,
+"uncharged": 59
+},
+"gaps": 4,
+"unclassified": 14
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 32,
+"hydrophobic": 33,
+"neutral": 22
+},
+"gaps": 4,
+"unclassified": 10
+}
+},
+"row": "ElKctyZVBhkV-NhRWmAEpIYVq-**lXtl*rVPPUhthWsTqKlkstTYR-IDhQKAHvNicDOnXamkdJqJWDIFGUNcvdX-a*mBpCldVqKZq"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 1,
+"negative": 1,
+"positive": 9,
+"uncharged": 36
+},
+"gaps": 0,
+"unclassified": 3
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 16,
+"hydrophobic": 17,
+"neutral": 16
+},
+"gaps": 0,
+"unclassified": 1
+}
+},
+"row": "*nyYcKfSFPCTtPCePyvCNYWVMrSKQRIvhSrKRBrcTLrmyJQBpA"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 5,
+"negative": 9,
+"positive": 7,
+"uncharged": 62
+},
+"gaps": 1,
+"unclassified": 13
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 29,
+"hydrophobic": 36,
+"neutral": 23
+},
+"gaps": 1,
+"unclassified": 8
+}
+},
+"row": "wNJsLlilHUOtPrIEBOFHDDwUQBSZThNBCOWiHlfaKJvDNOEQAJRPThM*Y-DLkTEkSCNmPdElAWJTmnLfRfGJpZaXcSrpFGiqY"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 4,
+"negative": 10,
+"positive": 9,
+"uncharged": 67
+},
+"gaps": 3,
+"unclassified": 14
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 28,
+"hydrophobic": 42,
+"neutral": 24
+},
+"gaps": 3,
+"unclassified": 10
+}
+},
+"row": "gJCcIEtIkDTmg-HAgJ-VWwwcdP*rUqyJCfyDSBIFXgpqfr*fetXREmCcvNOHvcyRnaDPXfNO*cHJ-K*VmTfRcaYlYCThBeRPCcKZeMYMefB"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 0,
+"positive": 0,
+"uncharged": 2
+},
+"gaps": 0,
+"unclassified": 1
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 1,
+"hydrophobic": 2,
+"neutral": 0
+},
+"gaps": 0,
+"unclassified": 0
+}
+},
+"row": "Zcl"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 6,
+"negative": 4,
+"positive": 9,
+"uncharged": 61
+},
+"gaps": 0,
+"unclassified": 18
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 34,
+"hydrophobic": 30,
+"neutral": 25
+},
+"gaps": 0,
+"unclassified": 9
+}
+},
+"row": "mgaRqyhhSnBgPrfnWcXdgfPvEHHBNdfIyXNaOmrHPB*ZPplPqwtNXKYNPKFNLmXvKrBgKBZhgATNwmr*TfCBWBFcaWwqEMINUX"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 2,
+"positive": 2,
+"uncharged": 18
+},
+"gaps": 0,
+"unclassified": 1
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 6,
+"hydrophobic": 11,
+"neutral": 5
+},
+"gaps": 0,
+"unclassified": 1
+}
+},
+"row": "m*NDaQvGMpdVCrrmIIyMSay"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 2,
+"negative": 1,
+"positive": 1,
+"uncharged": 9
+},
+"gaps": 0,
+"unclassified": 3
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 4,
+"hydrophobic": 2,
+"neutral": 7
+},
+"gaps": 0,
+"unclassified": 3
+}
+},
+"row": "nnOgHfXKOsPhSAET"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 8,
+"positive": 5,
+"uncharged": 59
+},
+"gaps": 1,
+"unclassified": 10
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 26,
+"hydrophobic": 29,
+"neutral": 23
+},
+"gaps": 1,
+"unclassified": 7
+}
+},
+"row": "lCqUdIgFRHYYFScWayGQeChSDWnGqfyDRZcRUUYETSmfOmHIJpSpsXfNFeLQqEeWOrr-nLQYXliflSpBnyJWvZ"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 6,
+"positive": 4,
+"uncharged": 43
+},
+"gaps": 1,
+"unclassified": 8
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 17,
+"hydrophobic": 28,
+"neutral": 15
+},
+"gaps": 1,
+"unclassified": 4
+}
+},
+"row": "aeFvdSAVyfiHAYKUZfkVsLBmawRfJRZW*F-WpPQatCNdegfMnyfOhmaXZgeGPielh"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 2,
+"negative": 4,
+"positive": 9,
+"uncharged": 84
+},
+"gaps": 1,
+"unclassified": 16
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 24,
+"hydrophobic": 49,
+"neutral": 28
+},
+"gaps": 1,
+"unclassified": 14
+}
+},
+"row": "LELMmelnRgUAv*HmPawOBKTaUnOpQdwwJUJQfgalVpWrCIFLyOFPPdGpJORaRqXpsAIILyFZCR*UMGLIsPvyXpPRPILIOvnRSlhPI-YrvanY*lnilsqL"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 4,
+"negative": 6,
+"positive": 12,
+"uncharged": 70
+},
+"gaps": 3,
+"unclassified": 15
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 34,
+"hydrophobic": 39,
+"neutral": 25
+},
+"gaps": 3,
+"unclassified": 9
+}
+},
+"row": "m*LSIdfaYQlZ*QyDOtCykpJCicY*WFfCvRAE*MJgYNLNDr-AVlqn-piNgriH-iVqdLcdYMQslBBCZiKApYakWRYZRgKSOCKfTnTsHBOXrrhOHA"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 4,
+"positive": 7,
+"uncharged": 53
+},
+"gaps": 1,
+"unclassified": 14
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 23,
+"hydrophobic": 25,
+"neutral": 26
+},
+"gaps": 1,
+"unclassified": 7
+}
+},
+"row": "YmXCYpDtHMqTpK*NqYBMldYBhJrXRCfZBal-H*IKWJ*mNtYBZTrdYmmmYPtflpG*ITSBSFlqeCWgsTUrwk"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 3,
+"positive": 3,
+"uncharged": 23
+},
+"gaps": 1,
+"unclassified": 4
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 10,
+"hydrophobic": 10,
+"neutral": 9
+},
+"gaps": 1,
+"unclassified": 4
+}
+},
+"row": "YXNtse-MGcIIFXKnGkLrqCUDGltXNGGMew"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 1,
+"negative": 0,
+"positive": 2,
+"uncharged": 7
+},
+"gaps": 0,
+"unclassified": 2
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 4,
+"hydrophobic": 1,
+"neutral": 7
+},
+"gaps": 0,
+"unclassified": 0
+}
+},
+"row": "GZYYhpYFBkSR"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 7,
+"negative": 7,
+"positive": 5,
+"uncharged": 70
+},
+"gaps": 1,
+"unclassified": 8
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 18,
+"hydrophobic": 41,
+"neutral": 31
+},
+"gaps": 1,
+"unclassified": 7
+}
+},
+"row": "SEQhSayJsIIDmQLvWaYgH-PWIMvlhJXkHUgSeHYtLfLA*pUAcSvPmvSpAXXJgwIvRciVnkIYwAGQIgXdPNIEViFdrRHEYBtcHg"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 2,
+"negative": 4,
+"positive": 1,
+"uncharged": 23
+},
+"gaps": 0,
+"unclassified": 1
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 6,
+"hydrophobic": 11,
+"neutral": 13
+},
+"gaps": 0,
+"unclassified": 1
+}
+},
+"row": "myCL*dhGSsEChKwVDSYJQJSpiTDvGSF"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 2,
+"positive": 8,
+"uncharged": 53
+},
+"gaps": 3,
+"unclassified": 7
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 24,
+"hydrophobic": 30,
+"neutral": 14
+},
+"gaps": 3,
+"unclassified": 5
+}
+},
+"row": "QgL*IXACBnRvwmMLwevsRqZ-anPihqqgQMMDRgSNrrgq-VnWRPJCMAmFMqVp-Ir*lghhV*KA*snA"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 6,
+"positive": 5,
+"uncharged": 42
+},
+"gaps": 0,
+"unclassified": 7
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 14,
+"hydrophobic": 26,
+"neutral": 18
+},
+"gaps": 0,
+"unclassified": 5
+}
+},
+"row": "vLBiEfE*CgmGeyYZrwATNCVdsVV*sHIvfyYFhmFsadKOpmPeWhFSXVRLSCKRXtI"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 4,
+"negative": 5,
+"positive": 2,
+"uncharged": 40
+},
+"gaps": 0,
+"unclassified": 9
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 14,
+"hydrophobic": 26,
+"neutral": 14
+},
+"gaps": 0,
+"unclassified": 6
+}
+},
+"row": "DeUXOJpyhdhdcZZcHAwYFiNRnynfOUBIVfAyrmCMAnHOVWyTfcWpPMiiaTMD"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 2,
+"negative": 5,
+"positive": 4,
+"uncharged": 34
+},
+"gaps": 1,
+"unclassified": 6
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 16,
+"hydrophobic": 18,
+"neutral": 12
+},
+"gaps": 1,
+"unclassified": 5
+}
+},
+"row": "CAAndtc-VeGNDdihPSHiWkqLWfe**mv*PP*qZakyrsqiNMiRyWOG"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 2,
+"positive": 0,
+"uncharged": 5
+},
+"gaps": 0,
+"unclassified": 1
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 3,
+"hydrophobic": 4,
+"neutral": 1
+},
+"gaps": 0,
+"unclassified": 0
+}
+},
+"row": "iWDcVEZP"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 5,
+"negative": 8,
+"positive": 4,
+"uncharged": 78
+},
+"gaps": 1,
+"unclassified": 13
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 24,
+"hydrophobic": 40,
+"neutral": 34
+},
+"gaps": 1,
+"unclassified": 10
+}
+},
+"row": "Tp*FLQnLqmRIgvsBHEvXc*VtnR-WySOlsvMHRwlPUsIgdUSKdNYTZJEEiPfDSvnishIHTNGncgTCMSagsJqmXgcAIlBXJVMJSghliDYp*EJUM"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 2,
+"positive": 4,
+"uncharged": 13
+},
+"gaps": 0,
+"unclassified": 6
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 10,
+"hydrophobic": 8,
+"neutral": 4
+},
+"gaps": 0,
+"unclassified": 3
+}
+},
+"row": "UkiNOcvvStEvriTkAUZDZZRpc"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 1,
+"negative": 5,
+"positive": 3,
+"uncharged": 25
+},
+"gaps": 0,
+"unclassified": 4
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 14,
+"hydrophobic": 10,
+"neutral": 11
+},
+"gaps": 0,
+"unclassified": 3
+}
+},
+"row": "gyhUUgAlVeNAErTZcn*YdkyPIVdrQpLLTgqNle"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 5,
+"negative": 6,
+"positive": 7,
+"uncharged": 58
+},
+"gaps": 2,
+"unclassified": 8
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 30,
+"hydrophobic": 31,
+"neutral": 19
+},
+"gaps": 2,
+"unclassified": 4
+}
+},
+"row": "pPlhLLBWhORKBIgHIdrwnhMP-tWNPtcsEXnatvNcghZVlcNVpFGdiOsRQq*wnDEv-dmWlJqwqrPCvnBJrcmKQn"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 1,
+"negative": 7,
+"positive": 5,
+"uncharged": 65
+},
+"gaps": 2,
+"unclassified": 21
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 29,
+"hydrophobic": 42,
+"neutral": 16
+},
+"gaps": 2,
+"unclassified": 12
+}
+},
+"row": "UkKcliccElniMWLEmsBZtNLBlZfVp*criIUrqUIaMBfVFqgVShMsWXmEGqOyMWVMOeNYF*sn-*KEpBfXJXnYwEeBpSVfUfW-ZBiTL"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 4,
+"negative": 12,
+"positive": 7,
+"uncharged": 41
+},
+"gaps": 4,
+"unclassified": 6
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 29,
+"hydrophobic": 19,
+"neutral": 19
+},
+"gaps": 4,
+"unclassified": 3
+}
+},
+"row": "M-NHeEdYMKDRIhTJtnSnIpBgDdikfDZytlNqiKHWXrSyOsNQGe-dVyeDpwf-FBRcOHdi-AGFrV"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 3,
+"negative": 3,
+"positive": 13,
+"uncharged": 67
+},
+"gaps": 3,
+"unclassified": 9
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 26,
+"hydrophobic": 35,
+"neutral": 29
+},
+"gaps": 3,
+"unclassified": 5
+}
+},
+"row": "lsTM-PlaKCtAYAAkDwRYmKmFtt-AKaXytCqmIgTZLvMvKyUknRXMtWkBUhKYvn-BrHFYgqDWDkYBQvUplqYcWwvPPcTYyhvrIS"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 1,
+"positive": 0,
+"uncharged": 3
+},
+"gaps": 0,
+"unclassified": 0
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 1,
+"hydrophobic": 2,
+"neutral": 1
+},
+"gaps": 0,
+"unclassified": 0
+}
+},
+"row": "ApFd"
+},
+{
+"alphabet": "protein",
+"expect": {
+"charge": {
+"counts": {
+"histidine": 0,
+"negative": 0,
+"positive": 2,
+"uncharged": 7
+},
+"gaps": 0,
+"unclassified": 2
+},
+"hydropathy": {
+"counts": {
+"hydrophilic": 3,
+"hydrophobic": 2,
+"neutral": 4
+},
+"gaps": 0,
+"unclassified": 2
+}
+},
+"row": "UwkKgaYgQPU"
+}
+],
+"tool": "Biopython 1.89"
+}

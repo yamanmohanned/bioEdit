@@ -1,0 +1,205 @@
+# Windows portable build. Runs on a GitHub-hosted windows-2022 machine when the integration branch is pushed (the results are
+# recorded in docs/update-2.1/windows-validation.md) or when a person starts it by hand (Actions > Windows portable build).
+#
+# What it does: install with the frozen lockfile, build, run the checks, assemble the portable folder with scripts/package.mjs,
+# verify the packaged folder, run the end-to-end tests against the source build, zip the folder and record its SHA-256. Every gate
+# runs even when an earlier one failed (so one run shows all failures); the last step fails the job if any gate failed.
+# What it never does: sign anything (there is no certificate and none is invented), publish a release, upload anywhere except
+# the workflow's own artifact store, or contact a service other than the package registry during install.
+name: Windows portable build
+
+on:
+  # The workflow is not on the default branch, so GitHub offers no manual start for it. A push to the integration branch starts it.
+  push:
+    branches: ['claude/kind-ritchie-hcpm0s']
+  workflow_dispatch:
+    inputs:
+      run-e2e:
+        description: 'Run the Electron end-to-end tests (slow; needs the interactive desktop of the runner)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set the display size for the window tests
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          ./scripts/win-set-display.ps1 -Width 2560 -Height 1440 2>&1 | Tee-Object ci-logs/display.log
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Make sure the Electron runtime is present
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          $dir = (Resolve-Path apps/desktop/node_modules/electron).Path
+          "electron package folder: $dir" | Tee-Object ci-logs/electron.log
+          if (-not (Test-Path "$dir/dist")) {
+            "dist is missing after install; running the package's install script" | Tee-Object -Append ci-logs/electron.log
+            pnpm rebuild electron 2>&1 | Tee-Object -Append ci-logs/electron.log
+          }
+          if (-not (Test-Path "$dir/dist")) {
+            Get-ChildItem $dir | Out-String | Tee-Object -Append ci-logs/electron.log
+            node "$dir/install.js" 2>&1 | Tee-Object -Append ci-logs/electron.log
+          }
+          Get-ChildItem "$dir/dist" -ErrorAction SilentlyContinue | Select-Object -First 8 | Out-String | Tee-Object -Append ci-logs/electron.log
+          if (-not (Test-Path "$dir/dist")) { throw 'The Electron runtime could not be downloaded.' }
+
+      - name: Build
+        run: pnpm build
+
+      # BLAST+ is not part of the program and is not shipped. It is installed here only so that the BLAST+ tests run on Windows
+      # (adapter, service and window tests find it on PATH). If the download fails the step is allowed to fail and those tests are
+      # skipped with their reason; the final report states which of the two happened.
+      - name: Install BLAST+ from NCBI (tests only, not shipped)
+        id: blast
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          $v = '2.16.0'
+          $name = "ncbi-blast-$v+-x64-win64.tar.gz"
+          $base = "https://ftp.ncbi.nlm.nih.gov/blast/executables/blast+/$v"
+          curl.exe -fsSL --retry 3 -o $name "$base/$name"
+          curl.exe -fsSL --retry 3 -o "$name.md5" "$base/$name.md5"
+          $want = ((Get-Content "$name.md5" -Raw) -split '\s+')[0].ToLower()
+          $got = (Get-FileHash $name -Algorithm MD5).Hash.ToLower()
+          if ($want -ne $got) { throw "MD5 mismatch for $name (expected $want, got $got)" }
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/blast" | Out-Null
+          tar -xzf $name -C "$env:RUNNER_TEMP/blast"
+          $bin = (Get-ChildItem "$env:RUNNER_TEMP/blast" -Directory | Select-Object -First 1).FullName + '\bin'
+          & "$bin\blastn.exe" -version 2>&1 | Tee-Object ci-logs/blast-version.log
+          "$bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      # IQ-TREE is not part of the program and is not shipped. It is installed here only so that the maximum-likelihood tests run on
+      # Windows; if the download fails those tests are skipped and the run says so. The SHA-256 of the archive is written to the log
+      # (ci-logs/iqtree-version.log) so that it can be pinned in a later change; until then the file is trusted on first use.
+      - name: Install IQ-TREE from its release page (tests only, not shipped)
+        id: iqtree
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          $v = '2.3.6'
+          $name = "iqtree-$v-Windows.zip"
+          curl.exe -fsSL --retry 3 -o $name "https://github.com/iqtree/iqtree2/releases/download/v$v/$name"
+          $sha = (Get-FileHash $name -Algorithm SHA256).Hash.ToLower()
+          "archive $name sha256 $sha" | Tee-Object ci-logs/iqtree-version.log
+          # recorded from the first successful download of this asset (trust on first use); a different archive is not used
+          $pinned = '5eab6fe91c83d6f3f816e2dacb9afd1ea293d5de05f78606ea93a943445c097d'
+          if ($sha -ne $pinned) { throw "the IQ-TREE archive has sha256 $sha, not the pinned $pinned" }
+          New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/iqtree" | Out-Null
+          Expand-Archive -Path $name -DestinationPath "$env:RUNNER_TEMP/iqtree" -Force
+          $exe = Get-ChildItem "$env:RUNNER_TEMP/iqtree" -Recurse -Filter 'iqtree2.exe' | Select-Object -First 1
+          if (-not $exe) { throw 'iqtree2.exe was not found in the archive' }
+          & $exe.FullName --version 2>&1 | Tee-Object -Append ci-logs/iqtree-version.log
+          $exe.DirectoryName | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      - name: Lint, type check and unit tests
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          pnpm check 2>&1 | Tee-Object ci-logs/check.log
+          exit $LASTEXITCODE
+
+      - name: Assemble the portable folder
+        run: pnpm package
+
+      - name: Verify the packaged folder and run the tests against it
+        id: verify
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          pnpm verify:package 2>&1 | Tee-Object ci-logs/verify-package.log
+          exit $LASTEXITCODE
+
+      - name: Launch diagnostics (folder names, path length)
+        if: always()
+        continue-on-error: true
+        shell: pwsh
+        run: ./scripts/win-launch-diagnostics.ps1 2>&1 | Tee-Object ci-logs/launch-diagnostics.log
+
+      - name: End-to-end tests
+        id: e2e
+        if: ${{ github.event_name == 'push' || inputs.run-e2e }}
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          pnpm test:e2e 2>&1 | Tee-Object ci-logs/e2e.log
+          exit $LASTEXITCODE
+
+      - name: Build the per-user installer (NSIS, unsigned)
+        id: installer
+        continue-on-error: true
+        run: |
+          choco install nsis --no-progress -y
+          $env:PATH += ";C:\Program Files (x86)\NSIS"
+          node scripts/build-installer.mjs (Get-ChildItem release -Directory | Select-Object -First 1).FullName
+        shell: pwsh
+
+      - name: Installer smoke test (silent install, start, upgrade, uninstall)
+        id: installer-smoke
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force ci-logs | Out-Null
+          ./scripts/win-installer-smoke.ps1 2>&1 | Tee-Object ci-logs/installer-smoke.log
+          exit $LASTEXITCODE
+
+      - name: Zip and checksum (unsigned)
+        shell: pwsh
+        run: |
+          $dir = Get-ChildItem release -Directory | Select-Object -First 1
+          Compress-Archive -Path $dir.FullName -DestinationPath "release/$($dir.Name).zip"
+          $hash = Get-FileHash "release/$($dir.Name).zip" -Algorithm SHA256
+          "$($hash.Hash.ToLower())  $($dir.Name).zip" | Out-File -Encoding ascii "release/$($dir.Name).zip.sha256"
+          Get-Content "release/$($dir.Name).zip.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sequence-studio-windows-portable-UNSIGNED
+          path: |
+            release/*.zip
+            release/*.zip.sha256
+            release/*-Setup.exe
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-ci-logs
+          path: ci-logs/*.log
+          if-no-files-found: warn
+
+      - name: Fail the job if a gate failed
+        if: always()
+        shell: pwsh
+        run: |
+          $failed = @()
+          if ('${{ steps.verify.outcome }}' -eq 'failure') { $failed += 'verify:package' }
+          if ('${{ steps.e2e.outcome }}' -eq 'failure') { $failed += 'end-to-end tests' }
+          if ('${{ steps.installer.outcome }}' -eq 'failure') { $failed += 'installer' }
+          if ('${{ steps.installer-smoke.outcome }}' -eq 'failure') { $failed += 'installer smoke test' }
+          if ($failed.Count -gt 0) { throw "Failed gates: $($failed -join ', ')" }

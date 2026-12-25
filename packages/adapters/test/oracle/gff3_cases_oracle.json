@@ -1,0 +1,129 @@
+{
+ "files": {
+  "escapes.gff3": {
+   "ok": true,
+   "records": [
+    {
+     "featureCount": 2,
+     "featureDigest": "2ffce087405fde651da39b0fd418ab4c2170511ce527894648a4a621943a3f95",
+     "features": [
+      "gene|1|10-100",
+      "region|1|1-200"
+     ],
+     "id": "seqa",
+     "length": 200,
+     "seq": "9c96398cf53c9e4ec7891c1e0d66ee843e2390b810dd7e4a678adabb36f5df76"
+    }
+   ],
+   "sha256": "3fd9f464dc8c89e23b7dccf2b1370aa24af4869cb88f20ae53c2b74ed2493042"
+  },
+  "gene_model.gff3": {
+   "ok": true,
+   "records": [
+    {
+     "featureCount": 8,
+     "featureDigest": "ef3401ebc34d4a61f6f54e78772246460a2be58cfff7700cf033202ec719ed88",
+     "features": [
+      "CDS|1|150-300",
+      "CDS|1|400-500",
+      "CDS|1|700-850",
+      "exon|1|100-300",
+      "exon|1|400-500",
+      "exon|1|700-900",
+      "gene|1|100-900",
+      "mRNA|1|100-900"
+     ],
+     "id": "ctg123",
+     "length": 1000,
+     "seq": "fc4591ee0490cdcd8f8f1c3f27d9a7109f8ebf0601aeb0e3dd4ba8e3a7394028"
+    }
+   ],
+   "sha256": "0aac305a2eeb8a805396b0048db35fad79b28de1b6133c372363a5b093495f72"
+  },
+  "minus_strand.gff3": {
+   "ok": true,
+   "records": [
+    {
+     "featureCount": 6,
+     "featureDigest": "3d17f206e1bc2d534cf553c7553b554d812dfde58fbd51b8d5ed86e3b1688b45",
+     "features": [
+      "CDS|-1|120-160",
+      "CDS|-1|20-60",
+      "CDS|-1|250-280",
+      "SNP|1|150-150",
+      "gene|-1|20-280",
+      "misc_feature|1|1-300"
+     ],
+     "id": "chrM",
+     "length": 300,
+     "seq": "15a5d41338ab45366aa3699ff8d37604fe9f8a9b3eef6cbd5d7615134541e41b"
+    }
+   ],
+   "sha256": "ef5250723c7082338a7eadbde6ebf56a9707a0352ef1b40fe31fbf38a8b8fb1c"
+  },
+  "several.gff3": {
+   "ok": true,
+   "records": [
+    {
+     "featureCount": 1,
+     "featureDigest": "b2dd5b9245de7884c8c7644a31eaf4e2d91a19736b59060c0688567d1a550d48",
+     "features": [
+      "gene|1|1-10"
+     ],
+     "id": "a",
+     "length": 40,
+     "seq": "cb6bc639444ebf6ca139caaff71dd8e45dc1f124b96f02e37082a3d0743b6075"
+    },
+    {
+     "featureCount": 1,
+     "featureDigest": "ea3dac040e6017db2c8487f3a81857b24091be999ff2188ce96339815ace283c",
+     "features": [
+      "gene|-1|5-50"
+     ],
+     "id": "b",
+     "length": 80,
+     "seq": "5554c89ab200bcf2ee7d17be76e07a3ec3b97ac63ff9d423ee4061e148d152b0"
+    },
+    {
+     "featureCount": 0,
+     "featureDigest": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "features": [],
+     "id": "c",
+     "length": 20,
+     "seq": "a09238448d2e53ac2979d8d237bd96df5eb03463c91a6509ecd47ecde95d327f"
+    },
+    {
+     "featureCount": 1,
+     "featureDigest": "b2dd5b9245de7884c8c7644a31eaf4e2d91a19736b59060c0688567d1a550d48",
+     "features": [
+      "gene|1|1-10"
+     ],
+     "id": "zz",
+     "length": null,
+     "seq": null
+    }
+   ],
+   "sha256": "aa561bc2f6e0ce59d876576d4bd02000839dbbcde8356c0d2483ff2c17e93d42"
+  },
+  "strands.gff3": {
+   "ok": true,
+   "records": [
+    {
+     "featureCount": 4,
+     "featureDigest": "95b93843885336aa998f109fbe4a11dfcd8fd9b4bc9b3a82b746e29e2421ec51",
+     "features": [
+      "gene|-1|31-60",
+      "gene|1|1-30",
+      "gene|1|61-90",
+      "gene|1|91-120"
+     ],
+     "id": "t1",
+     "length": 120,
+     "seq": "be4d7907e83daaf84468ed1fea1ccb78ff35a82e8907091a1efd39fa90d1e77b"
+    }
+   ],
+   "sha256": "2eb087fdf7be0d8971c16e6f4deab729c7d450bdbda6018d9d48f4e21360d176"
+  }
+ },
+ "tool": "BCBio-GFF 0.7.1 on Biopython 1.89"
+}

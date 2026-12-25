@@ -1,0 +1,9543 @@
+{
+ "files": {
+  "1MRR_A.gp": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Chain A, Substitution Of Manganese For Iron In Ribonucleotide Reductase From Escherichia Coli. Spectroscopic And Crystallographic Characterization",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         375,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         27,
+         340,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Region"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         34,
+         46,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "SecStr"
+      },
+      {
+       "op": "order",
+       "parts": [
+        [
+         36,
+         37,
+         null
+        ],
+        [
+         43,
+         44,
+         null
+        ],
+        [
+         108,
+         110,
+         null
+        ],
+        [
+         112,
+         113,
+         null
+        ],
+        [
+         115,
+         117,
+         null
+        ],
+        [
+         119,
+         120,
+         null
+        ],
+        [
+         122,
+         123,
+         null
+        ],
+        [
+         136,
+         138,
+         null
+        ],
+        [
+         140,
+         141,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Site"
+      },
+      {
+       "op": "order",
+       "parts": [
+        [
+         47,
+         48,
+         null
+        ],
+        [
+         83,
+         84,
+         null
+        ],
+        [
+         114,
+         115,
+         null
+        ],
+        [
+         117,
+         118,
+         null
+        ],
+        [
+         121,
+         122,
+         null
+        ],
+        [
+         235,
+         237,
+         null
+        ],
+        [
+         240,
+         241,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Site"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         56,
+         65,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "SecStr"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         66,
+         87,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "SecStr"
+      },
+      {
+       "op": "order",
+       "parts": [
+        [
+         83,
+         84,
+         null
+        ],
+        [
+         114,
+         115,
+         null
+        ],
+        [
+         117,
+         118,
+         null
+        ],
+        [
+         203,
+         204,
+         null
+        ],
+        [
+         237,
+         238,
+         null
+        ],
+        [
+         240,
+         241,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Site"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         83,
+         84,
+         null
+        ],
+        [
+         114,
+         115,
+         null
+        ],
+        [
+         117,
+         118,
+         null
+        ],
+        [
+         237,
+         238,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Het"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         101,
+         129,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "SecStr"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         114,
+         115,
+         null
+        ],
+        [
+         203,
+         204,
+         null
+        ],
+        [
+         237,
+         238,
+         null
+        ],
+        [
+         240,
+         241,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Het"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         121,
+         122,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Site"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         132,
+         140,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "SecStr"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         142,
+         151,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "SecStr"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         152,
+         169,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "SecStr"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         171,
+         177,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "SecStr"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         179,
+         185,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "SecStr"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         185,
+         216,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "SecStr"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         193,
+         194,
+         null
+        ],
+        [
+         271,
+         272,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Het"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         195,
+         196,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Het"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         195,
+         196,
+         null
+        ],
+        [
+         195,
+         196,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Het"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         209,
+         210,
+         null
+        ],
+        [
+         213,
+         214,
+         null
+        ],
+        [
+         213,
+         214,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Het"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         224,
+         253,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "SecStr"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         259,
+         269,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "SecStr"
+      },
+      {
+       "op": "bond",
+       "parts": [
+        [
+         267,
+         268,
+         null
+        ],
+        [
+         271,
+         272,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Bond"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         269,
+         285,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "SecStr"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         283,
+         284,
+         null
+        ],
+        [
+         304,
+         305,
+         null
+        ],
+        [
+         308,
+         309,
+         null
+        ],
+        [
+         304,
+         305,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Het"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         300,
+         319,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "SecStr"
+      }
+     ],
+     "id": "1MRR_A",
+     "length": 375,
+     "molecule": "protein",
+     "name": "1MRR_A",
+     "seqUpper": "285378cf8e458b4218ce997b98e1cfc59d068d5a1181a665811a3433f72a5c63",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "b6ef481fd6b6e17c13a45c4099b49759f0d5e42e6d6e6bb260807be2efb7151c"
+  },
+  "DS830848.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Ixodes scapularis 1108462666300 genomic scaffold, whole genome shotgun sequence",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1311,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "DS830848.1",
+     "length": 1311,
+     "molecule": "DNA",
+     "name": "DS830848",
+     "seqUpper": null,
+     "topology": "linear"
+    }
+   ],
+   "sha256": "620ca3920fdc65b5bf42bd2d58132e396b58a432af1cc395ebc980b25b58c23d"
+  },
+  "EU851978.gbk": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Influenza A virus (A/Wisconsin/36/2007(H1N1)) segment 4 hemagglutinin (HA) gene, complete cds",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1698,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1698,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1698,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1698,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      }
+     ],
+     "id": "EU851978.1",
+     "length": 1698,
+     "molecule": "cRNA",
+     "name": "EU851978",
+     "seqUpper": "2597135bff00e4bb99313e391eb12bc776db61631abf911da3416570efac675f",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "02de4db2d95efe11a72f8a73616f004f5542c740b332a804564af00eb3985034"
+  },
+  "EZ116220.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "TSA: Rhagoletis pomonella contig00001, mRNA sequence",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         440,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "EZ116220.1",
+     "length": 440,
+     "molecule": "mRNA",
+     "name": "EZ116220",
+     "seqUpper": "bf0f06e53d00de95c4508e0e51851544f8efcde814edfa09218bc6f93d7cf590",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "7d855e2c3b17a7f44db0bb9edaeaa328ebc9fb5a1d0bd5a28c85b1e2db0fdbb6"
+  },
+  "GU949562.1.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Shewanella sp. MAR_280_P06_2010-01-20 16S ribosomal RNA gene, partial sequence",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         717,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         717,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "rRNA"
+      }
+     ],
+     "id": "GU949562.1",
+     "length": 717,
+     "molecule": "DNA",
+     "name": "GU949562",
+     "seqUpper": "ef62be8695c95f2a3bc9024649b5369319b34ead1d432475c9c8d8f01f347fd8",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "af68fa32fb8573dff1d9a017d8e82a6395f5cf655d41c930b27a6ce71eb97313"
+  },
+  "HM138502.gbk": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Influenza A virus (A/California/07/2009(H1N1)) segment 6 neuraminidase (NA) gene, complete cds",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1410,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1410,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1410,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      }
+     ],
+     "id": "HM138502.1",
+     "length": 1410,
+     "molecule": "cRNA",
+     "name": "HM138502",
+     "seqUpper": "733614b7a6f6436c85aba055fc78fed865854362a5dd87b4873ed657ab193f8a",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "754ee5190d646725a26bdef9de8515b4612ff5e4b71d6ebcab5c7a02b400fe4f"
+  },
+  "KF527485.gbk": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Influenza A virus (A/California/07/2009(H1N1)) segment 5 nucleocapsid protein (NP) gene, partial cds",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1444,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1444,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1444,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      }
+     ],
+     "id": "KF527485.1",
+     "length": 1444,
+     "molecule": "cRNA",
+     "name": "KF527485",
+     "seqUpper": "e93814b8c28d558f7a22bff7a0642627859390541deadbdc7c4c30d0695cfa41",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "418d5367aed9f209520aa71d98ea00803112aa61f2ccbfae96274d9c3e53d740"
+  },
+  "NC_000932.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Arabidopsis thaliana chloroplast, complete genome",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         154478,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         69610,
+         69724,
+         -1
+        ],
+        [
+         97998,
+         98793,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         69610,
+         69724,
+         -1
+        ],
+        [
+         98561,
+         98793,
+         -1
+        ],
+        [
+         97998,
+         98024,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3,
+         76,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3,
+         76,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         382,
+         1444,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         382,
+         1444,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1716,
+         4347,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         4310,
+         4347,
+         -1
+        ],
+        [
+         1716,
+         1751,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2055,
+         3570,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2055,
+         3570,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         5083,
+         6188,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         6148,
+         6188,
+         -1
+        ],
+        [
+         5083,
+         5283,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6615,
+         6687,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6615,
+         6687,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         7016,
+         7202,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         7016,
+         7202,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         7582,
+         7693,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         7582,
+         7693,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         7784,
+         7872,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         7784,
+         7872,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         8645,
+         9431,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         8645,
+         8668,
+         1
+        ],
+        [
+         9382,
+         9431,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         9589,
+         9661,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         9589,
+         9661,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         9937,
+         11461,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         9937,
+         11461,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         11528,
+         12798,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         12653,
+         12798,
+         -1
+        ],
+        [
+         11528,
+         11938,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         13261,
+         13507,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         13261,
+         13507,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         14020,
+         14770,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         14020,
+         14770,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         15012,
+         15723,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         15012,
+         15723,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         15937,
+         20068,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         15937,
+         20068,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         20250,
+         23084,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         22652,
+         23084,
+         -1
+        ],
+        [
+         20250,
+         21861,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         23110,
+         26329,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         23110,
+         26329,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         27372,
+         27443,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         27372,
+         27443,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         28088,
+         28178,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         28088,
+         28178,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         28706,
+         28811,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         28706,
+         28811,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         29800,
+         29874,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         29800,
+         29874,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         30322,
+         30406,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         30322,
+         30406,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         30465,
+         30538,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         30465,
+         30538,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         31368,
+         31440,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         31368,
+         31440,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         32710,
+         33772,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         32710,
+         33772,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         33719,
+         35141,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         33719,
+         35141,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         35311,
+         35939,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         35311,
+         35939,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         35750,
+         35939,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         35750,
+         35939,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         36489,
+         36560,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         36489,
+         36560,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         36703,
+         36777,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         36703,
+         36777,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         36937,
+         37240,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         36937,
+         37240,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         37374,
+         39579,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         37374,
+         39579,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         39604,
+         41857,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         39604,
+         41857,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         42583,
+         44591,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         44465,
+         44591,
+         -1
+        ],
+        [
+         43523,
+         43751,
+         -1
+        ],
+        [
+         42583,
+         42736,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         44826,
+         44913,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         44826,
+         44913,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         45222,
+         45828,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         45222,
+         45828,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         46212,
+         46285,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         46212,
+         46285,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         46893,
+         47490,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         46893,
+         46928,
+         1
+        ],
+        [
+         47440,
+         47490,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         48174,
+         48247,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         48174,
+         48247,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         48676,
+         49153,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         48676,
+         49153,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         49256,
+         49934,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         49256,
+         49934,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         50000,
+         50363,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         50000,
+         50363,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         51198,
+         51871,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         51832,
+         51871,
+         -1
+        ],
+        [
+         51198,
+         51233,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         52055,
+         52128,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         52055,
+         52128,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         52264,
+         52663,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         52264,
+         52663,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         52659,
+         54156,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         52659,
+         54156,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         54957,
+         56397,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         54957,
+         56397,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         57074,
+         58541,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         57074,
+         58541,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         59246,
+         59360,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         59246,
+         59360,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         59771,
+         60326,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         59771,
+         60326,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         60740,
+         61430,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         60740,
+         61430,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         61656,
+         62619,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         61656,
+         62619,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         63537,
+         63660,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         63537,
+         63660,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         63803,
+         63920,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         63803,
+         63920,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         63941,
+         64061,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         63941,
+         64061,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         64070,
+         64322,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         64070,
+         64322,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         65711,
+         65807,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         65711,
+         65807,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         65997,
+         66111,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         65997,
+         66111,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         66228,
+         66302,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         66228,
+         66302,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         66489,
+         66563,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         66489,
+         66563,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         66928,
+         67063,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         66928,
+         67063,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         67487,
+         67688,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         67487,
+         67688,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         67916,
+         68222,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         67916,
+         68222,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         68511,
+         68865,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         68511,
+         68865,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         69610,
+         69724,
+         -1
+        ],
+        [
+         139855,
+         140650,
+         1
+        ]
+       ],
+       "strand": null,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         69610,
+         69724,
+         -1
+        ],
+        [
+         139855,
+         140087,
+         1
+        ],
+        [
+         140624,
+         140650,
+         1
+        ]
+       ],
+       "strand": null,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         69909,
+         71882,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         71811,
+         71882,
+         -1
+        ],
+        [
+         70652,
+         70944,
+         -1
+        ],
+        [
+         69909,
+         70137,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         72370,
+         73897,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         72370,
+         73897,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         74081,
+         74183,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         74081,
+         74183,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         74248,
+         74380,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         74248,
+         74380,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         74484,
+         74706,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         74484,
+         74706,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         74840,
+         76292,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         74840,
+         74846,
+         1
+        ],
+        [
+         75650,
+         76292,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         76480,
+         77672,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         76480,
+         76488,
+         1
+        ],
+        [
+         77197,
+         77672,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         77900,
+         78890,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         77900,
+         78890,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         78959,
+         79376,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         78959,
+         79376,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         79488,
+         79602,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         79488,
+         79602,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         80067,
+         80472,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         80067,
+         80472,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         80695,
+         81064,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         80695,
+         81064,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         81188,
+         82652,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         82643,
+         82652,
+         -1
+        ],
+        [
+         81188,
+         81587,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         82825,
+         83482,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         82825,
+         83482,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         83466,
+         83949,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         83466,
+         83949,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         84004,
+         84283,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         84004,
+         84283,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         84336,
+         85843,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         85453,
+         85843,
+         -1
+        ],
+        [
+         84336,
+         84771,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         85861,
+         86143,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         85861,
+         86143,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         86311,
+         86385,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         86311,
+         86385,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         86473,
+         93358,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         86473,
+         93358,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         94275,
+         94356,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         94275,
+         94356,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         94940,
+         97164,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         96387,
+         97164,
+         -1
+        ],
+        [
+         94940,
+         95702,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         97477,
+         97945,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         97477,
+         97945,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         100708,
+         100780,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         100708,
+         100780,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         101011,
+         102502,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         101011,
+         102502,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "rRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         102800,
+         103601,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         102800,
+         102837,
+         1
+        ],
+        [
+         103566,
+         103601,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         103664,
+         104538,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         103664,
+         103702,
+         1
+        ],
+        [
+         104503,
+         104538,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         104690,
+         107500,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         104690,
+         107500,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "rRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         107598,
+         107701,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         107598,
+         107701,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "rRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         108301,
+         108375,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         108301,
+         108375,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         109012,
+         109084,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         109012,
+         109084,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         109404,
+         110436,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         109404,
+         110436,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         110397,
+         112638,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         110397,
+         112638,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         113448,
+         113607,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         113448,
+         113607,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         114269,
+         114349,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         114269,
+         114349,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         114460,
+         115447,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         114460,
+         115447,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         115664,
+         117167,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         115664,
+         117167,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         117317,
+         117563,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         117317,
+         117563,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         117803,
+         118109,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         117803,
+         118109,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         118376,
+         118907,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         118376,
+         118907,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         119243,
+         119762,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         119243,
+         119762,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         119846,
+         122009,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         121456,
+         122009,
+         -1
+        ],
+        [
+         119846,
+         120376,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         122010,
+         123192,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         122010,
+         123192,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         123295,
+         123562,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         123295,
+         123562,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         123883,
+         129244,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         123883,
+         129244,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         129564,
+         129636,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         129564,
+         129636,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         130273,
+         130347,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         130273,
+         130347,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         130579,
+         130700,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         130579,
+         130700,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "rRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         130947,
+         131050,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         130947,
+         131050,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "rRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         131148,
+         133958,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         131148,
+         133958,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "rRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         134110,
+         134984,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         134946,
+         134984,
+         -1
+        ],
+        [
+         134110,
+         134145,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         135047,
+         135848,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         135811,
+         135848,
+         -1
+        ],
+        [
+         135047,
+         135082,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         136146,
+         137637,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         136146,
+         137637,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "rRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         137868,
+         137940,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         137868,
+         137940,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         140703,
+         141171,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         140703,
+         141171,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         141484,
+         143708,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         141484,
+         142261,
+         1
+        ],
+        [
+         142946,
+         143708,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         144292,
+         144373,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         144292,
+         144373,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         145290,
+         152175,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         145290,
+         152175,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         152263,
+         152337,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         152263,
+         152337,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "tRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         152505,
+         152787,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         152505,
+         152787,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         152805,
+         154312,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         152805,
+         153195,
+         1
+        ],
+        [
+         153877,
+         154312,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      }
+     ],
+     "id": "NC_000932.1",
+     "length": 154478,
+     "molecule": "DNA",
+     "name": "NC_000932",
+     "seqUpper": "56e0a1bea23c5caf180a4df1488142de09c6146031a82d3c2555bdc52ac31640",
+     "topology": "circular"
+    }
+   ],
+   "sha256": "a8b5d8239001f56a5b8b3ff047b10338b839329cf594aad36bfa4755a0dfb480"
+  },
+  "NC_005816.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Yersinia pestis biovar Microtus str. 91001 plasmid pPCP1, complete sequence",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         9609,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1954,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "repeat_region"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         86,
+         1109,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         86,
+         1109,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         86,
+         959,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         110,
+         209,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         437,
+         812,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1105,
+         1888,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1105,
+         1888,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1108,
+         1885,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1366,
+         1669,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1432,
+         1456,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": "order",
+       "parts": [
+        [
+         1435,
+         1459,
+         1
+        ],
+        [
+         1618,
+         1621,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1606,
+         1624,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2924,
+         3119,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2924,
+         3119,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2924,
+         3107,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3485,
+         3857,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3485,
+         3857,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3497,
+         3626,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4342,
+         4780,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4342,
+         4780,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4814,
+         5888,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4814,
+         5888,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         5909,
+         5911,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "variation"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         5933,
+         5933,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "variation"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         5933,
+         5933,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "variation"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         5947,
+         5948,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "variation"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6004,
+         6421,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6004,
+         6421,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6524,
+         6525,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "variation"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6663,
+         7602,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6663,
+         7602,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6663,
+         7599,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         7788,
+         8088,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         7788,
+         8088,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         7836,
+         7995,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         8087,
+         8360,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         8087,
+         8360,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         8090,
+         8357,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         8529,
+         8529,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "variation"
+      }
+     ],
+     "id": "NC_005816.1",
+     "length": 9609,
+     "molecule": "DNA",
+     "name": "NC_005816",
+     "seqUpper": "583303fb96a073c0ed01bac582e661bdf2f166adf4ad5f68dfa7aa87dd8bcb4e",
+     "topology": "circular"
+    }
+   ],
+   "sha256": "f11a45c8abf0ae0b9340f3513595d50277ea2ae0f74acaef2666b2f42485f65a"
+  },
+  "NP_416719.gbwithparts": {
+   "ok": true,
+   "records": [
+    {
+     "description": "outer membrane porin protein C [Escherichia coli str. K-12 substr. MG1655]",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         367,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         367,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Protein"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         21,
+         367,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "mat_peptide"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         24,
+         367,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Region"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         29,
+         367,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Region"
+      },
+      {
+       "op": "order",
+       "parts": [
+        [
+         29,
+         30,
+         null
+        ],
+        [
+         31,
+         32,
+         null
+        ],
+        [
+         37,
+         38,
+         null
+        ],
+        [
+         39,
+         42,
+         null
+        ],
+        [
+         62,
+         67,
+         null
+        ],
+        [
+         72,
+         73,
+         null
+        ],
+        [
+         74,
+         77,
+         null
+        ],
+        [
+         78,
+         79,
+         null
+        ],
+        [
+         80,
+         84,
+         null
+        ],
+        [
+         93,
+         95,
+         null
+        ],
+        [
+         96,
+         101,
+         null
+        ],
+        [
+         110,
+         113,
+         null
+        ],
+        [
+         144,
+         145,
+         null
+        ],
+        [
+         146,
+         148,
+         null
+        ],
+        [
+         326,
+         328,
+         null
+        ],
+        [
+         330,
+         331,
+         null
+        ],
+        [
+         362,
+         363,
+         null
+        ],
+        [
+         364,
+         365,
+         null
+        ],
+        [
+         366,
+         367,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Site"
+      },
+      {
+       "op": "order",
+       "parts": [
+        [
+         36,
+         37,
+         null
+        ],
+        [
+         57,
+         58,
+         null
+        ],
+        [
+         94,
+         95,
+         null
+        ],
+        [
+         125,
+         126,
+         null
+        ],
+        [
+         144,
+         145,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Site"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         367,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "CDS"
+      }
+     ],
+     "id": "NP_416719.1",
+     "length": 367,
+     "molecule": "protein",
+     "name": "NP_416719",
+     "seqUpper": "e99591abe53cf534421521238d0d71f6fe5c042786b4fd804d927d7585b0fe0d",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "db7f6a7126c508a2873e0a9c659c450aec8420db1035332111c8d49e50aba426"
+  },
+  "NT_019265.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Homo sapiens chromosome 1 working draft sequence segment",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1250660,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         3290,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         215901,
+         365470,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         217507,
+         217508,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "variation"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         342429,
+         342515,
+         1
+        ],
+        [
+         363170,
+         363300,
+         1
+        ],
+        [
+         365740,
+         365814,
+         1
+        ],
+        [
+         376397,
+         376499,
+         1
+        ],
+        [
+         390168,
+         390297,
+         1
+        ],
+        [
+         391256,
+         391379,
+         1
+        ],
+        [
+         392605,
+         392679,
+         1
+        ],
+        [
+         398229,
+         398419,
+         1
+        ],
+        [
+         399081,
+         399167,
+         1
+        ],
+        [
+         399533,
+         399650,
+         1
+        ],
+        [
+         405843,
+         405913,
+         1
+        ],
+        [
+         406703,
+         406761,
+         1
+        ],
+        [
+         406867,
+         407010,
+         1
+        ],
+        [
+         407961,
+         408091,
+         1
+        ],
+        [
+         408507,
+         409092,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "mRNA"
+      }
+     ],
+     "id": "NT_019265.6",
+     "length": 1250660,
+     "molecule": "DNA",
+     "name": "NT_019265",
+     "seqUpper": null,
+     "topology": null
+    }
+   ],
+   "sha256": "8d5d8d22186afca6ecb89378de1d9f5b18da1d0a67972fc6fefbe44874c8ff00"
+  },
+  "addgene-plasmid-11664-sequence-180430.gbk": {
+   "ok": true,
+   "records": [
+    {
+     "description": "3rd generation lentiviral transfer vector. pPRIME cloning plasmid with a CMV promoter controlling expression of dsRed and miR30-based shRNA targeting firefly luciferase",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         8596,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         276,
+         480,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "promoter"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         525,
+         1203,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         655,
+         674,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         705,
+         726,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         923,
+         943,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1117,
+         1141,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1252,
+         1374,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "ncRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1400,
+         1415,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "ncRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1442,
+         1569,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "ncRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1722,
+         1825,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "promoter"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1825,
+         2485,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1891,
+         1911,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2614,
+         2644,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2668,
+         2685,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2759,
+         3348,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2812,
+         2833,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3230,
+         3242,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3350,
+         3367,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3876,
+         4057,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "LTR"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4118,
+         4707,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "rep_origin"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4198,
+         4218,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         4877,
+         5738,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         5500,
+         5520,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         5738,
+         5843,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "promoter"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         5917,
+         5937,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6108,
+         6488,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "enhancer"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6489,
+         6688,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "promoter"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6705,
+         6886,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "LTR"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6932,
+         7058,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         7554,
+         7788,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         7972,
+         8017,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         8314,
+         8432,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": null,
+       "strand": null,
+       "type": "enhancer"
+      }
+     ],
+     "id": ".",
+     "length": 8596,
+     "molecule": "ds-DNA",
+     "name": "Exported",
+     "seqUpper": "10c13fcf884e99b8b0eebb93aa87ec7aa49e2690b7be0ea5a2144ec59c731191",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "c850342c9b2dd7eac26caddd9046dcd7b53a3cfc10a10edeca766780ebdd0bc3"
+  },
+  "addgene-plasmid-39296-sequence-49545.gbk": {
+   "ok": true,
+   "records": [
+    {
+     "description": "synthetic circular DNA",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         3938,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         114,
+         1471,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         114,
+         458,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "promoter"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         458,
+         1268,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         525,
+         545,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1273,
+         1471,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "terminator"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1574,
+         1594,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1575,
+         1594,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "promoter"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1680,
+         1698,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1851,
+         2440,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "rep_origin"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1931,
+         1951,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2610,
+         3471,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3233,
+         3253,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3471,
+         3576,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "promoter"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3643,
+         3662,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3699,
+         3722,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "primer_bind"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3821,
+         3841,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "primer_bind"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         3921,
+         3938,
+         1
+        ],
+        [
+         0,
+         2,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "promoter"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         3921,
+         3938,
+         1
+        ],
+        [
+         0,
+         1,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "primer_bind"
+      }
+     ],
+     "id": ".",
+     "length": 3938,
+     "molecule": "DNA",
+     "name": "pFA6a-kanMX6",
+     "seqUpper": "a458e8b00ae5bc17c8e9572f132da26d6c99c457b736e9b367b59f56e5d4d350",
+     "topology": "circular"
+    }
+   ],
+   "sha256": "c279632e7b2e529ae4a2ca62224c87516114c1c75d3a09c61581e0068bb81f2d"
+  },
+  "arab1.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Genomic sequence for Arabidopsis thaliana BAC T25K16 from chromosome I, complete sequence",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         86436,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         3461,
+         3615,
+         1
+        ],
+        [
+         3697,
+         3978,
+         1
+        ],
+        [
+         4076,
+         4307,
+         1
+        ],
+        [
+         4407,
+         4797,
+         1
+        ],
+        [
+         4875,
+         5028,
+         1
+        ],
+        [
+         5140,
+         5332,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         8272,
+         8368,
+         -1
+        ],
+        [
+         8086,
+         8166,
+         -1
+        ],
+        [
+         7915,
+         7998,
+         -1
+        ],
+        [
+         7463,
+         7603,
+         -1
+        ],
+        [
+         7265,
+         7351,
+         -1
+        ],
+        [
+         6616,
+         6953,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         11565,
+         12642,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         23220,
+         24174,
+         1
+        ],
+        [
+         24243,
+         24357,
+         1
+        ],
+        [
+         24411,
+         24664,
+         1
+        ],
+        [
+         24742,
+         25137,
+         1
+        ],
+        [
+         25225,
+         25445,
+         1
+        ],
+        [
+         25526,
+         25711,
+         1
+        ],
+        [
+         25782,
+         25905,
+         1
+        ],
+        [
+         25993,
+         26478,
+         1
+        ],
+        [
+         26563,
+         26730,
+         1
+        ],
+        [
+         26813,
+         26983,
+         1
+        ],
+        [
+         27073,
+         27235,
+         1
+        ],
+        [
+         27319,
+         27415,
+         1
+        ],
+        [
+         27504,
+         28133,
+         1
+        ],
+        [
+         28313,
+         28507,
+         1
+        ],
+        [
+         28591,
+         28782,
+         1
+        ],
+        [
+         28861,
+         30013,
+         1
+        ],
+        [
+         30111,
+         30518,
+         1
+        ],
+        [
+         30603,
+         30781,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         32248,
+         32372,
+         -1
+        ],
+        [
+         32132,
+         32161,
+         -1
+        ],
+        [
+         31983,
+         32049,
+         -1
+        ],
+        [
+         31789,
+         31897,
+         -1
+        ],
+        [
+         31634,
+         31700,
+         -1
+        ],
+        [
+         31340,
+         31515,
+         -1
+        ],
+        [
+         31222,
+         31304,
+         -1
+        ],
+        [
+         31083,
+         31126,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         36724,
+         36763,
+         -1
+        ],
+        [
+         36511,
+         36623,
+         -1
+        ],
+        [
+         36325,
+         36387,
+         -1
+        ],
+        [
+         35431,
+         35701,
+         -1
+        ],
+        [
+         35268,
+         35349,
+         -1
+        ],
+        [
+         34102,
+         35173,
+         -1
+        ],
+        [
+         33693,
+         34029,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         40376,
+         40579,
+         -1
+        ],
+        [
+         39914,
+         40031,
+         -1
+        ],
+        [
+         39110,
+         39516,
+         -1
+        ],
+        [
+         38837,
+         38989,
+         -1
+        ],
+        [
+         38599,
+         38756,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         48637,
+         48868,
+         -1
+        ],
+        [
+         47776,
+         48554,
+         -1
+        ],
+        [
+         47447,
+         47684,
+         -1
+        ],
+        [
+         46074,
+         46313,
+         -1
+        ],
+        [
+         45718,
+         45847,
+         -1
+        ],
+        [
+         45342,
+         45656,
+         -1
+        ],
+        [
+         45149,
+         45261,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         50584,
+         50656,
+         -1
+        ],
+        [
+         50120,
+         50333,
+         -1
+        ],
+        [
+         49985,
+         50039,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         51940,
+         52048,
+         1
+        ],
+        [
+         52135,
+         52432,
+         1
+        ],
+        [
+         52639,
+         52885,
+         1
+        ],
+        [
+         53185,
+         53326,
+         1
+        ],
+        [
+         53404,
+         54196,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         57093,
+         58680,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         63132,
+         63513,
+         -1
+        ],
+        [
+         61669,
+         61826,
+         -1
+        ],
+        [
+         59507,
+         59665,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         67025,
+         67214,
+         -1
+        ],
+        [
+         66536,
+         66599,
+         -1
+        ],
+        [
+         66379,
+         66451,
+         -1
+        ],
+        [
+         66151,
+         66259,
+         -1
+        ],
+        [
+         65963,
+         66044,
+         -1
+        ],
+        [
+         65808,
+         65862,
+         -1
+        ],
+        [
+         65434,
+         65566,
+         -1
+        ],
+        [
+         65264,
+         65354,
+         -1
+        ],
+        [
+         65032,
+         65158,
+         -1
+        ],
+        [
+         64811,
+         64919,
+         -1
+        ],
+        [
+         64602,
+         64719,
+         -1
+        ],
+        [
+         64452,
+         64509,
+         -1
+        ],
+        [
+         64271,
+         64358,
+         -1
+        ],
+        [
+         64099,
+         64177,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         71643,
+         71700,
+         -1
+        ],
+        [
+         70742,
+         71357,
+         -1
+        ],
+        [
+         70533,
+         70670,
+         -1
+        ],
+        [
+         69830,
+         69987,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         72284,
+         72371,
+         1
+        ],
+        [
+         72788,
+         72865,
+         1
+        ],
+        [
+         72988,
+         73097,
+         1
+        ],
+        [
+         73189,
+         73442,
+         1
+        ],
+        [
+         73523,
+         73585,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         74035,
+         74145,
+         -1
+        ],
+        [
+         73806,
+         73990,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         75334,
+         76249,
+         1
+        ],
+        [
+         76515,
+         76653,
+         1
+        ],
+        [
+         76732,
+         76982,
+         1
+        ],
+        [
+         77014,
+         77148,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         83585,
+         84581,
+         -1
+        ],
+        [
+         82750,
+         83373,
+         -1
+        ],
+        [
+         82722,
+         82738,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      }
+     ],
+     "id": "AC007323.5",
+     "length": 86436,
+     "molecule": "DNA",
+     "name": "AC007323",
+     "seqUpper": "dde3ea209b43ac2f4826e0525191b985a54ca0a515830ea20c8c7c61c74ff751",
+     "topology": null
+    }
+   ],
+   "sha256": "02f9e5659a90d1e77f87a8b83956b1f8b1fdbd640a3adc3839bb13d94e627196"
+  },
+  "bad_loc_wrap.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Genomic sequence for Arabidopsis thaliana BAC T25K16 from chromosome I, partial sequence",
+     "features": [
+      {
+       "op": "join",
+       "parts": [
+        [
+         3461,
+         3615,
+         1
+        ],
+        [
+         3697,
+         3978,
+         1
+        ],
+        [
+         4076,
+         4307,
+         1
+        ],
+        [
+         4407,
+         4797,
+         1
+        ],
+        [
+         4875,
+         5028,
+         1
+        ],
+        [
+         5140,
+         5332,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      }
+     ],
+     "id": "AC007323_part",
+     "length": 6000,
+     "molecule": "DNA",
+     "name": "AC007323_part",
+     "seqUpper": "dc4065bf93e0e6442c81ec4e7a7e1f0ac84a30650a2978a75f092da8bbab0d40",
+     "topology": null
+    }
+   ],
+   "sha256": "dc2b16bd0c027fc996a9210eff150751afe554c1e1cd413f0189204e63b8b70b"
+  },
+  "bad_origin_wrap.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Faked circular genome, not really Mesorhizobium loti",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         7000,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         6800,
+         7000,
+         1
+        ],
+        [
+         0,
+         100,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         5399,
+         5600,
+         1
+        ],
+        [
+         5699,
+         6100,
+         1
+        ],
+        [
+         6800,
+         7000,
+         1
+        ],
+        [
+         0,
+         100,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         5399,
+         5600,
+         1
+        ],
+        [
+         5699,
+         6100,
+         1
+        ],
+        [
+         6800,
+         7000,
+         1
+        ],
+        [
+         0,
+         100,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         5399,
+         5600,
+         1
+        ],
+        [
+         5699,
+         6100,
+         1
+        ],
+        [
+         6800,
+         7000,
+         1
+        ],
+        [
+         0,
+         100,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         5399,
+         5600,
+         1
+        ],
+        [
+         5699,
+         6100,
+         1
+        ],
+        [
+         0,
+         100,
+         -1
+        ],
+        [
+         6800,
+         7000,
+         -1
+        ]
+       ],
+       "strand": null,
+       "type": "CDS"
+      }
+     ],
+     "id": "XX_123456.1",
+     "length": 7000,
+     "molecule": "DNA",
+     "name": "XX_123456",
+     "seqUpper": null,
+     "topology": "circular"
+    }
+   ],
+   "sha256": "f95518d24487bd96fb7164dccb32324e776bb23e3e29918f76d9fc28a9e40c7b"
+  },
+  "bad_origin_wrap_CDS.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Not really pLK0.1 puro, example for testing only",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         256,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         0,
+         50,
+         -1
+        ],
+        [
+         237,
+         256,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         241,
+         256,
+         1
+        ],
+        [
+         0,
+         45,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      }
+     ],
+     "id": ".",
+     "length": 256,
+     "molecule": "ds-DNA",
+     "name": "Exported",
+     "seqUpper": "4f344a303f95d87b7687011e47c31d31a20e06e7fcd9ec69a50c8e40d48a423f",
+     "topology": "circular"
+    }
+   ],
+   "sha256": "b20517b43e68d69c37b280bd925aa48cb9cb7c77f7294ef447c1edc497499c70"
+  },
+  "bad_origin_wrap_fuzzy.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Cloning vector pUC19c, complete sequence",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         2686,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         513,
+         543,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "promoter"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2527,
+         2556,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "promoter"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         2643,
+         2686,
+         1
+        ],
+        [
+         0,
+         159,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      }
+     ],
+     "id": "L09137.2",
+     "length": 2686,
+     "molecule": "DNA",
+     "name": "SYNPUC19CV",
+     "seqUpper": "8a205af08518dae1b0045c7b098986dca18824ef654e75233603602ab89cad04",
+     "topology": "circular"
+    }
+   ],
+   "sha256": "96df91ca69f96a61da2513f56d900c316bd8e1c4421eacf5aad13c40fbbb34ed"
+  },
+  "bad_origin_wrap_linear.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Faked linear genome, not really Mesorhizobium loti",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         7000,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": null,
+       "strand": null,
+       "type": "gene"
+      }
+     ],
+     "id": "XX_123456.1",
+     "length": 7000,
+     "molecule": "DNA",
+     "name": "XX_123456",
+     "seqUpper": null,
+     "topology": "linear"
+    }
+   ],
+   "sha256": "b313e6b259251c44647da6a200ce81c7e1944a30aa1a3c754aedb0589454897e"
+  },
+  "blank_seq.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "cannabinoid receptor 2 (macrophage) [Homo sapiens]",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         360,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         360,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Protein"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         49,
+         299,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Region"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         360,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "CDS"
+      }
+     ],
+     "id": "NP_001832.1",
+     "length": 360,
+     "molecule": "protein",
+     "name": "NP_001832",
+     "seqUpper": "c497f29417b886ff019812f69b1ed95fa872225c9180283496bec6d9ca65f664",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "cceb5b3c6ce4b63b77f619de29cb8ebb572c528eb1cb49c9b0f79e457f132e26"
+  },
+  "cor6_6.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "A.thaliana cor6.6 mRNA",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         513,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         49,
+         250,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         49,
+         250,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      }
+     ],
+     "id": "X55053.1",
+     "length": 513,
+     "molecule": "mRNA",
+     "name": "ATCOR66M",
+     "seqUpper": "fb1cf14123af1730030f2dbe4380ab86000f2d73824a12fd81e58474cf927dc7",
+     "topology": null
+    },
+    {
+     "description": "A.thaliana kin2 gene",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         880,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         8,
+         20,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "TATA_signal"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         43,
+         160,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "exon"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         43,
+         579,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "prim_transcript"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         43,
+         160,
+         1
+        ],
+        [
+         319,
+         390,
+         1
+        ],
+        [
+         503,
+         579,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "mRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         43,
+         579,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         103,
+         160,
+         1
+        ],
+        [
+         319,
+         390,
+         1
+        ],
+        [
+         503,
+         579,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         160,
+         319,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "intron"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         319,
+         390,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "exon"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         390,
+         503,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "intron"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         503,
+         579,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "exon"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         619,
+         625,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "polyA_signal"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         640,
+         646,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "polyA_signal"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         784,
+         785,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "polyA_site"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         799,
+         800,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "polyA_site"
+      }
+     ],
+     "id": "X62281.1",
+     "length": 880,
+     "molecule": "DNA",
+     "name": "ATKIN2",
+     "seqUpper": "f48389ed492c15c9ff870c6de6e099c1ad5c3c341170e851ff0bd53d6cdd2917",
+     "topology": null
+    },
+    {
+     "description": "Rapeseed Kin1 protein (kin1) mRNA, complete cds",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         441,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         33,
+         300,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         33,
+         231,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         240,
+         247,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "polyA_signal"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         293,
+         300,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "polyA_signal"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         440,
+         441,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "polyA_site"
+      }
+     ],
+     "id": "M81224.1",
+     "length": 441,
+     "molecule": "mRNA",
+     "name": "BNAKINI",
+     "seqUpper": "6a6d9314b2af7094b2c68d0222552db1d0748e01cc6e257eb8ce62cca3f0c448",
+     "topology": null
+    },
+    {
+     "description": "Armoracia rusticana csp14 gene (partial), exons 2-3",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         206,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         0,
+         48,
+         1
+        ],
+        [
+         142,
+         206,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "mRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         48,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "exon"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         206,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         0,
+         48,
+         1
+        ],
+        [
+         142,
+         206,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         48,
+         142,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "intron"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         142,
+         206,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "exon"
+      }
+     ],
+     "id": "AJ237582.1",
+     "length": 206,
+     "molecule": "DNA",
+     "name": "ARU237582",
+     "seqUpper": "7fd3c8e01e136481dc9c14a7fb3377d8a06801ec5e56e7b73a8701a81e4ce656",
+     "topology": null
+    },
+    {
+     "description": "Brassica rapa (clone bif72) kin mRNA, complete cds",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         282,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         23,
+         221,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         23,
+         221,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      }
+     ],
+     "id": "L31939.1",
+     "length": 282,
+     "molecule": "mRNA",
+     "name": "BRRBIF72",
+     "seqUpper": "111499af65228f3e6734de59f3c6cafc2115c86e43baf41d464d2320444f374b",
+     "topology": null
+    },
+    {
+     "description": "Brassica napus BN28a (BN28a) gene, complete cds",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         497,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         0,
+         54,
+         1
+        ],
+        [
+         240,
+         309,
+         1
+        ],
+        [
+         422,
+         497,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "mRNA"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         497,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         0,
+         54,
+         1
+        ],
+        [
+         240,
+         309,
+         1
+        ],
+        [
+         422,
+         497,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      }
+     ],
+     "id": "AF297471.1",
+     "length": 497,
+     "molecule": "DNA",
+     "name": "AF297471",
+     "seqUpper": "359eec6c8527933cd5bc185416f6a11f597878454de7eeec78cae35042778f04",
+     "topology": null
+    }
+   ],
+   "sha256": "01b4e193b71344752a96e2b37e886118a33c07b16c3684741c31eb3efeaf60b8"
+  },
+  "dbsource_wrap.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Neurotoxin III",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         64,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         64,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Protein"
+      },
+      {
+       "op": "bond",
+       "parts": [
+        [
+         11,
+         12,
+         null
+        ],
+        [
+         62,
+         63,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Bond"
+      },
+      {
+       "op": "bond",
+       "parts": [
+        [
+         15,
+         16,
+         null
+        ],
+        [
+         35,
+         36,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Bond"
+      },
+      {
+       "op": "bond",
+       "parts": [
+        [
+         21,
+         22,
+         null
+        ],
+        [
+         45,
+         46,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Bond"
+      },
+      {
+       "op": "bond",
+       "parts": [
+        [
+         25,
+         26,
+         null
+        ],
+        [
+         47,
+         48,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Bond"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         63,
+         64,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Site"
+      }
+     ],
+     "id": "P01485",
+     "length": 64,
+     "molecule": "protein",
+     "name": "SCX3_BUTOC",
+     "seqUpper": "a61ffb65a689d40d1885c6bd461e45818a6ba1707414fb369bbc9d187c86152a",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "22b5378113d0a3e2f22b18de28144bacf75636abcaf9958e6bc70d00972a8ad4"
+  },
+  "empty_accession.gbk": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Streptomyces avermitilis melanin biosynthetic gene cluster",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         6497,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "AB070938",
+     "length": 6497,
+     "molecule": "DNA",
+     "name": "AB070938",
+     "seqUpper": "ccc33384fc1948d71fe9617cca7ae0dd8380ebd932eae066f77f38195d37607f",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "d3a88336f8bd17f8cdc9407cf4ae9a778099f71f47bb877d2cbe50cc60ac150a"
+  },
+  "empty_feature_qualifier.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Streptomyces avermitilis melanin biosynthetic gene cluster",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         6497,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "AB070938.1",
+     "length": 6497,
+     "molecule": "DNA",
+     "name": "AB070938",
+     "seqUpper": "ccc33384fc1948d71fe9617cca7ae0dd8380ebd932eae066f77f38195d37607f",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "b972a6bf5be488a2f000a150245bcf3fa6f7125be97ee3271ac9592ee9545c62"
+  },
+  "empty_version.gbk": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Streptomyces avermitilis melanin biosynthetic gene cluster",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         6497,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "AB070938",
+     "length": 6497,
+     "molecule": "DNA",
+     "name": "AB070938",
+     "seqUpper": "ccc33384fc1948d71fe9617cca7ae0dd8380ebd932eae066f77f38195d37607f",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "beaa21f276d5845cf2223cecd8b3fe1a43624f7c01981697f87a2f3b8bccc051"
+  },
+  "example_NA.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "natural linear DNA",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         4,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": ".",
+     "length": 4,
+     "molecule": "NA",
+     "name": "Exported",
+     "seqUpper": "8bbb9746434159bee76cc1510c01a83746785fe3ad54d46fbb9b5d6bd9497e61",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "02c86e9bebaf82fe2b49c426eef905af5fca317dac253925c5274e3756cd0b01"
+  },
+  "extra_keywords.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Drosophila melanogaster BAC clone BACR25B3",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         154329,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         22147,
+         27773,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         27622,
+         27773,
+         -1
+        ],
+        [
+         26676,
+         27009,
+         -1
+        ],
+        [
+         25023,
+         25178,
+         -1
+        ],
+        [
+         24615,
+         24888,
+         -1
+        ],
+        [
+         23629,
+         24555,
+         -1
+        ],
+        [
+         22859,
+         23560,
+         -1
+        ],
+        [
+         22374,
+         22791,
+         -1
+        ],
+        [
+         22147,
+         22299,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         29925,
+         33978,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         33816,
+         33978,
+         -1
+        ],
+        [
+         33532,
+         33713,
+         -1
+        ],
+        [
+         32685,
+         33289,
+         -1
+        ],
+        [
+         32323,
+         32634,
+         -1
+        ],
+        [
+         31658,
+         31836,
+         -1
+        ],
+        [
+         31196,
+         31591,
+         -1
+        ],
+        [
+         30616,
+         31076,
+         -1
+        ],
+        [
+         30269,
+         30519,
+         -1
+        ],
+        [
+         29925,
+         30108,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         36118,
+         56153,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         56030,
+         56153,
+         -1
+        ],
+        [
+         52848,
+         52966,
+         -1
+        ],
+        [
+         50826,
+         50937,
+         -1
+        ],
+        [
+         50318,
+         50441,
+         -1
+        ],
+        [
+         49970,
+         50102,
+         -1
+        ],
+        [
+         49762,
+         49876,
+         -1
+        ],
+        [
+         49436,
+         49562,
+         -1
+        ],
+        [
+         48410,
+         48878,
+         -1
+        ],
+        [
+         47682,
+         47831,
+         -1
+        ],
+        [
+         47221,
+         47315,
+         -1
+        ],
+        [
+         46517,
+         46688,
+         -1
+        ],
+        [
+         45975,
+         46125,
+         -1
+        ],
+        [
+         45660,
+         45793,
+         -1
+        ],
+        [
+         45147,
+         45233,
+         -1
+        ],
+        [
+         44811,
+         44928,
+         -1
+        ],
+        [
+         44240,
+         44438,
+         -1
+        ],
+        [
+         43603,
+         43837,
+         -1
+        ],
+        [
+         42750,
+         42876,
+         -1
+        ],
+        [
+         42187,
+         42415,
+         -1
+        ],
+        [
+         41854,
+         42085,
+         -1
+        ],
+        [
+         41545,
+         41620,
+         -1
+        ],
+        [
+         40680,
+         40814,
+         -1
+        ],
+        [
+         40518,
+         40612,
+         -1
+        ],
+        [
+         40344,
+         40434,
+         -1
+        ],
+        [
+         39655,
+         40042,
+         -1
+        ],
+        [
+         37280,
+         39517,
+         -1
+        ],
+        [
+         36118,
+         37213,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         70719,
+         75241,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         75216,
+         75241,
+         -1
+        ],
+        [
+         73085,
+         73559,
+         -1
+        ],
+        [
+         72838,
+         73016,
+         -1
+        ],
+        [
+         72604,
+         72768,
+         -1
+        ],
+        [
+         71423,
+         71621,
+         -1
+        ],
+        [
+         70719,
+         70988,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         121866,
+         127124,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         121866,
+         122046,
+         1
+        ],
+        [
+         122173,
+         122630,
+         1
+        ],
+        [
+         123671,
+         123823,
+         1
+        ],
+        [
+         124062,
+         124320,
+         1
+        ],
+        [
+         124391,
+         124688,
+         1
+        ],
+        [
+         124754,
+         125018,
+         1
+        ],
+        [
+         125093,
+         125254,
+         1
+        ],
+        [
+         125316,
+         125576,
+         1
+        ],
+        [
+         126792,
+         127124,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         128488,
+         129414,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         129373,
+         129414,
+         -1
+        ],
+        [
+         129195,
+         129313,
+         -1
+        ],
+        [
+         128776,
+         129140,
+         -1
+        ],
+        [
+         128488,
+         128715,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         132239,
+         132926,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         132239,
+         132926,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         133491,
+         134407,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         134197,
+         134407,
+         -1
+        ],
+        [
+         133866,
+         134135,
+         -1
+        ],
+        [
+         133662,
+         133748,
+         -1
+        ],
+        [
+         133491,
+         133595,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         135478,
+         136829,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         135478,
+         135749,
+         1
+        ],
+        [
+         135960,
+         136586,
+         1
+        ],
+        [
+         136640,
+         136829,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         145402,
+         147087,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         145402,
+         146203,
+         1
+        ],
+        [
+         146514,
+         147087,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         148859,
+         152785,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         152105,
+         152785,
+         -1
+        ],
+        [
+         151880,
+         152032,
+         -1
+        ],
+        [
+         149545,
+         151809,
+         -1
+        ],
+        [
+         148965,
+         149462,
+         -1
+        ],
+        [
+         148859,
+         148905,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         153489,
+         154269,
+         1
+        ],
+        [
+         40,
+         610,
+         1
+        ],
+        [
+         671,
+         1487,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         153489,
+         154269,
+         1
+        ],
+        [
+         40,
+         610,
+         1
+        ],
+        [
+         671,
+         1487,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      }
+     ],
+     "id": "AL138972.1",
+     "length": 154329,
+     "molecule": "DNA",
+     "name": "DMBR25B3",
+     "seqUpper": "ef3a3ec62f144f190e687d0cd5dbfe8739f5757b9f0ba3eae17de932908aab85",
+     "topology": null
+    }
+   ],
+   "sha256": "da60c0c49dfa9e3dfd81758036d332ef2ac4e8b1e0bd3f58e1af9610da353c07"
+  },
+  "invalid_locus_line_spacing.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Streptomyces avermitilis melanin biosynthetic gene cluster",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         6497,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "AB070938.1",
+     "length": 6497,
+     "molecule": "DNA",
+     "name": "AB070938",
+     "seqUpper": "ccc33384fc1948d71fe9617cca7ae0dd8380ebd932eae066f77f38195d37607f",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "5df146aaacb59ba89282bccdcf837540a3de4e77bf3d138b194b74191b00cb58"
+  },
+  "invalid_misc_feature.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Streptomyces avermitilis melanin biosynthetic gene cluster",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         6497,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "AB070938.1",
+     "length": 6497,
+     "molecule": "DNA",
+     "name": "AB070938",
+     "seqUpper": "ccc33384fc1948d71fe9617cca7ae0dd8380ebd932eae066f77f38195d37607f",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "6df8d3f0f6dd03824b8a77c36195d867c5c2afb73ec18583cb6b4f392b3ac99b"
+  },
+  "invalid_product.gb": {
+   "ok": false,
+   "sha256": "ecf72d3a6523fc4aff6138b545f326b852736e50de2ef5c110ba69a69c16e362",
+   "why": "ValueError: Problem with 'CDS' feature:\n1..42\n/note=\"Fake CDS\"\n/product \"invalid multiline qualifiers that does not\ncontain closing "
+  },
+  "invalid_structured_comment.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Nsp1-3 [Mucambo virus]",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1841,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1841,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Protein"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1841,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "CDS"
+      }
+     ],
+     "id": "AYW00820.1",
+     "length": 1841,
+     "molecule": "protein",
+     "name": "AYW00820",
+     "seqUpper": "811924531b396914cd305d9eea1f96942f98d0d8b096db9d3ec1299d305a7a30",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "618a927ce807c9538a09e26b591a2b2b861fa95362f51c3b52c93f442d5ae694"
+  },
+  "iro.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Homo sapiens mRNA full length insert cDNA clone EUROIMAGE 125195",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1326,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         340,
+         756,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         340,
+         384,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "exon"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         384,
+         617,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "intron"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         617,
+         756,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "exon"
+      }
+     ],
+     "id": "AL109817.1",
+     "length": 1326,
+     "molecule": "mRNA",
+     "name": "IRO125195",
+     "seqUpper": "a7efe7dc1a5ee891485a0e5e3c23f9ecee9ddbb9c5ccee986520ce0fa893fb86",
+     "topology": null
+    }
+   ],
+   "sha256": "a02e680f5b7af5fe75b79abe385c152cf6f643669a293444f8f2dc366fa9aad5"
+  },
+  "negative_location.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Streptomyces avermitilis melanin biosynthetic gene cluster",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         6497,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": null,
+       "strand": null,
+       "type": "CDS"
+      }
+     ],
+     "id": "AB070938.1",
+     "length": 6497,
+     "molecule": "DNA",
+     "name": "AB070938",
+     "seqUpper": "ccc33384fc1948d71fe9617cca7ae0dd8380ebd932eae066f77f38195d37607f",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "bb6a20393093b1b7ed084b9b19c07637ef7ca0eb62a51e11c4dd65cb1da5f0ea"
+  },
+  "no_end_marker.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Streptomyces avermitilis melanin biosynthetic gene cluster",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         6497,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "AB070938.1",
+     "length": 6497,
+     "molecule": "DNA",
+     "name": "AB070938",
+     "seqUpper": "ccc33384fc1948d71fe9617cca7ae0dd8380ebd932eae066f77f38195d37607f",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "5268af59318e29b110e80cbb23209e4862f7d5d7e763d78181d18f92a9ed5063"
+  },
+  "no_origin_no_end.gb": {
+   "ok": false,
+   "sha256": "5e6e9f3d8c437d5adc62a6bbed1eab04fe31c98d62ef5b1cef1c14c9943891ae",
+   "why": "ValueError: Premature end of line during features table"
+  },
+  "noref.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Homo sapiens dynein, cytoplasmic, light intermediate polypeptide 2 (DNCLI2), mRNA",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1622,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1622,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6,
+         1485,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      }
+     ],
+     "id": "NM_006141.1",
+     "length": 1622,
+     "molecule": "mRNA",
+     "name": "NM_006141",
+     "seqUpper": "9c27b716713ed638e89f364973ca59fcaf9276787aac285db6e6956df1de8419",
+     "topology": null
+    }
+   ],
+   "sha256": "20adafb225e96f2e92ec2162cb614d175851595af4050c49cb0a75899607b1cc"
+  },
+  "noref_date_warning.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Homo sapiens dynein, cytoplasmic, light intermediate polypeptide 2 (DNCLI2), mRNA",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1622,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         1622,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         6,
+         1485,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      }
+     ],
+     "id": "NM_006141.1",
+     "length": 1622,
+     "molecule": "mRNA",
+     "name": "NM_006141",
+     "seqUpper": "9c27b716713ed638e89f364973ca59fcaf9276787aac285db6e6956df1de8419",
+     "topology": null
+    }
+   ],
+   "sha256": "5618287209a234e7f2bbf64458046f0b343fee23107e913a0e6ccb3d53f225b5"
+  },
+  "one_of.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Human thymopoietin (TMPO) gene, exon 1",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         2509,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1887,
+         2200,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "5'UTR"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         1887,
+         2509,
+         1
+        ],
+        [
+         0,
+         270,
+         1
+        ],
+        [
+         0,
+         309,
+         1
+        ],
+        [
+         0,
+         6905,
+         1
+        ],
+        [
+         0,
+         128,
+         1
+        ],
+        [
+         0,
+         3234,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1887,
+         2479,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "exon"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         2200,
+         2479,
+         1
+        ],
+        [
+         119,
+         246,
+         1
+        ],
+        [
+         129,
+         288,
+         1
+        ],
+        [
+         4690,
+         4788,
+         1
+        ],
+        [
+         81,
+         128,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": "join",
+       "parts": [
+        [
+         2200,
+         2479,
+         1
+        ],
+        [
+         119,
+         246,
+         1
+        ],
+        [
+         129,
+         288,
+         1
+        ],
+        [
+         38,
+         1558,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      }
+     ],
+     "id": "U18266.1",
+     "length": 2509,
+     "molecule": "DNA",
+     "name": "HSTMPO1",
+     "seqUpper": "c9a7a2507570ce54fc1f24a47aced51f73ba805b5f25e02f82a0d8cc34390e11",
+     "topology": null
+    }
+   ],
+   "sha256": "b7ca45220b62547365c9325e5e1f72e3a5810e20777b45528be7b46cd4dc066a"
+  },
+  "origin_line.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Mesorhizobium loti, complete genome (edited)",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         180,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         19,
+         120,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "gene"
+      }
+     ],
+     "id": "NC_002678.1",
+     "length": 180,
+     "molecule": "DNA",
+     "name": "NC_002678",
+     "seqUpper": "8170a79ef94fd1f7fc7297c597eb5de4bda8b99be718d86eb2fa8ad077fa6bc4",
+     "topology": "circular"
+    }
+   ],
+   "sha256": "a188b26e7d7f9126e1ff4d6f3c4c5db1bd0788c3c5073c9727e9dc4ab504019e"
+  },
+  "pBAD30.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         843,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "rep_origin"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1081,
+         1960,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         1988,
+         2006,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2110,
+         2139,
+         -1
+        ]
+       ],
+       "strand": -1,
+       "type": "promoter"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2146,
+         2168,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2189,
+         2203,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2198,
+         2237,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2235,
+         2263,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "promoter"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2285,
+         2348,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "misc_feature"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2348,
+         2774,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "terminator"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2828,
+         2835,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "promoter"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         2866,
+         3730,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "CDS"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         3765,
+         4224,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "rep_origin"
+      }
+     ],
+     "id": "pBAD30",
+     "length": 4923,
+     "molecule": "DNA",
+     "name": "pBAD30",
+     "seqUpper": "fc887754a32faf1ed8ac5c3eb9187ef3a607e6a217166fc0d2f105eda55e6375",
+     "topology": "circular"
+    }
+   ],
+   "sha256": "05483eb4deeaa514506ea5baddb98b5d08da67d8066a1cb5c504efcbb5ff91d4"
+  },
+  "pri1.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Human fructose transporter (GLUT5) gene, promoter and exon 1",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         741,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         73,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "repeat_region"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         513,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "promoter"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         513,
+         609,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "5'UTR"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         513,
+         642,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "exon"
+      }
+     ],
+     "id": "U05344.1",
+     "length": 741,
+     "molecule": "DNA",
+     "name": "HUGLUT1",
+     "seqUpper": "c82be2d641ab9702a05e894ff831a705ba86f23a9b3f9fdb1084666308de0f99",
+     "topology": null
+    }
+   ],
+   "sha256": "709335036e36cafeaadc0e6df661e6c58ca65c7d984a8f88814d6f2d4ac46d52"
+  },
+  "protein_refseq.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "interferon beta, fibroblast [Mus musculus]",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         182,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         182,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Protein"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         21,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "sig_peptide"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         182,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Region"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         21,
+         182,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "mat_peptide"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         55,
+         170,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Region"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         182,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "CDS"
+      }
+     ],
+     "id": "NP_034640.1",
+     "length": 182,
+     "molecule": "protein",
+     "name": "NP_034640",
+     "seqUpper": "013f4a50bdeac94b3dac1ce6ecf512dd6d6f1442b380c13d0c58156fa2d28ce0",
+     "topology": null
+    }
+   ],
+   "sha256": "1fed237cb9e53e4d6a226a7356b7ce87d4023bbe771dbad81fae270230279895"
+  },
+  "protein_refseq2.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "interferon beta 1, fibroblast precursor [Mus musculus]",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         182,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         182,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Protein"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         21,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "sig_peptide"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         21,
+         182,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "mat_peptide"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         26,
+         173,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Region"
+      },
+      {
+       "op": "order",
+       "parts": [
+        [
+         28,
+         30,
+         null
+        ],
+        [
+         32,
+         33,
+         null
+        ],
+        [
+         35,
+         37,
+         null
+        ],
+        [
+         39,
+         40,
+         null
+        ],
+        [
+         42,
+         44,
+         null
+        ],
+        [
+         95,
+         97,
+         null
+        ],
+        [
+         98,
+         100,
+         null
+        ],
+        [
+         101,
+         103,
+         null
+        ],
+        [
+         105,
+         106,
+         null
+        ],
+        [
+         108,
+         110,
+         null
+        ],
+        [
+         112,
+         114,
+         null
+        ],
+        [
+         116,
+         117,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Site"
+      },
+      {
+       "op": "order",
+       "parts": [
+        [
+         50,
+         58,
+         null
+        ],
+        [
+         59,
+         62,
+         null
+        ],
+        [
+         65,
+         67,
+         null
+        ],
+        [
+         135,
+         137,
+         null
+        ],
+        [
+         138,
+         140,
+         null
+        ],
+        [
+         142,
+         144,
+         null
+        ],
+        [
+         145,
+         147,
+         null
+        ],
+        [
+         149,
+         155,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Site"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         96,
+         97,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Site"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         182,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "CDS"
+      }
+     ],
+     "id": "NP_034640.1",
+     "length": 182,
+     "molecule": "protein",
+     "name": "NP_034640",
+     "seqUpper": "013f4a50bdeac94b3dac1ce6ecf512dd6d6f1442b380c13d0c58156fa2d28ce0",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "408ccbdbe36e09a9c7649f789108de59e45897f6042ddc3b283e9df3cada0af5"
+  },
+  "qualifier_escaping_read.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "interferon beta, fibroblast [Mus musculus]",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         182,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         182,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Protein"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         21,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "sig_peptide"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         182,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Region"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         215901,
+         365470,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "misc_feature"
+      }
+     ],
+     "id": "NP_034640.1",
+     "length": 182,
+     "molecule": "protein",
+     "name": "NP_034640",
+     "seqUpper": "013f4a50bdeac94b3dac1ce6ecf512dd6d6f1442b380c13d0c58156fa2d28ce0",
+     "topology": null
+    }
+   ],
+   "sha256": "062051198f7a42096fa200d6fa3f1e5124687987052866a3bfa21982b4abddbf"
+  },
+  "qualifier_escaping_write.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "interferon beta, fibroblast [Mus musculus]",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         182,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "source"
+      },
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         182,
+         null
+        ]
+       ],
+       "strand": null,
+       "type": "Protein"
+      }
+     ],
+     "id": "NP_034640.1",
+     "length": 182,
+     "molecule": "protein",
+     "name": "NP_034640",
+     "seqUpper": "013f4a50bdeac94b3dac1ce6ecf512dd6d6f1442b380c13d0c58156fa2d28ce0",
+     "topology": null
+    }
+   ],
+   "sha256": "d09d4f9e3505305f80f45da618d24c5fa993a3c58668c07232a5e8268036b81d"
+  },
+  "tls_KDHP01000000.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "TLS: soil metagenome 16S ribosomal RNA, targeted locus study",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         3714,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "KBUV00000000.1",
+     "length": 3714,
+     "molecule": "DNA",
+     "name": "KBUV01000000",
+     "seqUpper": null,
+     "topology": "linear"
+    }
+   ],
+   "sha256": "ef3eead0f8181079d501ee079d0e4625a92e381d0f663bb84fd603ca2621b607"
+  },
+  "tsa_acropora.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "TSA: Acropora millepora, transcriptome shotgun assembly",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         126539,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "GHGH00000000.1",
+     "length": 126539,
+     "molecule": "RNA",
+     "name": "GHGH01000000",
+     "seqUpper": null,
+     "topology": "linear"
+    }
+   ],
+   "sha256": "48e791b9b1a1ff394e799ee705d285b611bc97b95be40c348032984324791fbb"
+  },
+  "wrong_sequence_indent.gb": {
+   "ok": true,
+   "records": [
+    {
+     "description": "Streptomyces avermitilis melanin biosynthetic gene cluster",
+     "features": [
+      {
+       "op": null,
+       "parts": [
+        [
+         0,
+         6497,
+         1
+        ]
+       ],
+       "strand": 1,
+       "type": "source"
+      }
+     ],
+     "id": "AB070938.1",
+     "length": 6497,
+     "molecule": "DNA",
+     "name": "AB070938",
+     "seqUpper": "ccc33384fc1948d71fe9617cca7ae0dd8380ebd932eae066f77f38195d37607f",
+     "topology": "linear"
+    }
+   ],
+   "sha256": "f05325d63e831180a5ea3a9f9985435527ab15293ca43a484fc1b8500dead66e"
+  }
+ },
+ "tool": "Biopython 1.89 SeqIO genbank"
+}

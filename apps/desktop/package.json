@@ -1,0 +1,19 @@
+{
+  "name": "@seqstudio/desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/src/main.js",
+  "description": "Sequence Studio desktop shell",
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "devDependencies": {
+    "electron": "45.8.1",
+    "@seqstudio/test-support": "workspace:*"
+  },
+  "dependencies": {
+    "@seqstudio/application": "workspace:*",
+    "@seqstudio/contracts": "workspace:*"
+  }
+}

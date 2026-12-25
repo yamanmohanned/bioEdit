@@ -1,0 +1,1403 @@
+{
+ "files": {
+  "Clustalw/clustalw.aln": {
+   "results": {
+    "clustal": {
+     "columns": 601,
+     "ids": "7b9d90cc67ad4df86b950013389d11d5136b48f3a1f95fdde2c7d5afe9d084cc",
+     "idsList": [
+      "gi|4959044|gb|AAD34209.1|AF069",
+      "gi|671626|emb|CAA85685.1|"
+     ],
+     "ok": true,
+     "records": 2,
+     "seqs": "2649080f7c495079b73fd8a9ea7049490a2d69fb4b6dd0660782399216c25d33"
+    }
+   },
+   "sha256": "ae29cf4b51d52707c5c298076f3768bee757e01df8544b21a90b88f271a85c55"
+  },
+  "Clustalw/hedgehog.aln": {
+   "results": {
+    "clustal": {
+     "columns": 447,
+     "ids": "9a6a69eec6f6243f1e93867b716619bef3fc3d20b38e6cac44ae15eb2c9d870c",
+     "idsList": [
+      "gi|167877390|gb|EDS40773.1|",
+      "gi|167234445|ref|NP_001107837.",
+      "gi|74100009|gb|AAZ99217.1|",
+      "gi|13990994|dbj|BAA33523.2|",
+      "gi|56122354|gb|AAV74328.1|"
+     ],
+     "ok": true,
+     "records": 5,
+     "seqs": "35fd31c9de7a1da824f46fec08fac4ed93db09786b416fdb4e9a0af24868ff70"
+    }
+   },
+   "sha256": "5aecd4f542de9c8b357bf658c6aad4cc08756a872c7458ac5fa863f5b34dfb3e"
+  },
+  "Clustalw/kalign.aln": {
+   "results": {
+    "clustal": {
+     "columns": 27,
+     "ids": "8d3b0ad79792859e5072ef09c978fe203e1af030dfee36622daa0ed146b18469",
+     "idsList": [
+      "Test1seq",
+      "AT3G20900"
+     ],
+     "ok": true,
+     "records": 2,
+     "seqs": "30f82d7a946e663516ac498e78060a124e27744ba23ea40ef668ea9555c02844"
+    }
+   },
+   "sha256": "9efbc42c382612b370e62ef95718fcc96422a01d66cf6d9d79f584d48e327c59"
+  },
+  "Clustalw/msaprobs.aln": {
+   "results": {
+    "clustal": {
+     "columns": 298,
+     "ids": "ca3d23242e22d9eb1a7c067d10d3446d49b1dea9fac22bb3d9ac970a98efdbd1",
+     "idsList": [
+      "V_Harveyi_PATH",
+      "B_subtilis_YXEM",
+      "FLIY_ECOLI",
+      "Deinococcus_radiodurans",
+      "B_subtilis_GlnH_homo_YCKK",
+      "YA80_HAEIN",
+      "E_coli_GlnH",
+      "HISJ_E_COLI"
+     ],
+     "ok": true,
+     "records": 8,
+     "seqs": "67d6f56bf2a1aa4441d3d1e49ad157e2aa58ac68a318d0febc0a40df159aa25f"
+    }
+   },
+   "sha256": "9163476bd579b87e32567763e02c1152c18417cb30e459c95894b8280538285f"
+  },
+  "Clustalw/muscle.aln": {
+   "results": {
+    "clustal": {
+     "columns": 687,
+     "ids": "9aa2acedda8cdee41571ec548359291c7d220337d02d84b86cba9b6f531fee82",
+     "idsList": [
+      "Test1seq",
+      "AT3G20900.1-SEQ",
+      "AT3G20900.1-CDS"
+     ],
+     "ok": true,
+     "records": 3,
+     "seqs": "b1fb4509c0e9cea0a001669cf7017073dd6b81f5025da74e600ac0d21f945c0e"
+    }
+   },
+   "sha256": "919e7aea641749a775136110847d7c7e03d341cba92fee38fbc2182b8d4ced20"
+  },
+  "Clustalw/odd_consensus.aln": {
+   "results": {
+    "clustal": {
+     "columns": 687,
+     "ids": "7d17646249b057f20dfe53904dcf57d3a9e122b49731aec6ee0fac5a860f1ea9",
+     "idsList": [
+      "AT3G20900.1-CDS",
+      "AT3G20900.1-SEQ"
+     ],
+     "ok": true,
+     "records": 2,
+     "seqs": "6f078830e13e259be3d641d70dea1464c28e9a2763df40e8b50faf5b42a35f27"
+    }
+   },
+   "sha256": "3b6fce47e1144d613bb7bbe7ff4f52afd92f615d7055c300283a69f612c3aa46"
+  },
+  "Clustalw/opuntia.aln": {
+   "results": {
+    "clustal": {
+     "columns": 156,
+     "ids": "631a7befd4aa97f2326989d19fe5dc8ef74c9e4d2576c9caf035e7d3640eb345",
+     "idsList": [
+      "gi|6273285|gb|AF191659.1|AF191",
+      "gi|6273284|gb|AF191658.1|AF191",
+      "gi|6273287|gb|AF191661.1|AF191",
+      "gi|6273286|gb|AF191660.1|AF191",
+      "gi|6273290|gb|AF191664.1|AF191",
+      "gi|6273289|gb|AF191663.1|AF191",
+      "gi|6273291|gb|AF191665.1|AF191"
+     ],
+     "ok": true,
+     "records": 7,
+     "seqs": "6f5d87552f08c0478f19f019551f5f55b5a9be9f22f6b2664ba6d1a9123003cd"
+    }
+   },
+   "sha256": "89bb44cc2339f48b7aa4fec3278e85e6d331eafeb921c95d7e499543510267e1"
+  },
+  "Clustalw/probcons.aln": {
+   "results": {
+    "clustal": {
+     "columns": 101,
+     "ids": "9c41bd1d630b808cf628aa2f06e70ff5f2e63d94323667b033569d764cb3aad5",
+     "idsList": [
+      "plas_horvu",
+      "plas_chlre",
+      "plas_anava",
+      "plas_proho",
+      "azup_achcy"
+     ],
+     "ok": true,
+     "records": 5,
+     "seqs": "a3ac927bbf7401a66122d43cad8be42d0d33d4474192c0bfb901979adf1a4549"
+    }
+   },
+   "sha256": "17dce2e0064737d07494e494c10270336af11cff184e49ad0d6f89c0822fc2a7"
+  },
+  "Clustalw/promals3d.aln": {
+   "results": {
+    "clustal": {
+     "columns": 414,
+     "ids": "9c5a8576293b606b0c3e50d43c4d82ea7c106ea6c64459d747b6b9a80842b5d4",
+     "idsList": [
+      "gi_13925890_gb_AAK49457.1",
+      "gi_13936399_dbj_BAB47196.",
+      "gi_13936397_dbj_BAB47195.",
+      "gi_13936395_dbj_BAB47194.",
+      "gi_12644514_sp_Q9MB41_CHS",
+      "gi_12644512_sp_Q9MB39_CHS",
+      "gi_12644509_sp_Q9MB36_CHS",
+      "gi_12644511_sp_Q9MB38_CHS",
+      "gi_12644510_sp_Q9MB37_CHS",
+      "gi_12644513_sp_Q9MB40_CHS",
+      "gi_13774969_gb_AAK39112.1",
+      "gi_13774971_gb_AAK39113.1",
+      "gi_13774967_gb_AAK39111.1",
+      "gi_13774975_gb_AAK39115.1",
+      "gi_13774965_gb_AAK39110.1",
+      "gi_13774973_gb_AAK39114.1",
+      "gi_14150838_gb_AAK54648.1",
+      "gi_12644515_sp_Q9MBB1_CHS",
+      "gi_13919613_gb_AAK33142.1",
+      "gi_13919597_gb_AAK33134.1"
+     ],
+     "ok": true,
+     "records": 20,
+     "seqs": "04d547ee7f83aa283f2eadafece2653e37e82c8079845a256e96273752ff31c0"
+    }
+   },
+   "sha256": "0ce54e8e2f443f6ce79adf86a2bae4d9d1d689a105cde659bdf5351d7f776e67"
+  },
+  "Clustalw/protein.aln": {
+   "results": {
+    "clustal": {
+     "columns": 411,
+     "ids": "564908d1beb1f4827af8e06498ecf66d0e19036c53d36aa720da5a152123adaa",
+     "idsList": [
+      "gi|14150838|gb|AAK54648.1|AF37",
+      "gi|12644515|sp|Q9MBB1|CHSY_EQU",
+      "gi|13774971|gb|AAK39113.1|AF35",
+      "gi|13774967|gb|AAK39111.1|AF35",
+      "gi|13774975|gb|AAK39115.1|AF35",
+      "gi|13774965|gb|AAK39110.1|AF35",
+      "gi|13774973|gb|AAK39114.1|AF35",
+      "gi|13774969|gb|AAK39112.1|AF35",
+      "gi|13919613|gb|AAK33142.1|",
+      "gi|13919597|gb|AAK33134.1|",
+      "gi|13925890|gb|AAK49457.1|",
+      "gi|12644514|sp|Q9MB41|CHS2_IPO",
+      "gi|12644512|sp|Q9MB39|CHS4_IPO",
+      "gi|12644509|sp|Q9MB36|CHS8_IPO",
+      "gi|12644511|sp|Q9MB38|CHS6_IPO",
+      "gi|12644510|sp|Q9MB37|CHS7_IPO",
+      "gi|12644513|sp|Q9MB40|CHS3_IPO",
+      "gi|13936397|dbj|BAB47195.1|",
+      "gi|13936395|dbj|BAB47194.1|",
+      "gi|13936399|dbj|BAB47196.1|"
+     ],
+     "ok": true,
+     "records": 20,
+     "seqs": "4c27df4ad21e781eeed06554762c790dee2b4c1d90abeff7eabeee7738c93f64"
+    }
+   },
+   "sha256": "61cf11d97a68848248f78677228319bbede85cbd7f5a0c1f299c61369e9b6a19"
+  },
+  "Nexus/ByteOrderMarkFile.nwk": {
+   "results": {
+    "nexus": {
+     "ok": false,
+     "why": "0 alignments"
+    }
+   },
+   "sha256": "59512d9ca6f4dc2c5b199c5b26f5f2b66399bbc444d11f6fa6e22feca340496b"
+  },
+  "Nexus/bats.nex": {
+   "results": {
+    "nexus": {
+     "ok": false,
+     "why": "0 alignments"
+    }
+   },
+   "sha256": "473a27ef04a87bc84b7f294bb204bb42de3d4e17a06c2cf977f91b828ae6ed1c"
+  },
+  "Nexus/codonposset.nex": {
+   "results": {
+    "nexus": {
+     "columns": 22,
+     "ids": "6859e10706fd34942f8f778281524c638d8f5057f70a22294266953fb5362d51",
+     "idsList": [
+      "Aegotheles",
+      "Aerodramus"
+     ],
+     "ok": true,
+     "records": 2,
+     "seqs": "9da4d9b8a2de56fd29dc18764985970dd9837d80529c6bb673f8b9337d916b2c"
+    }
+   },
+   "sha256": "3f5933638e0689727e725ea0dc68dfcc8d01d54ddde07af4a3c2e76d4d921b3f"
+  },
+  "Nexus/int_node_labels.nwk": {
+   "results": {
+    "nexus": {
+     "ok": false,
+     "why": "0 alignments"
+    }
+   },
+   "sha256": "70595f854ce42dcfaacf633d2ee522c0d5ad572351558596eb1ea2fba7afb5b2"
+  },
+  "Nexus/test.new": {
+   "results": {
+    "nexus": {
+     "ok": false,
+     "why": "0 alignments"
+    }
+   },
+   "sha256": "24c29c8b1ab958ff6776e03be10a1cf1e7ac570c294b94c57e505b30f2f7ee40"
+  },
+  "Nexus/test_Nexus_input.nex": {
+   "results": {
+    "nexus": {
+     "columns": 48,
+     "ids": "52bffe8a92da77b4fe7b8d9c5d565be47eae57f7252636d2361102b3021a5a19",
+     "idsList": [
+      "t1",
+      "t2 the name",
+      "isn'that [a] strange name?",
+      "one should be punished, for (that)!",
+      "t5",
+      "t6",
+      "t7",
+      "t8",
+      "t9"
+     ],
+     "ok": true,
+     "records": 9,
+     "seqs": "1e970f8054f729e598c3f9a21f053ec433cb9964f88daa6b3b535c9bd8ecf1b6"
+    }
+   },
+   "sha256": "a13ef703546e87fbce8a8ad4012f9b0fe62fe664fa3158d752131cc287a49694"
+  },
+  "Nexus/vSysLab_Ganaspidium_multistate.nex": {
+   "results": {
+    "nexus": {
+     "ok": false,
+     "why": "RuntimeError"
+    }
+   },
+   "sha256": "7f730e6a977eb860a1f8bc84058095d66b87cb7800cea648358d1daf0717dda8"
+  },
+  "Nexus/vSysLab_Heptascelio_no-states_10+chars.nex": {
+   "results": {
+    "nexus": {
+     "ok": false,
+     "why": "RuntimeError"
+    }
+   },
+   "sha256": "632b0c0e793e11114ffdda2ba0471eac4b49a0e4fff1daa0b63a2942d2247536"
+  },
+  "Nexus/vSysLab_Oreiscelio_discrete+continuous.nex": {
+   "results": {
+    "nexus": {
+     "ok": false,
+     "why": "NexusError"
+    }
+   },
+   "sha256": "02b576836c434464015e63de95abf2f74dc3c947503d92c696cf770e09e6f170"
+  },
+  "Phylip/five.dat": {
+   "results": {
+    "phylip": {
+     "ok": false,
+     "why": "ValueError"
+    },
+    "phylip-relaxed": {
+     "ok": false,
+     "why": "ValueError"
+    },
+    "phylip-sequential": {
+     "columns": 42,
+     "ids": "ae660c3d08583dc4ebc7a121a26f6997b32c9aac715362b4854fd8abd4c31815",
+     "idsList": [
+      "Turkey",
+      "Salmo gair",
+      "H. Sapiens",
+      "Chimp",
+      "Gorilla"
+     ],
+     "ok": true,
+     "records": 5,
+     "seqs": "febab1996f4ae567cd1f2a27b4ab576f6590c9a4843d15d26f7c9cc585f9b294"
+    }
+   },
+   "sha256": "8934feaf3cfb628c399b026b7076d13724614b49cbc218767ae043e25d5a8ff3"
+  },
+  "Phylip/four.dat": {
+   "results": {
+    "phylip": {
+     "columns": 42,
+     "ids": "ae660c3d08583dc4ebc7a121a26f6997b32c9aac715362b4854fd8abd4c31815",
+     "idsList": [
+      "Turkey",
+      "Salmo gair",
+      "H. Sapiens",
+      "Chimp",
+      "Gorilla"
+     ],
+     "ok": true,
+     "records": 5,
+     "seqs": "febab1996f4ae567cd1f2a27b4ab576f6590c9a4843d15d26f7c9cc585f9b294"
+    },
+    "phylip-relaxed": {
+     "ok": false,
+     "why": "ValueError"
+    },
+    "phylip-sequential": {
+     "ok": false,
+     "why": "ValueError"
+    }
+   },
+   "sha256": "1730679e2c3e03905f38f33a2fbf9c8491c3086e38adcb1c528c654225466abe"
+  },
+  "Phylip/hennigian.phy": {
+   "results": {
+    "phylip": {
+     "columns": 40,
+     "ids": "ecc5ce4b1354fa929b98e6050eb19668793eb289e0be26a93b5e36f036445a24",
+     "idsList": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "I",
+      "J"
+     ],
+     "ok": true,
+     "records": 10,
+     "seqs": "2de48f4e1645c1f209a1d77289cdfbb566e9e1a510bd431d8806a04dd041a080"
+    },
+    "phylip-relaxed": {
+     "columns": 40,
+     "ids": "ecc5ce4b1354fa929b98e6050eb19668793eb289e0be26a93b5e36f036445a24",
+     "idsList": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "I",
+      "J"
+     ],
+     "ok": true,
+     "records": 10,
+     "seqs": "2de48f4e1645c1f209a1d77289cdfbb566e9e1a510bd431d8806a04dd041a080"
+    },
+    "phylip-sequential": {
+     "columns": 40,
+     "ids": "ecc5ce4b1354fa929b98e6050eb19668793eb289e0be26a93b5e36f036445a24",
+     "idsList": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "I",
+      "J"
+     ],
+     "ok": true,
+     "records": 10,
+     "seqs": "2de48f4e1645c1f209a1d77289cdfbb566e9e1a510bd431d8806a04dd041a080"
+    }
+   },
+   "sha256": "0cc2945aa10e97ee0a0a43453b14a33fbcefa480720e4914d6675c052a76d1ad"
+  },
+  "Phylip/horses.phy": {
+   "results": {
+    "phylip": {
+     "columns": 40,
+     "ids": "8b667376b8bbaa3892bdba88dff1f2f179502dcdf18c65449f6cfad2256dc51a",
+     "idsList": [
+      "Mesohippus",
+      "Hypohippus",
+      "Archaeohip",
+      "Parahippus",
+      "Merychippu",
+      "M. secundu",
+      "Nannipus",
+      "Neohippari",
+      "Calippus",
+      "Pliohippus"
+     ],
+     "ok": true,
+     "records": 10,
+     "seqs": "c8ae8b8def7cde2df4ed822fd89b747b74c9239a18132686dd7dda892ad6058a"
+    },
+    "phylip-relaxed": {
+     "ok": false,
+     "why": "ValueError"
+    },
+    "phylip-sequential": {
+     "columns": 40,
+     "ids": "8b667376b8bbaa3892bdba88dff1f2f179502dcdf18c65449f6cfad2256dc51a",
+     "idsList": [
+      "Mesohippus",
+      "Hypohippus",
+      "Archaeohip",
+      "Parahippus",
+      "Merychippu",
+      "M. secundu",
+      "Nannipus",
+      "Neohippari",
+      "Calippus",
+      "Pliohippus"
+     ],
+     "ok": true,
+     "records": 10,
+     "seqs": "c8ae8b8def7cde2df4ed822fd89b747b74c9239a18132686dd7dda892ad6058a"
+    }
+   },
+   "sha256": "198c936c7a25b0d31e5ef7c2b6b442337c84d066ca36adebe11a5b45b04a1990"
+  },
+  "Phylip/interlaced.phy": {
+   "results": {
+    "phylip": {
+     "columns": 384,
+     "ids": "091121e3130a87f5a23583d44cf852fdd16c55319e07655a87de48a723d0574d",
+     "idsList": [
+      "CYS1_DICDI",
+      "ALEU_HORVU",
+      "CATH_HUMAN"
+     ],
+     "ok": true,
+     "records": 3,
+     "seqs": "1b8612627599750b1e63d83ec872a0cf725a1451421934e896e4ba8950d1891e"
+    },
+    "phylip-relaxed": {
+     "columns": 384,
+     "ids": "091121e3130a87f5a23583d44cf852fdd16c55319e07655a87de48a723d0574d",
+     "idsList": [
+      "CYS1_DICDI",
+      "ALEU_HORVU",
+      "CATH_HUMAN"
+     ],
+     "ok": true,
+     "records": 3,
+     "seqs": "1b8612627599750b1e63d83ec872a0cf725a1451421934e896e4ba8950d1891e"
+    },
+    "phylip-sequential": {
+     "ok": false,
+     "why": "ValueError"
+    }
+   },
+   "sha256": "d396df9b55e4e3516c87286f4074e200443e55ebd3b755815870587466fc4869"
+  },
+  "Phylip/interlaced2.phy": {
+   "results": {
+    "phylip": {
+     "columns": 131,
+     "ids": "b1b82ee1cc10222ddcf2c787b8508a32b3880b952a82df9d8db67af1446a6e3a",
+     "idsList": [
+      "IXI_234",
+      "IXI_235",
+      "IXI_236",
+      "IXI_237"
+     ],
+     "ok": true,
+     "records": 4,
+     "seqs": "2bdd9c4b43ba24c9c58003b276c0ac74440618c7ded80c94e112edfa569cd82c"
+    },
+    "phylip-relaxed": {
+     "columns": 131,
+     "ids": "b1b82ee1cc10222ddcf2c787b8508a32b3880b952a82df9d8db67af1446a6e3a",
+     "idsList": [
+      "IXI_234",
+      "IXI_235",
+      "IXI_236",
+      "IXI_237"
+     ],
+     "ok": true,
+     "records": 4,
+     "seqs": "2bdd9c4b43ba24c9c58003b276c0ac74440618c7ded80c94e112edfa569cd82c"
+    },
+    "phylip-sequential": {
+     "ok": false,
+     "why": "ValueError"
+    }
+   },
+   "sha256": "cbb83e36ac120d3d4c55fb9c1d83e3f346a8ab981635c7afa3ebae120a4e6f63"
+  },
+  "Phylip/one.dat": {
+   "results": {
+    "phylip": {
+     "columns": 286,
+     "ids": "7722fbe147ea8a6a420a0e7555418f865672438b0c3664c853e91bb812a125cf",
+     "idsList": [
+      "V_Harveyi_",
+      "B_subtilis",
+      "B_subtilis",
+      "YA80_HAEIN",
+      "FLIY_ECOLI",
+      "E_coli_Gln",
+      "Deinococcu",
+      "HISJ_E_COL"
+     ],
+     "ok": true,
+     "records": 8,
+     "seqs": "dbe7fe069f49880b747b9b0fce27e9945c5da7b68b2fcb9994948c215de09cb6"
+    },
+    "phylip-relaxed": {
+     "columns": 286,
+     "ids": "7722fbe147ea8a6a420a0e7555418f865672438b0c3664c853e91bb812a125cf",
+     "idsList": [
+      "V_Harveyi_",
+      "B_subtilis",
+      "B_subtilis",
+      "YA80_HAEIN",
+      "FLIY_ECOLI",
+      "E_coli_Gln",
+      "Deinococcu",
+      "HISJ_E_COL"
+     ],
+     "ok": true,
+     "records": 8,
+     "seqs": "dbe7fe069f49880b747b9b0fce27e9945c5da7b68b2fcb9994948c215de09cb6"
+    },
+    "phylip-sequential": {
+     "ok": false,
+     "why": "ValueError"
+    }
+   },
+   "sha256": "042c9bc352ac4dd99a1c8e2484335e988ce7d109f09d008575a27b115b7b1bb9"
+  },
+  "Phylip/random.phy": {
+   "results": {
+    "phylip": {
+     "columns": 40,
+     "ids": "ecc5ce4b1354fa929b98e6050eb19668793eb289e0be26a93b5e36f036445a24",
+     "idsList": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "I",
+      "J"
+     ],
+     "ok": true,
+     "records": 10,
+     "seqs": "452a64bf39600f105b74c3a2de15c3ced43629812c00a2c7e3c15cfd04b46506"
+    },
+    "phylip-relaxed": {
+     "columns": 40,
+     "ids": "ecc5ce4b1354fa929b98e6050eb19668793eb289e0be26a93b5e36f036445a24",
+     "idsList": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "I",
+      "J"
+     ],
+     "ok": true,
+     "records": 10,
+     "seqs": "452a64bf39600f105b74c3a2de15c3ced43629812c00a2c7e3c15cfd04b46506"
+    },
+    "phylip-sequential": {
+     "columns": 40,
+     "ids": "ecc5ce4b1354fa929b98e6050eb19668793eb289e0be26a93b5e36f036445a24",
+     "idsList": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E",
+      "F",
+      "G",
+      "H",
+      "I",
+      "J"
+     ],
+     "ok": true,
+     "records": 10,
+     "seqs": "452a64bf39600f105b74c3a2de15c3ced43629812c00a2c7e3c15cfd04b46506"
+    }
+   },
+   "sha256": "ad1547a966f667506fe7e2a55cd9169a5d987f3b107f7c7688e4cbcb9527c902"
+  },
+  "Phylip/reference_dna.phy": {
+   "results": {
+    "phylip": {
+     "columns": 13,
+     "ids": "4f08bff164b814559a5eb0eb9f61fb180a8de79ae706e5d301688830f6d7b095",
+     "idsList": [
+      "Archaeopt",
+      "Hesperorni",
+      "Baluchithe",
+      "B. virgini",
+      "Brontosaur",
+      "B.subtilis"
+     ],
+     "ok": true,
+     "records": 6,
+     "seqs": "e3a76b650489fd49fd19ae7aee29608e89d5f3e69412f52a2b057cb130bc765a"
+    },
+    "phylip-relaxed": {
+     "ok": false,
+     "why": "ValueError"
+    },
+    "phylip-sequential": {
+     "columns": 13,
+     "ids": "4f08bff164b814559a5eb0eb9f61fb180a8de79ae706e5d301688830f6d7b095",
+     "idsList": [
+      "Archaeopt",
+      "Hesperorni",
+      "Baluchithe",
+      "B. virgini",
+      "Brontosaur",
+      "B.subtilis"
+     ],
+     "ok": true,
+     "records": 6,
+     "seqs": "e3a76b650489fd49fd19ae7aee29608e89d5f3e69412f52a2b057cb130bc765a"
+    }
+   },
+   "sha256": "e604bd49ddbed716cce2a9dd792d4ffebc6c0c44b5e91c8d2abce50002b1d74b"
+  },
+  "Phylip/reference_dna2.phy": {
+   "results": {
+    "phylip": {
+     "columns": 39,
+     "ids": "4f08bff164b814559a5eb0eb9f61fb180a8de79ae706e5d301688830f6d7b095",
+     "idsList": [
+      "Archaeopt",
+      "Hesperorni",
+      "Baluchithe",
+      "B. virgini",
+      "Brontosaur",
+      "B.subtilis"
+     ],
+     "ok": true,
+     "records": 6,
+     "seqs": "cef9f3ab33870c04661c4126088e91ce7ad02c86022ff0bd6ce4f12428317398"
+    },
+    "phylip-relaxed": {
+     "ok": false,
+     "why": "ValueError"
+    },
+    "phylip-sequential": {
+     "ok": false,
+     "why": "ValueError"
+    }
+   },
+   "sha256": "565fa694052e23d4696041cba81ad2e0802cb374b42f6d8d0563e784685f35f6"
+  },
+  "Phylip/sequential.phy": {
+   "results": {
+    "phylip": {
+     "ok": false,
+     "why": "ValueError"
+    },
+    "phylip-relaxed": {
+     "columns": 384,
+     "ids": "11dd6f5f959c2339c577f6715618d1945350313a86fe8765c88d13546d13cfdb",
+     "idsList": [
+      "CYS1_DICDI",
+      "FLEFQDKFNK",
+      "FKNYYLNNKE"
+     ],
+     "ok": true,
+     "records": 3,
+     "seqs": "ca1b49cabe94f730c0ef41e7e17f3ab3d59ea8b3c229c2a2812b6226109508e4"
+    },
+    "phylip-sequential": {
+     "columns": 384,
+     "ids": "091121e3130a87f5a23583d44cf852fdd16c55319e07655a87de48a723d0574d",
+     "idsList": [
+      "CYS1_DICDI",
+      "ALEU_HORVU",
+      "CATH_HUMAN"
+     ],
+     "ok": true,
+     "records": 3,
+     "seqs": "1b8612627599750b1e63d83ec872a0cf725a1451421934e896e4ba8950d1891e"
+    }
+   },
+   "sha256": "cc06b90432cd49de353ab9acfb2c2a51e38625b6d3a02451d06c3245215eccf7"
+  },
+  "Phylip/sequential2.phy": {
+   "results": {
+    "phylip": {
+     "columns": 131,
+     "ids": "b1b82ee1cc10222ddcf2c787b8508a32b3880b952a82df9d8db67af1446a6e3a",
+     "idsList": [
+      "IXI_234",
+      "IXI_235",
+      "IXI_236",
+      "IXI_237"
+     ],
+     "ok": true,
+     "records": 4,
+     "seqs": "2bdd9c4b43ba24c9c58003b276c0ac74440618c7ded80c94e112edfa569cd82c"
+    },
+    "phylip-relaxed": {
+     "columns": 131,
+     "ids": "b1b82ee1cc10222ddcf2c787b8508a32b3880b952a82df9d8db67af1446a6e3a",
+     "idsList": [
+      "IXI_234",
+      "IXI_235",
+      "IXI_236",
+      "IXI_237"
+     ],
+     "ok": true,
+     "records": 4,
+     "seqs": "2bdd9c4b43ba24c9c58003b276c0ac74440618c7ded80c94e112edfa569cd82c"
+    },
+    "phylip-sequential": {
+     "columns": 131,
+     "ids": "b1b82ee1cc10222ddcf2c787b8508a32b3880b952a82df9d8db67af1446a6e3a",
+     "idsList": [
+      "IXI_234",
+      "IXI_235",
+      "IXI_236",
+      "IXI_237"
+     ],
+     "ok": true,
+     "records": 4,
+     "seqs": "2bdd9c4b43ba24c9c58003b276c0ac74440618c7ded80c94e112edfa569cd82c"
+    }
+   },
+   "sha256": "b0c31d423cc829619a5d373163606da6ca72e5642fb5d6c2e32bd35b39e530e9"
+  },
+  "Phylip/six.dat": {
+   "results": {
+    "phylip": {
+     "columns": 42,
+     "ids": "ae660c3d08583dc4ebc7a121a26f6997b32c9aac715362b4854fd8abd4c31815",
+     "idsList": [
+      "Turkey",
+      "Salmo gair",
+      "H. Sapiens",
+      "Chimp",
+      "Gorilla"
+     ],
+     "ok": true,
+     "records": 5,
+     "seqs": "febab1996f4ae567cd1f2a27b4ab576f6590c9a4843d15d26f7c9cc585f9b294"
+    },
+    "phylip-relaxed": {
+     "ok": false,
+     "why": "ValueError"
+    },
+    "phylip-sequential": {
+     "columns": 42,
+     "ids": "ae660c3d08583dc4ebc7a121a26f6997b32c9aac715362b4854fd8abd4c31815",
+     "idsList": [
+      "Turkey",
+      "Salmo gair",
+      "H. Sapiens",
+      "Chimp",
+      "Gorilla"
+     ],
+     "ok": true,
+     "records": 5,
+     "seqs": "febab1996f4ae567cd1f2a27b4ab576f6590c9a4843d15d26f7c9cc585f9b294"
+    }
+   },
+   "sha256": "acab8a93b579c5ac2e14f5e3dbc85b4e26a284c7cb5ff43ebc58898d2a8abc00"
+  },
+  "Phylip/three.dat": {
+   "results": {
+    "phylip": {
+     "columns": 60,
+     "ids": "a222121a2df4ec27d5f9e1e23a78fc16753755fbe9c4d906b4a6a99a05113115",
+     "idsList": [
+      "Tax1",
+      "Tax2",
+      "Tax3",
+      "Tax4",
+      "Tax5"
+     ],
+     "ok": true,
+     "records": 5,
+     "seqs": "3f24c3ab900581e84ed02de3bd83f794512ae33a9c5b0fe102e7a622e5ba125f"
+    },
+    "phylip-relaxed": {
+     "columns": 60,
+     "ids": "a222121a2df4ec27d5f9e1e23a78fc16753755fbe9c4d906b4a6a99a05113115",
+     "idsList": [
+      "Tax1",
+      "Tax2",
+      "Tax3",
+      "Tax4",
+      "Tax5"
+     ],
+     "ok": true,
+     "records": 5,
+     "seqs": "3f24c3ab900581e84ed02de3bd83f794512ae33a9c5b0fe102e7a622e5ba125f"
+    },
+    "phylip-sequential": {
+     "columns": 60,
+     "ids": "a222121a2df4ec27d5f9e1e23a78fc16753755fbe9c4d906b4a6a99a05113115",
+     "idsList": [
+      "Tax1",
+      "Tax2",
+      "Tax3",
+      "Tax4",
+      "Tax5"
+     ],
+     "ok": true,
+     "records": 5,
+     "seqs": "3f24c3ab900581e84ed02de3bd83f794512ae33a9c5b0fe102e7a622e5ba125f"
+    }
+   },
+   "sha256": "715b6cf66a9c788a24729bd63d0ce64fa2789ecd0affeb61f67a424df6ab69a3"
+  },
+  "Phylip/two.dat": {
+   "results": {
+    "phylip": {
+     "columns": 60,
+     "ids": "a222121a2df4ec27d5f9e1e23a78fc16753755fbe9c4d906b4a6a99a05113115",
+     "idsList": [
+      "Tax1",
+      "Tax2",
+      "Tax3",
+      "Tax4",
+      "Tax5"
+     ],
+     "ok": true,
+     "records": 5,
+     "seqs": "3f24c3ab900581e84ed02de3bd83f794512ae33a9c5b0fe102e7a622e5ba125f"
+    },
+    "phylip-relaxed": {
+     "columns": 60,
+     "ids": "a222121a2df4ec27d5f9e1e23a78fc16753755fbe9c4d906b4a6a99a05113115",
+     "idsList": [
+      "Tax1",
+      "Tax2",
+      "Tax3",
+      "Tax4",
+      "Tax5"
+     ],
+     "ok": true,
+     "records": 5,
+     "seqs": "3f24c3ab900581e84ed02de3bd83f794512ae33a9c5b0fe102e7a622e5ba125f"
+    },
+    "phylip-sequential": {
+     "ok": false,
+     "why": "ValueError"
+    }
+   },
+   "sha256": "cdc190926cadd1b18642fee677decfcbf95471e77b66cfa31503b8f7602ca8ab"
+  },
+  "Stockholm/cath1.sth": {
+   "results": {
+    "stockholm": {
+     "columns": 18,
+     "ids": "7ab8d828b4bbf9601ec0e9d3006101901291b0fd837bb5c515afac4ad5295842",
+     "idsList": [
+      "L7MZX4/382-398"
+     ],
+     "ok": true,
+     "records": 1,
+     "seqs": "70e89f4a9c8b092150fa5edb8b3b8863769dc16fdfcb0728accde44b757cbf7c"
+    }
+   },
+   "sha256": "97167d438a83fb6b8bdcfd8ac9353af0e49c2eeb7c84520e146c0afda32616b7"
+  },
+  "Stockholm/cath2.sth": {
+   "results": {
+    "stockholm": {
+     "columns": 63,
+     "ids": "15a14f69426ec11447d464152a71537e94e61f17ff8402fc582ec1068e2d5043",
+     "idsList": [
+      "P27378/2-64"
+     ],
+     "ok": true,
+     "records": 1,
+     "seqs": "a3e4bacf15803d06f5ab590fd5b833fc93e427ccb4eb73774ea10c2fb625ae17"
+    }
+   },
+   "sha256": "333240d9521532d98c7c2d0ee9df7c7d4b34bfc74d3acccf8f1c6a713ce0b517"
+  },
+  "Stockholm/cath3.sth": {
+   "results": {
+    "stockholm": {
+     "columns": 91,
+     "ids": "643c086dc367cd9b8c73d06272d6106ffb8a28f29ba49a4d0389a55c9187a12f",
+     "idsList": [
+      "1c3cB01/1-91",
+      "1c3cA01/1-91",
+      "Q9X0I0/2-92",
+      "G4FEQ2/2-92"
+     ],
+     "ok": true,
+     "records": 4,
+     "seqs": "485fa01cb9ef0229a4ed5494c82573b6c08624d7d573abbb18a707e2952a8fcb"
+    }
+   },
+   "sha256": "f8ae8d297ec8acdcd5be50f145fbbc72ce08d37332d4aac080698c474563fd64"
+  },
+  "Stockholm/example.sth": {
+   "results": {
+    "stockholm": {
+     "columns": 33,
+     "ids": "f10f7e572c3300a7a2f4bd22b5da80536827630081e4cbcbc3327725c90e7c97",
+     "idsList": [
+      "CRN_DROME/191-222",
+      "CLF1_SCHPO/185-216",
+      "O16376_CAEEL/201-233"
+     ],
+     "ok": true,
+     "records": 3,
+     "seqs": "f7d7409573981595686f129b06b83a45d4407ac237c7f65f5683f35737f57527"
+    }
+   },
+   "sha256": "70c1283b2bdc8471cf9e8194d2622466f99768f1b4fdc395687e0e92baa37064"
+  },
+  "Stockholm/example_nonstandardannotations.sth": {
+   "results": {
+    "stockholm": {
+     "columns": 33,
+     "ids": "f10f7e572c3300a7a2f4bd22b5da80536827630081e4cbcbc3327725c90e7c97",
+     "idsList": [
+      "CRN_DROME/191-222",
+      "CLF1_SCHPO/185-216",
+      "O16376_CAEEL/201-233"
+     ],
+     "ok": true,
+     "records": 3,
+     "seqs": "f7d7409573981595686f129b06b83a45d4407ac237c7f65f5683f35737f57527"
+    }
+   },
+   "sha256": "c4009f85ee1d1ac1153b4fa1bfa904e5569d1aee300f735740cb6d00aeaae167"
+  },
+  "Stockholm/funny.sth": {
+   "results": {
+    "stockholm": {
+     "columns": 43,
+     "ids": "7e02a6ca8c7a16a2462f264c5842e06dc24795d2075aeb4c86b0c6d0bd6afc6f",
+     "idsList": [
+      "O83071/192-246",
+      "O83071/259-312",
+      "O31698/18-71",
+      "O31698/88-139",
+      "O31699/88-139",
+      "363253|refseq_protein.50.proto_past_mitoc_micro_vira|gi|94986659|ref|YP_594592.1|awsonia_intraceuaris_PHE/MN1-00"
+     ],
+     "ok": true,
+     "records": 6,
+     "seqs": "e0bf37bd28d23c0e4b817092660eb944850c010a50e3cad910f6bfe4241dc752"
+    }
+   },
+   "sha256": "67bbed6eee5944e03169782bcf666f1d1688d65d4fe805daaf9040987297d233"
+  },
+  "Stockholm/pfam1.seed.txt": {
+   "results": {
+    "stockholm": {
+     "columns": 240,
+     "ids": "c0e509e8eda383463f40a82e07acd8f30387f7f6931ef3e4810ba2a7aaa72eda",
+     "idsList": [
+      "SCA4_RICPR/103-337",
+      "H8K5G2_RICAG/113-350"
+     ],
+     "ok": true,
+     "records": 2,
+     "seqs": "9335a710cc47d5629ea33c47fd1b55b8947645a0e0b8c893f42ee80c03170a3c"
+    }
+   },
+   "sha256": "2b02fc124fafec1a3880f3351ec0861511ec9fc3ba4b059bf8e6bf160a95a8cc"
+  },
+  "Stockholm/pfam2.seed.txt": {
+   "results": {
+    "stockholm": {
+     "columns": 59,
+     "ids": "7cf3dd309d865ce42f03547908898b15b48c9991585c134ee9d62db08ff8a0e9",
+     "idsList": [
+      "DN7_METS5/4-61",
+      "DN7A_SACS2/3-61",
+      "DN7E_SULAC/3-60"
+     ],
+     "ok": true,
+     "records": 3,
+     "seqs": "044d32ca231d55f1d062e1e1350f95af8dd02df47520f0a6e58b613508564134"
+    }
+   },
+   "sha256": "14b0b8477a81f291a23cc77d1b547c895712e09d106c40e4651ce2c953007e8a"
+  },
+  "Stockholm/pfam3.seed.txt": {
+   "results": {
+    "stockholm": {
+     "columns": 504,
+     "ids": "6b9c8c49d33918210df61d3de7afce5607d3ba94864c82e24a44d0099c7e8b9a",
+     "idsList": [
+      "O29855_ARCFU/39-477",
+      "O29125_ARCFU/30-435",
+      "Q8U2D3_PYRFU/39-485",
+      "Q5JDA6_THEKO/35-482",
+      "Q97VM1_SACS2/39-451",
+      "Q9HM06_THEAC/17-497",
+      "Q6L2L5_PICTO/38-510"
+     ],
+     "ok": true,
+     "records": 7,
+     "seqs": "1bad103c82a49b648fdd942c41b09999d4c1889997247b7237fc0357281488b2"
+    }
+   },
+   "sha256": "40ab11570193132703e29b0163c41d535ebee1c275c9049f873e6b228cede247"
+  },
+  "Stockholm/pfam4.seed.txt": {
+   "results": {
+    "stockholm": {
+     "columns": 301,
+     "ids": "e2055fd98e335dbad5bc6e90ece394442fdadf08918e04bd2e00aabc535e3c0e",
+     "idsList": [
+      "3BHS_FOWPN/7-287",
+      "Q98318_MCV1/5-278",
+      "3BHS_VACCW/5-274",
+      "3BHS1_HUMAN/7-288",
+      "3BHS1_MOUSE/7-288",
+      "O22813_ARATH/15-299",
+      "HSDD3_ARATH/16-287",
+      "ERG26_YEAST/8-280"
+     ],
+     "ok": true,
+     "records": 8,
+     "seqs": "ce4874c22a5ce024ecade15d8ab2b00e72c1ac76d1878f0124d47e356a6de48f"
+    }
+   },
+   "sha256": "21eced4146bd503e33c7abaf01626a65638a190d781dadd2f5133b372bb5d260"
+  },
+  "Stockholm/pfam5.seed.txt": {
+   "results": {
+    "stockholm": {
+     "columns": 369,
+     "ids": "161b531b88f36073105b8f1fd9b9c5cdc0c33ad22ba37b36eeb0cb50baee79a3",
+     "idsList": [
+      "O26980_METTH/26-325",
+      "O67395_AQUAE/24-315",
+      "Q9X092_THEMA/31-364",
+      "O28037_ARCFU/7-346",
+      "Y584_METJA/16-362",
+      "Y2963_MYCTU/18-329",
+      "D4GY01_HALVD/35-380",
+      "YCGR_BACSU/7-294",
+      "Q9KCQ1_BACHD/41-335",
+      "P72867_SYNY3/3-335",
+      "P73433_SYNY3/6-329"
+     ],
+     "ok": true,
+     "records": 11,
+     "seqs": "3ccf8dc833969e2cc7ef64b880f401800a6e8cb6e3056ad9c7068ffcccd97c24"
+    }
+   },
+   "sha256": "2b2f86d8afeeb4ba251365c9fd84c447fa31a0f4fc934acd22b5e1f288e3c72d"
+  },
+  "Stockholm/pfam6.seed.txt": {
+   "results": {
+    "stockholm": {
+     "columns": 93,
+     "ids": "8e9b9067f44e8f201ee4def4986d7da08c93b1c93e71aae2f0e28c8059a5d7b6",
+     "idsList": [
+      "COX2_SCHPO/11-99",
+      "COX2_CANGA/17-103",
+      "COX2_NEUCR/14-102",
+      "H9D0Q0_EMENI/15-102",
+      "COX2_ARATH/17-103",
+      "COX2_ANOGA/1-83",
+      "COX2_CHICK/1-82",
+      "COX2_SHEEP/1-83",
+      "COX2_STRPU/1-83",
+      "COX2_SYNY3/19-111",
+      "A1BA41_PARDP/42-128"
+     ],
+     "ok": true,
+     "records": 11,
+     "seqs": "9bab6eb4820da613434ab7726c96396d49b977af8d4488fad73010be453eae04"
+    }
+   },
+   "sha256": "6acd62b6d461ac416f21e9fdfcfb816de6fc1f911371271fd535fbd75512d2df"
+  },
+  "Stockholm/pfam7.seed.txt": {
+   "results": {
+    "stockholm": {
+     "columns": 504,
+     "ids": "9dab0e743068ccfc334d2667fc2882f21a270e81c70ff20b241f5b6c05b6e516",
+     "idsList": [
+      "POLS_SFV/751-1253",
+      "POLS_CHIKS/744-1247"
+     ],
+     "ok": true,
+     "records": 2,
+     "seqs": "f77279e1d3d387eada81bf63afaf9e36c9a017c28ba9f18a1c8e57e76bc78dc7"
+    }
+   },
+   "sha256": "dac706500253b9122e11646e4c584b21cb1e3e80e4b784edd1471dd2e28c9dec"
+  },
+  "Stockholm/pfam8.seed.txt": {
+   "results": {
+    "stockholm": {
+     "columns": 187,
+     "ids": "5f8570f8855f8efea2d9ffe8677fc40905d8b6670ff189fed5259837ed47a9be",
+     "idsList": [
+      "CCNB3_CAEEL/115-241",
+      "T1FNQ9_HELRO/256-381",
+      "CCNB3_DROME/308-433",
+      "CCNB3_CHICK/149-274",
+      "CCB31_ARATH/146-272",
+      "CCNB1_SOYBN/197-322",
+      "CCB11_ARATH/168-293",
+      "CCB12_ARATH/185-310",
+      "M1A5P4_SOLTU/185-310",
+      "I1M770_SOYBN/186-311",
+      "CCB14_ARATH/133-258",
+      "B8A2G9_MAIZE/228-354",
+      "B4FZZ7_MAIZE/193-318",
+      "K7V0X7_MAIZE/191-316",
+      "CCB21_ORYSJ/157-283",
+      "CCB21_ARATH/174-300",
+      "Q9XGI1_SOLLC/180-306",
+      "C4J9B6_MAIZE/173-299",
+      "CCB24_ARATH/180-307",
+      "CCNB_DICDI/188-314",
+      "O45926_CAEEL/34-159",
+      "CCNB1_CAEEL/81-206",
+      "P92162_BOMMO/260-387",
+      "CCNB_DROME/260-387",
+      "F6QF79_XENTR/139-264",
+      "CCNB1_MOUSE/170-295",
+      "Q28HA1_XENTR/132-257",
+      "CCNB2_HUMAN/137-262",
+      "CCNB2_CHICK/141-266",
+      "A0BXX7_PARTE/85-212",
+      "Q6BFS2_PARTE/82-210",
+      "CG21_CANAL/208-334",
+      "CGS5_YEAST/165-294",
+      "CGS6_YEAST/123-252",
+      "CG21_YEAST/212-337",
+      "CG22_YEAST/232-357",
+      "CG24_CANAL/234-360",
+      "CG23_YEAST/171-297",
+      "CG24_YEAST/210-336",
+      "CG22_SCHPO/139-265",
+      "M7PCR8_PNEMU/176-302",
+      "CG21_EMENI/211-337",
+      "CG23_SCHPO/206-332",
+      "CG21_SCHPO/166-292",
+      "REM1_SCHPO/145-271",
+      "CCNF_MOUSE/282-406",
+      "I1K835_SOYBN/85-214",
+      "J3KY10_ORYBR/200-327",
+      "M4E4A3_BRARP/154-281",
+      "CCA22_ARATH/175-302",
+      "Q39878_SOYBN/207-334",
+      "T1EGC7_HELRO/166-291",
+      "CCNA1_CAEEL/215-341",
+      "CCNA_DROME/206-332",
+      "W4XJF2_STRPU/207-333",
+      "CCNA2_MOUSE/171-297",
+      "E9QJ66_DANRE/140-266",
+      "CCNA1_HUMAN/214-340",
+      "CG12_YEAST/43-195",
+      "PUC1_SCHPO/99-227",
+      "CG13_CANAL/44-172",
+      "CG11_CANAL/44-172",
+      "CGH2_SHV21/22-148",
+      "VCYCL_HHV8P/21-147",
+      "CCND_CAEEL/72-201",
+      "Q7KUZ5_DROME/153-280",
+      "CCND1_RAT/26-153",
+      "CCND2_MOUSE/24-151",
+      "CCND3_HUMAN/26-153",
+      "Q9VZP3_DROME/42-165",
+      "SSN8_YEAST/45-176",
+      "CCC11_ORYSJ/4-144",
+      "CCNT_DROME/42-176",
+      "CCT12_ARATH/28-169",
+      "Q9VE72_DROME/6-144",
+      "PCL1_YEAST/19-152",
+      "PCL2_YEAST/18-146",
+      "PCL9_YEAST/19-146",
+      "CCU41_ARATH/23-148",
+      "Q9VKF0_DROME/205-327",
+      "CCD11_ARATH/50-182",
+      "CCD21_ARATH/65-197",
+      "CCD41_ARATH/45-178",
+      "Q9SMD4_SOLLC/51-182",
+      "Q9S7H9_SOLLC/61-190",
+      "CCD33_ARATH/59-186",
+      "CCD61_ARATH/26-154",
+      "CCNE_DROME/330-459",
+      "CCNE2_MOUSE/112-239",
+      "CCNE1_CHICK/112-239",
+      "CCNE1_MOUSE/113-240",
+      "A0A0R4IZF8_DANRE/117-244",
+      "F6QUN0_XENTR/114-241",
+      "W4XEA0_STRPU/126-253",
+      "CCNE_CAEEL/232-360"
+     ],
+     "ok": true,
+     "records": 95,
+     "seqs": "a12656de76e46f8bedf442c5e1bbec275d0b53e8171ea9265193cfdb0502a420"
+    }
+   },
+   "sha256": "2e16e29871db7904f1e359953cba62195002572f3c4854b9419f2f889422d80e"
+  },
+  "Stockholm/pfam9.seed.txt": {
+   "results": {
+    "stockholm": {
+     "columns": 63,
+     "ids": "99c7922442a2bdad1c44325e193cb103d80c2bac362bc80752c65db763e7e2c5",
+     "idsList": [
+      "POL_SFVCP/1064-1126"
+     ],
+     "ok": true,
+     "records": 1,
+     "seqs": "a13542d316cf02113f038f15332f37937a00494f951e38161c3b7162c753e268"
+    }
+   },
+   "sha256": "f8b08ae229589578a55cfebb2fcaa8ef090dd117d9f8f4a3d6fd13ae0727b04b"
+  },
+  "Stockholm/rfam1.seed.txt": {
+   "results": {
+    "stockholm": {
+     "columns": 206,
+     "ids": "ca1bdbbe5c515ad2af8ed232653586d254178a1c1c47eec163d3a64a2850ed44",
+     "idsList": [
+      "AE015928.1/72774-72978",
+      "CP000139.1/2819055-2819247",
+      "FP929033.1/4930704-4930908"
+     ],
+     "ok": true,
+     "records": 3,
+     "seqs": "ad88737247a4e11b672b06c84104bcf35432bcd1d602afbda3d50098433e437f"
+    }
+   },
+   "sha256": "a77480898aab5cc85b2c3eb332b05242c77aef0b9e4a29f5177f7d54adf6c035"
+  },
+  "Stockholm/rfam2.seed.txt": {
+   "results": {
+    "stockholm": {
+     "columns": 153,
+     "ids": "deedbf412f4da375c46d3b491ddf0301502ad4aec094b818a4d9bc6b76c34f50",
+     "idsList": [
+      "AL627272.1/127686-127830",
+      "CP000653.1/2601613-2601758",
+      "AE017042.1/1756200-1756347",
+      "CP000034.1/1046100-1046244",
+      "CP000647.1/2580976-2581120",
+      "AM286415.1/1991675-1991530",
+      "CU928145.2/2074283-2074427",
+      "CP000970.1/1336993-1336849",
+      "AM933172.1/1226335-1226191",
+      "AALD02000029.1/37435-37580",
+      "AALC02000009.1/70496-70641",
+      "AALF02000003.1/121616-121765",
+      "AALE02000013.1/38-183"
+     ],
+     "ok": true,
+     "records": 13,
+     "seqs": "dbd1ed3d9db295a76b59a9e232b045ec1c4967e521ce2a46ee51a90ea6cf8671"
+    }
+   },
+   "sha256": "2b04ea7869634c73c8e094189b39a11e381637e7d10ba514c4d6d8fac48a72f7"
+  },
+  "Stockholm/rfam3.seed.txt": {
+   "results": {
+    "stockholm": {
+     "columns": 96,
+     "ids": "79dcab7f9869935a76e41db368968e0b5260bdce0c2381c34000a01c7d979a94",
+     "idsList": [
+      "CP000036.1/1703842-1703937",
+      "U00096.3/1405751-1405656",
+      "CP000034.1/1309299-1309204",
+      "CP011132.1/1732716-1732810"
+     ],
+     "ok": true,
+     "records": 4,
+     "seqs": "8657e5174cc7a8a90bcd98cd23f11e20546ff4c45426be1275babc0c1d760cc3"
+    }
+   },
+   "sha256": "039a9800a0fb8b4bc0de67425112f64e1a36d8c6eace3ec895860639ee17d31b"
+  },
+  "Stockholm/rfam4.seed.txt": {
+   "results": {
+    "stockholm": {
+     "columns": 248,
+     "ids": "ae004fe7c89db7adcfaa9a9361856fd2ad1852ce13bb90ab2448f19646b253a7",
+     "idsList": [
+      "AF148805.2/123462-123215",
+      "U40667.1/2005-2252",
+      "U79416.1/354-601",
+      "U93872.2/123729-123482",
+      "U75698.1/123214-122967"
+     ],
+     "ok": true,
+     "records": 5,
+     "seqs": "d1f7b1715f5d495fa5e4aee2dc821d04e705d9ec4eb33a0c18fcb807a1f004c4"
+    }
+   },
+   "sha256": "d9a9c70439c867f5182b8770ce732c7f87caf27d949739be3c43d2bf6574507e"
+  },
+  "Stockholm/rfam5.seed.txt": {
+   "results": {
+    "stockholm": {
+     "columns": 23,
+     "ids": "6e3531467ff6114c58005da6b44526e5b3c6448bb53bb1d1830c5d9e321716aa",
+     "idsList": [
+      "X01678.1/2648-2670",
+      "X58459.1/659-681"
+     ],
+     "ok": true,
+     "records": 2,
+     "seqs": "3a4777fe2e573cd59c7268bdde26ed5b408e703a289d903160fe38244846838f"
+    }
+   },
+   "sha256": "b755de50fcd0550b483f69198add876fcd6b9e7c15acf4847ce4319dac9391d3"
+  },
+  "Stockholm/simple.sth": {
+   "results": {
+    "stockholm": {
+     "columns": 104,
+     "ids": "3d507a4bf05170e80d351b04879cf324e4c579a981b6dd2227b64b78a4bd5ceb",
+     "idsList": [
+      "AP001509.1",
+      "AE007476.1"
+     ],
+     "ok": true,
+     "records": 2,
+     "seqs": "75b88fe92e846a99d9fdf296fa264b3dc04c28f78827761498ebd7e85bcb7405"
+    }
+   },
+   "sha256": "af65fd278c60982b1a465c50adb76665f7457f6a6e762b0588f0ad2cf7fa57e1"
+  }
+ },
+ "tool": "Biopython 1.89 AlignIO"
+}
