@@ -163,10 +163,12 @@ describe.skipIf(!haveBlast())('local BLAST+ search', () => {
 
 describe.skipIf(!haveBlast())('BLAST databases built in the program', () => {
   const work = makeWork();
+  // a profile folder whose name has spaces, as the folder of a person with a name of two words has: BLAST+ reads a bare space in -db as the end of a name
+  const profile = join(work, 'Jane  Smith', 'profile');
   let s: Session;
   const R1 = rnd(300, 21), R2 = rnd(300, 22), R3 = rnd(300, 23);
   beforeAll(async () => {
-    s = await launch({ profile: join(work, 'profile'), work });
+    s = await launch({ profile: profile, work });
     await openAligned(s, writeText(join(work, 'in', 'dbrecs.fasta'), `>one\n${R1}\n>two\n${R2}\n>three\n${R3}\n`));
   });
   afterAll(async () => { await s?.close(); cleanup(work); });
@@ -224,7 +226,7 @@ describe.skipIf(!haveBlast())('BLAST databases built in the program', () => {
     await expect(s.page.getByTestId('blast-db-made')).toContainText('Built “from a file”: 2 sequences, 450 letters', { timeout: 60_000 });
     await expect(dbRows()).toHaveCount(2);
     // damage the second one on disk, as a cut-off copy or a full disk would
-    const root = join(work, 'profile', 'blast-databases');
+    const root = join(profile, 'blast-databases');
     const ids = readdirSync(root).filter((n) => /^db-[0-9a-f]{12}$/.test(n));
     expect(ids).toHaveLength(2);
     const target = ids.find((id) => JSON.parse(readFileSync(join(root, id, 'manifest.json'), 'utf8')).name === 'from a file') as string;

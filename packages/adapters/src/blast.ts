@@ -93,13 +93,23 @@ export interface BlastDbInfo {
   integrity: 'size-checked' | 'not-checked';
 }
 
+/**
+ * The value of `-db` for a database prefix. BLAST+ reads a bare space as the end of one database name and the start of the next, so a
+ * prefix with a space (a folder such as `C:\Users\Jane Smith\...`) is passed inside double quotes, which BLAST+ takes off. A double
+ * quote in the prefix could not be told apart from those, so it is refused with the reason.
+ */
+export function dbArgument(prefix: string): string {
+  if (prefix.includes('"')) throw new Error('A database whose folder or name holds a double quote cannot be used with BLAST+. Copy it to a folder with a plain name.');
+  return /\s/.test(prefix) ? `"${prefix}"` : prefix;
+}
+
 /** Read what `blastdbcmd -info` says about a database. Refuses a database that is missing or damaged. */
 export async function describeDatabase(inst: BlastInstall, prefix: string, o: { signal?: AbortSignal } = {}): Promise<BlastDbInfo> {
   const tool = inst.tools.blastdbcmd;
   if (!tool) throw new Error('blastdbcmd was not found.');
   const dir = mkdtempSync(join(tmpdir(), 'sstudio-blast-'));
   try {
-    const r = await runTool(tool.path, ['-db', prefix, '-info'], { cwd: dir, timeoutMs: 60_000, signal: o.signal });
+    const r = await runTool(tool.path, ['-db', dbArgument(prefix), '-info'], { cwd: dir, timeoutMs: 60_000, signal: o.signal });
     if (r.code !== 0) throw new Error(`The database could not be opened: ${brief(r.stderr) || 'BLAST+ refused it'}.`);
     const mol = /(\d[\d,]*) sequences; ([\d,]+) total (bases|residues)/.exec(r.stdout);
     const title = /^Database: (.*)$/m.exec(r.stdout);
@@ -276,7 +286,7 @@ export async function runBlast(
     if (subject.kind === 'database') {
       const prob = pathProblem(subject.prefix);
       if (prob) throw new Error(prob);
-      db = subject.prefix;
+      db = dbArgument(subject.prefix);
     } else {
       const mk = inst.tools.makeblastdb;
       if (!mk) throw new Error('makeblastdb was not found.');

@@ -4,7 +4,7 @@
  * The tests that run BLAST+ need it on PATH (or in SEQSTUDIO_BLAST_DIR) and are skipped, with that reason, when it is absent; the
  * XML reader tests need nothing.
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -203,6 +203,28 @@ d('BLAST+ through the adapter, against BLAST+ run directly and Biopython', () =>
       writeFileSync(join(dir, nsq), readFileSync(join(dir, nsq)).subarray(0, 20));
       await expect(describeDatabase(install, prefix)).rejects.toThrow(/damaged/);
     } finally { rmSync(dir, { recursive: true, force: true }); }
+  }, 60_000);
+
+  it('uses a database in a folder whose name has spaces (BLAST+ reads a bare space as the end of one database name), and refuses a double quote', async () => {
+    const parent = mkdtempSync(join(tmpdir(), 'sstudio-blasttest-'));
+    try {
+      const c = oracle.cases[0]!;
+      const dir = join(parent, 'Jane  Smith', 'blast dbs');
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'sub.fa'), c.subjects.map((s, i) => `>s${i + 1} ${s.name}\n${s.seq}\n`).join(''));
+      const { spawnSync } = await import('node:child_process');
+      expect(spawnSync(install.tools.makeblastdb!.path, ['-in', 'sub.fa', '-dbtype', 'nucl', '-out', 'mydb', '-parse_seqids'], { cwd: dir }).status).toBe(0);
+      const prefix = join(dir, 'mydb');
+      expect(await describeDatabase(install, prefix)).toMatchObject({ molecule: 'nucleotide', sequences: c.subjects.length, integrity: 'size-checked' });
+      const run = await runBlast(install, c.queries.slice(0, 5), { kind: 'database', prefix }, c.params);
+      const direct = await runBlast(install, c.queries.slice(0, 5), { kind: 'sequences', molecule: 'nucleotide', seqs: c.subjects }, c.params);
+      const key = (r: typeof run) => r.output.flatMap((o) => o.iterations.flatMap((i) => i.hits.flatMap((h) => h.hsps.map((s) => [h.id, s.score, s.qseq, s.hseq]))));
+      expect(key(run).length).toBeGreaterThan(0);
+      expect(key(run)).toEqual(key(direct));
+      // a double quote cannot be told apart from the quotes that carry the name, so it is refused with the reason
+      await expect(describeDatabase(install, join(dir, 'a"b'))).rejects.toThrow(/double quote/);
+      await expect(runBlast(install, c.queries.slice(0, 1), { kind: 'database', prefix: join(dir, 'a"b') }, c.params)).rejects.toThrow(/double quote/);
+    } finally { rmSync(parent, { recursive: true, force: true }); }
   }, 60_000);
 
   it('stops a search on request and leaves no working folder', async () => {
