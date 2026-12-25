@@ -109,6 +109,26 @@ for (const [kind, name, withSpace, own] of kinds) {
   }
 }
 
+// The short (8.3) form of a folder with a space, which is what many Windows machines hold in the TEMP variable: is it a plain path for makeblastdb
+if (process.platform === 'win32') {
+  const kind = 'the short (8.3) form of a folder with a space';
+  const spaced = join(base, 'short form test');
+  mkdirSync(spaced, { recursive: true });
+  writeFileSync(join(spaced, 'subject.fa'), `>s1\n${subject}\n`);
+  const q = spawnSync('cmd.exe', ['/d', '/c', `for %I in ("${spaced}") do @echo %~sI`], { encoding: 'utf8', windowsVerbatimArguments: true });
+  const short = String(q.stdout ?? '').trim();
+  console.log(`\n=== ${kind}: ${short || '(no answer)'}`);
+  if (short && short !== spaced && !/\s/.test(short)) {
+    const r = run(makeblastdb, ['-in', 'subject.fa', '-dbtype', 'nucl', '-out', 'dbS', '-parse_seqids'], short);
+    const ok = r.status === 0 && existsSync(join(spaced, 'dbS.nsq'));
+    console.log(`  B1 makeblastdb, cwd = the short form, relative names: ${ok ? 'works' : 'FAILS'}${ok ? '' : ` (exit ${r.status}: ${brief(r.stderr || r.stdout)})`}`);
+    table.push([kind, 'B1 makeblastdb, cwd = the short form, relative names', ok ? 'works' : 'FAILS']);
+  } else {
+    console.log('  this volume has no short form for that folder (8.3 names are off); nothing to try');
+    table.push([kind, 'no short form on this volume (8.3 names are off)', 'n/a']);
+  }
+}
+
 console.log('\n=== summary');
 for (const [kind, label, result] of table) console.log(`${result.padEnd(6)} ${kind} :: ${label}`);
 for (const [, , , own] of kinds) if (own) try { rmSync(own, { recursive: true, force: true }); } catch { /* only a probe's */ }

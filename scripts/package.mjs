@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { copyTree } from './copy-tree.mjs';
+import { runCommand } from './run-command.mjs';
 import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 
@@ -26,13 +27,7 @@ if (!['linux', 'win32'].includes(process.platform)) {
   console.error(`Packaging is implemented for linux and win32; this is ${process.platform}.`);
   process.exit(2);
 }
-const run = (cmd, argv, cwd = root) => {
-  const r = spawnSync(cmd, argv, { cwd, stdio: 'inherit', shell: process.platform === 'win32' });
-  if (r.status !== 0) {
-    console.error(`\nFailed: ${cmd} ${argv.join(' ')}`);
-    process.exit(r.status ?? 1);
-  }
-};
+const run = (cmd, argv, cwd = root) => runCommand(cmd, argv, cwd);
 
 if (!flag('--skip-build')) run(process.execPath, [join(root, 'scripts/build.mjs')]);
 for (const p of ['apps/desktop/dist/src/main.js', 'apps/desktop/dist/src/preload.cjs', 'apps/desktop/dist/renderer/index.html']) {

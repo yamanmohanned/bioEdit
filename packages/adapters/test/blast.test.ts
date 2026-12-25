@@ -10,7 +10,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
-  checkHsp, checkParams, databasePrefix, describeDatabase, findBlast, hspCounts, orientedCoords, parseBlastXml, runBlast, versionAtLeast,
+  blastWorkRoot, buildDatabase, checkHsp, checkParams, databasePrefix, dbArgument, describeDatabase, findBlast, hspCounts, orientedCoords, parseBlastXml, pathProblem,
+  runBlast, versionAtLeast,
   type BlastParams, type BlastSubject,
 } from '../src/blast';
 
@@ -105,6 +106,33 @@ describe('the BLAST+ XML reader', () => {
     expect(databasePrefix('/data/my db/nt.nin')).toBe('/data/my db/nt');
     expect(databasePrefix('/data/prot.pin')).toBe('/data/prot');
     expect(databasePrefix('/data/notes.txt')).toBeNull();
+  });
+});
+
+describe('which paths BLAST+ is given and where it is run (what was measured on Windows is written into these rules)', () => {
+  const arabic = String.fromCodePoint(0x639, 0x64a, 0x646, 0x629);
+  it('dbArgument puts a database prefix with a space in double quotes, leaves a plain one alone and refuses a double quote', () => {
+    expect(dbArgument('/tmp/x/db')).toBe('/tmp/x/db');
+    expect(dbArgument('C:\\Users\\Jane Smith\\AppData\\Roaming\\Sequence Studio\\studio\\blast-databases\\db-1\\db')).toBe('"C:\\Users\\Jane Smith\\AppData\\Roaming\\Sequence Studio\\studio\\blast-databases\\db-1\\db"');
+    expect(dbArgument('/tmp/a\tb/db')).toBe('"/tmp/a\tb/db"');
+    expect(() => dbArgument('/tmp/a"b/db')).toThrow(/double quote/);
+  });
+
+  it('pathProblem refuses letters outside plain ASCII on Windows only, and says what was measured', () => {
+    expect(pathProblem(`C:\\Users\\${arabic}\\db`, 'win32')).toMatch(/accented and Arabic letters were both refused/);
+    expect(pathProblem('C:\\Users\\Jos\u00e9\\db', 'win32')).not.toBeNull();
+    expect(pathProblem('C:\\Users\\Jane Smith\\db', 'win32')).toBeNull();
+    expect(pathProblem(`/home/${arabic}/db`, 'linux')).toBeNull();
+    expect(pathProblem(`/Users/${arabic}/db`, 'darwin')).toBeNull();
+  });
+
+  it('blastWorkRoot uses the temporary folder when its path is plain, and on Windows otherwise says what to change', () => {
+    expect(blastWorkRoot('D:\\a\\_temp', 'win32')).toBe('D:\\a\\_temp');
+    expect(blastWorkRoot('C:\\Users\\JANESM~1\\AppData\\Local\\Temp', 'win32')).toBe('C:\\Users\\JANESM~1\\AppData\\Local\\Temp');
+    expect(() => blastWorkRoot('C:\\Users\\Jane Smith\\AppData\\Local\\Temp', 'win32')).toThrow(/Set the TEMP environment variable to a folder with a plain name/);
+    expect(() => blastWorkRoot(`C:\\Users\\${arabic}\\AppData\\Local\\Temp`, 'win32')).toThrow(/has a space or letters outside plain ASCII/);
+    expect(blastWorkRoot('/tmp/with space', 'linux')).toBe('/tmp/with space');
+    expect(blastWorkRoot(`/tmp/${arabic}`, 'darwin')).toBe(`/tmp/${arabic}`);
   });
 });
 
@@ -205,16 +233,17 @@ d('BLAST+ through the adapter, against BLAST+ run directly and Biopython', () =>
     } finally { rmSync(dir, { recursive: true, force: true }); }
   }, 60_000);
 
-  it('uses a database in a folder whose name has spaces (BLAST+ reads a bare space as the end of one database name), and refuses a double quote', async () => {
+  it('builds and searches a database in a folder whose name has spaces (BLAST+ reads a bare space as the end of one database name), and refuses a double quote', async () => {
     const parent = mkdtempSync(join(tmpdir(), 'sstudio-blasttest-'));
     try {
       const c = oracle.cases[0]!;
       const dir = join(parent, 'Jane  Smith', 'blast dbs');
       mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, 'sub.fa'), c.subjects.map((s, i) => `>s${i + 1} ${s.name}\n${s.seq}\n`).join(''));
-      const { spawnSync } = await import('node:child_process');
-      expect(spawnSync(install.tools.makeblastdb!.path, ['-in', 'sub.fa', '-dbtype', 'nucl', '-out', 'mydb', '-parse_seqids'], { cwd: dir }).status).toBe(0);
-      const prefix = join(dir, 'mydb');
+      const built = await buildDatabase(install, dir, 'nucleotide', c.subjects, 'spaced');
+      expect(built.info).toMatchObject({ molecule: 'nucleotide', sequences: c.subjects.length, integrity: 'size-checked' });
+      expect(readdirSync(dir).some((f) => f.endsWith('.nsq'))).toBe(true);
+      expect(readdirSync(dir)).not.toContain('subject.fa');
+      const prefix = join(dir, 'db');
       expect(await describeDatabase(install, prefix)).toMatchObject({ molecule: 'nucleotide', sequences: c.subjects.length, integrity: 'size-checked' });
       const run = await runBlast(install, c.queries.slice(0, 5), { kind: 'database', prefix }, c.params);
       const direct = await runBlast(install, c.queries.slice(0, 5), { kind: 'sequences', molecule: 'nucleotide', seqs: c.subjects }, c.params);
@@ -226,6 +255,31 @@ d('BLAST+ through the adapter, against BLAST+ run directly and Biopython', () =>
       await expect(runBlast(install, c.queries.slice(0, 1), { kind: 'database', prefix: join(dir, 'a"b') }, c.params)).rejects.toThrow(/double quote/);
     } finally { rmSync(parent, { recursive: true, force: true }); }
   }, 60_000);
+
+  // Windows only: the temporary folder is where BLAST+ is run. Measured on a Windows runner (scripts/win-blast-path-probe.mjs): a
+  // search with a plain database path runs in a folder with a space or Arabic letters, but makeblastdb does not.
+  it.skipIf(process.platform !== 'win32')('on Windows: a temporary folder with a space or Arabic letters still allows a search of a database, and building a database says why it cannot', async () => {
+    const c = oracle.cases[0]!;
+    const plainDb = mkdtempSync(join(sharedTmp, 'sstudio-blastplain-'));
+    try {
+      await buildDatabase(install, plainDb, 'nucleotide', c.subjects, 'plain');
+      for (const name of ['with space', `with ${String.fromCodePoint(0x639, 0x64a, 0x646, 0x629)} letters`]) {
+        const odd = join(privateTmp, name);
+        mkdirSync(odd, { recursive: true });
+        const saved = { TEMP: process.env['TEMP'], TMP: process.env['TMP'] };
+        process.env['TEMP'] = odd; process.env['TMP'] = odd;
+        try {
+          const run = await runBlast(install, c.queries.slice(0, 3), { kind: 'database', prefix: join(plainDb, 'db') }, c.params);
+          expect(run.output.flatMap((o) => o.iterations.flatMap((i) => i.hits)).length, name).toBeGreaterThan(0);
+          await expect(runBlast(install, c.queries.slice(0, 1), { kind: 'sequences', molecule: 'nucleotide', seqs: c.subjects }, c.params), name).rejects.toThrow(/cannot build a database in a working folder/);
+          await expect(buildDatabase(install, plainDb, 'nucleotide', c.subjects, 'again'), name).rejects.toThrow(/Set the TEMP environment variable/);
+          expect(readdirSync(odd), `${name}: nothing is left in it`).toEqual([]);
+        } finally {
+          process.env['TEMP'] = saved.TEMP; process.env['TMP'] = saved.TMP;
+        }
+      }
+    } finally { rmSync(plainDb, { recursive: true, force: true }); }
+  }, 120_000);
 
   it('stops a search on request and leaves no working folder', async () => {
     const big = Array.from({ length: 400 }, (_, i) => ({ name: `big ${i}`, seq: oracle.cases[0]!.subjects[i % 7]!.seq }));

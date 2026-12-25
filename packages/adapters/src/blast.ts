@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { runProgram } from './run-program.js';
@@ -8,8 +8,12 @@ import { runProgram } from './run-program.js';
  * Adapter for local BLAST+ (https://blast.ncbi.nlm.nih.gov/doc/blast-help/, public domain), run as external programs. Nothing is
  * bundled and nothing is sent anywhere: the executables are found next to a folder named by `SEQSTUDIO_BLAST_DIR`, then on PATH,
  * each checked with `-version`. Every process is started with a fixed argument array and no shell, a time limit, a working folder
- * of its own (file names are relative to it, so a folder with letters outside the system code page cannot break a command line)
- * and the working folder is removed afterwards. Input sequences get synthetic names (`q1`, `s1`, ...), so a header can never be read
+ * of its own (file names are relative to it) and the working folder is removed afterwards. What BLAST+ 2.16.0 does on Windows with
+ * folder names that have spaces or letters outside plain ASCII was measured on a Windows runner (scripts/win-blast-path-probe.mjs,
+ * docs/update-2.1/blast-design.md): a space in `-db` ends the database name, so it is passed in double quotes (`dbArgument`);
+ * `makeblastdb` fails when it runs in, or writes to, a folder with a space or such letters, so it runs in a plain working folder
+ * (`blastWorkRoot`) and its files are copied into place; a database that lives in a folder with such letters cannot be opened at
+ * all (`pathProblem`). Input sequences get synthetic names (`q1`, `s1`, ...), so a header can never be read
  * as an option. The search runs with XML output (`-outfmt 5`), which carries the aligned text of every hit; output that is not
  * the XML this reader knows is refused, never guessed at.
  */
@@ -136,11 +140,26 @@ export function databasePrefix(file: string): string | null {
   return m ? (m[1] as string) : null;
 }
 
-/** BLAST+ on Windows takes its command line in the system code page, so a path with other letters cannot be passed safely. */
-export function pathProblem(path: string): string | null {
+/**
+ * BLAST+ 2.16.0 on Windows could not open a database in a folder whose name has accented letters or Arabic letters (measured, see the
+ * header), so such a path is refused with the reason instead of being passed on.
+ */
+export function pathProblem(path: string, platform: NodeJS.Platform = process.platform): string | null {
   // eslint-disable-next-line no-control-regex
-  if (process.platform === 'win32' && /[^\u0000-\u007f]/.test(path)) return 'BLAST+ on Windows cannot open a database whose folder name has letters outside plain ASCII. Copy the database to a folder with a plain name.';
+  if (platform === 'win32' && /[^\u0000-\u007f]/.test(path)) return 'BLAST+ on Windows cannot open a database whose folder name has letters outside plain ASCII (accented and Arabic letters were both refused by BLAST+ 2.16.0). Copy the database to a folder with a plain name.';
   return null;
+}
+
+/**
+ * The folder in which working folders for `makeblastdb` are made. On Windows `makeblastdb` ends with an error, or cannot create its
+ * index at all, when it runs in a folder whose path has a space or a letter outside plain ASCII (measured on a Windows runner), so
+ * the temporary folder is used only when its path is plain: printable ASCII and no space. A person whose temporary folder is not plain
+ * (a user name with letters of another script, a TEMP that is not in its short form) gets the reason and what to change, not a file in
+ * a shared folder: sequences are never written outside the person's own folders. Elsewhere any temporary folder is fine.
+ */
+export function blastWorkRoot(tmp: string = tmpdir(), platform: NodeJS.Platform = process.platform): string {
+  if (platform !== 'win32' || /^[\u0021-\u007e]+$/.test(tmp)) return tmp;
+  throw new Error(`BLAST+ on Windows cannot build a database in a working folder whose name has a space or letters outside plain ASCII, and the temporary folder is "${tmp}". Set the TEMP environment variable to a folder with a plain name, such as C:\\Temp, and start the program again.`);
 }
 
 export function databaseFilesExist(prefix: string): boolean {
@@ -184,14 +203,19 @@ export async function buildDatabase(
   if (seqs.length === 0 || seqs.some((s) => s.seq.length === 0)) throw new Error('A database needs at least one sequence, and no sequence may be empty.');
   // eslint-disable-next-line no-control-regex
   const clean = (t: string) => t.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
-  writeFileSync(join(folder, 'subject.fa'), seqs.map((s, i) => `>s${i + 1} ${clean(s.name).slice(0, 200)}\n${s.seq}\n`).join(''));
+  // makeblastdb runs in a working folder of its own with a plain path and its files are copied into `folder`, which may have spaces
+  const work = mkdtempSync(join(blastWorkRoot(), 'sstudio-blast-'));
   const argv = ['-in', 'subject.fa', '-dbtype', molecule === 'nucleotide' ? 'nucl' : 'prot', '-out', 'db', '-title', clean(title).slice(0, 200) || 'database', '-parse_seqids'];
-  const r = await runTool(mk.path, argv, { cwd: folder, timeoutMs: o.timeoutMs ?? 1_800_000, signal: o.signal });
+  let r: { stdout: string; stderr: string; code: number };
+  try {
+    writeFileSync(join(work, 'subject.fa'), seqs.map((s, i) => `>s${i + 1} ${clean(s.name).slice(0, 200)}\n${s.seq}\n`).join(''));
+    r = await runTool(mk.path, argv, { cwd: work, timeoutMs: o.timeoutMs ?? 1_800_000, signal: o.signal });
+    if (r.code === 0) for (const f of databaseFiles(work)) copyFileSync(join(work, f.name), join(folder, f.name));
+  } finally { removeFolder(work); }
   if (r.code !== 0) {
     const rare = molecule === 'protein' && seqs.some((s) => /[UOJ]/i.test(s.seq));
     throw new Error(`BLAST+ could not build the database: ${brief(r.stderr || r.stdout)}${rare ? ' The sequences hold the residue codes U, O or J, which some BLAST+ versions do not accept in a protein database.' : ''}`);
   }
-  rmSync(join(folder, 'subject.fa'), { force: true });
   const info = await describeDatabase(inst, join(folder, 'db'), { signal: o.signal });
   const letters = seqs.reduce((n, s) => n + s.seq.length, 0);
   if (info.molecule !== molecule || info.sequences !== seqs.length || info.letters !== letters) {
@@ -280,7 +304,8 @@ export async function runBlast(
   if (!tool) throw new Error(`${params.program} was not found.`);
   if (inst.problems.some((x) => /too old|different versions/.test(x))) throw new Error(inst.problems.find((x) => /too old|different versions/.test(x)) as string);
   const started = Date.now();
-  const dir = mkdtempSync(join(tmpdir(), 'sstudio-blast-'));
+  // searching a database only needs a working folder; searching sequences also builds a database there with makeblastdb
+  const dir = mkdtempSync(join(subject.kind === 'sequences' ? blastWorkRoot() : tmpdir(), 'sstudio-blast-'));
   try {
     let db: string;
     if (subject.kind === 'database') {
