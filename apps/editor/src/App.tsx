@@ -104,6 +104,8 @@ export function App() {
       case 'gaps-copy': if (cur) openPanel('search', 'gaps'); break;
       case 'insert-gaps': if (cur?.sel) { if (isBlock(cur)) beginBlockDraft(cur.caseId, 'gapBlock'); else beginDraft(cur.caseId, 'gaps'); } break;
       case 'close-gaps': if (cur?.sel) beginBlockDraft(cur.caseId, 'closeBlock'); break;
+      case 'delete-block': if (cur?.sel) { if (isBlock(cur)) beginBlockDraft(cur.caseId, 'deleteBlock'); else beginDraft(cur.caseId, 'delete'); } break;
+      case 'fill-block': if (cur?.sel) beginBlockDraft(cur.caseId, 'fillBlock'); break;
       case 'slide-left': case 'slide-right': if (cur?.sel) slideSelection(cur.caseId, id === 'slide-left' ? -1 : 1); break;
       case 'move-row-up': case 'move-row-down': if (cur?.sel) startMoveRow(cur.caseId, id === 'move-row-up' ? -1 : 1); break;
       case 'move-row': if (cur?.sel) beginDraft(cur.caseId, 'move'); break;
@@ -183,6 +185,8 @@ export function App() {
     { id: 'gaps-copy', label: 'Make an unaligned copy without gaps…', run: () => runCommand('gaps-copy'), enabled: !!s?.summary.aligned },
     { id: 'insert-gaps', label: 'Insert gaps at the selection (in every selected row)…', run: () => runCommand('insert-gaps'), enabled: !!s?.sel },
     { id: 'close-gaps', label: 'Close the gaps under the selection (in every selected row)…', run: () => runCommand('close-gaps'), enabled: !!s?.sel && !!s.summary.aligned },
+    { id: 'delete-block', label: 'Delete the symbols under the selection (in every selected row)…', run: () => runCommand('delete-block'), enabled: !!s?.sel },
+    { id: 'fill-block', label: 'Fill the selection with one symbol (in every selected row)…', run: () => runCommand('fill-block'), enabled: !!s?.sel },
     { id: 'move-row', label: 'Move the selected record to another row…', run: () => runCommand('move-row'), enabled: !!s?.sel },
     { id: 'motif', label: 'Find a motif (IUPAC codes)…', run: () => runCommand('motif'), enabled: !!s && (s.summary.alphabet === 'dna' || s.summary.alphabet === 'rna' || s.summary.alphabet === 'protein') },
     { id: 'slide-left', label: 'Slide the selected symbols one column left through gaps', run: () => runCommand('slide-left'), enabled: !!s?.sel && !!s.summary.aligned },
@@ -324,6 +328,13 @@ export function App() {
         default:
           if (!mod && !e.altKey && key.length === 1 && sel && /[A-Za-z*\-]/.test(key)) {
             handled();
+            // With several rows selected, a letter fills the block with it and a hyphen turns it into gaps; both are shown first.
+            if (isBlock(cur)) {
+              if (e.repeat) break;
+              if (key === '-' && cur.summary.aligned) beginBlockDraft(id, 'deleteBlock');
+              else beginBlockDraft(id, 'fillBlock', typedSymbol(key, null, null));
+              break;
+            }
             if (cur.mode === 'quick' && !cur.draft && sel.col === sel.colEnd) {
               // Held keys repeat on purpose in Quick edit: each press is one symbol along the row.
               if (quickKey(id, key)) break;

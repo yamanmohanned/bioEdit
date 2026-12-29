@@ -285,6 +285,8 @@ export function Toolbar({ s, onCommand }: { s: Session | null; onCommand: (id: s
               </div>
               <MenuItem icon="compare" disabled={!s} onClick={() => { close(); onCommand('analysis'); }}>Analyse and align…</MenuItem>
               <MenuItem icon="edit" disabled={!s} onClick={() => { close(); onCommand('rename-case'); }}>Rename this case…</MenuItem>
+              <MenuItem icon="edit" disabled={!hasSel} hint={!hasSel ? 'Select a cell first' : undefined} testid="delete-block" onClick={() => { close(); onCommand('delete-block'); }}>Delete the symbols under the selection…</MenuItem>
+              <MenuItem icon="edit" disabled={!hasSel} hint={!hasSel ? 'Select a cell first' : undefined} testid="fill-block" onClick={() => { close(); onCommand('fill-block'); }}>Fill the selection with one symbol…</MenuItem>
               <MenuItem icon="edit" disabled={!hasSel} hint={!hasSel ? 'Select a cell first' : undefined} onClick={() => { close(); onCommand('move-row'); }}>Move the selected record to another row…</MenuItem>
               <MenuItem icon="bookmark" disabled={!s} onClick={() => { close(); onCommand('bookmarks'); }}>Bookmarks</MenuItem>
               <MenuItem icon="text" disabled={!s} onClick={() => { close(); onCommand('features'); }}>Annotated features</MenuItem>

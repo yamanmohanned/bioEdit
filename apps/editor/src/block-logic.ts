@@ -8,7 +8,17 @@ import type { EditorMode } from './quick-logic';
 /** The most gaps one block edit puts into a row, as the core allows. */
 export const MAX_BLOCK_GAPS = 10_000;
 
-export type BlockKind = 'gapBlock' | 'closeBlock';
+export type BlockKind = 'gapBlock' | 'closeBlock' | 'deleteBlock' | 'fillBlock';
+
+/** The block edits that exist only for gaps, so they need an alignment. Delete and fill also work on unaligned records. */
+const NEEDS_ALIGNMENT: readonly BlockKind[] = ['gapBlock', 'closeBlock'];
+
+const HIDDEN_ROWS: Record<BlockKind, string> = {
+  gapBlock: 'Some of the selected rows are hidden, so gaps would also go into rows you cannot see. Nothing was started.',
+  closeBlock: 'Some of the selected rows are hidden, so gaps would also be closed in rows you cannot see. Nothing was started.',
+  deleteBlock: 'Some of the selected rows are hidden, so symbols would also be deleted in rows you cannot see. Nothing was started.',
+  fillBlock: 'Some of the selected rows are hidden, so symbols would also be replaced in rows you cannot see. Nothing was started.',
+};
 
 export interface BlockStart {
   mode: EditorMode;
@@ -24,13 +34,8 @@ export interface BlockStart {
 export function blockRefusal(i: BlockStart): { message: string; action: string } | null {
   if (i.mode === 'review') return { message: 'Review mode does not edit.', action: 'Switch to Navigate or Quick edit to change the rows (Ctrl+Alt+E).' };
   if (i.hasDraft) return { message: 'An edit is unfinished, so nothing was started.', action: 'Press Enter to apply it or Escape to cancel it, then try again.' };
-  if (!i.aligned) return { message: 'Gaps exist only in aligned cases.', action: 'Open the sequences as an alignment, or align them first.' };
-  if (i.hiddenInside) {
-    return {
-      message: i.kind === 'gapBlock' ? 'Some of the selected rows are hidden, so gaps would also go into rows you cannot see. Nothing was started.' : 'Some of the selected rows are hidden, so gaps would also be closed in rows you cannot see. Nothing was started.',
-      action: 'Show all rows (Ctrl+Alt+U), or select rows that are all shown.',
-    };
-  }
+  if (!i.aligned && NEEDS_ALIGNMENT.includes(i.kind)) return { message: 'Gaps exist only in aligned cases.', action: 'Open the sequences as an alignment, or align them first.' };
+  if (i.hiddenInside) return { message: HIDDEN_ROWS[i.kind], action: 'Show all rows (Ctrl+Alt+U), or select rows that are all shown.' };
   return null;
 }
 
@@ -49,4 +54,10 @@ export function describeRows(first: number, rows: number): string {
 export function checkGapCount(count: number): string | null {
   if (!Number.isInteger(count) || count < 1 || count > MAX_BLOCK_GAPS) return `Enter a number of gaps from 1 to ${MAX_BLOCK_GAPS.toLocaleString('en-US')}.`;
   return null;
+}
+
+/** What is wrong with the text typed as the symbol to fill a block with, or null when it is one symbol. Empty is not an error yet. */
+export function checkFillSymbol(text: string): string | null {
+  if (text.length <= 1) return null;
+  return `A block is filled with one symbol; ${text.length} were entered.`;
 }

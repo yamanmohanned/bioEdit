@@ -14,7 +14,7 @@ import { displayName } from './alias';
 import { buildTrack, coveringAt } from './feature-track';
 import { copyText } from './clipboard';
 import { symbolFor, type EditorMode } from './quick-logic';
-import { blockRefusal, checkGapCount, defaultGapCount, type BlockKind } from './block-logic';
+import { blockRefusal, checkFillSymbol, checkGapCount, defaultGapCount, type BlockKind } from './block-logic';
 import { MAX_PINNED_ROWS, livePins, togglePin, type SortOperation } from './rows-logic';
 import { MAX_STORED_HIDDEN, buildRowView, identityRowView, liveHidden, type RowView } from './row-view';
 import { applyFilter, neededMeasures, type FilterCriteria, type FilterOutcome, type FilterValues } from './row-filter';
@@ -34,9 +34,9 @@ export interface Settings {
 
 const DEFAULT_SETTINGS: Settings = { theme: 'light', zoom: 1, density: 'comfortable', contrast: 'normal', privacy: false, autoAdvance: false, textScale: 1, keymap: {} };
 
-export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename' | 'move' | 'paste' | 'insertBlock' | 'gapBlock' | 'closeBlock';
+export type EditMode = 'overwrite' | 'insert' | 'delete' | 'gaps' | 'slide' | 'rename' | 'move' | 'paste' | 'insertBlock' | 'gapBlock' | 'closeBlock' | 'deleteBlock' | 'fillBlock';
 /** The edits that apply to several rows at once. They are always shown first, in every mode. */
-export const BLOCK_MODES: readonly EditMode[] = ['insertBlock', 'gapBlock', 'closeBlock'];
+export const BLOCK_MODES: readonly EditMode[] = ['insertBlock', 'gapBlock', 'closeBlock', 'deleteBlock', 'fillBlock'];
 /** The one place an unfinished edit applies to. It is fixed when the edit begins and never follows the selection. */
 export interface DraftTarget {
   recordId: string;
@@ -51,8 +51,8 @@ export interface Draft {
   /** Where this edit applies. Moving the selection afterwards does not move the edit. */
   target: DraftTarget;
   text: string;
-  /** insert / gaps / delete strategy for aligned rows */
-  strategy: 'consume-gaps' | 'add-columns' | 'widen' | 'leave-gaps' | 'remove-columns' | '';
+  /** insert / gaps / delete strategy for aligned rows; 'keep-gaps' and 'fill-gaps' say what a fill does with a gap under it */
+  strategy: 'consume-gaps' | 'add-columns' | 'widen' | 'leave-gaps' | 'close-up' | 'remove-columns' | 'keep-gaps' | 'fill-gaps' | '';
   count: number;
   header: string;
   delta: number;
@@ -1164,10 +1164,12 @@ export function beginDraft(caseId: string, mode: EditMode): void {
     return;
   }
   if (isBlock(s)) {
-    // Gaps are the one edit that has a form of its own for several rows.
+    // Gaps, delete and replace each have a form of their own for several rows.
     if (mode === 'gaps') { beginBlockDraft(caseId, 'gapBlock'); return; }
+    if (mode === 'delete') { beginBlockDraft(caseId, 'deleteBlock'); return; }
+    if (mode === 'overwrite') { beginBlockDraft(caseId, 'fillBlock'); return; }
     const r = selectionRows(s) as { first: number; last: number };
-    store.toast('info', `${r.last - r.first + 1} rows are selected, and this edit applies to one row.`, 'Press Escape to select one row. With rows selected, Space puts gaps into them, Ctrl+V pastes over them and Ctrl+Shift+V inserts a block; Find and replace changes many rows at once.');
+    store.toast('info', `${r.last - r.first + 1} rows are selected, and this edit applies to one row.`, 'Press Escape to select one row. With rows selected, Space puts gaps into them, Delete deletes the symbols under them, a letter fills them, Ctrl+V pastes over them and Ctrl+Shift+V inserts a block; Find and replace changes many rows at once.');
     return;
   }
   const rec = s.summary.records.find((r) => r.id === s.sel!.recordId);
@@ -1206,11 +1208,12 @@ export function hiddenInSelection(s: Session): boolean {
 }
 
 /**
- * Start an edit of the selected rows: put gaps into them ('gapBlock', as many as the block is wide) or close the gaps under the
- * block ('closeBlock'). The effect on every row is looked up at once, so one Enter writes it; Escape drops it. A single row or a
- * single cell is a block of one row. Nothing is written by starting it, in any mode.
+ * Start an edit of the selected rows: put gaps into them ('gapBlock', as many as the block is wide), close the gaps under the
+ * block ('closeBlock'), delete the symbols under it ('deleteBlock') or put one symbol into every cell of it ('fillBlock', the
+ * symbol given as `text`). The effect on every row is looked up at once, so one Enter writes it; Escape drops it. A single row or
+ * a single cell is a block of one row. Nothing is written by starting it, in any mode.
  */
-export function beginBlockDraft(caseId: string, kind: BlockKind): boolean {
+export function beginBlockDraft(caseId: string, kind: BlockKind, text = ''): boolean {
   const s = store.state.sessions[caseId];
   if (!s?.sel) return false;
   const target = blockTarget(s);
@@ -1220,13 +1223,16 @@ export function beginBlockDraft(caseId: string, kind: BlockKind): boolean {
     store.toast('info', refusal.message, refusal.action);
     return true;
   }
+  const aligned = s.summary.aligned;
+  const strategy: Draft['strategy'] = kind === 'gapBlock' ? 'consume-gaps' : kind === 'deleteBlock' ? (aligned ? 'leave-gaps' : '') : kind === 'fillBlock' ? (aligned ? 'keep-gaps' : '') : '';
   const mode: EditMode = kind;
   store.patchSession(caseId, {
-    draft: { mode, target, text: '', strategy: kind === 'gapBlock' ? 'consume-gaps' : '', count: kind === 'gapBlock' ? defaultGapCount(target.col, target.colEnd) : 1, delta: 1, header: '' },
+    draft: { mode, target, text, strategy, count: kind === 'gapBlock' ? defaultGapCount(target.col, target.colEnd) : 1, delta: 1, header: '' },
     preview: null, error: null,
   });
   schedulePersist(caseId);
-  void requestPreview(caseId);
+  // A fill without its symbol yet waits for it; everything else shows its effect at once.
+  if (kind !== 'fillBlock' || text.length > 0) void requestPreview(caseId);
   return true;
 }
 
@@ -1310,6 +1316,14 @@ export function operationFromDraft(s: Pick<Session, 'draft' | 'summary'>): { op:
     }
     case 'closeBlock':
       return { op: { kind: 'removeBlockGaps', recordId: t.recordId, rowCount: t.rows ?? 1, start: t.col, end: t.colEnd + 1 }, error: null };
+    case 'deleteBlock':
+      return { op: { kind: 'deleteBlock', recordId: t.recordId, rowCount: t.rows ?? 1, start: t.col, end: t.colEnd + 1, ...(strategy ? { strategy: strategy as 'leave-gaps' | 'close-up' | 'remove-columns' } : {}) }, error: null };
+    case 'fillBlock': {
+      if (d.text.length === 0) return { op: null, error: null };
+      const bad = checkFillSymbol(d.text);
+      if (bad) return { op: null, error: bad };
+      return { op: { kind: 'fillBlock', recordId: t.recordId, rowCount: t.rows ?? 1, start: t.col, end: t.colEnd + 1, symbol: d.text, ...(s.summary.aligned ? { gaps: strategy === 'fill-gaps' ? 'fill' as const : 'keep' as const } : {}) }, error: null };
+    }
     case 'delete':
       return { op: { kind: 'deleteSymbols', recordId: t.recordId, start: t.col, end: t.colEnd + 1, ...(strategy ? { strategy: strategy as 'leave-gaps' | 'remove-columns' } : {}) }, error: null };
     case 'gaps':

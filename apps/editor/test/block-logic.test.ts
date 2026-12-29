@@ -16,6 +16,10 @@ describe('blockRefusal', () => {
       [{ ...ok, aligned: false }, /only in aligned cases/],
       [{ ...ok, hiddenInside: true }, /hidden.*gaps would also go into rows you cannot see/],
       [{ ...ok, kind: 'closeBlock', hiddenInside: true }, /hidden.*gaps would also be closed in rows you cannot see/],
+      [{ ...ok, kind: 'deleteBlock', hiddenInside: true }, /hidden.*symbols would also be deleted in rows you cannot see/],
+      [{ ...ok, kind: 'fillBlock', hiddenInside: true }, /hidden.*symbols would also be replaced in rows you cannot see/],
+      [{ ...ok, kind: 'deleteBlock', mode: 'review' }, /Review mode does not edit/],
+      [{ ...ok, kind: 'fillBlock', hasDraft: true }, /unfinished/],
     ] as const;
     for (const [input, re] of cases) {
       const r = blockRefusal(input);
@@ -23,6 +27,12 @@ describe('blockRefusal', () => {
       expect(r!.message).toMatch(re);
       expect(r!.action.length).toBeGreaterThan(10);
     }
+  });
+  it('lets delete and fill start in an unaligned case, which has no gaps to put in or close', () => {
+    expect(blockRefusal({ ...ok, aligned: false, kind: 'deleteBlock' })).toBeNull();
+    expect(blockRefusal({ ...ok, aligned: false, kind: 'fillBlock' })).toBeNull();
+    expect(blockRefusal({ ...ok, aligned: false, kind: 'gapBlock' })!.message).toMatch(/only in aligned cases/);
+    expect(blockRefusal({ ...ok, aligned: false, kind: 'closeBlock' })!.message).toMatch(/only in aligned cases/);
   });
   it('names the first thing that is wrong', () => {
     expect(blockRefusal({ ...ok, mode: 'review', hasDraft: true, aligned: false })!.message).toMatch(/Review mode/);

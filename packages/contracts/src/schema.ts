@@ -67,6 +67,24 @@ export const operationSchema = z.discriminatedUnion('kind', [
     strategy: z.enum(['leave-gaps', 'remove-columns']).optional(),
   }),
   z.object({
+    kind: z.literal('deleteBlock'),
+    recordId: id,
+    rowCount: z.number().int().min(1).max(1000),
+    start: int,
+    end: int,
+    strategy: z.enum(['leave-gaps', 'close-up', 'remove-columns']).optional(),
+  }),
+  z.object({
+    kind: z.literal('fillBlock'),
+    recordId: id,
+    rowCount: z.number().int().min(1).max(1000),
+    start: int,
+    end: int,
+    /** The one symbol to put into every cell; checked against the case's alphabet by the core. */
+    symbol: z.string().min(1).max(8),
+    gaps: z.enum(['keep', 'fill']).optional(),
+  }),
+  z.object({
     kind: z.literal('insertGaps'),
     recordId: id,
     at: int,
@@ -123,11 +141,11 @@ const viewState = z.object({
    * person to what they were typing. An invalid draft is dropped instead of failing the whole save.
    */
   draft: z.object({
-    mode: z.enum(['overwrite', 'insert', 'delete', 'gaps', 'slide', 'rename', 'move', 'paste', 'insertBlock', 'gapBlock', 'closeBlock']),
+    mode: z.enum(['overwrite', 'insert', 'delete', 'gaps', 'slide', 'rename', 'move', 'paste', 'insertBlock', 'gapBlock', 'closeBlock', 'deleteBlock', 'fillBlock']),
     /** Where the unfinished edit applies. Stored with it so a restart cannot attach it to a different place. `rows` is how many records a block covers. */
     target: z.object({ recordId: id, col: int, colEnd: int, rows: z.number().int().min(1).max(1000).optional() }).optional(),
     text: z.string().max(100_000),
-    strategy: z.enum(['consume-gaps', 'add-columns', 'widen', 'leave-gaps', 'remove-columns', '']),
+    strategy: z.enum(['consume-gaps', 'add-columns', 'widen', 'leave-gaps', 'close-up', 'remove-columns', 'keep-gaps', 'fill-gaps', '']),
     count: z.number().finite().min(-1_000_000).max(1_000_000),
     header: z.string().max(4000),
     delta: z.number().finite().min(-2_000_000).max(2_000_000),

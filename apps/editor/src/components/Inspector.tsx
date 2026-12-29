@@ -65,9 +65,9 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
     }
   };
   const upd = (p: Partial<Draft>) => updateDraft(s.caseId, p);
-  const strategyRadios = (opts: { id: Draft['strategy']; label: string }[]) => (
+  const strategyRadios = (opts: { id: Draft['strategy']; label: string }[], legend = 'How should the alignment adapt?') => (
     <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-      <legend className="lbl">How should the alignment adapt?</legend>
+      <legend className="lbl">{legend}</legend>
       {opts.map((o) => (
         <label key={o.id} className="row" style={{ gap: '.4rem' }}>
           <input type="radio" name="strategy" checked={d.strategy === o.id} onChange={() => upd({ strategy: o.id })} />
@@ -88,7 +88,7 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
     : !!sel && (sel.recordId !== t.recordId || sel.col !== t.col || sel.colEnd !== t.colEnd);
   const rowsText = block ? describeRows(targetRow, t.rows ?? 1) : `record ${targetRow + 1}`;
   const where = d.mode === 'insertBlock' ? `at column ${t.col + 1}` : range;
-  const verb = d.mode === 'move' ? 'Moving' : d.mode === 'paste' ? 'Pasting at' : d.mode === 'insertBlock' ? 'Inserting into' : d.mode === 'gapBlock' ? 'Putting gaps into' : d.mode === 'closeBlock' ? 'Closing gaps in' : 'Editing';
+  const verb = d.mode === 'move' ? 'Moving' : d.mode === 'paste' ? 'Pasting at' : d.mode === 'insertBlock' ? 'Inserting into' : d.mode === 'gapBlock' ? 'Putting gaps into' : d.mode === 'closeBlock' ? 'Closing gaps in' : d.mode === 'deleteBlock' ? 'Deleting the symbols in' : d.mode === 'fillBlock' ? 'Filling' : 'Editing';
   return (
     <div className="stack" onKeyDown={onKey}>
       <div className="draft-target" data-testid="draft-target">
@@ -132,6 +132,18 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
           <span className="sub">Every gap in columns {t.col + 1}–{t.colEnd + 1} is taken out of {(t.rows ?? 1) === 1 ? 'this row' : `each of these ${t.rows} rows`}. The rest of the row moves left over it, and the same number of gaps is added at its right end, so the width stays. No symbol is changed.</span>
         </div>
       )}
+      {d.mode === 'deleteBlock' && (
+        <div className="field" data-testid="block-info">
+          <span className="sub">Every symbol in columns {t.col + 1}–{t.colEnd + 1} of {(t.rows ?? 1) === 1 ? 'this row' : `each of these ${t.rows} rows`} is deleted. {aligned ? 'Choose below what happens to the alignment.' : 'The rest of each row moves left over it.'}</span>
+        </div>
+      )}
+      {d.mode === 'fillBlock' && (
+        <div className="field" data-testid="block-info">
+          <label htmlFor="draft-text">Fill every cell with one symbol</label>
+          <input id="draft-text" ref={input} type="text" className="mono" autoComplete="off" spellCheck={false} value={d.text} onChange={(e) => upd({ text: e.target.value })} data-testid="draft-text" aria-describedby="fill-hint" />
+          <span id="fill-hint" className="sub">Columns {t.col + 1}–{t.colEnd + 1} of {(t.rows ?? 1) === 1 ? 'this row' : `each of these ${t.rows} rows`} receive this symbol exactly as typed, for example N to mask a stretch. The case of the old symbol is not kept.</span>
+        </div>
+      )}
       {d.mode === 'rename' && (
         <div className="field">
           <label htmlFor="draft-header">Record name</label>
@@ -173,6 +185,15 @@ function DraftForm({ s, d }: { s: Session; d: Draft }) {
         { id: 'consume-gaps', label: 'Use gaps to the right (width stays)' },
         { id: 'add-columns', label: 'Add alignment columns for every record' },
       ])}
+      {aligned && d.mode === 'deleteBlock' && strategyRadios([
+        { id: 'leave-gaps', label: 'Leave gaps where the symbols were (nothing moves)' },
+        { id: 'close-up', label: 'Close up these rows: the rest moves left, gaps are added at the right end (width stays)' },
+        { id: 'remove-columns', label: 'Remove the columns (only if the other rows hold only gaps there)' },
+      ])}
+      {aligned && d.mode === 'fillBlock' && strategyRadios([
+        { id: 'keep-gaps', label: 'Leave the gaps as they are (only symbols are replaced; no sequence changes length)' },
+        { id: 'fill-gaps', label: 'Fill the gaps too (those sequences get longer)' },
+      ], 'What about gaps under the block?')}
       {aligned && d.mode === 'delete' && strategyRadios([
         { id: 'leave-gaps', label: 'Leave gaps where symbols were' },
         { id: 'remove-columns', label: 'Remove the columns (only if all records agree)' },

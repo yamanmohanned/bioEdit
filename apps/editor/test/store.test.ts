@@ -5,7 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaseSummary, CommitResult } from '@seqstudio/contracts';
 import {
-  applyResult, beginDraft, closeTab, confirmPreview, copySelection, doRedo, doUndo, extendBlock, invalidateTiles, isBlock, moveSelection, selectionRows, openCase, operationFromDraft, patchSearch,
+  applyResult, beginDraft, cancelDraft, closeTab, confirmPreview, copySelection, doRedo, doUndo, extendBlock, invalidateTiles, isBlock, moveSelection, selectionRows, openCase, operationFromDraft, patchSearch,
   rangeSelection, requestPreview, retargetDraft, runFind, searchIsCurrent, select, stepMatch, store, switchTab, updateDraft, type Session,
 } from '../src/store';
 import { TILE_COLS, TileCache } from '../src/tiles';
@@ -333,12 +333,16 @@ describe('rectangular selection', () => {
     sel = session(caseId).sel!;
     expect(sel.rowAnchor).toBeUndefined();
     expect(isBlock(session(caseId))).toBe(false);
-    // a block refuses to start an edit and says what to do
+    // a block has forms of its own for gaps, delete and replace; an edit with no block form refuses and says what to do
     moveSelection(caseId, 1, 0, true);
     expect(isBlock(session(caseId))).toBe(true);
-    beginDraft(caseId, 'overwrite');
+    beginDraft(caseId, 'insert');
     expect(session(caseId).draft).toBeNull();
     expect(store.state.toasts.at(-1)?.message).toContain('2 rows are selected');
+    expect(store.state.toasts.at(-1)?.action).toContain('Delete deletes the symbols under them, a letter fills them');
+    beginDraft(caseId, 'overwrite');
+    expect(session(caseId).draft).toMatchObject({ mode: 'fillBlock', text: '' });
+    cancelDraft(caseId);
     // dragging to a cell in another row makes the same rectangle from the original corner
     select(caseId, a, 2);
     extendBlock(caseId, b, 6);

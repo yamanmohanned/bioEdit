@@ -22,6 +22,8 @@ export type Operation =
   | { kind: 'insertBlockGaps'; recordId: string; rowCount: number; at: number; count: number; strategy?: 'consume-gaps' | 'widen' }
   | { kind: 'removeBlockGaps'; recordId: string; rowCount: number; start: number; end: number }
   | { kind: 'deleteSymbols'; recordId: string; start: number; end: number; strategy?: 'leave-gaps' | 'remove-columns' }
+  | { kind: 'deleteBlock'; recordId: string; rowCount: number; start: number; end: number; strategy?: 'leave-gaps' | 'close-up' | 'remove-columns' }
+  | { kind: 'fillBlock'; recordId: string; rowCount: number; start: number; end: number; symbol: string; gaps?: 'keep' | 'fill' }
   | { kind: 'insertGaps'; recordId: string; at: number; count: number; strategy?: 'consume-gaps' | 'add-columns' }
   | { kind: 'slide'; recordId: string; start: number; end: number; delta: number }
   | { kind: 'removeGapColumns'; start: number; end: number }
@@ -86,6 +88,11 @@ function unalignedWidthAfter(state: CaseState, recordId: string, newLen: number)
   return m;
 }
 
+/** "column 4" for one column, "columns 3–6" for a range; `start` is zero-based, `end` exclusive. */
+function columnsText(start: number, end: number): string {
+  return end - start === 1 ? `column ${start + 1}` : `columns ${start + 1}–${end}`;
+}
+
 function describeSeq(n: number, word: string): string {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
@@ -107,6 +114,10 @@ export function planOperation(state: CaseState, op: Operation): Plan {
       return planRemoveBlockGaps(state, op);
     case 'deleteSymbols':
       return planDeleteSymbols(state, op);
+    case 'deleteBlock':
+      return planDeleteBlock(state, op);
+    case 'fillBlock':
+      return planFillBlock(state, op);
     case 'insertGaps':
       return planInsertGaps(state, op);
     case 'slide':
@@ -518,6 +529,208 @@ function planRemoveBlockGaps(state: CaseState, op: Extract<Operation, { kind: 'r
     summary: `Close ${describeSeq(totalGaps, 'gap')} in ${describeSeq(rowsWithGaps, 'row')}, columns ${op.start + 1}–${op.end}`,
     patches,
     seqEdits: [],
+    effects,
+    warnings,
+    widthDelta: 0,
+  };
+}
+
+/**
+ * Delete the symbols under a rectangle: columns [start, end) of `rowCount` consecutive records. In an aligned case the way the
+ * alignment adapts must be chosen, as for one row:
+ * - 'leave-gaps': the deleted symbols become gaps; every column stays where it is and so does the width.
+ * - 'close-up': the cells of the rectangle are cut out of each of these rows, the rest of the row moves left over them and as many
+ *   gaps are added at its right end, so the width stays. Rows outside the block keep their columns.
+ * - 'remove-columns': the columns are taken out of every row and the width shrinks; allowed only if every row outside the block
+ *   holds nothing but gaps there, so no symbol outside the block is lost.
+ * In an unaligned case each row simply loses the symbols in the columns it has. A row that would be left without a symbol, or that
+ * holds no symbol there under 'leave-gaps', is handled as for one row (refused, or left as it is). If no row holds a symbol under
+ * the block there is nothing to delete and the operation is refused.
+ */
+function planDeleteBlock(state: CaseState, op: Extract<Operation, { kind: 'deleteBlock' }>): Plan {
+  const { first, recs } = blockOf(state, op.recordId, op.rowCount);
+  intIn('Start column', op.start, 0, state.width);
+  intIn('End column', op.end, op.start + 1, state.width);
+  const aligned = state.aligned;
+  const span = op.end - op.start;
+  const strategy = op.strategy;
+  if (aligned && strategy !== 'leave-gaps' && strategy !== 'close-up' && strategy !== 'remove-columns') {
+    throw new DomainError('STRATEGY_REQUIRED', 'These rows are part of an alignment. Choose: leave gaps in place, close up the rows, or remove the columns.', { options: ['leave-gaps', 'close-up', 'remove-columns'] });
+  }
+  if (aligned && strategy === 'remove-columns') {
+    state.records.forEach((r, idx) => {
+      if (idx >= first && idx < first + recs.length) return;
+      if (ungap(r.row.slice(op.start, op.end)).length > 0) {
+        throw new DomainError('COLUMN_NOT_EMPTY', `Row ${r.id} has symbols in these columns. Removing the columns would delete them too. Nothing was changed.`, { recordId: r.id });
+      }
+    });
+  }
+  const patches: Patch[] = [];
+  const seqEdits: SeqEdit[] = [];
+  const effects: Effect[] = [];
+  const warnings: string[] = [];
+  const gone = new Map<string, number>();
+  let total = 0;
+  let rowsHit = 0;
+  let rowsWithout = 0;
+  recs.forEach((rec, i) => {
+    const row = rec.row;
+    const lo = op.start;
+    const hi = Math.min(op.end, row.length);
+    const removed = lo < hi ? row.slice(lo, hi) : '';
+    const n = ungap(removed).length;
+    if (n > 0 && ungap(row).length - n === 0) {
+      inBlockRow(i, () => {
+        throw new DomainError('EMPTY_RECORD', `This would delete every symbol of ${rec.id}. A record cannot be left without a sequence, so nothing was changed.`, { recordId: rec.id });
+      });
+    }
+    if (n === 0) rowsWithout++;
+    else { total += n; rowsHit++; }
+    gone.set(rec.id, n);
+    let next: string | null = null;
+    if (!aligned) {
+      if (n === 0) return;
+      patches.push({ t: 'row', recordId: rec.id, start: lo, removed, inserted: '' });
+      next = row.slice(0, lo) + row.slice(hi);
+      effects.push(rowEffect(rec.id, row, next, lo, hi, lo, 'Delete'));
+    } else if (strategy === 'leave-gaps') {
+      if (n === 0) return;
+      const gaps = GAP.repeat(span);
+      patches.push({ t: 'row', recordId: rec.id, start: lo, removed, inserted: gaps });
+      next = row.slice(0, lo) + gaps + row.slice(hi);
+      effects.push(rowEffect(rec.id, row, next, lo, hi, hi, 'Delete'));
+    } else if (strategy === 'close-up') {
+      next = row.slice(0, lo) + row.slice(hi) + GAP.repeat(span);
+      if (next === row) return;
+      patches.push({ t: 'spans', recordId: rec.id, edits: [{ at: lo, removed, inserted: '' }, { at: row.length, removed: '', inserted: GAP.repeat(span) }] });
+      effects.push(rowEffect(rec.id, row, next, lo, hi, lo, 'Delete'));
+    } else {
+      // The columns leave every row of the block, one that holds only gaps there included.
+      patches.push({ t: 'row', recordId: rec.id, start: lo, removed, inserted: '' });
+      next = row.slice(0, lo) + row.slice(hi);
+      if (n > 0) effects.push(rowEffect(rec.id, row, next, lo, hi, lo, 'Delete'));
+    }
+    const se = n > 0 ? seqEdit(rec.id, row, lo, removed, '') : null;
+    if (se) seqEdits.push(se);
+  });
+  if (total === 0) {
+    throw new DomainError('NOOP', 'The block holds no symbols, only gaps, so there is nothing to delete. To close gaps use Close gaps; to drop columns that are gaps in every record use Remove All-Gap Columns.', { gapOnly: true });
+  }
+  let widthDelta = 0;
+  if (aligned && strategy === 'remove-columns') {
+    // The columns leave every row, the rows outside the block included (they hold gaps only there).
+    state.records.forEach((r, idx) => {
+      if (idx >= first && idx < first + recs.length) return;
+      patches.push({ t: 'row', recordId: r.id, start: op.start, removed: r.row.slice(op.start, op.end), inserted: '' });
+    });
+    widthDelta = -span;
+    warnings.push(`Removes ${describeSeq(span, 'column')} from every row; the ${state.records.length - recs.length === 0 ? 'rows' : 'rows outside the block'} hold only gaps there.`);
+  } else if (aligned && strategy === 'close-up') {
+    warnings.push(`The rest of each of these rows moves left by ${describeSeq(span, 'column')}, and ${span === 1 ? 'a gap is' : `${span} gaps are`} added at its right end. The width stays ${state.width}.`);
+    if (state.records.length > recs.length) warnings.push('Rows outside the block keep their columns, so they no longer line up with these rows to the right of the block.');
+  } else if (aligned) {
+    warnings.push('Columns stay in place; the deleted symbols become gaps.');
+  } else {
+    let widest = 0;
+    for (const r of state.records) widest = Math.max(widest, r.row.length - (gone.get(r.id) ?? 0));
+    widthDelta = widest - state.width;
+    if (widthDelta !== 0) warnings.push(`The longest sequence gets shorter, so the case width changes by ${widthDelta}.`);
+  }
+  if (rowsWithout > 0 && strategy !== 'close-up' && strategy !== 'remove-columns') {
+    warnings.push(`${describeSeq(rowsWithout, 'row')} hold${rowsWithout === 1 ? 's' : ''} no symbol in these columns and ${rowsWithout === 1 ? 'stays' : 'stay'} as ${rowsWithout === 1 ? 'it is' : 'they are'}.`);
+  } else if (rowsWithout > 0) {
+    warnings.push(`${describeSeq(rowsWithout, 'row')} hold${rowsWithout === 1 ? 's' : ''} only gaps in these columns; ${rowsWithout === 1 ? 'it' : 'they'} still ${rowsWithout === 1 ? 'moves' : 'move'} with the rest of the block.`);
+  }
+  const how = !aligned ? '' : strategy === 'leave-gaps' ? ', leaving gaps' : strategy === 'close-up' ? ', closing up the rows' : ', removing the columns';
+  return {
+    kind: 'deleteBlock',
+    summary: `Delete ${describeSeq(total, 'symbol')} in ${describeSeq(rowsHit, 'row')}, ${columnsText(op.start, op.end)}${how}`,
+    patches,
+    seqEdits,
+    effects,
+    warnings,
+    widthDelta,
+  };
+}
+
+/**
+ * Put one symbol into every cell of a rectangle: columns [start, end) of `rowCount` consecutive records (to mask a stretch with
+ * N or X, or to correct it). In an alignment a gap in the rectangle must be dealt with on purpose: 'keep' leaves gaps as they are
+ * and replaces only the symbols, so no sequence changes length and no column moves; 'fill' puts the symbol into the gaps too, so
+ * those sequences get longer. Unaligned rows are filled where they have symbols (a row shorter than the block is not extended).
+ * The symbol is used exactly as given: it does not follow the case of the symbol it replaces.
+ */
+function planFillBlock(state: CaseState, op: Extract<Operation, { kind: 'fillBlock' }>): Plan {
+  const { recs } = blockOf(state, op.recordId, op.rowCount);
+  intIn('Start column', op.start, 0, state.width);
+  intIn('End column', op.end, op.start + 1, state.width);
+  const shown = (t: string): string => (t.length === 1 && t.charCodeAt(0) >= 32 ? `'${t}'` : 'that');
+  if (op.symbol.length !== 1) {
+    throw new DomainError('INVALID_SYMBOL', op.symbol.length === 0 ? 'Enter the one symbol to fill the block with.' : `A block is filled with one symbol; ${op.symbol.length} were entered.`, { length: op.symbol.length });
+  }
+  if (op.symbol === GAP) {
+    throw new DomainError('INVALID_SYMBOL', "A block cannot be filled with a gap here. To turn the symbols under it into gaps, delete them and choose 'leave gaps'.", { symbol: op.symbol });
+  }
+  if (firstInvalidSymbol(state.alphabet, op.symbol, false)) {
+    throw new DomainError('INVALID_SYMBOL', `${shown(op.symbol)} is not a valid ${state.alphabet.toUpperCase()} symbol. Nothing was changed.`, { symbol: op.symbol });
+  }
+  const aligned = state.aligned;
+  let anyGap = false;
+  if (aligned) for (const rec of recs) if (rec.row.slice(op.start, op.end).includes(GAP)) { anyGap = true; break; }
+  if (anyGap && op.gaps !== 'keep' && op.gaps !== 'fill') {
+    throw new DomainError('STRATEGY_REQUIRED', 'The block holds gaps. Choose: leave the gaps as they are, or fill them with the symbol too.', { options: ['keep', 'fill'] });
+  }
+  const fillGaps = anyGap && op.gaps === 'fill';
+  const patches: Patch[] = [];
+  const seqEdits: SeqEdit[] = [];
+  const effects: Effect[] = [];
+  const warnings: string[] = [];
+  let replaced = 0;
+  let filled = 0;
+  let lower = 0;
+  let changedRows = 0;
+  let shortRows = 0;
+  recs.forEach((rec, i) => {
+    const lo = op.start;
+    const hi = Math.min(op.end, rec.row.length);
+    if (lo >= hi) { shortRows++; return; }
+    if (hi < op.end) shortRows++;
+    const cur = rec.row.slice(lo, hi);
+    let text = '';
+    let r = 0;
+    let f = 0;
+    let lc = 0;
+    for (const c of cur) {
+      if (c === GAP) {
+        if (fillGaps) { text += op.symbol; f++; } else text += c;
+      } else {
+        text += op.symbol;
+        if (c !== op.symbol) { r++; if (c !== c.toUpperCase()) lc++; }
+      }
+    }
+    if (text === cur) return;
+    const p = inBlockRow(i, () => planOverwrite(state, { kind: 'overwrite', recordId: rec.id, start: lo, text, policy: 'allow-gaps' }));
+    patches.push(...p.patches);
+    seqEdits.push(...p.seqEdits);
+    effects.push(...p.effects);
+    replaced += r;
+    filled += f;
+    lower += lc;
+    changedRows++;
+  });
+  if (changedRows === 0) {
+    throw new DomainError('NOOP', anyGap && !fillGaps ? `Every symbol under the block is already ${shown(op.symbol)}; the gaps are left as they are.` : `Every cell of the block already holds ${shown(op.symbol)}.`);
+  }
+  const cells = replaced + filled;
+  if (anyGap && !fillGaps) warnings.push('Gaps in the block stay gaps, so no sequence changes length and no column moves.');
+  if (filled > 0) warnings.push(`${describeSeq(filled, 'gap')} become${filled === 1 ? 's' : ''} ${shown(op.symbol)}, so these sequences get longer by that many; the alignment width stays ${state.width}.`);
+  if (lower > 0 && op.symbol !== op.symbol.toLowerCase()) warnings.push(`${describeSeq(lower, 'lower-case symbol')} (for example a masked region) ${lower === 1 ? 'is' : 'are'} replaced by an upper-case symbol.`);
+  if (shortRows > 0) warnings.push(`${describeSeq(shortRows, 'row')} ${shortRows === 1 ? 'is' : 'are'} shorter than the block; only the symbols they have are replaced, and no row is made longer.`);
+  return {
+    kind: 'fillBlock',
+    summary: `Fill ${describeSeq(cells, 'cell')} with ${shown(op.symbol)} in ${describeSeq(changedRows, 'row')}, ${columnsText(op.start, op.end)}${filled > 0 ? ` (${describeSeq(filled, 'gap')} included)` : ''}`,
+    patches,
+    seqEdits,
     effects,
     warnings,
     widthDelta: 0,
